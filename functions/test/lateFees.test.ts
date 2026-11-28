@@ -334,3 +334,43 @@ describe("chargeRentalLateFees", () => {
     expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 40 - taken });
   });
 });
+
+describe("chargeOverdueRentals", () => {
+  it("fails only the rental whose held deposits are broken, writing nothing on it", async () => {
+    const who = people();
+    const fine = await lateRental(who);
+    const poor = people();
+    const broken = await lateRental(poor);
+    await fund(poor.borrower, { ...HELD, heldAsDeposits: 5 });
+
+    const { failed } = await chargeOverdueRentals(db, onLateDay(1));
+
+    expect(failed).toBeGreaterThanOrEqual(1);
+    expect(await rentalData(fine)).toMatchObject({ status: "OVERDUE", lateFees: 7 });
+    expect(await rentalData(broken)).toMatchObject({ status: "ACTIVE" });
+    expect(await messages(broken)).toEqual([]);
+    expect(await wallet(poor.borrower)).toEqual({ ...HELD, heldAsDeposits: 5 });
+    expect(await wallet(poor.lender)).toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      `Could not charge the late fees of rental ${broken}`,
+      expect.objectContaining({ code: "internal" }),
+    );
+  });
+
+  it("hands over the late rentals and those with a broken endDate only", async () => {
+    const late = await lateRental(people());
+    const broken = await lateRental(people(), { endDate: "soon" });
+    const onTime = await lateRental(people(), { endDate: "2001-06-11" });
+    const returned = await rental(people(), "RETURNED", { pricePerDay: 5, endDate: END_DATE });
+    const handed: string[] = [];
+
+    await chargeOverdueRentals(db, onLateDay(1), async (ref) => {
+      handed.push(ref.id);
+      return false;
+    });
+
+    expect(handed).toEqual(expect.arrayContaining([late, broken]));
+    expect(handed).not.toContain(onTime);
+    expect(handed).not.toContain(returned);
+  });
+});
