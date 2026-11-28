@@ -190,4 +190,60 @@ describe("chargeRentalLateFees", () => {
     ]);
     expect(await rows(who.borrower)).toHaveLength(1);
   });
+
+  it("charges days 2 and 3 once each, on their own day", async () => {
+    const who = people();
+    const id = await lateRental(who);
+
+    for (const day of [1, 2, 3]) expect(await charge(id, onLateDay(day))).toBe(true);
+
+    expect(await rentalData(id)).toMatchObject({ status: "OVERDUE", lateFees: 21 });
+    expect(await messages(id)).toEqual([
+      OVERDUE_MESSAGE,
+      feeMessage(1, 7),
+      feeMessage(2, 7),
+      feeMessage(3, 7),
+    ]);
+    expect((await feeRows(who)).map((row) => row.id)).toEqual(
+      [1, 2, 3].map((day) => `late_fee_${id}_${day}`),
+    );
+    expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 19 });
+    expect(await wallet(who.lender)).toMatchObject({ available: 21 });
+  });
+
+  it("charges nothing more when it runs again the same day, even twice at once", async () => {
+    const who = people();
+    const id = await lateRental(who);
+    await charge(id, onLateDay(1));
+
+    expect(await charge(id, onLateDay(1))).toBe(false);
+    const results = await Promise.all([charge(id, onLateDay(2)), charge(id, onLateDay(2))]);
+
+    expect(results.sort()).toEqual([false, true]);
+    expect(await rentalData(id)).toMatchObject({ lateFees: 14 });
+    expect(await feeRows(who)).toHaveLength(2);
+    expect(await messages(id)).toEqual([OVERDUE_MESSAGE, feeMessage(1, 7), feeMessage(2, 7)]);
+    expect(await wallet(who.lender)).toMatchObject({ available: 14 });
+  });
+
+  it("catches up every missed day at once, at most 3, in order", async () => {
+    const who = people();
+    const id = await lateRental(who);
+
+    expect(await charge(id, onLateDay(5))).toBe(true);
+
+    expect(await rentalData(id)).toMatchObject({
+      status: "OVERDUE",
+      lateFees: 21,
+      lastMessage: feeMessage(3, 7),
+    });
+    expect(await messages(id)).toEqual([
+      OVERDUE_MESSAGE,
+      feeMessage(1, 7),
+      feeMessage(2, 7),
+      feeMessage(3, 7),
+    ]);
+    expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 19 });
+    expect(await wallet(who.lender)).toMatchObject({ available: 21 });
+  });
 });
