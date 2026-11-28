@@ -14,6 +14,7 @@ import {
 import { chargeLateFees } from "../src/index";
 import { hasSeenLastMessage } from "../src/testing/readTimes";
 import { People, fund, people, rental, rows, wallet } from "../src/testing/walletFixtures";
+import { LATE_FEE } from "../src/wallet";
 
 jest.mock("firebase-functions/logger");
 // Firebase loads this ES module to verify tokens, which Jest cannot load; index.ts needs it.
@@ -150,5 +151,43 @@ describe("deployment", () => {
     }
 
     expect(logger.warn).toHaveBeenCalledWith("Updated 1 late rentals; 2 could not be updated.");
+  });
+});
+
+describe("chargeRentalLateFees", () => {
+  it("does nothing on endDate itself", async () => {
+    const who = people();
+    const id = await lateRental(who);
+
+    expect(await charge(id, onLateDay(0))).toBe(false);
+
+    expect(await rentalData(id)).toMatchObject({ status: "ACTIVE" });
+    expect((await rentalData(id))?.lateFees).toBeUndefined();
+    expect(await messages(id)).toEqual([]);
+    expect(await wallet(who.borrower)).toEqual(HELD);
+  });
+
+  it("on day 1, marks the rental overdue and pays the first fee to the lender", async () => {
+    const who = people();
+    const id = await lateRental(who);
+
+    expect(await charge(id, onLateDay(1))).toBe(true);
+
+    const late = await rentalData(id);
+    expect(late).toMatchObject({ status: "OVERDUE", lateFees: 7, lastMessage: feeMessage(1, 7) });
+    expect(await messages(id)).toEqual([OVERDUE_MESSAGE, feeMessage(1, 7)]);
+    expect(hasSeenLastMessage(late, who.lender)).toBe(false);
+    expect(hasSeenLastMessage(late, who.borrower)).toBe(false);
+    expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 33 });
+    // The lender had no wallet: it is created.
+    expect(await wallet(who.lender)).toEqual({
+      available: 7,
+      heldAsDeposits: 0,
+      heldForRentals: 0,
+    });
+    expect(await feeRows(who)).toMatchObject([
+      { id: `late_fee_${id}_1`, type: LATE_FEE, amount: 7, itemTitle: "Camping tent" },
+    ]);
+    expect(await rows(who.borrower)).toHaveLength(1);
   });
 });
