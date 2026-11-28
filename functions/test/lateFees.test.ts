@@ -246,4 +246,45 @@ describe("chargeRentalLateFees", () => {
     expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 19 });
     expect(await wallet(who.lender)).toMatchObject({ available: 21 });
   });
+
+  it("caps the fees at the deposit left, with no row or message of 0 PP", async () => {
+    const who = people();
+    const id = await lateRental(who, { deposit: 10 });
+
+    expect(await charge(id, onLateDay(3))).toBe(true);
+    expect(await charge(id, onLateDay(4))).toBe(false);
+
+    expect(await rentalData(id)).toMatchObject({ lateFees: 10, lastMessage: feeMessage(2, 3) });
+    expect(await feeRows(who)).toMatchObject([{ amount: 7 }, { amount: 3 }]);
+    expect(await messages(id)).toEqual([OVERDUE_MESSAGE, feeMessage(1, 7), feeMessage(2, 3)]);
+    expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 30 });
+  });
+
+  it("leaves a rental the return scan reached first alone", async () => {
+    const who = people();
+    const id = await lateRental(who);
+    await db.collection("rentals").doc(id).update({ status: "RETURNED" });
+
+    expect(await charge(id, onLateDay(2))).toBe(false);
+
+    expect(await rentalData(id)).toMatchObject({ status: "RETURNED" });
+    expect(await messages(id)).toEqual([]);
+    expect(await wallet(who.borrower)).toEqual(HELD);
+    expect(await wallet(who.lender)).toBeUndefined();
+  });
+
+  it("only marks overdue a rental whose deposit was never held", async () => {
+    const who = people();
+    const id = await lateRental(who, {}, false);
+
+    expect(await charge(id, onLateDay(1))).toBe(true);
+    expect(await charge(id, onLateDay(2))).toBe(false);
+
+    const late = await rentalData(id);
+    expect(late).toMatchObject({ status: "OVERDUE", lastMessage: OVERDUE_MESSAGE });
+    expect(late?.lateFees).toBeUndefined();
+    expect(await messages(id)).toEqual([OVERDUE_MESSAGE]);
+    expect(await wallet(who.borrower)).toEqual(HELD);
+    expect(await wallet(who.lender)).toBeUndefined();
+  });
 });
