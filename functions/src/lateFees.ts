@@ -1,7 +1,24 @@
 // Made with Claude.
 
-import { dayNumber } from "./rentalRules";
+import { DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
+import { RETURNABLE_STATUSES } from "./handover";
+import {
+  Parties,
+  RequestError,
+  dayNumber,
+  isDateString,
+  listingTitleOf,
+  requireParties,
+} from "./rentalRules";
 import { zurichDay } from "./serverToday";
+import {
+  Wallet,
+  amountOrZero,
+  depositRowId,
+  depositToSettle,
+  hasTransaction,
+  readWallet,
+} from "./wallet";
 
 /**
  * Late returns (see "Late returns" in docs/ARCHITECTURE.md): once a rental's `endDate` has passed,
@@ -50,4 +67,77 @@ export function lateDaysAt(endDate: string, now: Date): number {
  */
 export function feeOf(pricePerDay: number, left: number): number {
   return Math.max(0, Math.min(pricePerDay + LATE_FEE_EXTRA, left));
+}
+
+const OVERDUE = "OVERDUE";
+
+/** What the late-fee job reads of one rental, inside its transaction (see [readLateFees]). */
+export interface LateFeeState {
+  /** `ACTIVE` or `OVERDUE`. */
+  status: string;
+  endDate: string;
+  pricePerDay: number;
+  parties: Parties;
+  itemTitle: string;
+  /** The fees taken so far. */
+  lateFees: number;
+  /** The deposit not taken yet, 0 or more. */
+  left: number;
+  borrower: Wallet;
+  lender: Wallet;
+  /** Whether the borrower's `deposit_held_<rentalId>` row exists: a deposit was really held. */
+  held: boolean;
+  /** For each late day from 1 to [MAX_LATE_DAYS], whether its fee row exists: it is paid. */
+  paid: boolean[];
+}
+
+/**
+ * Read step of the late fees, inside the caller's transaction before its writes: the rental, both
+ * wallets, whether the deposit was held and which late days are paid.
+ *
+ * @param tx the transaction to read in.
+ * @param db the Firestore database.
+ * @param rentalRef the rental to read.
+ * @returns what was read, or null if the rental is missing or not ACTIVE or OVERDUE (its item was
+ *   given back meanwhile, for instance).
+ * @throws RequestError `internal` when the rental's `endDate`, `pricePerDay`, borrower or lender is
+ *   missing or invalid: its data is broken.
+ */
+export async function readLateFees(
+  tx: Transaction,
+  db: Firestore,
+  rentalRef: DocumentReference,
+): Promise<LateFeeState | null> {
+  const rental = (await tx.get(rentalRef)).data();
+  if (!rental || !RETURNABLE_STATUSES.includes(rental.status)) return null;
+  const { endDate, pricePerDay } = rental;
+  if (!isDateString(endDate)) {
+    throw new RequestError("internal", "The rental has no valid endDate.");
+  }
+  if (!Number.isInteger(pricePerDay) || pricePerDay <= 0) {
+    throw new RequestError("internal", "The rental has no valid pricePerDay.");
+  }
+  const parties = requireParties(rental);
+  const days = Array.from({ length: MAX_LATE_DAYS }, (_, index) => index + 1);
+  const [borrower, lender, held, paid] = await Promise.all([
+    readWallet(tx, db, parties.borrowerId),
+    readWallet(tx, db, parties.lenderId),
+    hasTransaction(tx, db, parties.borrowerId, depositRowId(rentalRef.id)),
+    Promise.all(
+      days.map((day) => hasTransaction(tx, db, parties.lenderId, lateFeeRowId(rentalRef.id, day))),
+    ),
+  ]);
+  return {
+    status: rental.status,
+    endDate,
+    pricePerDay,
+    parties,
+    itemTitle: listingTitleOf(rental),
+    lateFees: amountOrZero(rental.lateFees),
+    left: depositToSettle(rental),
+    borrower,
+    lender,
+    held,
+    paid,
+  };
 }
