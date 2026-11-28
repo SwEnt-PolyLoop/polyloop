@@ -4,6 +4,7 @@ import { DocumentData, DocumentReference, Firestore, Transaction } from "firebas
 import * as logger from "firebase-functions/logger";
 import { RETURNABLE_STATUSES } from "./handover";
 import { writeWithSystemMessage } from "./negotiation";
+import { SweepCounts, runSweep } from "./sweep";
 import {
   Parties,
   RequestError,
@@ -259,4 +260,57 @@ function writeFees(
     });
   }
   return lender;
+}
+
+/**
+ * Charges the late fees of one rental at [now], in one transaction for all the days due, so a
+ * catch-up of missed days is all or nothing.
+ *
+ * @param rentalRef the rental to check.
+ * @param now the current time.
+ * @returns true if something was written, false if there was nothing to do.
+ * @throws RequestError `internal` when the rental's data or the borrower's held deposits are
+ *   broken; nothing is written then.
+ */
+export async function chargeRentalLateFees(
+  rentalRef: DocumentReference,
+  now: Date,
+): Promise<boolean> {
+  const db = rentalRef.firestore;
+  return db.runTransaction(async (tx) => {
+    const state = await readLateFees(tx, db, rentalRef);
+    return state ? writeLateFees(tx, db, rentalRef, state, now).changed : false;
+  });
+}
+
+/**
+ * Charges the late fees of every rental still ACTIVE or OVERDUE past its `endDate` at [now]. One
+ * failure is logged and does not stop the others. The query is on `status` alone, so it needs no
+ * composite index; the date is checked here, and a rental whose `endDate` is broken is kept so
+ * that it counts as failed.
+ *
+ * @param db the Firestore database.
+ * @param now the current time, passed so that tests can set it.
+ * @param charge handles one rental; tests pass one that records the rentals it is given.
+ * @returns how many rentals were changed and how many failed.
+ */
+export async function chargeOverdueRentals(
+  db: Firestore,
+  now: Date,
+  charge: typeof chargeRentalLateFees = chargeRentalLateFees,
+): Promise<SweepCounts> {
+  const rentals = await db
+    .collection("rentals")
+    .where("status", "in", RETURNABLE_STATUSES)
+    .select("endDate")
+    .get();
+  const due = rentals.docs.filter((doc) => {
+    const endDate = doc.get("endDate");
+    return !isDateString(endDate) || lateDaysAt(endDate, now) > 0;
+  });
+  return runSweep(
+    due.map((doc) => doc.ref),
+    (ref) => charge(ref, now),
+    (id) => `Could not charge the late fees of rental ${id}`,
+  );
 }
