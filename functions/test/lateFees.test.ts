@@ -287,4 +287,50 @@ describe("chargeRentalLateFees", () => {
     expect(await wallet(who.borrower)).toEqual(HELD);
     expect(await wallet(who.lender)).toBeUndefined();
   });
+
+  it("refuses a broken pricePerDay or endDate as internal, writing nothing", async () => {
+    const noPrice = await lateRental(people(), { pricePerDay: "5" });
+    const noEndDate = await lateRental(people(), { endDate: "2001-02-30" });
+
+    for (const id of [noPrice, noEndDate]) {
+      await expect(charge(id, onLateDay(1))).rejects.toMatchObject({ code: "internal" });
+      expect(await rentalData(id)).toMatchObject({ status: "ACTIVE" });
+      expect(await messages(id)).toEqual([]);
+    }
+  });
+
+  it("refuses a rental whose borrower is its lender as internal, writing nothing", async () => {
+    const who = people();
+    const id = await lateRental(who, { ownerId: who.borrower });
+
+    await expect(charge(id, onLateDay(1))).rejects.toMatchObject({ code: "internal" });
+
+    const stored = await rentalData(id);
+    expect(stored).toMatchObject({ status: "ACTIVE" });
+    expect(stored).not.toHaveProperty("lateFees");
+    expect(await messages(id)).toEqual([]);
+    expect(await wallet(who.borrower)).toEqual(HELD);
+    // Only the deposit_held row: no late-fee row paid to themselves.
+    expect(await rows(who.borrower)).toHaveLength(1);
+  });
+
+  it("takes no fee after a return scanned at the same time as the run", async () => {
+    const who = people();
+    const id = await lateRental(who);
+    await db.doc(`rentals/${id}/handoverCodes/RETURN`).set({ code: "return-code" });
+
+    await Promise.all([
+      charge(id, onLateDay(1)),
+      confirmReturn(db, who.lender, { rentalId: id, code: "return-code" }, onLateDay(1)),
+    ]);
+
+    // Whichever ran first, the item is back, and any fee was taken before the return.
+    expect(await charge(id, onLateDay(2))).toBe(false);
+    const returned = await rentalData(id);
+    expect(returned).toMatchObject({ status: "RETURNED" });
+    const taken = returned?.lateFees ?? 0;
+    expect([0, 7]).toContain(taken);
+    expect(await feeRows(who)).toHaveLength(taken / 7);
+    expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 40 - taken });
+  });
 });
