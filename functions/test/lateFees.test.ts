@@ -114,3 +114,41 @@ describe("feeOf", () => {
     expect(feeOf(5, 0)).toBe(0);
   });
 });
+
+describe("deployment", () => {
+  it("runs chargeLateFees at midnight and 1 a.m., Zurich time, in the app's region", () => {
+    expect(chargeLateFees.__endpoint.region).toEqual(["europe-west1"]);
+    expect(chargeLateFees.__endpoint.scheduleTrigger).toMatchObject({
+      schedule: "0 0,1 * * *",
+      timeZone: "Europe/Zurich",
+    });
+  });
+
+  it("logs how many late rentals the run updated", async () => {
+    const sweep = jest
+      .spyOn(lateFees, "chargeOverdueRentals")
+      .mockResolvedValueOnce({ done: 2, failed: 0 });
+    jest.mocked(logger.info).mockClear();
+    try {
+      await chargeLateFees.run({} as never);
+    } finally {
+      sweep.mockRestore();
+    }
+
+    expect(logger.info).toHaveBeenCalledWith("Updated 2 late rentals.");
+  });
+
+  it("warns when some late rentals could not be updated", async () => {
+    const sweep = jest
+      .spyOn(lateFees, "chargeOverdueRentals")
+      .mockResolvedValueOnce({ done: 1, failed: 2 });
+    jest.mocked(logger.warn).mockClear();
+    try {
+      await chargeLateFees.run({} as never);
+    } finally {
+      sweep.mockRestore();
+    }
+
+    expect(logger.warn).toHaveBeenCalledWith("Updated 1 late rentals; 2 could not be updated.");
+  });
+});
