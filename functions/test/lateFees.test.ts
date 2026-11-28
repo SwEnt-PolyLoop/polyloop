@@ -1,0 +1,116 @@
+// Made with Claude.
+
+import { Firestore, getFirestore } from "firebase-admin/firestore";
+import * as logger from "firebase-functions/logger";
+import { confirmReturn, confirmReturnOk } from "../src/handover";
+import * as lateFees from "../src/lateFees";
+import {
+  OVERDUE_MESSAGE,
+  chargeOverdueRentals,
+  chargeRentalLateFees,
+  feeOf,
+  lateDaysAt,
+} from "../src/lateFees";
+import { chargeLateFees } from "../src/index";
+import { hasSeenLastMessage } from "../src/testing/readTimes";
+import { People, fund, people, rental, rows, wallet } from "../src/testing/walletFixtures";
+
+jest.mock("firebase-functions/logger");
+// Firebase loads this ES module to verify tokens, which Jest cannot load; index.ts needs it.
+jest.mock("jose", () => ({}));
+
+let db: Firestore;
+
+beforeAll(() => {
+  // Without the emulator, the Admin SDK would write to the real project.
+  if (!process.env.FIRESTORE_EMULATOR_HOST) {
+    throw new Error(
+      "These tests need the Firestore emulator. In functions/, run: " +
+        'firebase emulators:exec --only firestore "npm test"',
+    );
+  }
+  db = getFirestore();
+});
+
+// Long before every date of the other test files, which share the emulator and leave their rentals
+// there: a sweep at these dates finds none of theirs past its endDate.
+const END_DATE = "2001-06-10";
+
+/** Noon in Zurich (summer, UTC+2) on late [day] of a rental ending on [END_DATE]. */
+function onLateDay(day: number): Date {
+  return new Date(`2001-06-${10 + day}T10:00:00Z`);
+}
+
+/** The chat message of the fee of late [day]. */
+function feeMessage(day: number, amount: number): string {
+  return `Late fee for day ${day} · ${amount} PP taken from the deposit`;
+}
+
+const HELD = { available: 10, heldAsDeposits: 40, heldForRentals: 0 };
+
+/**
+ * An ACTIVE rental between [who] ending on [END_DATE], at 5 PP a day (a fee of 7 PP) with a 40 PP
+ * deposit, overridden by [fields]. Its borrower's wallet holds 40 PP, and, unless [held] is false,
+ * has the rental's `deposit_held_<rentalId>` row. The lender has no wallet. Returns its id.
+ */
+async function lateRental(who: People, fields: object = {}, held = true): Promise<string> {
+  const id = await rental(who, "ACTIVE", { pricePerDay: 5, endDate: END_DATE, ...fields });
+  await fund(who.borrower, HELD);
+  if (held) {
+    await db
+      .collection(`wallets/${who.borrower}/transactions`)
+      .doc(`deposit_held_${id}`)
+      .set({ type: "DEPOSIT_HELD", amount: -40, itemTitle: "Camping tent" });
+  }
+  return id;
+}
+
+async function charge(id: string, now: Date): Promise<boolean> {
+  return chargeRentalLateFees(db.collection("rentals").doc(id), now);
+}
+
+async function rentalData(id: string) {
+  return (await db.collection("rentals").doc(id).get()).data();
+}
+
+/** The chat's texts in the app's order: by `sentAt`, then by id for messages written together. */
+async function messages(id: string): Promise<string[]> {
+  const snap = await db.collection(`rentals/${id}/messages`).orderBy("sentAt").get();
+  return snap.docs.map((doc) => doc.get("text"));
+}
+
+/** The lender's late-fee rows, by day. */
+async function feeRows(who: People) {
+  return (await rows(who.lender)).filter((row) => row.id.startsWith("late_fee_"));
+}
+
+describe("lateDaysAt", () => {
+  it("counts no late day before endDate", () => {
+    expect(lateDaysAt("2026-11-10", new Date("2026-11-05T12:00:00Z"))).toBe(0);
+  });
+
+  it("counts no late day on endDate itself, up to midnight in Zurich", () => {
+    expect(lateDaysAt("2026-11-10", new Date("2026-11-10T22:59:00Z"))).toBe(0);
+  });
+
+  it("starts day 1 at midnight in Zurich in winter, still the day before in UTC", () => {
+    expect(lateDaysAt("2026-11-10", new Date("2026-11-10T23:00:00Z"))).toBe(1);
+  });
+
+  it("starts day 1 at midnight in Zurich in summer", () => {
+    expect(lateDaysAt("2026-07-10", new Date("2026-07-10T21:59:00Z"))).toBe(0);
+    expect(lateDaysAt("2026-07-10", new Date("2026-07-10T22:00:00Z"))).toBe(1);
+  });
+
+  it("counts at most 3 late days", () => {
+    expect(lateDaysAt("2026-11-10", new Date("2026-11-15T12:00:00Z"))).toBe(3);
+  });
+});
+
+describe("feeOf", () => {
+  it("is the price per day plus 2 PP, capped at what is left of the deposit", () => {
+    expect(feeOf(5, 40)).toBe(7);
+    expect(feeOf(5, 3)).toBe(3);
+    expect(feeOf(5, 0)).toBe(0);
+  });
+});
