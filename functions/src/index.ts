@@ -25,6 +25,7 @@ export { proposeSplit } from "./proposeSplit";
 export { acceptSplit } from "./acceptSplit";
 export { escalateDispute } from "./escalateDispute";
 export { escalateDisputes } from "./escalateDisputes";
+export { chargeLateFees } from "./chargeLateFees";
 export { openDispute } from "./openDispute";
 export { confirmReturnOk } from "./confirmReturnOk";
 export { confirmHandover } from "./confirmHandover";
