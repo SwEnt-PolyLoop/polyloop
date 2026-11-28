@@ -223,6 +223,8 @@ export function writeRentalHold(
 const DEPOSIT_RELEASED = "DEPOSIT_RELEASED";
 /** The `type` of the history row of a deposit shared by a split. */
 const DEPOSIT_SPLIT = "DEPOSIT_SPLIT";
+/** The `type` of the lender's history row of a late fee; the borrower gets no row. */
+export const LATE_FEE = "LATE_FEE";
 
 /** The borrower and the lender of a rental, whose wallets a settlement moves. */
 export type SettlementParties = Parties;
