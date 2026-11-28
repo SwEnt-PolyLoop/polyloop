@@ -374,3 +374,21 @@ describe("chargeOverdueRentals", () => {
     expect(handed).not.toContain(returned);
   });
 });
+
+describe("late fees then a clean return", () => {
+  it("gives the borrower back only the deposit the fees left", async () => {
+    const who = people();
+    const id = await lateRental(who);
+    await charge(id, onLateDay(2));
+    await db.collection("rentals").doc(id).update({ status: "RETURNED" });
+
+    await confirmReturnOk(db, who.lender, id);
+
+    expect(await rentalData(id)).toMatchObject({
+      status: "CLOSED",
+      lastMessage: "Item is fine · 26 PP back to the borrower",
+    });
+    expect(await wallet(who.borrower)).toEqual({ ...HELD, available: 36, heldAsDeposits: 0 });
+    expect(await wallet(who.lender)).toMatchObject({ available: 14 });
+  });
+});
