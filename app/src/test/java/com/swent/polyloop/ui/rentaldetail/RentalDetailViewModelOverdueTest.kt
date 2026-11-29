@@ -232,15 +232,14 @@ class RentalDetailViewModelOverdueTest {
   @Test
   fun anOverdueRentalShowsWhileTheServersDayIsRead() {
     val gate = CompletableDeferred<Unit>()
-    val vm =
-        viewModel { fake ->
-          object : RentalRepository by fake {
-            override suspend fun serverNow(): Result<Instant> {
-              gate.await()
-              return fake.serverNow()
-            }
-          }
+    val vm = viewModel { fake ->
+      object : RentalRepository by fake {
+        override suspend fun serverNow(): Result<Instant> {
+          gate.await()
+          return fake.serverNow()
         }
+      }
+    }
     val reading = vm.uiState.value
     assertOverdue(reading)
     assertTrue(reading.isReadingServerToday)
