@@ -416,6 +416,7 @@ class FirestoreRulesTest {
 
         Firebase.auth.signOut()
         assertDenied { review.get(Source.SERVER).await() }
+        assertDenied { review.parent.get(Source.SERVER).await() }
       }
 
   @Test
