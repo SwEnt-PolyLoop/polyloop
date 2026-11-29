@@ -30,7 +30,21 @@ class FakeProfileRepository(
     var gate: CompletableDeferred<Unit>? = null,
     var uploadFailure: Throwable? = null,
     var updateFailure: Throwable? = null,
+    reviews: Map<String, List<Review>> = emptyMap(),
 ) : ProfileRepository {
+
+  private val storedReviews = MutableStateFlow(reviews)
+
+  private val observations = mutableListOf<Pair<String, Boolean>>()
+
+  /** Each call to [observeReviews] so far, as (uid, fromServer), oldest first. */
+  val reviewObservations: List<Pair<String, Boolean>>
+    get() = observations.toList()
+
+  /** Replaces the reviews of [uid] (in any order), e.g. to show a new one live. */
+  fun setReviews(uid: String, reviews: List<Review>) {
+    storedReviews.update { it + (uid to reviews) }
+  }
 
   private val uploads = mutableListOf<Pair<String, String>>()
 
@@ -89,6 +103,23 @@ class FakeProfileRepository(
     }
     uploads += uid to photoUri
     return Result.success(uploadedUrl(photoUri))
+  }
+
+  override fun observeReviews(uid: String, fromServer: Boolean): Flow<List<Review>> {
+    observations += uid to fromServer
+    return storedReviews
+        .onStart { gate?.await() }
+        .map { reviews ->
+          failure?.let { throw it }
+          reviews[uid].orEmpty().sortedByDescending { it.createdAt }
+        }
+        .distinctUntilChanged()
+  }
+
+  override suspend fun getReview(revieweeId: String, rentalId: String): Result<Review?> {
+    gate?.await()
+    return failure?.let { Result.failure(it) }
+        ?: Result.success(storedReviews.value[revieweeId]?.firstOrNull { it.rentalId == rentalId })
   }
 
   companion object {
