@@ -5,7 +5,10 @@ package com.swent.polyloop.model.profile
 import androidx.core.net.toUri
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
@@ -13,6 +16,8 @@ import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.model.firestore.confirmWrite
 import com.swent.polyloop.model.firestore.isValidDocumentId
+import com.swent.polyloop.model.firestore.serverConfirmedSnapshotsAsFlow
+import com.swent.polyloop.model.firestore.serverOnlySnapshotsAsFlow
 import com.swent.polyloop.model.firestore.snapshotsAsFlow
 import com.swent.polyloop.model.firestore.withFirebaseErrors
 import java.util.concurrent.TimeoutException
@@ -116,6 +121,43 @@ class ProfileRepositoryFirestore(
       }
     }
   }
+
+  override fun observeReviews(uid: String, fromServer: Boolean): Flow<List<Review>> {
+    if (!isValidDocumentId(uid)) return flowOf(emptyList())
+    // Ordered by createdAt alone, so Firestore's automatic single-field index serves it.
+    val query =
+        profileDocument(uid)
+            .collection(ReviewFields.COLLECTION)
+            .orderBy(ReviewFields.CREATED_AT, Query.Direction.DESCENDING)
+    val reviews =
+        if (fromServer) query.serverOnlySnapshotsAsFlow(::reviewsFromSnapshot)
+        else query.serverConfirmedSnapshotsAsFlow(::reviewsFromSnapshot)
+    return reviews.distinctUntilChanged()
+  }
+
+  override suspend fun getReview(revieweeId: String, rentalId: String): Result<Review?> {
+    if (!isValidDocumentId(revieweeId) || !isValidDocumentId(rentalId)) return Result.success(null)
+    return withFirebaseErrors {
+      val snapshot =
+          profileDocument(revieweeId)
+              .collection(ReviewFields.COLLECTION)
+              .document(rentalId)
+              .get()
+              .await()
+      Result.success(
+          snapshot.getData(ServerTimestampBehavior.ESTIMATE)?.let {
+            reviewFromDocument(rentalId, it)
+          }
+      )
+    }
+  }
+
+  private fun reviewsFromSnapshot(snapshot: QuerySnapshot): List<Review> =
+      snapshot.documents.mapNotNull { document ->
+        document.getData(ServerTimestampBehavior.ESTIMATE)?.let {
+          reviewFromDocument(document.id, it)
+        }
+      }
 
   private fun profileDocument(uid: String): DocumentReference =
       db.collection(ProfileFields.COLLECTION).document(uid)
