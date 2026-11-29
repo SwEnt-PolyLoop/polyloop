@@ -5,8 +5,10 @@ import { chargeRentalLateFees } from "../lateFees";
 import { People, fund, rental, rows } from "./walletFixtures";
 
 /**
- * Long before every date of the other test files, which share the emulator and leave their rentals
- * there: a sweep at these dates finds none of theirs past its endDate.
+ * Long before every date of the test files that do not use these fixtures, which share the
+ * emulator and leave their rentals there: a sweep at these dates finds none of theirs past its
+ * endDate. It can find those of the other files that use these fixtures, so sweep tests check
+ * their own rentals only.
  */
 export const END_DATE = "2001-06-10";
 

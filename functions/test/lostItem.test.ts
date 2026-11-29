@@ -200,15 +200,17 @@ describe("chargeRentalLateFees on a lost item", () => {
 
   it("refuses held deposits below the fees and the rest as internal, writing nothing", async () => {
     const who = people();
-    const id = await lateRental(who);
+    const id = await withReturnCode(who);
     // Enough for the 21 PP of fees, not for the 19 PP left after them.
     const poor = { ...HELD, heldAsDeposits: 25 };
     await fund(who.borrower, poor);
 
     await expect(charge(id, onLateDay(4))).rejects.toMatchObject({ code: "internal" });
 
-    expect(await rentalData(id)).toMatchObject({ status: "ACTIVE" });
-    expect((await rentalData(id))?.lateFees).toBeUndefined();
+    const kept = await rentalData(id);
+    expect(kept).toMatchObject({ status: "ACTIVE", returnCodeHash: "return-fingerprint" });
+    expect(kept?.lateFees).toBeUndefined();
+    expect((await db.doc(`rentals/${id}/handoverCodes/RETURN`).get()).exists).toBe(true);
     expect(await messages(id)).toEqual([]);
     expect(await wallet(who.borrower)).toEqual(poor);
     expect(await wallet(who.lender)).toBeUndefined();
@@ -231,5 +233,35 @@ describe("a return scan after the item is lost", () => {
 
     expect(await rentalData(id)).toMatchObject({ status: "LOST" });
     expect(await wallet(who.lender)).toMatchObject({ available: 40 });
+  });
+
+  it("either returns the item or loses it when both run on late day 4 at once", async () => {
+    const who = people();
+    const id = await withReturnCode(who);
+
+    const [charged, scanned] = await Promise.allSettled([
+      charge(id, onLateDay(4)),
+      confirmReturn(db, who.lender, { rentalId: id, code: "return-code" }, onLateDay(4)),
+    ]);
+
+    // The order is not controlled; each order has its own test (above, and in lateFees.test.ts).
+    // This one checks that whichever ran first wins whole: a returned item keeps its deposit held,
+    // a lost one pays it.
+    const { status } = (await rentalData(id)) ?? {};
+    expect(["RETURNED", "LOST"]).toContain(status);
+    const lost = status === "LOST";
+    if (lost) {
+      expect(charged).toEqual({ status: "fulfilled", value: true });
+      expect(scanned).toMatchObject({
+        status: "rejected",
+        reason: { code: "failed-precondition", details: { reason: RENTAL_CHANGED } },
+      });
+    } else {
+      expect(charged).toEqual({ status: "fulfilled", value: false });
+      expect(scanned.status).toBe("fulfilled");
+    }
+    expect(await wallet(who.borrower)).toEqual(lost ? { ...HELD, heldAsDeposits: 0 } : HELD);
+    expect((await wallet(who.lender))?.available).toBe(lost ? 40 : undefined);
+    expect(await charge(id, onLateDay(5))).toBe(false);
   });
 });
