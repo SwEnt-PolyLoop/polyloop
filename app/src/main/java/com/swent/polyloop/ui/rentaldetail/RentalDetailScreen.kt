@@ -840,47 +840,13 @@ private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: 
               ),
           valueTag = C.Tag.rental_detail_price,
       )
-      // A rental cancelled while requested had no deposit yet. Once accepted, 0 would mean unknown
-      // ("—" above), but a cancelled rental has no deposit left to show either way, so the row
-      // goes. A declined rental never had its deposit held, so today it never shows the row; it is
-      // kept behind the same check because the row is shared with Cancelled.
-      if (endedBeforePickup && uiState.deposit > 0) {
-        InfoRow(
-            label = stringResource(R.string.rental_detail_accepted_deposit_label),
-            value = stringResource(R.string.rental_detail_deposit_released, uiState.deposit),
-            valueTag = C.Tag.rental_detail_accepted_deposit,
-        )
-      }
-      if (uiState.status == RentalStatus.ACCEPTED || isActive || isHandedBack) {
-        // An accepted deposit is at least 1, so 0 means it is unknown: "—", not "0 PP · held".
-        // Overdue shows what is left: the late fees were already taken from the held deposit and
-        // paid to the lender, as Handover's footer shows. Returned and Disputed still show the
-        // full deposit, with the late fees on their own row.
-        val held = if (isOverdue) uiState.depositLeft else uiState.deposit
-        InfoRow(
-            label = stringResource(R.string.rental_detail_accepted_deposit_label),
-            value =
-                if (uiState.deposit > 0) {
-                  stringResource(R.string.rental_detail_deposit_held, held)
-                } else {
-                  stringResource(R.string.rental_detail_deposit_unknown)
-                },
-            valueTag = C.Tag.rental_detail_accepted_deposit,
-        )
-      }
-      // Shown even at 0, so both sides see that nothing was taken from the deposit for lateness.
-      // "So far" while overdue, as more are taken each late day.
-      if (isHandedBack || isOverdue) {
-        InfoRow(
-            label =
-                stringResource(
-                    if (isOverdue) R.string.rental_detail_late_fees_so_far_label
-                    else R.string.rental_detail_late_fees_label
-                ),
-            value = stringResource(R.string.rental_detail_late_fees, uiState.lateFees),
-            valueTag = C.Tag.rental_detail_late_fees,
-        )
-      }
+      DepositRows(
+          uiState = uiState,
+          isOverdue = isOverdue,
+          isActive = isActive,
+          isHandedBack = isHandedBack,
+          endedBeforePickup = endedBeforePickup,
+      )
       uiState.offer?.let {
         InfoRow(
             label = stringResource(R.string.rental_detail_offer_label),
@@ -901,6 +867,62 @@ private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: 
             )
           }
     }
+  }
+}
+
+/**
+ * The deposit and late-fee rows of [DetailsCard], in its column: the deposit as released once
+ * cancelled or declined, as held from acceptance on, and the late fees once overdue, returned or
+ * disputed. The flags are the ones [DetailsCard] works out from the status.
+ */
+@Composable
+private fun DepositRows(
+    uiState: RentalDetailUiState,
+    isOverdue: Boolean,
+    isActive: Boolean,
+    isHandedBack: Boolean,
+    endedBeforePickup: Boolean,
+) {
+  // A rental cancelled while requested had no deposit yet. Once accepted, 0 would mean unknown
+  // ("—" above), but a cancelled rental has no deposit left to show either way, so the row
+  // goes. A declined rental never had its deposit held, so today it never shows the row; it is
+  // kept behind the same check because the row is shared with Cancelled.
+  if (endedBeforePickup && uiState.deposit > 0) {
+    InfoRow(
+        label = stringResource(R.string.rental_detail_accepted_deposit_label),
+        value = stringResource(R.string.rental_detail_deposit_released, uiState.deposit),
+        valueTag = C.Tag.rental_detail_accepted_deposit,
+    )
+  }
+  if (uiState.status == RentalStatus.ACCEPTED || isActive || isHandedBack) {
+    // An accepted deposit is at least 1, so 0 means it is unknown: "—", not "0 PP · held".
+    // Overdue shows what is left: the late fees were already taken from the held deposit and
+    // paid to the lender, as Handover's footer shows. Returned and Disputed still show the
+    // full deposit, with the late fees on their own row.
+    val held = if (isOverdue) uiState.depositLeft else uiState.deposit
+    InfoRow(
+        label = stringResource(R.string.rental_detail_accepted_deposit_label),
+        value =
+            if (uiState.deposit > 0) {
+              stringResource(R.string.rental_detail_deposit_held, held)
+            } else {
+              stringResource(R.string.rental_detail_deposit_unknown)
+            },
+        valueTag = C.Tag.rental_detail_accepted_deposit,
+    )
+  }
+  // Shown even at 0, so both sides see that nothing was taken from the deposit for lateness.
+  // "So far" while overdue, as more are taken each late day.
+  if (isHandedBack || isOverdue) {
+    InfoRow(
+        label =
+            stringResource(
+                if (isOverdue) R.string.rental_detail_late_fees_so_far_label
+                else R.string.rental_detail_late_fees_label
+            ),
+        value = stringResource(R.string.rental_detail_late_fees, uiState.lateFees),
+        valueTag = C.Tag.rental_detail_late_fees,
+    )
   }
 }
 
