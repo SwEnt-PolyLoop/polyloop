@@ -283,6 +283,9 @@ object C {
     const val rental_detail_return_point_label = "rental_detail_return_point_label"
     const val rental_detail_return_available_on = "rental_detail_return_available_on"
     const val rental_detail_return_needs_connection = "rental_detail_return_needs_connection"
+    const val rental_detail_overdue_bar = "rental_detail_overdue_bar"
+    const val rental_detail_overdue_day = "rental_detail_overdue_day"
+    const val rental_detail_overdue_lost_after = "rental_detail_overdue_lost_after"
 
     const val review_request_screen = "review_request_screen"
     const val review_request_loading = "review_request_loading"
