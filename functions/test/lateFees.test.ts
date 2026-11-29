@@ -4,16 +4,21 @@ import { Firestore, getFirestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { confirmReturn, confirmReturnOk } from "../src/handover";
 import * as lateFees from "../src/lateFees";
-import {
-  OVERDUE_MESSAGE,
-  chargeOverdueRentals,
-  chargeRentalLateFees,
-  feeOf,
-  lateDaysAt,
-} from "../src/lateFees";
+import { OVERDUE_MESSAGE, chargeOverdueRentals, feeOf, lateDaysAt } from "../src/lateFees";
 import { chargeLateFees } from "../src/index";
+import {
+  END_DATE,
+  HELD,
+  charge,
+  feeMessage,
+  feeRows,
+  lateRental,
+  messages,
+  onLateDay,
+  rentalData,
+} from "../src/testing/lateFeeFixtures";
 import { hasSeenLastMessage } from "../src/testing/readTimes";
-import { People, fund, people, rental, rows, wallet } from "../src/testing/walletFixtures";
+import { fund, people, rental, rows, wallet } from "../src/testing/walletFixtures";
 import { LATE_FEE } from "../src/wallet";
 
 jest.mock("firebase-functions/logger");
@@ -32,58 +37,6 @@ beforeAll(() => {
   }
   db = getFirestore();
 });
-
-// Long before every date of the other test files, which share the emulator and leave their rentals
-// there: a sweep at these dates finds none of theirs past its endDate.
-const END_DATE = "2001-06-10";
-
-/** Noon in Zurich (summer, UTC+2) on late [day] of a rental ending on [END_DATE]. */
-function onLateDay(day: number): Date {
-  return new Date(`2001-06-${10 + day}T10:00:00Z`);
-}
-
-/** The chat message of the fee of late [day]. */
-function feeMessage(day: number, amount: number): string {
-  return `Late fee for day ${day} · ${amount} PP taken from the deposit`;
-}
-
-const HELD = { available: 10, heldAsDeposits: 40, heldForRentals: 0 };
-
-/**
- * An ACTIVE rental between [who] ending on [END_DATE], at 5 PP a day (a fee of 7 PP) with a 40 PP
- * deposit, overridden by [fields]. Its borrower's wallet holds 40 PP, and, unless [held] is false,
- * has the rental's `deposit_held_<rentalId>` row. The lender has no wallet. Returns its id.
- */
-async function lateRental(who: People, fields: object = {}, held = true): Promise<string> {
-  const id = await rental(who, "ACTIVE", { pricePerDay: 5, endDate: END_DATE, ...fields });
-  await fund(who.borrower, HELD);
-  if (held) {
-    await db
-      .collection(`wallets/${who.borrower}/transactions`)
-      .doc(`deposit_held_${id}`)
-      .set({ type: "DEPOSIT_HELD", amount: -40, itemTitle: "Camping tent" });
-  }
-  return id;
-}
-
-async function charge(id: string, now: Date): Promise<boolean> {
-  return chargeRentalLateFees(db.collection("rentals").doc(id), now);
-}
-
-async function rentalData(id: string) {
-  return (await db.collection("rentals").doc(id).get()).data();
-}
-
-/** The chat's texts in the app's order: by `sentAt`, then by id for messages written together. */
-async function messages(id: string): Promise<string[]> {
-  const snap = await db.collection(`rentals/${id}/messages`).orderBy("sentAt").get();
-  return snap.docs.map((doc) => doc.get("text"));
-}
-
-/** The lender's late-fee rows, by day. */
-async function feeRows(who: People) {
-  return (await rows(who.lender)).filter((row) => row.id.startsWith("late_fee_"));
-}
 
 describe("lateDaysAt", () => {
   it("counts no late day before endDate", () => {
