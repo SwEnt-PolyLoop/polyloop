@@ -23,6 +23,10 @@ import kotlinx.coroutines.flow.update
  * [uploadedUrl] of it. When [uploadFailure] is set, only uploads fail with it, so a test can fail
  * the photo while the name still saves; [updateFailure] likewise fails only [updateProfile], so a
  * test can fail the save after the photo was uploaded.
+ *
+ * [submitReview] saves nothing, as the fake does not know who the rental's other participant is: it
+ * records each review in [submittedReviews]. When [submitFailure] is set, only it fails, with that
+ * failure.
  */
 class FakeProfileRepository(
     profiles: List<UserProfile> = emptyList(),
@@ -30,7 +34,14 @@ class FakeProfileRepository(
     var gate: CompletableDeferred<Unit>? = null,
     var uploadFailure: Throwable? = null,
     var updateFailure: Throwable? = null,
+    var submitFailure: Throwable? = null,
 ) : ProfileRepository {
+
+  private val submissions = mutableListOf<Pair<String, Int>>()
+
+  /** Each review sent with [submitReview] so far, as (rentalId, stars), oldest first. */
+  val submittedReviews: List<Pair<String, Int>>
+    get() = submissions.toList()
 
   private val uploads = mutableListOf<Pair<String, String>>()
 
@@ -89,6 +100,15 @@ class FakeProfileRepository(
     }
     uploads += uid to photoUri
     return Result.success(uploadedUrl(photoUri))
+  }
+
+  override suspend fun submitReview(rentalId: String, stars: Int): Result<Unit> {
+    gate?.await()
+    (failure ?: submitFailure)?.let {
+      return Result.failure(it)
+    }
+    submissions += rentalId to stars
+    return Result.success(Unit)
   }
 
   companion object {

@@ -59,4 +59,18 @@ interface ProfileRepository {
    * if [uid] is blank or contains '/'.
    */
   suspend fun uploadProfilePhoto(uid: String, photoUri: String): Result<String>
+
+  /**
+   * Sends the signed-in user's review of the other participant of the rental [rentalId]: [stars]
+   * from 1 to 5. Only the Cloud Function `submitReview` saves it, once the rental is closed or
+   * lost; a second review of the same rental by the same person succeeds and changes nothing (the
+   * first stars stay). Fails with [RentalNotClosedException] if the rental is not closed or lost
+   * yet, with an `IllegalArgumentException` without calling the server if [rentalId] is blank or
+   * contains '/' or [stars] are not from 1 to 5, and with the cause for any other refusal or a lost
+   * connection.
+   */
+  suspend fun submitReview(rentalId: String, stars: Int): Result<Unit>
 }
+
+/** Thrown when a review is sent for a rental that is not closed or lost (yet). */
+class RentalNotClosedException : IllegalStateException("This rental is not closed yet")

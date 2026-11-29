@@ -235,4 +235,33 @@ class FakeProfileRepositoryTest {
     assertSame(failure, update.exceptionOrNull())
     assertEquals(listOf(john), repository.profiles)
   }
+
+  // ---------- submitReview ----------
+
+  @Test
+  fun submitReviewRecordsEachReview() = runTest {
+    val repository = FakeProfileRepository()
+
+    assertEquals(Result.success(Unit), repository.submitReview("r1", 5))
+    repository.submitReview("r2", 2)
+
+    assertEquals(listOf("r1" to 5, "r2" to 2), repository.submittedReviews)
+  }
+
+  @Test
+  fun submitFailureFailsOnlyReviewsSent() = runTest {
+    val repository = FakeProfileRepository(listOf(john), submitFailure = failure)
+
+    assertSame(failure, repository.submitReview("r1", 5).exceptionOrNull())
+    assertEquals(Result.success(john), repository.getProfile("u1"))
+    assertTrue(repository.submittedReviews.isEmpty())
+  }
+
+  @Test
+  fun failureAlsoFailsReviewsSent() = runTest {
+    val repository = FakeProfileRepository(failure = failure)
+
+    assertSame(failure, repository.submitReview("r1", 5).exceptionOrNull())
+    assertTrue(repository.submittedReviews.isEmpty())
+  }
 }
