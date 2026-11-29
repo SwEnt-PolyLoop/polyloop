@@ -76,7 +76,7 @@ export function feeOf(pricePerDay: number, left: number): number {
 const OVERDUE = "OVERDUE";
 
 /** What the late-fee job reads of one rental, inside its transaction (see [readLateFees]). */
-export interface LateFeeState {
+interface LateFeeState {
   /** `ACTIVE` or `OVERDUE`. */
   status: string;
   endDate: string;
@@ -107,7 +107,7 @@ export interface LateFeeState {
  * @throws RequestError `internal` when the rental's `endDate`, `pricePerDay`, borrower or lender is
  *   missing or invalid: its data is broken.
  */
-export async function readLateFees(
+async function readLateFees(
   tx: Transaction,
   db: Firestore,
   rentalRef: DocumentReference,
@@ -147,7 +147,7 @@ export async function readLateFees(
 }
 
 /** What [writeLateFees] leaves, for a caller that writes more in the same transaction. */
-export interface LateFeeResult {
+interface LateFeeResult {
   /** Whether anything was written. */
   changed: boolean;
   borrower: Wallet;
@@ -183,7 +183,7 @@ export const OVERDUE_MESSAGE = "Return date passed · the rental is now overdue"
  * @throws RequestError `internal` when the borrower's `heldAsDeposits` is below the fees: the data
  *   is broken, and nothing is written, OVERDUE included.
  */
-export function writeLateFees(
+function writeLateFees(
   tx: Transaction,
   db: Firestore,
   rentalRef: DocumentReference,
