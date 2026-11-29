@@ -45,6 +45,21 @@ const messages = async (id: string) =>
 const bookedRanges = async (listingId: string) =>
   (await db.doc(`listings/${listingId}`).get()).get("bookedRanges");
 
+// The emulator's clock may be a little off from the test's.
+const CLOCK_SLACK_MS = 5000;
+
+/**
+ * Checks that [cancelledAt] is a Timestamp between [before], taken just before the call, and now.
+ * The tests pass a `now` days away from the real time, so this also proves the date is not taken
+ * from it.
+ */
+function expectCancelledAt(cancelledAt: unknown, before: number) {
+  expect(cancelledAt).toBeInstanceOf(Timestamp);
+  const millis = (cancelledAt as Timestamp).toMillis();
+  expect(millis).toBeGreaterThanOrEqual(before - CLOCK_SLACK_MS);
+  expect(millis).toBeLessThanOrEqual(Date.now() + CLOCK_SLACK_MS);
+}
+
 /** A REQUESTED rental, with the lender's offer and its addresses when [withOffer]. */
 async function requested(who: People, withOffer: boolean): Promise<string> {
   const id = await newRental(who, "REQUESTED", {
@@ -105,11 +120,13 @@ describe("cancelling a request", () => {
         const id = await requested(who, withOffer);
         const caller = who[role];
         const other = role === "borrower" ? who.lender : who.borrower;
+        const before = Date.now();
 
         await cancelInTransaction(db, caller, id, DAY_BEFORE);
 
         const data = await rentalData(id);
         expect(data?.status).toBe(CANCELLED);
+        expectCancelledAt(data?.cancelledAt, before);
         expect(data?.offer).toBeUndefined();
         expect(await exists(`rentals/${id}/private/addresses`)).toBe(false);
         expect(await messages(id)).toEqual([expect.objectContaining({ text: "Cancelled", type: "SYSTEM" })]);
@@ -126,10 +143,13 @@ describe("cancelling a request", () => {
     it(`still cancels a request on or after its first day (${now})`, async () => {
       const who = people();
       const id = await requested(who, false);
+      const before = Date.now();
 
       await cancelInTransaction(db, who.borrower, id, new Date(now));
 
-      expect((await rentalData(id))?.status).toBe(CANCELLED);
+      const data = await rentalData(id);
+      expect(data?.status).toBe(CANCELLED);
+      expectCancelledAt(data?.cancelledAt, before);
     });
   }
 });
@@ -139,11 +159,13 @@ describe("cancelling an accepted rental", () => {
     const who = people();
     const { id, listingId } = await accepted(who, { fields: { returnCodeHash: "fingerprint" } });
     await db.doc(`rentals/${id}/handoverCodes/RETURN`).set({ code: "return secret" });
+    const before = Date.now();
 
     await cancelInTransaction(db, who.lender, id, DAY_BEFORE);
 
     const data = await rentalData(id);
     expect(data?.status).toBe(CANCELLED);
+    expectCancelledAt(data?.cancelledAt, before);
     expect(data?.pickupCodeHash).toBeUndefined();
     expect(await exists(`rentals/${id}/handoverCodes/PICKUP`)).toBe(false);
     expect(data?.returnCodeHash).toBeUndefined();
@@ -207,7 +229,9 @@ describe("cancelling an accepted rental", () => {
           details: { reason: TOO_LATE },
         });
 
-        expect((await rentalData(id))?.status).toBe("ACCEPTED");
+        const data = await rentalData(id);
+        expect(data?.status).toBe("ACCEPTED");
+        expect(data?.cancelledAt).toBeUndefined();
         expect(await exists(`rentals/${id}/handoverCodes/PICKUP`)).toBe(true);
         expect(await bookedRanges(listingId)).toHaveLength(2);
         expect(await wallet(who.borrower)).toMatchObject({ available: 10, heldAsDeposits: 40 });
@@ -218,10 +242,13 @@ describe("cancelling an accepted rental", () => {
     it(`cancels an accepted rental starting ${startDate} at ${lastMoment}`, async () => {
       const who = people();
       const { id } = await accepted(who, { startDate, endDate });
+      const before = Date.now();
 
       await cancelInTransaction(db, who.borrower, id, new Date(lastMoment));
 
-      expect((await rentalData(id))?.status).toBe(CANCELLED);
+      const data = await rentalData(id);
+      expect(data?.status).toBe(CANCELLED);
+      expectCancelledAt(data?.cancelledAt, before);
     });
   }
 
@@ -229,12 +256,17 @@ describe("cancelling an accepted rental", () => {
     const who = people();
     const { id } = await accepted(who);
     await cancelInTransaction(db, who.borrower, id, DAY_BEFORE);
+    const cancelledAtBefore = (await rentalData(id))?.cancelledAt;
     const walletBefore = await wallet(who.borrower);
     const rowsBefore = await rows(who.borrower);
     const messagesBefore = await messages(id);
+    // A few ms later, so a second write of the server time would give another date.
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
     await cancelInTransaction(db, who.lender, id, DAY_BEFORE);
 
+    expect(cancelledAtBefore).toBeInstanceOf(Timestamp);
+    expect((await rentalData(id))?.cancelledAt).toEqual(cancelledAtBefore);
     expect(await wallet(who.borrower)).toEqual(walletBefore);
     expect(await rows(who.borrower)).toEqual(rowsBefore);
     expect(await messages(id)).toEqual(messagesBefore);
@@ -257,7 +289,9 @@ describe("refusals", () => {
       code: "permission-denied",
     });
 
-    expect((await rentalData(id))?.status).toBe("ACCEPTED");
+    const data = await rentalData(id);
+    expect(data?.status).toBe("ACCEPTED");
+    expect(data?.cancelledAt).toBeUndefined();
     expect(await wallet(who.borrower)).toMatchObject({ available: 10, heldAsDeposits: 40 });
     expect(await messages(id)).toEqual([]);
   });
@@ -272,7 +306,9 @@ describe("refusals", () => {
         details: { reason: RENTAL_CHANGED },
       });
 
-      expect((await rentalData(id))?.status).toBe(status);
+      const data = await rentalData(id);
+      expect(data?.status).toBe(status);
+      expect(data?.cancelledAt).toBeUndefined();
       expect(await exists(`rentals/${id}/handoverCodes/PICKUP`)).toBe(true);
       expect(await bookedRanges(listingId)).toHaveLength(2);
       expect(await wallet(who.borrower)).toMatchObject({ available: 10, heldAsDeposits: 40 });
@@ -283,7 +319,9 @@ describe("refusals", () => {
 
 /** Checks that a refused cancel of the accepted rental [id] wrote nothing. */
 async function expectNothingWritten(who: People, id: string, listingId: string) {
-  expect((await rentalData(id))?.status).toBe("ACCEPTED");
+  const data = await rentalData(id);
+  expect(data?.status).toBe("ACCEPTED");
+  expect(data?.cancelledAt).toBeUndefined();
   expect(await wallet(who.borrower)).toEqual({ available: 10, heldAsDeposits: 40, heldForRentals: 0 });
   expect(await rows(who.borrower)).toEqual([
     expect.objectContaining({ id: `deposit_held_${id}`, type: "DEPOSIT_HELD" }),
@@ -330,7 +368,9 @@ describe("broken accepted rentals", () => {
       code: "internal",
     });
 
-    expect((await rentalData(id))?.status).toBe("ACCEPTED");
+    const data = await rentalData(id);
+    expect(data?.status).toBe("ACCEPTED");
+    expect(data?.cancelledAt).toBeUndefined();
     expect(await wallet(who.borrower)).toEqual({ available: 10, heldAsDeposits: 39, heldForRentals: 0 });
     expect(await rows(who.borrower)).toHaveLength(1);
     expect(await bookedRanges(listingId)).toHaveLength(2);
