@@ -2,6 +2,8 @@
 
 import { getApps, initializeApp } from "firebase-admin/app";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
+import * as logger from "firebase-functions/logger";
+import { confirmReturn } from "../src/handover";
 import { OVERDUE_MESSAGE } from "../src/lateFees";
 import { LOST_MESSAGE, isLostAt } from "../src/lostItem";
 import {
@@ -14,9 +16,12 @@ import {
   onLateDay,
   rentalData,
 } from "../src/testing/lateFeeFixtures";
-import { People, people, rows, wallet } from "../src/testing/walletFixtures";
+import { RENTAL_CHANGED } from "../src/rentalRules";
+import { People, fund, people, rows, wallet } from "../src/testing/walletFixtures";
 
 jest.mock("firebase-functions/logger");
+// Firebase loads this ES module to verify tokens, which Jest cannot load; handover.ts needs it.
+jest.mock("jose", () => ({}));
 
 let db: Firestore;
 
@@ -172,5 +177,59 @@ describe("chargeRentalLateFees on a lost item", () => {
     expect(await messages(id)).toEqual([OVERDUE_MESSAGE, LOST_MESSAGE]);
     expect(await wallet(who.borrower)).toEqual(HELD);
     expect(await wallet(who.lender)).toBeUndefined();
+  });
+
+  it("marks lost without paying again when the forfeit row is already there", async () => {
+    const who = people();
+    const id = await lateRental(who);
+    await charge(id, onLateDay(3));
+    const row = { type: "DEPOSIT_FORFEITED", amount: 19, itemTitle: "Camping tent" };
+    await db.doc(`wallets/${who.lender}/transactions/deposit_forfeited_${id}`).set(row);
+
+    expect(await charge(id, onLateDay(4))).toBe(true);
+
+    expect(await rentalData(id)).toMatchObject({ status: "LOST", lastMessage: LOST_MESSAGE });
+    expect((await messages(id)).slice(-2)).toEqual([feeMessage(3, 7), LOST_MESSAGE]);
+    expect(await wallet(who.borrower)).toEqual({ ...HELD, heldAsDeposits: 19 });
+    expect(await wallet(who.lender)).toMatchObject({ available: 21 });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "The rest of the deposit was already paid: marked lost only",
+      { rentalId: id },
+    );
+  });
+
+  it("refuses held deposits below the fees and the rest as internal, writing nothing", async () => {
+    const who = people();
+    const id = await lateRental(who);
+    // Enough for the 21 PP of fees, not for the 19 PP left after them.
+    const poor = { ...HELD, heldAsDeposits: 25 };
+    await fund(who.borrower, poor);
+
+    await expect(charge(id, onLateDay(4))).rejects.toMatchObject({ code: "internal" });
+
+    expect(await rentalData(id)).toMatchObject({ status: "ACTIVE" });
+    expect((await rentalData(id))?.lateFees).toBeUndefined();
+    expect(await messages(id)).toEqual([]);
+    expect(await wallet(who.borrower)).toEqual(poor);
+    expect(await wallet(who.lender)).toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      "Held deposits do not cover the rest of the deposit",
+      { rentalId: id, forfeit: 19, heldAsDeposits: 4 },
+    );
+  });
+});
+
+describe("a return scan after the item is lost", () => {
+  it("is refused as RENTAL_CHANGED, the deposit staying with the lender", async () => {
+    const who = people();
+    const id = await withReturnCode(who);
+    await charge(id, onLateDay(4));
+
+    await expect(
+      confirmReturn(db, who.lender, { rentalId: id, code: "return-code" }, onLateDay(4)),
+    ).rejects.toMatchObject({ code: "failed-precondition", details: { reason: RENTAL_CHANGED } });
+
+    expect(await rentalData(id)).toMatchObject({ status: "LOST" });
+    expect(await wallet(who.lender)).toMatchObject({ available: 40 });
   });
 });
