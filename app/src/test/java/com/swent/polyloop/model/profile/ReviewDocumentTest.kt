@@ -45,6 +45,9 @@ class ReviewDocumentTest {
   @Test fun blankAuthorIsRejected() = assertNull(review(data + (ReviewFields.AUTHOR_ID to " ")))
 
   @Test
+  fun authorThatIsNotTextIsRejected() = assertNull(review(data + (ReviewFields.AUTHOR_ID to 42L)))
+
+  @Test
   fun starsOutsideOneToFiveAreRejected() {
     for (stars in listOf(0L, 6L, -1L)) assertNull(
         "$stars",
