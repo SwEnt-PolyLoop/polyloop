@@ -38,14 +38,15 @@ interface AcceptedReads {
 
 /**
  * Cancels the rental [rentalId] for [callerId], one of its two participants, in one transaction:
- * the rental becomes CANCELLED, with no waiting offer and no offer addresses left, and a SYSTEM
- * message "Cancelled", seen by the caller. An accepted rental also gets back what its acceptance set
- * up: its days leave the listing's `bookedRanges`, both handover codes and their fingerprints are
- * deleted, and the deposit goes back to the borrower through `writeDepositSettlement`
- * (`DEPOSIT_RELEASED`), only if it was held (`deposit_held_<rentalId>` exists). The checks run in
- * this order: the rental exists, the caller is a participant, then, if it is already cancelled, the
- * call succeeds and changes nothing; otherwise it is REQUESTED (at any time) or ACCEPTED until the
- * day before its first day, in Zurich at [now].
+ * the rental becomes CANCELLED, with `cancelledAt` set to the server time, no waiting offer and no
+ * offer addresses left, and a SYSTEM message "Cancelled", seen by the caller. An accepted rental
+ * also gets back what its acceptance set up: its days leave the listing's `bookedRanges`, both
+ * handover codes and their fingerprints are deleted, and the deposit goes back to the borrower
+ * through `writeDepositSettlement` (`DEPOSIT_RELEASED`), only if it was held
+ * (`deposit_held_<rentalId>` exists). The checks run in this order: the rental exists, the caller
+ * is a participant, then, if it is already cancelled, the call succeeds and changes nothing, so the
+ * first `cancelledAt` stays; otherwise it is REQUESTED (at any time) or ACCEPTED until the day
+ * before its first day, in Zurich at [now].
  *
  * @param db the Firestore database.
  * @param callerId the participant cancelling.
@@ -93,6 +94,8 @@ export async function cancelInTransaction(
       "Cancelled",
       {
         status: CANCELLED,
+        // The server's time, never [now], which only lets tests set the cancel window.
+        cancelledAt: FieldValue.serverTimestamp(),
         offer: FieldValue.delete(),
         ...(accepted
           ? {
