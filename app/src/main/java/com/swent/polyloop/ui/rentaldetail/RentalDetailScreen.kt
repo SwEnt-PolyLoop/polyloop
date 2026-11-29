@@ -1340,38 +1340,3 @@ private fun RentalDetailDisputedPreview() {
     }
   }
 }
-
-@Preview(showBackground = true)
-@Composable
-private fun RentalDetailOverduePreview() {
-  PolyLoopTheme {
-    Column {
-      PolyLoopTopBar(onMenuClick = {}, onProfileClick = {})
-      RentalDetailContent(
-          uiState =
-              RentalDetailUiState(
-                  itemTitle = "Ski helmet, size M",
-                  status = RentalStatus.OVERDUE,
-                  startDate = LocalDate.of(2026, 10, 1),
-                  endDate = LocalDate.of(2026, 10, 8),
-                  rentalPrice = 120,
-                  deposit = 60,
-                  lateFees = 17,
-                  returnAddress = "Rue de Lausanne 10, Renens",
-                  serverToday = LocalDate.of(2026, 10, 9),
-                  otherPerson =
-                      OtherPerson(uid = "lea", name = "Léa", averageRating = 4.6, reviewCount = 5),
-              ),
-          onRetry = {},
-          onChatClick = {},
-          onPersonClick = {},
-          onStartPickupClick = {},
-          onStartReturnClick = {},
-          onViewDisputeClick = {},
-          onCheckItemClick = {},
-          onCancelClick = {},
-          today = LocalDate.of(2026, 10, 9),
-      )
-    }
-  }
-}
