@@ -23,6 +23,10 @@ import com.google.firebase.firestore.QueryDocumentSnapshot
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.SnapshotMetadata
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.functions.HttpsCallableReference
+import com.google.firebase.functions.HttpsCallableResult
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.StorageReference
@@ -49,6 +53,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -625,5 +630,104 @@ class ProfileRepositoryFirestoreTest {
     assertEquals(Result.success(null), repository.getReview("", "rental1"))
     assertEquals(Result.success(null), repository.getReview("uid123", "a/b"))
     verify(exactly = 0) { db.collection(any()) }
+  }
+
+  // ---------- submitReview ----------
+
+  private val functions = mockk<FirebaseFunctions>()
+  private val callable = mockk<HttpsCallableReference>()
+  private val sent = slot<Any>()
+
+  private fun functionsRepository(): ProfileRepositoryFirestore {
+    every { functions.getHttpsCallable(any()) } returns callable
+    every { callable.call(capture(sent)) } returns Tasks.forResult(mockk<HttpsCallableResult>())
+    return ProfileRepositoryFirestore(db, functionsProvider = { functions })
+  }
+
+  /** Makes the next call refused with [code] and [details], as an HttpsError from a Function. */
+  private fun refusedWith(
+      details: Any?,
+      code: FirebaseFunctionsException.Code = FirebaseFunctionsException.Code.FAILED_PRECONDITION,
+  ): FirebaseFunctionsException {
+    // Its constructor is internal to the SDK, so the error is a mock of the same class.
+    val refusal = mockk<FirebaseFunctionsException>(relaxed = true)
+    every { refusal.code } returns code
+    every { refusal.details } returns details
+    every { callable.call(any()) } returns Tasks.forException(refusal)
+    return refusal
+  }
+
+  @Test
+  fun submitReviewSendsTheRentalAndTheStars() = runTest {
+    val repository = functionsRepository()
+
+    assertEquals(Result.success(Unit), repository.submitReview("rental1", 4))
+
+    verify { functions.getHttpsCallable("submitReview") }
+    assertEquals(mapOf("rentalId" to "rental1", "stars" to 4), sent.captured)
+  }
+
+  @Test
+  fun submitReviewOfARentalNotClosedFailsWithItsOwnException() = runTest {
+    val repository = functionsRepository()
+    refusedWith(mapOf("reason" to "NOT_CLOSED"))
+
+    assertTrue(repository.submitReview("rental1", 4).exceptionOrNull() is RentalNotClosedException)
+  }
+
+  @Test
+  fun submitReviewPassesAnyOtherFailureOnAsItIs() = runTest {
+    val repository = functionsRepository()
+    val refusals =
+        listOf(
+            refusedWith(details = null),
+            refusedWith(mapOf("reason" to "SOMETHING_ELSE")),
+            refusedWith(
+                mapOf("reason" to "NOT_CLOSED"),
+                code = FirebaseFunctionsException.Code.PERMISSION_DENIED,
+            ),
+            refusedWith(null, code = FirebaseFunctionsException.Code.INVALID_ARGUMENT),
+        )
+
+    refusals.forEach { refusal ->
+      every { callable.call(any()) } returns Tasks.forException(refusal)
+      assertSame(refusal, repository.submitReview("rental1", 4).exceptionOrNull())
+    }
+
+    val offline = FirebaseNetworkException("offline")
+    every { callable.call(any()) } returns Tasks.forException(offline)
+    assertSame(offline, repository.submitReview("rental1", 4).exceptionOrNull())
+  }
+
+  @Test
+  fun submitReviewRefusesInvalidInputWithoutCallingTheServer() = runTest {
+    val repository = functionsRepository()
+
+    for ((rentalId, stars) in listOf("" to 4, "a/b" to 4, "rental1" to 0, "rental1" to 6)) {
+      val error = repository.submitReview(rentalId, stars).exceptionOrNull()
+      assertTrue("$rentalId, $stars", error is IllegalArgumentException)
+    }
+    verify(exactly = 0) { functions.getHttpsCallable(any()) }
+  }
+
+  @Test
+  fun onlySubmitReviewTouchesCloudFunctions() = runTest {
+    var created = false
+    val repository =
+        ProfileRepositoryFirestore(
+            db,
+            functionsProvider = {
+              created = true
+              functions
+            },
+        )
+    repository.observeReviews("").first()
+    repository.getReview("", "rental1")
+    assertFalse(created)
+
+    every { functions.getHttpsCallable(any()) } returns callable
+    every { callable.call(any()) } returns Tasks.forResult(mockk<HttpsCallableResult>())
+    repository.submitReview("rental1", 5)
+    assertTrue(created)
   }
 }

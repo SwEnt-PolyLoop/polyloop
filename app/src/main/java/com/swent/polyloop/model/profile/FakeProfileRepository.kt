@@ -31,7 +31,14 @@ class FakeProfileRepository(
     var uploadFailure: Throwable? = null,
     var updateFailure: Throwable? = null,
     reviews: Map<String, List<Review>> = emptyMap(),
+    var submitFailure: Throwable? = null,
 ) : ProfileRepository {
+
+  private val submissions = mutableListOf<Pair<String, Int>>()
+
+  /** Each review sent with [submitReview] so far, as (rentalId, stars), oldest first. */
+  val submittedReviews: List<Pair<String, Int>>
+    get() = submissions.toList()
 
   private val storedReviews = MutableStateFlow(reviews)
 
@@ -120,6 +127,15 @@ class FakeProfileRepository(
     gate?.await()
     return failure?.let { Result.failure(it) }
         ?: Result.success(storedReviews.value[revieweeId]?.firstOrNull { it.rentalId == rentalId })
+  }
+
+  override suspend fun submitReview(rentalId: String, stars: Int): Result<Unit> {
+    gate?.await()
+    (failure ?: submitFailure)?.let {
+      return Result.failure(it)
+    }
+    submissions += rentalId to stars
+    return Result.success(Unit)
   }
 
   companion object {
