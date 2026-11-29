@@ -118,4 +118,59 @@ describe("chargeRentalLateFees on a lost item", () => {
     expect(await feeRows(who)).toHaveLength(3);
     expect(await wallet(who.lender)).toMatchObject({ available: 40 });
   });
+
+  it("changes nothing more when it runs again, even twice at once", async () => {
+    const who = people();
+    const id = await lateRental(who);
+    await charge(id, onLateDay(4));
+
+    expect(await charge(id, onLateDay(4))).toBe(false);
+    const other = people();
+    const twice = await lateRental(other);
+    const results = await Promise.all([charge(twice, onLateDay(5)), charge(twice, onLateDay(5))]);
+
+    expect(results.sort()).toEqual([false, true]);
+    for (const [person, rentalId] of [
+      [who, id],
+      [other, twice],
+    ] as const) {
+      expect((await messages(rentalId)).filter((text) => text === LOST_MESSAGE)).toHaveLength(1);
+      expect(await wallet(person.borrower)).toEqual({ ...HELD, heldAsDeposits: 0 });
+      expect(await wallet(person.lender)).toMatchObject({ available: 40 });
+    }
+  });
+
+  it("marks lost with no forfeit when the fees used the deposit up", async () => {
+    const who = people();
+    const id = await lateRental(who, { deposit: 10 });
+
+    expect(await charge(id, onLateDay(4))).toBe(true);
+
+    expect(await rentalData(id)).toMatchObject({
+      status: "LOST",
+      lateFees: 10,
+      lastMessage: LOST_MESSAGE,
+    });
+    expect(await messages(id)).toEqual([
+      OVERDUE_MESSAGE,
+      feeMessage(1, 7),
+      feeMessage(2, 3),
+      LOST_MESSAGE,
+    ]);
+    expect(await forfeitRow(who, id)).toBeUndefined();
+    expect(await wallet(who.lender)).toMatchObject({ available: 10 });
+  });
+
+  it("only marks lost a rental whose deposit was never held", async () => {
+    const who = people();
+    const id = await lateRental(who, {}, false);
+    await charge(id, onLateDay(1));
+
+    expect(await charge(id, onLateDay(4))).toBe(true);
+
+    expect(await rentalData(id)).toMatchObject({ status: "LOST", lastMessage: LOST_MESSAGE });
+    expect(await messages(id)).toEqual([OVERDUE_MESSAGE, LOST_MESSAGE]);
+    expect(await wallet(who.borrower)).toEqual(HELD);
+    expect(await wallet(who.lender)).toBeUndefined();
+  });
 });
