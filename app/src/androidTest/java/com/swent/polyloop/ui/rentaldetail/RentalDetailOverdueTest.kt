@@ -57,6 +57,8 @@ class RentalDetailOverdueTest {
       )
 
   private var chatClicks = 0
+  private var startPickupClicks = 0
+  private var startReturnClicks = 0
 
   /** Records the links the Navigate button opens, instead of opening Google Maps. */
   private val uriHandler = FakeUriHandler()
@@ -72,8 +74,8 @@ class RentalDetailOverdueTest {
             onRetry = {},
             onChatClick = { chatClicks++ },
             onPersonClick = {},
-            onStartPickupClick = {},
-            onStartReturnClick = {},
+            onStartPickupClick = { startPickupClicks++ },
+            onStartReturnClick = { startReturnClicks++ },
             onViewDisputeClick = {},
             onCheckItemClick = {},
             onCancelClick = {},
@@ -319,5 +321,51 @@ class RentalDetailOverdueTest {
 
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_button).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_until).assertDoesNotExist()
+  }
+
+  /** Asserts that Start Return is enabled with nothing written under it, like on the return day. */
+  private fun assertStartReturnEnabledAlone() {
+    composeTestRule
+        .onNodeWithTag(C.Tag.rental_detail_action_button)
+        .assertIsDisplayed()
+        .assertIsEnabled()
+        .assertTextEquals(context.getString(R.string.rental_detail_start_return))
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_return_available_on).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_return_needs_connection).assertDoesNotExist()
+  }
+
+  @Test
+  fun startReturnIsEnabledAndOpensTheReturn() {
+    setContent()
+
+    assertStartReturnEnabledAlone()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_action_button).performClick()
+
+    assertEquals(1, startReturnClicks)
+    assertEquals(0, startPickupClicks)
+  }
+
+  @Test
+  fun startReturnStaysEnabledWhenTheServersDayIsUnknown() {
+    setContent(overdue.copy(serverToday = null))
+
+    assertStartReturnEnabledAlone()
+  }
+
+  @Test
+  fun startReturnStaysEnabledWhileTheServersDayIsRead() {
+    setContent(overdue.copy(serverToday = null, isReadingServerToday = true))
+
+    assertStartReturnEnabledAlone()
+  }
+
+  @Test
+  fun startReturnIsEnabledForTheLenderToo() {
+    setContent(overdue.copy(isLender = true))
+
+    assertStartReturnEnabledAlone()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_action_button).performClick()
+
+    assertEquals(1, startReturnClicks)
   }
 }

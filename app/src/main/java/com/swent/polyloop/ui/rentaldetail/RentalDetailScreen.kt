@@ -78,11 +78,11 @@ import java.util.Locale
 /**
  * The Rental detail screen, showing the rental loaded by [viewModel]. [onChatClick] opens the
  * rental's chat, [onPersonClick] the other person's profile, [onStartPickupClick] the pickup
- * (Handover) of an accepted rental, [onStartReturnClick] the return (Handover) of an active one,
- * [onViewDisputeClick] the dispute of a disputed one, [onCheckItemClick] the lender's return check
- * (Handover) of a returned one, and [onReviewRequestClick] Review request, for the lender of a
- * request with no offer. Confirming a cancel calls [RentalDetailViewModel.cancel]. The app's top
- * bar is drawn by the navigation scaffold, not here.
+ * (Handover) of an accepted rental, [onStartReturnClick] the return (Handover) of an active or
+ * overdue one, [onViewDisputeClick] the dispute of a disputed one, [onCheckItemClick] the lender's
+ * return check (Handover) of a returned one, and [onReviewRequestClick] Review request, for the
+ * lender of a request with no offer. Confirming a cancel calls [RentalDetailViewModel.cancel]. The
+ * app's top bar is drawn by the navigation scaffold, not here.
  */
 @Composable
 fun RentalDetailScreen(
@@ -123,19 +123,19 @@ fun RentalDetailScreen(
  * ([onStartReturnClick]) and a Disputed one "View Dispute" ([onViewDisputeClick]); a request with
  * no offer has "Review request" ([onReviewRequestClick]) for its lender. An Overdue rental looks
  * like an Active one, with its late day in the status card and its late fees in the details, and
- * has no cancel row. A Returned rental has its stage strip, status, details, the person card and,
- * for the lender only, "Check the item" ([onCheckItemClick]), with no meeting point or cancel row.
- * A Cancelled or Declined rental has only its status, its details and the person card: no stage
- * strip, meeting point, cancel row or bottom button. A Requested or Accepted rental has a cancel
- * row (see [CancelRow]) whose button opens a confirm sheet; "Yes" there calls [onCancelClick].
- * [today] and [zone] decide how dates are written (e.g. whether the year is shown, and the day of a
- * cancel or return date); tests pass fixed values so their expected texts do not depend on the day
- * they run. [today] is the phone's date, so it is only used to write dates: Start Pickup, Start
- * Return and the cancel window of an accepted rental go by [RentalDetailUiState.serverToday]
- * instead, and stay grey while [RentalDetailUiState.isReadingServerToday], and so does the late day
- * of an overdue rental. A request has no cancel window. [locale] decides the language of the month
- * and weekday names; tests pass a fixed one so their expected dates do not depend on the device's
- * language.
+ * has no cancel row; its "Start Return" is always enabled. A Returned rental has its stage strip,
+ * status, details, the person card and, for the lender only, "Check the item" ([onCheckItemClick]),
+ * with no meeting point or cancel row. A Cancelled or Declined rental has only its status, its
+ * details and the person card: no stage strip, meeting point, cancel row or bottom button. A
+ * Requested or Accepted rental has a cancel row (see [CancelRow]) whose button opens a confirm
+ * sheet; "Yes" there calls [onCancelClick]. [today] and [zone] decide how dates are written (e.g.
+ * whether the year is shown, and the day of a cancel or return date); tests pass fixed values so
+ * their expected texts do not depend on the day they run. [today] is the phone's date, so it is
+ * only used to write dates: Start Pickup, Start Return and the cancel window of an accepted rental
+ * go by [RentalDetailUiState.serverToday] instead, and stay grey while
+ * [RentalDetailUiState.isReadingServerToday], and so does the late day of an overdue rental. A
+ * request has no cancel window. [locale] decides the language of the month and weekday names; tests
+ * pass a fixed one so their expected dates do not depend on the device's language.
  */
 @Composable
 fun RentalDetailContent(
@@ -301,11 +301,12 @@ fun RentalDetailContent(
 
 /**
  * The main action at the bottom of the screen, for both roles: "Start Pickup" once accepted, "Start
- * Return" once active, "Check the item" once returned, for the lender only ([onCheckItemClick];
- * nothing for the borrower), "View Dispute" once disputed, and, for the lender of a request with no
- * offer, "Review request"; nothing otherwise for a request. Start Pickup opens on the pickup day
- * and Start Return on the return day, both by the server's date (see [ServerDayButton]); before
- * that day, the day it opens is written in [locale].
+ * Return" once active or overdue, "Check the item" once returned, for the lender only
+ * ([onCheckItemClick]; nothing for the borrower), "View Dispute" once disputed, and, for the lender
+ * of a request with no offer, "Review request"; nothing otherwise for a request. Start Pickup opens
+ * on the pickup day and Start Return of an active rental on the return day, both by the server's
+ * date (see [ServerDayButton]); before that day, the day it opens is written in [locale]. Start
+ * Return of an overdue rental is always enabled, with nothing under it.
  */
 @Composable
 private fun ActionBar(
@@ -354,6 +355,17 @@ private fun ActionBar(
               availableOnTag = C.Tag.rental_detail_return_available_on,
               needsConnectionText = stringResource(R.string.rental_detail_return_needs_connection),
               needsConnectionTag = C.Tag.rental_detail_return_needs_connection,
+              onClick = onStartReturnClick,
+          )
+        }
+    RentalStatus.OVERDUE ->
+        // Not a ServerDayButton: an overdue rental is past its last day by definition, so the
+        // return is already open and never waits for the server's day, even while it is unknown
+        // or being read. Nor does it need endDate.
+        ActionBarSurface {
+          ActionButton(
+              text = stringResource(R.string.rental_detail_start_return),
+              enabled = true,
               onClick = onStartReturnClick,
           )
         }
