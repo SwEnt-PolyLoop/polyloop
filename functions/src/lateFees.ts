@@ -6,6 +6,7 @@ import { RETURNABLE_STATUSES } from "./handover";
 import { writeWithSystemMessage } from "./negotiation";
 import { SweepCounts, runSweep } from "./sweep";
 import {
+  MAX_LATE_DAYS,
   Parties,
   RequestError,
   dayNumber,
@@ -34,9 +35,6 @@ import {
 
 /** The PolyPoints added to the price per day for each late day. */
 export const LATE_FEE_EXTRA = 2;
-
-/** The late days that cost a fee: day 1 is the day after `endDate`. */
-export const MAX_LATE_DAYS = 3;
 
 /**
  * The id of the lender's history row of the fee of late [day], which makes the fee idempotent.

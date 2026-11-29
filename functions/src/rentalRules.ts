@@ -38,6 +38,12 @@ export class RequestError extends Error {
   }
 }
 
+/**
+ * The late days that cost a fee: day 1 is the day after `endDate`. Shared by the late fees and the
+ * lost items, which start the day after.
+ */
+export const MAX_LATE_DAYS = 3;
+
 /** The 1-day buffer before and after every booking (ARCHITECTURE.md, "Product rules"). */
 export const BUFFER_DAYS = 1;
 
