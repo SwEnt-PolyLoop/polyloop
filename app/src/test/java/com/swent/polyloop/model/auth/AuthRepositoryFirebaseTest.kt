@@ -6,7 +6,9 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.AuthResult as FirebaseAuthResult
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -17,9 +19,13 @@ import com.google.firebase.auth.GetTokenResult
 import com.google.firebase.auth.UserProfileChangeRequest
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.slot
+import io.mockk.unmockkStatic
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,6 +51,11 @@ class AuthRepositoryFirebaseTest {
     every { user.sendEmailVerification() } returns Tasks.forResult(null)
 
     repository = AuthRepositoryFirebase(auth)
+  }
+
+  @After
+  fun tearDown() {
+    unmockkStatic(EmailAuthProvider::class)
   }
 
   /** Builds the object Firebase returns after a sign-up or sign-in. */
@@ -426,6 +437,84 @@ class AuthRepositoryFirebaseTest {
     assertEquals(AuthResult.Failure(AuthError.UNKNOWN), result)
   }
 
+  // ---------- changePassword ----------
+
+  /** Signs [user] in, verified; checking the current password and saving the new one succeed. */
+  private fun signInForPasswordChange(): AuthCredential {
+    val credential = mockk<AuthCredential>()
+    mockkStatic(EmailAuthProvider::class)
+    every { EmailAuthProvider.getCredential("john@epfl.ch", OLD_PASSWORD) } returns credential
+    every { user.isEmailVerified } returns true
+    every { user.reauthenticate(any()) } returns Tasks.forResult(null)
+    every { user.updatePassword(any()) } returns Tasks.forResult(null)
+    every { auth.currentUser } returns user
+    return credential
+  }
+
+  @Test
+  fun changePasswordChecksTheCurrentPasswordThenSavesTheNewOne() = runTest {
+    val credential = signInForPasswordChange()
+
+    val result = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+
+    assertEquals(AuthResult.Success(Unit), result)
+    verifyOrder {
+      user.reauthenticate(credential)
+      user.updatePassword(NEW_PASSWORD)
+    }
+    verify(exactly = 0) { auth.signOut() }
+  }
+
+  @Test
+  fun changePasswordWithAWrongCurrentPasswordReturnsWrongCredentialsAndSavesNothing() = runTest {
+    signInForPasswordChange()
+    every { user.reauthenticate(any()) } returns
+        Tasks.forException(FirebaseAuthInvalidCredentialsException("code", "wrong password"))
+
+    val result = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+
+    assertEquals(AuthResult.Failure(AuthError.WRONG_CREDENTIALS), result)
+    verify(exactly = 0) { user.updatePassword(any()) }
+  }
+
+  @Test
+  fun changePasswordForADisabledAccountReturnsUnknown() = runTest {
+    signInForPasswordChange()
+    every { user.reauthenticate(any()) } returns
+        Tasks.forException(FirebaseAuthInvalidUserException("code", "disabled"))
+
+    val result = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+
+    assertEquals(AuthResult.Failure(AuthError.UNKNOWN), result)
+  }
+
+  @Test
+  fun changePasswordBreakingARuleOrTooLongReturnsItsErrorWithoutCallingFirebase() = runTest {
+    signInForPasswordChange()
+
+    val weak = repository.changePassword(OLD_PASSWORD, "password")
+    val tooLong = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD.padEnd(4097, 'x'))
+    val blankCurrent = repository.changePassword(" ", NEW_PASSWORD)
+
+    assertEquals(AuthResult.Failure(AuthError.WEAK_PASSWORD), weak)
+    assertEquals(AuthResult.Failure(AuthError.PASSWORD_TOO_LONG), tooLong)
+    assertEquals(AuthResult.Failure(AuthError.WRONG_CREDENTIALS), blankCurrent)
+    verify(exactly = 0) { user.reauthenticate(any()) }
+  }
+
+  @Test
+  fun changePasswordWhenNobodyVerifiedIsSignedInReturnsUnknown() = runTest {
+    signInForPasswordChange()
+    every { user.isEmailVerified } returns false
+    val unverified = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+    every { auth.currentUser } returns null
+    val signedOut = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+
+    assertEquals(AuthResult.Failure(AuthError.UNKNOWN), unverified)
+    assertEquals(AuthResult.Failure(AuthError.UNKNOWN), signedOut)
+    verify(exactly = 0) { user.reauthenticate(any()) }
+  }
+
   // ---------- getCurrentUser ----------
 
   @Test
@@ -534,5 +623,10 @@ class AuthRepositoryFirebaseTest {
     val result = repository.signIn("john@epfl.ch", "pass")
 
     assertEquals(AuthResult.Failure(AuthError.UNKNOWN), result)
+  }
+
+  private companion object {
+    const val OLD_PASSWORD = "OldSecret1!"
+    const val NEW_PASSWORD = "NewSecret2!"
   }
 }

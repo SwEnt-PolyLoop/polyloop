@@ -26,6 +26,14 @@ interface AuthRepository {
   suspend fun sendPasswordResetEmail(email: String): AuthResult<Unit> =
       AuthResult.Failure(AuthError.UNKNOWN)
 
+  /**
+   * Changes the signed-in user's password to [newPassword], once [currentPassword] is checked. The
+   * user stays signed in on this phone. Fails by default, for the test repositories that have no
+   * accounts.
+   */
+  suspend fun changePassword(currentPassword: String, newPassword: String): AuthResult<Unit> =
+      AuthResult.Failure(AuthError.UNKNOWN)
+
   /** The signed-in user, or null. */
   fun getCurrentUser(): AuthUser?
 

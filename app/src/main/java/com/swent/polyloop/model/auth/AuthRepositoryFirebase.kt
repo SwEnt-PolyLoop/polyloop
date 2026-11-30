@@ -6,6 +6,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -120,6 +121,36 @@ class AuthRepositoryFirebase(private val auth: FirebaseAuth = Firebase.auth) : A
       // Firebase found the address malformed. EpflEmail.isValid has already passed, so this should
       // not happen in practice; toAuthError would call it wrong credentials too.
       AuthResult.Failure(AuthError.INVALID_DOMAIN)
+    } catch (e: FirebaseException) {
+      AuthResult.Failure(toAuthError(e))
+    }
+  }
+
+  override suspend fun changePassword(
+      currentPassword: String,
+      newPassword: String,
+  ): AuthResult<Unit> {
+    // Firebase throws (and crashes the app) on an empty password instead of failing the task.
+    if (currentPassword.isBlank()) return AuthResult.Failure(AuthError.WRONG_CREDENTIALS)
+    if (newPassword.length > PasswordRule.MAX_LENGTH_CHARS) {
+      return AuthResult.Failure(AuthError.PASSWORD_TOO_LONG)
+    }
+    if (PasswordRule.failedRules(newPassword).isNotEmpty()) {
+      return AuthResult.Failure(AuthError.WEAK_PASSWORD)
+    }
+    // Unverified users count as signed out, as in getCurrentUser.
+    val user = auth.currentUser?.takeIf { it.isEmailVerified }
+    val email = user?.email ?: return AuthResult.Failure(AuthError.UNKNOWN)
+
+    return try {
+      // Firebase changes a password only after a recent sign-in, so the current one is checked
+      // first. The user stays signed in: Firebase gives this phone new tokens.
+      user.reauthenticate(EmailAuthProvider.getCredential(email, currentPassword)).await()
+      user.updatePassword(newPassword).await()
+      AuthResult.Success(Unit)
+    } catch (e: FirebaseAuthInvalidUserException) {
+      // The account was disabled or deleted meanwhile: the current password was not wrong.
+      AuthResult.Failure(AuthError.UNKNOWN)
     } catch (e: FirebaseException) {
       AuthResult.Failure(toAuthError(e))
     }
