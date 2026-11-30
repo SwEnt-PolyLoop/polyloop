@@ -509,10 +509,36 @@ class AuthRepositoryFirebaseTest {
     val unverified = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
     every { auth.currentUser } returns null
     val signedOut = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+    every { user.isEmailVerified } returns true
+    every { user.email } returns null
+    every { auth.currentUser } returns user
+    val noEmail = repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
 
     assertEquals(AuthResult.Failure(AuthError.UNKNOWN), unverified)
     assertEquals(AuthResult.Failure(AuthError.UNKNOWN), signedOut)
+    assertEquals(AuthResult.Failure(AuthError.UNKNOWN), noEmail)
     verify(exactly = 0) { user.reauthenticate(any()) }
+  }
+
+  @Test
+  fun changePasswordRefusedWhenSavedReturnsTheMatchingError() = runTest {
+    signInForPasswordChange()
+    val expected =
+        mapOf(
+            FirebaseAuthWeakPasswordException("code", "message", "reason") to
+                AuthError.WEAK_PASSWORD,
+            FirebaseException("[ PASSWORD_DOES_NOT_MEET_REQUIREMENTS ]") to AuthError.WEAK_PASSWORD,
+            FirebaseNetworkException("offline") to AuthError.NETWORK,
+            FirebaseTooManyRequestsException("code") to AuthError.TOO_MANY_REQUESTS,
+        )
+
+    val results =
+        expected.keys.associateWith { exception ->
+          every { user.updatePassword(any()) } returns Tasks.forException(exception)
+          repository.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+        }
+
+    assertEquals(expected.mapValues { AuthResult.Failure(it.value) }, results)
   }
 
   // ---------- getCurrentUser ----------

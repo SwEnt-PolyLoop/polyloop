@@ -1,9 +1,12 @@
 package com.swent.polyloop.model.auth
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -137,6 +140,9 @@ class AuthRepositoryFirebaseEmulatorTest {
 
       assertEquals(AuthResult.Success(Unit), result)
       assertEquals(email, repository.getCurrentUser()?.email)
+      // getCurrentUser only reads the phone; a fresh token from the server fails if this phone's
+      // session was revoked by the change.
+      Firebase.auth.currentUser!!.getIdToken(true).await()
       repository.signOut()
       assertEquals(
           AuthResult.Failure(AuthError.WRONG_CREDENTIALS),
