@@ -33,4 +33,12 @@ class AuthRepositoryTest {
         repository.sendPasswordResetEmail("john@epfl.ch"),
     )
   }
+
+  @Test
+  fun changePasswordFailsByDefault() = runTest {
+    assertEquals(
+        AuthResult.Failure(AuthError.UNKNOWN),
+        repository.changePassword("OldSecret1!", "NewSecret2!"),
+    )
+  }
 }
