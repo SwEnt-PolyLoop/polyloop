@@ -135,8 +135,12 @@ class ProfileRepositoryFirestore(
     if (!isValidDocumentId(rentalId)) {
       return Result.failure(IllegalArgumentException("Invalid rental id \"$rentalId\""))
     }
-    if (stars !in MIN_STARS..MAX_STARS) {
-      return Result.failure(IllegalArgumentException("Stars must be from 1 to 5, not $stars"))
+    if (stars !in REVIEW_STARS) {
+      return Result.failure(
+          IllegalArgumentException(
+              "Stars must be from ${REVIEW_STARS.first} to ${REVIEW_STARS.last}, not $stars"
+          )
+      )
     }
     val result =
         callCloudFunction(functions, SUBMIT_REVIEW, mapOf("rentalId" to rentalId, "stars" to stars))
@@ -162,8 +166,6 @@ class ProfileRepositoryFirestore(
     const val PHOTO_FILE = "profile.jpg"
     const val PHOTO_CONTENT_TYPE = "image/jpeg"
     const val SUBMIT_REVIEW = "submitReview"
-    const val MIN_STARS = 1
-    const val MAX_STARS = 5
 
     /**
      * The reason of `submitReview`'s refusal of a rental not closed or lost (see refusalReason).

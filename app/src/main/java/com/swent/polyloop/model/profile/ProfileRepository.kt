@@ -72,6 +72,9 @@ interface ProfileRepository {
   suspend fun submitReview(rentalId: String, stars: Int): Result<Unit>
 }
 
+/** The stars a review can give, from 1 to 5, for [ProfileRepository.submitReview]. */
+val REVIEW_STARS: IntRange = 1..5
+
 /**
  * Thrown when a review is sent for a rental that is neither closed nor lost: not yet (e.g. still
  * active), or never (cancelled or declined).

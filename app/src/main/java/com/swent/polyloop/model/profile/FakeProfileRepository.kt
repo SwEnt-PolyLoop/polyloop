@@ -106,7 +106,7 @@ class FakeProfileRepository(
 
   override suspend fun submitReview(rentalId: String, stars: Int): Result<Unit> {
     gate?.await()
-    if (!isValidDocumentId(rentalId) || stars !in 1..5) {
+    if (!isValidDocumentId(rentalId) || stars !in REVIEW_STARS) {
       return Result.failure(
           IllegalArgumentException("Invalid review of \"$rentalId\": $stars stars")
       )
