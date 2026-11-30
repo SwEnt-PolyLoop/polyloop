@@ -135,12 +135,11 @@ describe("the release steps", () => {
     expect(await read(noBorrower)).toBeNull();
   });
 
-  it("refuses a held row whose amount is broken", async () => {
+  // A positive amount, and the right amount stored as text.
+  it.each([12, "-36"])("refuses a held row whose amount is broken (%p)", async (amount) => {
     const who = people();
     const id = await heldRequest(who, "listing");
-    await db
-      .doc(`wallets/${who.borrower}/transactions/rental_price_held_${id}`)
-      .update({ amount: 12 });
+    await db.doc(`wallets/${who.borrower}/transactions/rental_price_held_${id}`).update({ amount });
 
     await expect(read(id)).rejects.toMatchObject({ code: "internal" });
   });
@@ -301,8 +300,11 @@ describe("cancelling gives the held price back", () => {
     await expectReleased(who.borrower, id, funds(100, 0));
   });
 
-  it("for an accepted rental, together with the deposit", async () => {
-    const who = people();
+  /**
+   * An ACCEPTED rental of [who] from 10 to 12 December, its 36 PP price and its 40 PP deposit held
+   * (both rows), with [heldForRentals] PP held for rentals in the borrower's wallet.
+   */
+  async function acceptedRental(who: People, heldForRentals: number): Promise<string> {
     const listingId = await listing(who.lender);
     await db.doc(`listings/${listingId}`).update({
       bookedRanges: [{ start: "2026-12-10", end: "2026-12-12" }],
@@ -317,15 +319,51 @@ describe("cancelling gives the held price back", () => {
     await db
       .doc(`wallets/${who.borrower}/transactions/deposit_held_${id}`)
       .set({ type: "DEPOSIT_HELD", amount: -40, itemTitle: "Camping tent" });
-    await fund(who.borrower, { available: 24, heldAsDeposits: 40, heldForRentals: PRICE });
+    await fund(who.borrower, { available: 24, heldAsDeposits: 40, heldForRentals });
+    return id;
+  }
+
+  const depositReleasedRow = async (borrower: string, id: string) =>
+    (await rows(borrower)).find((row) => row.id === `deposit_released_${id}`);
+
+  it("for an accepted rental, together with the deposit", async () => {
+    const who = people();
+    const id = await acceptedRental(who, PRICE);
 
     await cancelInTransaction(db, who.lender, id, DAY_BEFORE);
 
     expect(await status(id)).toBe("CANCELLED");
     await expectReleased(who.borrower, id, funds(100, 0));
-    expect(
-      (await rows(who.borrower)).find((r) => r.id === `deposit_released_${id}`),
-    ).toMatchObject({ amount: 40 });
+    expect(await depositReleasedRow(who.borrower, id)).toMatchObject({ amount: 40 });
+  });
+
+  it("refuses a request heldForRentals does not cover, writing nothing", async () => {
+    const who = people();
+    const id = await heldRequest(who, await listing(who.lender));
+    await fund(who.borrower, funds(64, PRICE - 1));
+
+    await expect(cancelInTransaction(db, who.borrower, id, NOW)).rejects.toMatchObject({
+      code: "internal",
+    });
+
+    expect(await status(id)).toBe("REQUESTED");
+    expect(await wallet(who.borrower)).toEqual(funds(64, PRICE - 1));
+    expect(await releasedRow(who.borrower, id)).toBeUndefined();
+  });
+
+  it("refuses an accepted rental heldForRentals does not cover, deposit still held", async () => {
+    const who = people();
+    const id = await acceptedRental(who, PRICE - 1);
+    const before = await wallet(who.borrower);
+
+    await expect(cancelInTransaction(db, who.lender, id, DAY_BEFORE)).rejects.toMatchObject({
+      code: "internal",
+    });
+
+    expect(await status(id)).toBe("ACCEPTED");
+    expect(await wallet(who.borrower)).toEqual(before);
+    expect(await releasedRow(who.borrower, id)).toBeUndefined();
+    expect(await depositReleasedRow(who.borrower, id)).toBeUndefined();
   });
 });
 
@@ -344,7 +382,7 @@ describe("the price goes back once, and only when it was held", () => {
     expect(await wallet(who.borrower)).toEqual(funds(100, 0));
   });
 
-  it("releases once when the expiry runs twice", async () => {
+  it("changes nothing on a second expiry of a request already declined", async () => {
     const who = people();
     const id = await heldRequest(who, await listing(who.lender));
     await fund(who.borrower, funds(64));
