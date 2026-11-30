@@ -762,6 +762,18 @@ class ProfileViewModelTest {
   }
 
   @Test
+  fun signOutWorksOnTheOwnProfileEvenWhenItIsMissing() {
+    profiles = FakeProfileRepository(listOf(jane))
+    val vm = viewModel()
+    assertTrue(vm.uiState.value.profileNotFound)
+
+    vm.signOut()
+
+    assertEquals(listOf("signOut()"), auth.calls)
+    assertTrue(vm.uiState.value.isSignedOut)
+  }
+
+  @Test
   fun signOutIsIgnoredOnSomeoneElsesProfile() {
     val vm = viewModel(userId = "jane")
 
