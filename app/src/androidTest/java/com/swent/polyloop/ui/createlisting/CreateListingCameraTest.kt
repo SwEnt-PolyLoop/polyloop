@@ -315,6 +315,47 @@ class CreateListingCameraTest {
   }
 
   @Test
+  fun closingTheCameraDuringTheFlashKeepsThePhotoAndClosesItOnce() {
+    val fake = FakeCapture()
+    val taken = mutableListOf<String>()
+    var closes = 0
+    var showCamera by mutableStateOf(true)
+    // As Edit profile and Handover: one photo, and the caller removes the camera when it closes.
+    // Back does the same as the close button: the dialog's onDismissRequest is the same close.
+    composeTestRule.setContent {
+      if (showCamera) {
+        PolyLoopCameraContent(
+            photoCount = 0,
+            maxPhotos = 1,
+            onPhotoTaken = { taken.add(it) },
+            onClose = {
+              closes++
+              showCamera = false
+            },
+            preview = { _, modifier -> Box(modifier) },
+            capture = fake::capture,
+            onCaptureFailed = {},
+            fileDispatcher = Dispatchers.Main,
+            animationsEnabled = true,
+        )
+      }
+    }
+    tapShutterAndPauseTheClock()
+    composeTestRule.runOnUiThread { fake.onSaved() }
+    composeTestRule.mainClock.advanceTimeByFrame()
+    node(C.Tag.create_listing_camera_flash).assertIsDisplayed()
+
+    node(C.Tag.create_listing_camera_close).performClick()
+    composeTestRule.mainClock.advanceTimeByFrame()
+
+    node(C.Tag.create_listing_camera).assertDoesNotExist()
+    // The end of the flash it cut short does not close the camera a second time.
+    waitForTheFlashToEnd()
+    assertEquals(listOf(Uri.fromFile(fake.file).toString()), taken)
+    assertEquals(1, closes)
+  }
+
+  @Test
   fun theCameraClosesAfterTheFlashOfTheLastPhoto() {
     val fake = FakeCapture()
     var photoCount by mutableIntStateOf(Listing.MAX_PHOTOS - 1)

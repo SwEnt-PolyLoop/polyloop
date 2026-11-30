@@ -81,7 +81,7 @@ class HandoverCameraTest {
   }
 
   @Test
-  fun tappingACameraTileOnTheScreenOpensTheCamera() {
+  fun tappingACameraTileOpensTheCameraAndHandoverClosesItOnClose() {
     val rental =
         Rental(
             id = "rental1",
@@ -122,5 +122,9 @@ class HandoverCameraTest {
     composeTestRule.onAllNodesWithTag(C.Tag.handover_add_photo)[0].performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_shutter).assertIsDisplayed()
+    // The close button calls the camera's onClose, which the camera also calls by itself once a
+    // photo's flash is over: Handover must close the camera then.
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_camera).assertDoesNotExist()
   }
 }
