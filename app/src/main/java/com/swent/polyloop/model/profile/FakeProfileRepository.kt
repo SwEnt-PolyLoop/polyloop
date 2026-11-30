@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.model.profile
 
+import com.swent.polyloop.model.firestore.isValidDocumentId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,8 +26,9 @@ import kotlinx.coroutines.flow.update
  * test can fail the save after the photo was uploaded.
  *
  * [submitReview] saves nothing, as the fake does not know who the rental's other participant is: it
- * records each review in [submittedReviews]. When [submitFailure] is set, only it fails, with that
- * failure.
+ * records each review in [submittedReviews]. Like the real repository, it refuses a blank or '/'
+ * rental id and stars not from 1 to 5 with an `IllegalArgumentException`, recording nothing. When
+ * [submitFailure] is set, only it fails, with that failure.
  */
 class FakeProfileRepository(
     profiles: List<UserProfile> = emptyList(),
@@ -104,6 +106,11 @@ class FakeProfileRepository(
 
   override suspend fun submitReview(rentalId: String, stars: Int): Result<Unit> {
     gate?.await()
+    if (!isValidDocumentId(rentalId) || stars !in 1..5) {
+      return Result.failure(
+          IllegalArgumentException("Invalid review of \"$rentalId\": $stars stars")
+      )
+    }
     (failure ?: submitFailure)?.let {
       return Result.failure(it)
     }

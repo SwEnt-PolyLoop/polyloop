@@ -249,6 +249,28 @@ class FakeProfileRepositoryTest {
   }
 
   @Test
+  fun submitReviewRefusesInvalidInputAndRecordsNothing() = runTest {
+    val repository = FakeProfileRepository()
+
+    for ((rentalId, stars) in listOf("" to 4, " " to 4, "a/b" to 4, "r1" to 0, "r1" to 6)) {
+      val error = repository.submitReview(rentalId, stars).exceptionOrNull()
+
+      assertTrue("$rentalId, $stars", error is IllegalArgumentException)
+    }
+    assertTrue(repository.submittedReviews.isEmpty())
+  }
+
+  @Test
+  fun submitReviewAcceptsOneAndFiveStars() = runTest {
+    val repository = FakeProfileRepository()
+
+    assertEquals(Result.success(Unit), repository.submitReview("r1", 1))
+    assertEquals(Result.success(Unit), repository.submitReview("r2", 5))
+
+    assertEquals(listOf("r1" to 1, "r2" to 5), repository.submittedReviews)
+  }
+
+  @Test
   fun submitFailureFailsOnlyReviewsSent() = runTest {
     val repository = FakeProfileRepository(listOf(john), submitFailure = failure)
 
