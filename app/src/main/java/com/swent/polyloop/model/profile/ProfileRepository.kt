@@ -68,8 +68,10 @@ interface ProfileRepository {
    * By default, the cache answers first, so a user can read their own reviews offline; an empty
    * list from the cache is not emitted, as it may only mean the cache holds nothing, until the
    * server confirms it. With [fromServer], only lists the server confirmed are emitted, since the
-   * cache may hold only some of someone else's reviews: offline, nothing is emitted until the phone
-   * is back online.
+   * cache may hold only some of someone else's reviews. Offline, that flow neither emits nor fails:
+   * it waits for the server, and a list it emitted before stays the latest without being marked as
+   * old. The caller shows the offline state itself, from `ConnectivityRepository.isOnline`, as
+   * ProfileViewModel already does for someone else's listings.
    */
   fun observeReviews(uid: String, fromServer: Boolean = false): Flow<List<Review>>
 
