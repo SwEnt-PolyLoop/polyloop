@@ -79,7 +79,8 @@ interface ProfileRepository {
    * The review of [revieweeId] for the rental [rentalId], read once, or null if there is none (or
    * it is malformed, or an id is invalid). A user's own review of a rental lives under the other
    * participant, so pass the other participant as [revieweeId] to know whether the user already
-   * rated it. Fails with the cause if it cannot be read.
+   * rated it. It is read from the server only: offline, it fails. Fails with the cause if it cannot
+   * be read.
    */
   suspend fun getReview(revieweeId: String, rentalId: String): Result<Review?>
 }

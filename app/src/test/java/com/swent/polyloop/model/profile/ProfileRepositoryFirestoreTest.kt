@@ -23,6 +23,7 @@ import com.google.firebase.firestore.QueryDocumentSnapshot
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.SnapshotMetadata
+import com.google.firebase.firestore.Source
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.StorageReference
@@ -591,7 +592,7 @@ class ProfileRepositoryFirestoreTest {
     val reviewRef = mockk<DocumentReference>()
     every { document.collection("reviews") } returns reviews
     every { reviews.document("rental1") } returns reviewRef
-    every { reviewRef.get() } returns result
+    every { reviewRef.get(Source.SERVER) } returns result
   }
 
   private fun reviewSnapshot(data: Map<String, Any?>?) =

@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.storageMetadata
@@ -142,7 +143,7 @@ class ProfileRepositoryFirestore(
           profileDocument(revieweeId)
               .collection(ReviewFields.COLLECTION)
               .document(rentalId)
-              .get()
+              .get(Source.SERVER)
               .await()
       Result.success(
           snapshot.getData(ServerTimestampBehavior.ESTIMATE)?.let {
