@@ -175,7 +175,10 @@ export function writeDepositHold(
   );
 }
 
-/** The `type` of the history rows of a rental price: held at request, then paid to the lender. */
+/**
+ * The `type` of the history rows of a rental price: held at request, then paid to the lender or
+ * given back to the borrower.
+ */
 export const RENTAL_PAYMENT = "RENTAL_PAYMENT";
 
 /**
@@ -251,8 +254,8 @@ export interface PriceRelease {
  * @param rentalId the rental whose price was held.
  * @param rental the rental document's data: the borrower and the item title.
  * @returns the price to give back, or null when there is nothing to give back.
- * @throws RequestError `internal` when the held row's amount is not a whole number below 0: the
- *   data is broken, and nothing is written.
+ * @throws RequestError `internal` when the held row's amount is not a whole number below 0, a
+ *   number stored as text included: the data is broken, and nothing is written.
  */
 export async function readPriceRelease(
   tx: Transaction,
@@ -267,7 +270,8 @@ export async function readPriceRelease(
     tx.get(transactionRef(db, borrowerId, rentalReleasedRowId(rentalId))),
   ]);
   if (!held.exists || released.exists) return null;
-  const amount = -held.get("amount");
+  const raw = held.get("amount");
+  const amount = typeof raw === "number" ? -raw : NaN;
   if (!Number.isInteger(amount) || amount <= 0) {
     logger.error("The held rental price row has no valid amount", { rentalId });
     throw new RequestError("internal", "The held rental price has no valid amount.");
