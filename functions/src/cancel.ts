@@ -16,7 +16,6 @@ import {
 } from "./rentalRules";
 import {
   DepositSettlement,
-  Wallet,
   readDepositSettlement,
   readPriceRelease,
   readWallet,
@@ -99,15 +98,17 @@ export async function cancelInTransaction(
     const accepted =
       rental.status === ACCEPTED ? await readAccepted(tx, db, rentalId, rental, now) : null;
     const release = await readPriceRelease(tx, db, rentalId, rental);
-    // The borrower's balances once the price is back. An accepted rental's deposit is settled on
-    // these same balances below, so both moves land in the wallet.
-    let releasedWallet: Wallet | null = null;
-    if (release) {
-      const before = accepted
-        ? accepted.settlement.borrower
-        : await readWallet(tx, db, release.borrowerId);
-      releasedWallet = releasePrice(before, release);
-    }
+    // The price to give back, with the borrower's balances once it is back. An accepted rental's
+    // deposit is settled on these same balances below, so both moves land in the wallet.
+    const priceBack = release
+      ? {
+          release,
+          wallet: releasePrice(
+            accepted ? accepted.settlement.borrower : await readWallet(tx, db, release.borrowerId),
+            release,
+          ),
+        }
+      : null;
 
     tx.delete(rentalRef.collection("private").doc("addresses"));
     writeWithSystemMessage(
@@ -128,7 +129,7 @@ export async function cancelInTransaction(
       },
       callerId,
     );
-    if (release && releasedWallet) writePriceRelease(tx, db, release, releasedWallet);
+    if (priceBack) writePriceRelease(tx, db, priceBack.release, priceBack.wallet);
     if (!accepted) return;
     // Both handover codes are made at acceptance, so a cancel removes both.
     tx.delete(rentalRef.collection(HANDOVER_CODES).doc("PICKUP"));
@@ -144,8 +145,8 @@ export async function cancelInTransaction(
       });
     }
     // Before pickup no late fee exists yet, so the whole deposit goes back.
-    const settlement = releasedWallet
-      ? { ...accepted.settlement, borrower: releasedWallet }
+    const settlement = priceBack
+      ? { ...accepted.settlement, borrower: priceBack.wallet }
       : accepted.settlement;
     writeDepositSettlement(tx, db, accepted.parties, rentalId, rental, settlement, {
       kind: "release",
