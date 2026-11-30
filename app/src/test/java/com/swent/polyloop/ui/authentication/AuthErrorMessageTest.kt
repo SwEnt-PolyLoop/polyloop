@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.authentication
 import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthError
 import com.swent.polyloop.model.auth.PasswordRule
+import com.swent.polyloop.ui.components.messageRes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
