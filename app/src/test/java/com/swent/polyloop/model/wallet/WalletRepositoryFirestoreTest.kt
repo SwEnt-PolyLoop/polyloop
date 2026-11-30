@@ -630,6 +630,38 @@ class WalletRepositoryFirestoreTest {
   }
 
   @Test
+  fun rechargeForgetsTheRequestIdAfterEachOtherDefiniteRefusal() = runTest {
+    val refusals =
+        listOf(
+            FirebaseFunctionsException.Code.UNAUTHENTICATED to null,
+            FirebaseFunctionsException.Code.PERMISSION_DENIED to null,
+            FirebaseFunctionsException.Code.FAILED_PRECONDITION to null,
+            FirebaseFunctionsException.Code.FAILED_PRECONDITION to "OTHER",
+        )
+    for ((code, reason) in refusals) {
+      sent.clear()
+      rechargeFails(code, reason)
+
+      recharger.recharge("me", 50)
+      recharger.recharge("me", 50)
+
+      assertTrue("$code $reason", sentRequestId(0) != sentRequestId(1))
+    }
+  }
+
+  @Test
+  fun rechargeGivesTwoUsersRechargingTheSameAmountDifferentRequestIds() = runTest {
+    rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE)
+
+    recharger.recharge("me", 50)
+    recharger.recharge("someone-else", 50)
+    recharger.recharge("me", 50)
+
+    assertTrue(sentRequestId(0) != sentRequestId(1))
+    assertEquals(sentRequestId(0), sentRequestId(2))
+  }
+
+  @Test
   fun rechargePassesOtherFailuresOn() = runTest {
     for (failed in
         listOf(
