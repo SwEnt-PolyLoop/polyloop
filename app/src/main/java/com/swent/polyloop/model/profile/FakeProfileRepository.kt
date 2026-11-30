@@ -2,10 +2,12 @@
 
 package com.swent.polyloop.model.profile
 
+import com.swent.polyloop.model.firestore.isValidDocumentId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
@@ -19,7 +21,8 @@ import kotlinx.coroutines.flow.update
  * [reviewObservations]). When [failure] is set, every call fails with it; an observer throws it
  * when it subscribes or at the next change, not as soon as it is set. When [gate] is set, every
  * call waits for it to complete (an observer before its first value), so tests can see a loading
- * state.
+ * state. Like the real repository, a blank or '/' id reads as no reviews ([observeReviews]) or no
+ * review ([getReview]) at once, without the gate or the failure.
  *
  * [uploadProfilePhoto] stores nothing: it records the photo in [uploadedPhotos] and returns
  * [uploadedUrl] of it. When [uploadFailure] is set, only uploads fail with it, so a test can fail
@@ -109,6 +112,7 @@ class FakeProfileRepository(
 
   override fun observeReviews(uid: String, fromServer: Boolean): Flow<List<Review>> {
     observations += uid to fromServer
+    if (!isValidDocumentId(uid)) return flowOf(emptyList())
     return storedReviews
         .onStart { gate?.await() }
         .map { reviews ->
@@ -119,6 +123,7 @@ class FakeProfileRepository(
   }
 
   override suspend fun getReview(revieweeId: String, rentalId: String): Result<Review?> {
+    if (!isValidDocumentId(revieweeId) || !isValidDocumentId(rentalId)) return Result.success(null)
     gate?.await()
     return failure?.let { Result.failure(it) }
         ?: Result.success(storedReviews.value[revieweeId]?.firstOrNull { it.rentalId == rentalId })

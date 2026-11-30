@@ -276,6 +276,42 @@ class FakeProfileRepositoryTest {
   }
 
   @Test
+  fun observeReviewsIsEmptyForAnInvalidUid() = runTest {
+    for (uid in listOf("", " ", "a/b")) {
+      val repository =
+          FakeProfileRepository(failure = failure, reviews = mapOf(uid to listOf(older)))
+
+      assertEquals(emptyList<Review>(), repository.observeReviews(uid, fromServer = true).first())
+      assertEquals(listOf(uid to true), repository.reviewObservations)
+    }
+  }
+
+  @Test
+  fun getReviewIsNullForAnInvalidId() = runTest {
+    for ((revieweeId, rentalId) in
+        listOf("" to "r1", " " to "r1", "a/b" to "r1", "u1" to "", "u1" to " ", "u1" to "a/b")) {
+      val repository =
+          FakeProfileRepository(failure = failure, reviews = mapOf(revieweeId to listOf(older)))
+
+      assertEquals(Result.success(null), repository.getReview(revieweeId, rentalId))
+    }
+  }
+
+  @Test
+  fun gateDoesNotHoldReviewsOfAnInvalidId() = runTest {
+    val repository = FakeProfileRepository(gate = CompletableDeferred())
+
+    val review = async(UnconfinedTestDispatcher(testScheduler)) { repository.getReview("u1", "") }
+    val reviews =
+        async(UnconfinedTestDispatcher(testScheduler)) { repository.observeReviews("a/b").first() }
+
+    assertTrue(review.isCompleted)
+    assertTrue(reviews.isCompleted)
+    assertEquals(Result.success(null), review.await())
+    assertEquals(emptyList<Review>(), reviews.await())
+  }
+
+  @Test
   fun getReviewFindsTheReviewOfTheRental() = runTest {
     val repository = FakeProfileRepository(reviews = mapOf("u1" to listOf(older, newer)))
 
