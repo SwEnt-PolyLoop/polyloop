@@ -18,6 +18,8 @@ import java.time.Instant
  *   disagree.
  * @property escalatedBy the user who moved the dispute on to its current [stage], or null when it
  *   moved on by itself (and in [DisputeStage.SETTLE], where nobody escalated yet).
+ * @property llmProposal the split proposed by the LLM while the dispute is in
+ *   [DisputeStage.LLM_PROPOSAL], or null at the other stages.
  */
 data class Dispute(
     val rentalId: String,
@@ -26,6 +28,7 @@ data class Dispute(
     val escalatesAt: Instant?,
     val agreedAt: Instant? = null,
     val escalatedBy: String? = null,
+    val llmProposal: LlmProposal? = null,
 ) {
   /** The proposal on the table: the last one sent, or null when nobody has proposed yet. */
   val latestProposal: Proposal?
@@ -54,4 +57,49 @@ data class Proposal(val authorId: String, val lenderPercent: Int, val createdAt:
   init {
     require(lenderPercent in 0..100) { "lenderPercent $lenderPercent is not between 0 and 100" }
   }
+}
+
+/** How many times the LLM is asked for a proposal at most, as in the Cloud Functions. */
+const val MAX_LLM_ATTEMPTS = 3
+
+/**
+ * The split proposed by the LLM on attempt [attempt] (from 1 to [MAX_LLM_ATTEMPTS]). Only Cloud
+ * Functions write it.
+ *
+ * @property lenderPercent the percentage of the deposit proposed for the lender, set only when
+ *   [status] is [LlmProposalStatus.READY].
+ * @property reasoning why the LLM proposes that split, in English, set only when [status] is
+ *   [LlmProposalStatus.READY].
+ * @property acceptedBy the participants who accepted it; both settle the dispute.
+ * @property isMalformed true when it was stored as ready without a valid split, which the Cloud
+ *   Functions never write: it reads as [LlmProposalStatus.FAILED], so it can still be rejected, but
+ *   not tried again, since the Cloud Functions refuse to retry a ready proposal.
+ */
+data class LlmProposal(
+    val status: LlmProposalStatus,
+    val attempt: Int,
+    val lenderPercent: Int? = null,
+    val reasoning: String? = null,
+    val acceptedBy: Set<String> = emptySet(),
+    val isMalformed: Boolean = false,
+) {
+  init {
+    require(lenderPercent == null || lenderPercent in 0..100) {
+      "lenderPercent $lenderPercent is not between 0 and 100"
+    }
+  }
+
+  /** True when the participants can ask for another attempt: it failed and attempts are left. */
+  val canRetry: Boolean
+    get() = status == LlmProposalStatus.FAILED && !isMalformed && attempt < MAX_LLM_ATTEMPTS
+}
+
+/** Where the LLM proposal stands. */
+enum class LlmProposalStatus {
+  /** The LLM is working on it. */
+  PENDING,
+  /** The split and its reasoning are ready to be answered. */
+  READY,
+  /** The LLM could not propose a split; the participants can try again or reject. */
+  FAILED,
 }
