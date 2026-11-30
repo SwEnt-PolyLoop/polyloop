@@ -39,7 +39,7 @@ export const WRONG_CODE = "WRONG_CODE";
 export const ALREADY_RETURNED_STATUSES = ["RETURNED", "CLOSED", "DISPUTED", "FROZEN"];
 
 /** The statuses in which the item can be given back: out, late or not. */
-const RETURNABLE_STATUSES = ["ACTIVE", "OVERDUE"];
+export const RETURNABLE_STATUSES = ["ACTIVE", "OVERDUE"];
 
 /** What the receiving person's phone sends once it has scanned the other person's QR code. */
 export interface HandoverScan {

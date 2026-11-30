@@ -223,6 +223,8 @@ export function writeRentalHold(
 const DEPOSIT_RELEASED = "DEPOSIT_RELEASED";
 /** The `type` of the history row of a deposit shared by a split. */
 const DEPOSIT_SPLIT = "DEPOSIT_SPLIT";
+/** The `type` of the lender's history row of a late fee; the borrower gets no row. */
+export const LATE_FEE = "LATE_FEE";
 
 /** The borrower and the lender of a rental, whose wallets a settlement moves. */
 export type SettlementParties = Parties;
@@ -401,6 +403,6 @@ function transactionRef(db: Firestore, uid: string, id: string): DocumentReferen
 }
 
 /** [value] if it is a whole number from 0 up, otherwise 0. */
-function amountOrZero(value: unknown): number {
+export function amountOrZero(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 }

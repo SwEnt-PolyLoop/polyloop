@@ -398,7 +398,9 @@ function decline(
  * the participant whose action this message reports: their read time is set to the message's, as
  * when they send a message, so the chat list shows no red dot for their own action. It is null
  * when the message is news for both participants: a scheduled job, a deadline that passed, or
- * another rental's acceptance. It has no default, so each caller says who acted.
+ * another rental's acceptance. It has no default, so each caller says who acted. [messageId] gives
+ * the message a fixed id: messages written in one transaction share their `sentAt`, and a chat
+ * query ordered by `sentAt` sorts them by id then. Without it, the id is random.
  */
 export function writeWithSystemMessage(
   tx: Transaction,
@@ -406,6 +408,7 @@ export function writeWithSystemMessage(
   text: string,
   fields: DocumentData,
   actorId: string | null,
+  messageId?: string,
 ): void {
   tx.update(rentalRef, {
     ...fields,
@@ -413,7 +416,8 @@ export function writeWithSystemMessage(
     lastMessageAt: FieldValue.serverTimestamp(),
     ...(actorId ? { [`lastReadAt.${actorId}`]: FieldValue.serverTimestamp() } : {}),
   });
-  tx.set(rentalRef.collection("messages").doc(), {
+  const messages = rentalRef.collection("messages");
+  tx.set(messageId ? messages.doc(messageId) : messages.doc(), {
     senderId: "",
     text,
     sentAt: FieldValue.serverTimestamp(),
