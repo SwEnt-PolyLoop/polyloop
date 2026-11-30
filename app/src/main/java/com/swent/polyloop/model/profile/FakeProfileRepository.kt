@@ -14,10 +14,12 @@ import kotlinx.coroutines.flow.update
  * In-memory [ProfileRepository] for tests and previews; the app itself never uses it. It lives in
  * `main` so that unit tests, Compose tests and `@Preview`s can all share it.
  *
- * Holds the profiles in memory: every change is emitted by [observeProfile]. When [failure] is set,
- * every call fails with it; an observer throws it when it subscribes or at the next change, not as
- * soon as it is set. When [gate] is set, every call waits for it to complete (an observer before
- * its first value), so tests can see a loading state.
+ * Holds the profiles and the reviews in memory: every change is emitted by [observeProfile] and
+ * [observeReviews] (set reviews with [setReviews]; `fromServer` is only recorded, in
+ * [reviewObservations]). When [failure] is set, every call fails with it; an observer throws it
+ * when it subscribes or at the next change, not as soon as it is set. When [gate] is set, every
+ * call waits for it to complete (an observer before its first value), so tests can see a loading
+ * state.
  *
  * [uploadProfilePhoto] stores nothing: it records the photo in [uploadedPhotos] and returns
  * [uploadedUrl] of it. When [uploadFailure] is set, only uploads fail with it, so a test can fail
