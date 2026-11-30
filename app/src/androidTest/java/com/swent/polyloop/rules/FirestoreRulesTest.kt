@@ -481,6 +481,35 @@ class FirestoreRulesTest {
       }
 
   @Test
+  fun priceAboveTheItemValueIsRefusedOnCreateAndEdit() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val atTheValue = listing(owner.uid).copy(pricePerDay = 120, itemValue = 120)
+        val above = listing(owner.uid).copy(pricePerDay = 121, itemValue = 120)
+
+        assertDenied { listingRef(above.id).set(listingToDocument(above)).await() }
+        val ref = listingRef(atTheValue.id)
+        ref.set(listingToDocument(atTheValue)).await()
+        assertDenied { ref.update("pricePerDay", 121).await() }
+        assertDenied { ref.update("itemValue", 119).await() }
+        ref.update("pricePerDay", 119).await()
+      }
+
+  @Test
+  fun listingStoredWithAPriceAboveItsValueMustFixItBeforeAnyOtherEdit() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val stored = listing(owner.uid).copy(pricePerDay = 50, itemValue = 30)
+        FirebaseEmulator.createDocumentAsAdmin("listings/${stored.id}", listingToDocument(stored))
+        val ref = listingRef(stored.id)
+
+        assertEquals(50L, ref.get(Source.SERVER).await().get("pricePerDay"))
+        assertDenied { ref.update("title", "Bigger tent").await() }
+        ref.update("pricePerDay", 30).await()
+        ref.update("title", "Bigger tent").await()
+      }
+
+  @Test
   fun ownerEditsTheirListingButNotItsOwnerOrBookings() =
       runBlocking<Unit> {
         val owner = newAccount()
