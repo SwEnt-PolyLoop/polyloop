@@ -262,6 +262,29 @@ class CreateListingScreenTest {
   }
 
   @Test
+  fun priceAboveTheItemValueShowsItsErrorRightAway() {
+    setContent(CreateListingUiState(pricePerDay = "50", itemValue = "30"))
+
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_price_field).assert(hasError)
+    assertErrorText(
+        C.Tag.create_listing_price_error,
+        R.string.create_listing_price_above_item_value,
+    )
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_item_value_error, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
+  fun priceEqualToTheItemValueShowsNoError() {
+    setContent(CreateListingUiState(pricePerDay = "30", itemValue = "30"))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_price_error, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
   fun datesInWrongOrderShowTheirErrorRightAway() {
     setContent(
         CreateListingUiState(
