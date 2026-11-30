@@ -119,7 +119,48 @@ class AuthRepositoryFirebaseEmulatorTest {
     }
   }
 
+  /** Signs up a new verified user with [PASSWORD] and signs them in; returns their email. */
+  private suspend fun signInNewUser(): String {
+    val email = uniqueEmail()
+    repository.signUp("Test User", email, PASSWORD)
+    FirebaseEmulator.verifyEmail(email)
+    repository.signIn(email, PASSWORD)
+    return email
+  }
+
+  @Test
+  fun changePasswordKeepsTheUserSignedInAndOnlyTheNewPasswordWorksAfterwards() {
+    runBlocking {
+      val email = signInNewUser()
+
+      val result = repository.changePassword(PASSWORD, NEW_PASSWORD)
+
+      assertEquals(AuthResult.Success(Unit), result)
+      assertEquals(email, repository.getCurrentUser()?.email)
+      repository.signOut()
+      assertEquals(
+          AuthResult.Failure(AuthError.WRONG_CREDENTIALS),
+          repository.signIn(email, PASSWORD),
+      )
+      assertEquals(email, (repository.signIn(email, NEW_PASSWORD) as AuthResult.Success).data.email)
+    }
+  }
+
+  @Test
+  fun changePasswordWithAWrongCurrentPasswordKeepsTheOldOne() {
+    runBlocking {
+      val email = signInNewUser()
+
+      val result = repository.changePassword("Not-the-password1", NEW_PASSWORD)
+
+      assertEquals(AuthResult.Failure(AuthError.WRONG_CREDENTIALS), result)
+      repository.signOut()
+      assertEquals(email, (repository.signIn(email, PASSWORD) as AuthResult.Success).data.email)
+    }
+  }
+
   private companion object {
     const val PASSWORD = "password123"
+    const val NEW_PASSWORD = "NewSecret2!"
   }
 }
