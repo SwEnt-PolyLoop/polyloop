@@ -18,6 +18,7 @@ import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
@@ -261,6 +262,27 @@ class ProfileRepositoryFirestoreEmulatorTest {
         assertEquals(emptyList<Review>(), repository.observeReviews(uid).first())
         assertEquals(emptyList<Review>(), repository.observeReviews(uid, true).first())
       }
+    }
+  }
+
+  @Test
+  fun observeReviewsEmitsANewReviewLive() {
+    runBlocking {
+      val older = seedReview(uid, "rental-a", day)
+      var newer: Review? = null
+
+      val emitted =
+          withTimeout(TIMEOUT_MS) {
+            repository
+                .observeReviews(uid, fromServer = true)
+                .onEach {
+                  // Added once the first list is shown, so that it reaches the flow as a change.
+                  if (newer == null) newer = seedReview(uid, "rental-b", day.plusSeconds(60))
+                }
+                .first { it.size == 2 }
+          }
+
+      assertEquals(listOf(newer, older), emitted)
     }
   }
 
