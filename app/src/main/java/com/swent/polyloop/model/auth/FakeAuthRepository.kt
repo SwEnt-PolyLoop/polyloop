@@ -18,7 +18,6 @@ class FakeAuthRepository(
         AuthResult.Success(AuthUser(uid = "uid1", email = "john@epfl.ch", name = "John")),
     var resendResult: AuthResult<Unit> = AuthResult.Success(Unit),
     var resetResult: AuthResult<Unit> = AuthResult.Success(Unit),
-    var changePasswordResult: AuthResult<Unit> = AuthResult.Success(Unit),
     var gate: CompletableDeferred<Unit>? = null,
     var exception: Exception? = null,
     // The user returned by getCurrentUser; null means nobody is signed in.
@@ -56,16 +55,6 @@ class FakeAuthRepository(
     gate?.await()
     exception?.let { throw it }
     return resetResult
-  }
-
-  override suspend fun changePassword(
-      currentPassword: String,
-      newPassword: String,
-  ): AuthResult<Unit> {
-    calls += "changePassword($currentPassword, $newPassword)"
-    gate?.await()
-    exception?.let { throw it }
-    return changePasswordResult
   }
 
   override fun getCurrentUser(): AuthUser? = signedInUser
