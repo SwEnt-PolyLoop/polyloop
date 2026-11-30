@@ -168,7 +168,8 @@ class ProfileRepositoryFirestore(
     const val SUBMIT_REVIEW = "submitReview"
 
     /**
-     * The reason of `submitReview`'s refusal of a rental not closed or lost (see refusalReason).
+     * The reason of `submitReview`'s refusal of a rental neither closed nor lost (see
+     * [refusalReason]).
      */
     const val NOT_CLOSED = "NOT_CLOSED"
   }
