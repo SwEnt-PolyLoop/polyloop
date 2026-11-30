@@ -537,11 +537,22 @@ class ProfileRepositoryFirestoreTest {
   fun submitReviewRefusesInvalidInputWithoutCallingTheServer() = runTest {
     val repository = functionsRepository()
 
-    for ((rentalId, stars) in listOf("" to 4, "a/b" to 4, "rental1" to 0, "rental1" to 6)) {
+    for ((rentalId, stars) in
+        listOf("" to 4, " " to 4, "a/b" to 4, "rental1" to 0, "rental1" to 6)) {
       val error = repository.submitReview(rentalId, stars).exceptionOrNull()
       assertTrue("$rentalId, $stars", error is IllegalArgumentException)
     }
     verify(exactly = 0) { functions.getHttpsCallable(any()) }
+  }
+
+  @Test
+  fun submitReviewSendsOneAndFiveStars() = runTest {
+    val repository = functionsRepository()
+
+    for (stars in listOf(1, 5)) {
+      assertEquals(Result.success(Unit), repository.submitReview("rental1", stars))
+      assertEquals(mapOf("rentalId" to "rental1", "stars" to stars), sent.captured)
+    }
   }
 
   @Test
