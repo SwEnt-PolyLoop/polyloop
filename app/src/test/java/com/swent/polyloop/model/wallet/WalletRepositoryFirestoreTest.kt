@@ -325,6 +325,36 @@ class WalletRepositoryFirestoreTest {
   }
 
   @Test
+  fun observeHistoryReadsARentalPriceGivenBack() = runTest {
+    historyIsObserved()
+
+    val history = async { repository.observeHistory("me").first() }
+    runCurrent()
+    historyListener.captured.onEvent(
+        querySnapshot(
+            snapshot(
+                "rental_price_released_r1",
+                row(type = "RENTAL_PRICE_RELEASED", amount = 36L),
+            )
+        ),
+        null,
+    )
+
+    assertEquals(
+        listOf(
+            WalletTransaction(
+                "rental_price_released_r1",
+                WalletTransactionType.RENTAL_PRICE_RELEASED,
+                36,
+                "Camping tent",
+                date,
+            )
+        ),
+        history.await(),
+    )
+  }
+
+  @Test
   fun observeHistorySkipsMalformedRows() = runTest {
     historyIsObserved()
 
