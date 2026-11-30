@@ -83,4 +83,24 @@ interface ProfileRepository {
    * be read.
    */
   suspend fun getReview(revieweeId: String, rentalId: String): Result<Review?>
+
+  /**
+   * Sends the signed-in user's review of the other participant of the rental [rentalId]: [stars]
+   * from 1 to 5. Only the Cloud Function `submitReview` saves it, once the rental is closed or
+   * lost; a second review of the same rental by the same person succeeds and changes nothing (the
+   * first stars stay). Fails with [RentalNotClosedException] if the rental is not closed or lost,
+   * with an `IllegalArgumentException` without calling the server if [rentalId] is blank or
+   * contains '/' or [stars] are not from 1 to 5, and with the cause for any other refusal or a lost
+   * connection.
+   */
+  suspend fun submitReview(rentalId: String, stars: Int): Result<Unit>
 }
+
+/** The stars a review can give, from 1 to 5, for [ProfileRepository.submitReview]. */
+val REVIEW_STARS: IntRange = 1..5
+
+/**
+ * Thrown when a review is sent for a rental that is neither closed nor lost: not yet (e.g. still
+ * active), or never (cancelled or declined).
+ */
+class RentalNotClosedException : IllegalStateException("This rental is not closed or lost")

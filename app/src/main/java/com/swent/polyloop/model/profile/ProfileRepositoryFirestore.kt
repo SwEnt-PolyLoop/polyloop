@@ -12,11 +12,15 @@ import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.model.RepositoryProvider
+import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
+import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.confirmWrite
 import com.swent.polyloop.model.firestore.isValidDocumentId
+import com.swent.polyloop.model.firestore.refusalReason
 import com.swent.polyloop.model.firestore.serverConfirmedSnapshotsAsFlow
 import com.swent.polyloop.model.firestore.serverOnlySnapshotsAsFlow
 import com.swent.polyloop.model.firestore.snapshotsAsFlow
@@ -30,15 +34,26 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * [ProfileRepository] backed by Firestore, one document per user at `users/{uid}`, with the profile
- * photo in Cloud Storage at `users/{uid}/profile.jpg`.
+ * photo in Cloud Storage at `users/{uid}/profile.jpg`. Reviews are read from
+ * `users/{uid}/reviews/{rentalId}` and sent through the Cloud Function `submitReview`, which alone
+ * writes them.
+ *
+ * @param functionsProvider gives the Cloud Functions client, a provider so that Firebase Functions
+ *   is only touched when a review is sent.
  */
 class ProfileRepositoryFirestore(
     private val db: FirebaseFirestore = Firebase.firestore,
     storageProvider: () -> FirebaseStorage = { RepositoryProvider.storage },
+    functionsProvider: () -> FirebaseFunctions = {
+      FirebaseFunctions.getInstance(FUNCTIONS_REGION)
+    },
 ) : ProfileRepository {
 
   // Lazy, so creating the repository does not touch Storage; only uploadProfilePhoto does.
   private val storage by lazy(storageProvider)
+
+  // Lazy for the same reason: only submitReview calls a Cloud Function.
+  private val functions by lazy(functionsProvider)
 
   override suspend fun createProfileIfMissing(
       uid: String,
@@ -160,6 +175,26 @@ class ProfileRepositoryFirestore(
         }
       }
 
+  override suspend fun submitReview(rentalId: String, stars: Int): Result<Unit> {
+    if (!isValidDocumentId(rentalId)) {
+      return Result.failure(IllegalArgumentException("Invalid rental id \"$rentalId\""))
+    }
+    if (stars !in REVIEW_STARS) {
+      return Result.failure(
+          IllegalArgumentException(
+              "Stars must be from ${REVIEW_STARS.first} to ${REVIEW_STARS.last}, not $stars"
+          )
+      )
+    }
+    val result =
+        callCloudFunction(functions, SUBMIT_REVIEW, mapOf("rentalId" to rentalId, "stars" to stars))
+    // The reason of a refusal is read from its details, never from its message.
+    val error = result.exceptionOrNull()
+    return if (error != null && refusalReason(error) == NOT_CLOSED) {
+      Result.failure(RentalNotClosedException())
+    } else result
+  }
+
   private fun profileDocument(uid: String): DocumentReference =
       db.collection(ProfileFields.COLLECTION).document(uid)
 
@@ -174,5 +209,12 @@ class ProfileRepositoryFirestore(
     const val UPLOAD_TIMEOUT_MS = 30_000L
     const val PHOTO_FILE = "profile.jpg"
     const val PHOTO_CONTENT_TYPE = "image/jpeg"
+    const val SUBMIT_REVIEW = "submitReview"
+
+    /**
+     * The reason of `submitReview`'s refusal of a rental neither closed nor lost (see
+     * [refusalReason]).
+     */
+    const val NOT_CLOSED = "NOT_CLOSED"
   }
 }

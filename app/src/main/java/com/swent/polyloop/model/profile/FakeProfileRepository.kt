@@ -28,6 +28,11 @@ import kotlinx.coroutines.flow.update
  * [uploadedUrl] of it. When [uploadFailure] is set, only uploads fail with it, so a test can fail
  * the photo while the name still saves; [updateFailure] likewise fails only [updateProfile], so a
  * test can fail the save after the photo was uploaded.
+ *
+ * [submitReview] saves nothing, as the fake does not know who the rental's other participant is: it
+ * records each review in [submittedReviews]. Like the real repository, it refuses a blank or '/'
+ * rental id and stars not from 1 to 5 with an `IllegalArgumentException`, recording nothing. When
+ * [submitFailure] is set, only it fails, with that failure.
  */
 class FakeProfileRepository(
     profiles: List<UserProfile> = emptyList(),
@@ -36,6 +41,7 @@ class FakeProfileRepository(
     var uploadFailure: Throwable? = null,
     var updateFailure: Throwable? = null,
     reviews: Map<String, List<Review>> = emptyMap(),
+    var submitFailure: Throwable? = null,
 ) : ProfileRepository {
 
   private val storedReviews = MutableStateFlow(reviews)
@@ -50,6 +56,12 @@ class FakeProfileRepository(
   fun setReviews(uid: String, reviews: List<Review>) {
     storedReviews.update { it + (uid to reviews) }
   }
+
+  private val submissions = mutableListOf<Pair<String, Int>>()
+
+  /** Each review sent with [submitReview] so far, as (rentalId, stars), oldest first. */
+  val submittedReviews: List<Pair<String, Int>>
+    get() = submissions.toList()
 
   private val uploads = mutableListOf<Pair<String, String>>()
 
@@ -127,6 +139,20 @@ class FakeProfileRepository(
     gate?.await()
     return failure?.let { Result.failure(it) }
         ?: Result.success(storedReviews.value[revieweeId]?.firstOrNull { it.rentalId == rentalId })
+  }
+
+  override suspend fun submitReview(rentalId: String, stars: Int): Result<Unit> {
+    gate?.await()
+    if (!isValidDocumentId(rentalId) || stars !in REVIEW_STARS) {
+      return Result.failure(
+          IllegalArgumentException("Invalid review of \"$rentalId\": $stars stars")
+      )
+    }
+    (failure ?: submitFailure)?.let {
+      return Result.failure(it)
+    }
+    submissions += rentalId to stars
+    return Result.success(Unit)
   }
 
   companion object {
