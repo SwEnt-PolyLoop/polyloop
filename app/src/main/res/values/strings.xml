@@ -467,6 +467,18 @@
     <string name="rental_detail_check_item">Check the item</string>
     <string name="rental_detail_returned_body">Check the item against your pickup photos. The deposit stays held until a decision.</string>
     <string name="rental_detail_returned_body_borrower">The item is being checked against the pickup photos. The deposit is released once everything is confirmed fine.</string>
+    <!-- The headline of an overdue rental: how many days it is past its last day, by the server's date -->
+    <plurals name="rental_detail_overdue_headline">
+        <item quantity="one">%1$d day late</item>
+        <item quantity="other">%1$d days late</item>
+    </plurals>
+    <!-- The body of an overdue rental, e.g. "Was due 8 Oct. …" -->
+    <string name="rental_detail_overdue_body">Was due %1$s. Each late day takes the price per day + 2 PP from the deposit.</string>
+    <!-- Under the late-day bar of an overdue rental, e.g. "Day 1 of 3" -->
+    <string name="rental_detail_overdue_day">Day %1$d of %2$d</string>
+    <!-- Under the late-day bar of an overdue rental, e.g. "Lost after day 3" -->
+    <string name="rental_detail_overdue_lost_after">Lost after day %1$d</string>
+    <string name="rental_detail_late_fees_so_far_label">Late fees so far</string>
 
     <!-- Dispute -->
     <string name="dispute_title">Dispute</string>

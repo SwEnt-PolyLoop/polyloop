@@ -26,6 +26,15 @@ interface AuthRepository {
   suspend fun sendPasswordResetEmail(email: String): AuthResult<Unit> =
       AuthResult.Failure(AuthError.UNKNOWN)
 
+  /**
+   * Changes the signed-in user's password to [newPassword], once [currentPassword] is checked.
+   * After a success the user stays signed in on this phone; after [AuthError.UNKNOWN] they may be
+   * signed out, as Firebase signs out an account disabled or deleted meanwhile. Fails by default,
+   * for the test repositories that do not implement it.
+   */
+  suspend fun changePassword(currentPassword: String, newPassword: String): AuthResult<Unit> =
+      AuthResult.Failure(AuthError.UNKNOWN)
+
   /** The signed-in user, or null. */
   fun getCurrentUser(): AuthUser?
 

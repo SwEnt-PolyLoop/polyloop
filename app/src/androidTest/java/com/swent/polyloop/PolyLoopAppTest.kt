@@ -914,6 +914,22 @@ class PolyLoopAppTest {
     assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
   }
 
+  @Test
+  fun startReturnOfAnOverdueRentalOpensTheHandover() {
+    val returnDay = LocalDate.of(2026, 10, 8)
+    // Two days after the return day: an overdue rental's Start Return never waits for a day.
+    tapActionButtonOnRentalDetail(
+        rental.copy(
+            status = RentalStatus.OVERDUE,
+            startDate = returnDay.minusDays(2),
+            endDate = returnDay,
+        ),
+        serverNow = Instant.parse("2026-10-10T10:00:00Z"),
+    )
+
+    assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
+  }
+
   /**
    * Opens Rental detail on a request borrowed by "uid", taps "Cancel request" once it shows, and
    * returns the fake holding the request, with the confirm sheet open. A request has no deadline,
@@ -1011,8 +1027,8 @@ class PolyLoopAppTest {
   }
 
   /**
-   * Uses [rental] starting on 1 Oct 2026, with the server's clock at noon in Zurich that day: the
-   * chat's Start pickup shows from the server's day, not the phone's.
+   * Uses [rental] starting on 1 Oct 2026, with the server's clock at noon in Zurich that day: Start
+   * pickup (in the chat and on Rental detail) opens from the server's day, not the phone's.
    */
   private fun useRentalOnItsPickupDay() {
     val pickupDay = LocalDate.of(2026, 10, 1)
@@ -1055,11 +1071,7 @@ class PolyLoopAppTest {
 
   @Test
   fun aDoubleTapOnStartPickupOnRentalDetailOpensOneHandover() {
-    val today = LocalDate.now()
-    RepositoryProvider.rentalRepository =
-        FakeRentalRepository(
-            rentals = listOf(rental.copy(startDate = today, endDate = today.plusDays(2)))
-        )
+    useRentalOnItsPickupDay()
     currentUser = AuthUser("uid", "john@epfl.ch", "John Doe")
     setApp()
     composeTestRule.runOnUiThread {

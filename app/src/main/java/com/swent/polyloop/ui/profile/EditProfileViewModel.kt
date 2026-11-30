@@ -106,12 +106,10 @@ class EditProfileViewModel(
   fun closeCamera() = _uiState.update { it.copy(isCameraOpen = false) }
 
   /**
-   * Keeps the photo taken at [uri] to upload on Save, replacing any earlier one, and closes the
-   * camera.
+   * Keeps the photo taken at [uri] to upload on Save, replacing any earlier one. The camera stays
+   * open until its flash is over; it then closes through [closeCamera].
    */
-  fun onPhotoTaken(uri: String) = _uiState.update {
-    it.copy(newPhotoUri = uri, isCameraOpen = false, saveFailed = false)
-  }
+  fun onPhotoTaken(uri: String) = _uiState.update { it.copy(newPhotoUri = uri, saveFailed = false) }
 
   /**
    * Saves the trimmed name and, if a new photo was taken, uploads it first and saves its URL. A
