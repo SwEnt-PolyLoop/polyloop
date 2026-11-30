@@ -25,6 +25,7 @@ import androidx.test.rule.GrantPermissionRule
 import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
@@ -59,7 +60,8 @@ class EditProfileScreenTest {
   private val profiles = FakeProfileRepository(listOf(john))
   private val auth =
       FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = john.email, name = "John"))
-  private val viewModel by lazy { EditProfileViewModel(profiles, auth) }
+  private val connectivity = FakeConnectivityRepository()
+  private val viewModel by lazy { EditProfileViewModel(profiles, auth, connectivity) }
 
   private var savedCalls = 0
   private var takePhotoClicks = 0

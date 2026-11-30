@@ -5,8 +5,12 @@ package com.swent.polyloop.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import com.swent.polyloop.model.auth.AuthError
+import com.swent.polyloop.model.auth.AuthResult
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.auth.PasswordRule
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +42,7 @@ class EditProfileViewModelTest {
 
   private lateinit var profiles: FakeProfileRepository
   private lateinit var auth: FakeAuthRepository
+  private val connectivity = FakeConnectivityRepository()
 
   @Before
   fun setUp() {
@@ -51,7 +56,7 @@ class EditProfileViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun viewModel() = EditProfileViewModel(profiles, auth)
+  private fun viewModel() = EditProfileViewModel(profiles, auth, connectivity)
 
   private fun savedProfile(): UserProfile = profiles.profiles.single { it.uid == "me" }
 
@@ -59,7 +64,7 @@ class EditProfileViewModelTest {
   fun aFailedCaptureDeletesItsFileOnTheFileScopeAndKeepsThePhoto() {
     val deleted = mutableListOf<String>()
     val fileScope = TestScope(StandardTestDispatcher())
-    val vm = EditProfileViewModel(profiles, auth, { deleted += it }, fileScope)
+    val vm = EditProfileViewModel(profiles, auth, connectivity, { deleted += it }, fileScope)
 
     vm.onCaptureFailed("file:///data/listing_photos/failed.jpg")
     assertTrue(deleted.isEmpty())
@@ -293,7 +298,7 @@ class EditProfileViewModelTest {
     // Like Navigation dropping the screen from the back stack: its ViewModelStore is cleared.
     val store = ViewModelStore()
     val vm =
-        ViewModelProvider(store, EditProfileViewModel.Factory(profiles, auth))[
+        ViewModelProvider(store, EditProfileViewModel.Factory(profiles, auth, connectivity))[
             EditProfileViewModel::class.java]
     vm.onNameChange("Johnny")
     vm.onPhotoTaken(newPhoto)
@@ -450,11 +455,120 @@ class EditProfileViewModelTest {
     assertEquals("Johnny", savedProfile().name)
   }
 
+  // ---------- change password ----------
+
+  /** Opens the password form and fills it with a valid change. */
+  private fun EditProfileViewModel.fillPasswordForm() {
+    openPasswordForm()
+    onCurrentPasswordChange(OLD_PASSWORD)
+    onNewPasswordChange(NEW_PASSWORD)
+    onPasswordConfirmationChange(NEW_PASSWORD)
+  }
+
+  @Test
+  fun thePasswordChangeIsEnabledOnlyForThreePasswordsFollowingTheRulesAndMatching() {
+    val vm = viewModel()
+    vm.openPasswordForm()
+    vm.onCurrentPasswordChange(OLD_PASSWORD)
+    assertFalse(vm.uiState.value.canChangePassword)
+
+    vm.onNewPasswordChange("Newsecret")
+    vm.onPasswordConfirmationChange("Newsecret")
+    assertEquals(
+        listOf(PasswordRule.DIGIT, PasswordRule.SPECIAL),
+        vm.uiState.value.password.failedRules,
+    )
+    assertFalse(vm.uiState.value.canChangePassword)
+
+    vm.onNewPasswordChange(NEW_PASSWORD)
+    assertTrue(vm.uiState.value.password.isMismatch)
+    assertFalse(vm.uiState.value.canChangePassword)
+
+    vm.onPasswordConfirmationChange(NEW_PASSWORD)
+    assertFalse(vm.uiState.value.password.isMismatch)
+    assertTrue(vm.uiState.value.canChangePassword)
+  }
+
+  @Test
+  fun aSuccessfulChangeClosesTheFormEmptiesItAndSaysSoUntilItOpensAgain() {
+    val vm = viewModel()
+    vm.fillPasswordForm()
+
+    vm.changePassword()
+
+    assertEquals(listOf("changePassword($OLD_PASSWORD, $NEW_PASSWORD)"), auth.calls)
+    assertEquals(PasswordChangeState(isChanged = true), vm.uiState.value.password)
+    vm.openPasswordForm()
+    assertEquals(PasswordChangeState(isOpen = true), vm.uiState.value.password)
+  }
+
+  @Test
+  fun aFailedChangeKeepsThePasswordsWithItsErrorUntilOneIsTyped() {
+    auth.changePasswordResult = AuthResult.Failure(AuthError.WRONG_CREDENTIALS)
+    val vm = viewModel()
+    vm.fillPasswordForm()
+
+    vm.changePassword()
+
+    val form = vm.uiState.value.password
+    assertEquals(AuthError.WRONG_CREDENTIALS, form.error)
+    assertEquals(listOf(OLD_PASSWORD, NEW_PASSWORD), listOf(form.current, form.new))
+    assertTrue(form.isOpen)
+    assertFalse(form.isChanging)
+    vm.onCurrentPasswordChange("OldSecret1?")
+    assertNull(vm.uiState.value.password.error)
+  }
+
+  @Test
+  fun whileTheChangeRunsItIsNotSentTwiceAndTheFormStaysOpen() {
+    val gate = CompletableDeferred<Unit>()
+    auth.gate = gate
+    val vm = viewModel()
+    vm.fillPasswordForm()
+
+    vm.changePassword()
+    assertTrue(vm.uiState.value.password.isChanging)
+    vm.changePassword()
+    vm.closePasswordForm()
+
+    assertEquals(1, auth.calls.count { it.startsWith("changePassword") })
+    assertTrue(vm.uiState.value.password.isOpen)
+    gate.complete(Unit)
+    assertTrue(vm.uiState.value.password.isChanged)
+  }
+
+  @Test
+  fun closingTheFormEmptiesItsPasswords() {
+    val vm = viewModel()
+    vm.fillPasswordForm()
+
+    vm.closePasswordForm()
+
+    assertEquals(PasswordChangeState(), vm.uiState.value.password)
+  }
+
+  @Test
+  fun offlineThePasswordIsNotSentUntilThePhoneIsBackOnline() {
+    val vm = viewModel()
+    vm.fillPasswordForm()
+    connectivity.setOnline(false)
+
+    vm.changePassword()
+
+    assertTrue(vm.uiState.value.isOffline)
+    assertFalse(vm.uiState.value.canChangePassword)
+    assertTrue(auth.calls.none { it.startsWith("changePassword") })
+    connectivity.setOnline(true)
+    assertTrue(vm.uiState.value.canChangePassword)
+  }
+
   // ---------- factory ----------
 
   @Test
   fun factoryCreatesTheViewModel() {
-    val vm = EditProfileViewModel.Factory(profiles, auth).create(EditProfileViewModel::class.java)
+    val vm =
+        EditProfileViewModel.Factory(profiles, auth, connectivity)
+            .create(EditProfileViewModel::class.java)
 
     assertEquals("John", vm.uiState.value.name)
   }
@@ -464,7 +578,12 @@ class EditProfileViewModelTest {
     class Other : ViewModel()
 
     assertThrows(IllegalArgumentException::class.java) {
-      EditProfileViewModel.Factory(profiles, auth).create(Other::class.java)
+      EditProfileViewModel.Factory(profiles, auth, connectivity).create(Other::class.java)
     }
+  }
+
+  private companion object {
+    const val OLD_PASSWORD = "OldSecret1!"
+    const val NEW_PASSWORD = "NewSecret2!"
   }
 }

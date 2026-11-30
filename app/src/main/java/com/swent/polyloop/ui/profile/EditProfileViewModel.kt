@@ -5,7 +5,11 @@ package com.swent.polyloop.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.swent.polyloop.model.auth.AuthError
 import com.swent.polyloop.model.auth.AuthRepository
+import com.swent.polyloop.model.auth.AuthResult
+import com.swent.polyloop.model.auth.PasswordRule
+import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.ui.createlisting.deletePhotoFile
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +35,8 @@ import kotlinx.coroutines.withContext
  * @property nameError true when Save was pressed with a blank name; cleared by typing.
  * @property saveFailed true when saving failed; the edits are kept so Save can be pressed again.
  * @property isSaved true once saved; the screen then goes back to the profile.
+ * @property password the "Change password" form, apart from the name and photo.
+ * @property isOffline true while the phone is offline; the password cannot be changed then.
  */
 data class EditProfileUiState(
     val name: String = "",
@@ -43,10 +49,49 @@ data class EditProfileUiState(
     val nameError: Boolean = false,
     val saveFailed: Boolean = false,
     val isSaved: Boolean = false,
+    val password: PasswordChangeState = PasswordChangeState(),
+    val isOffline: Boolean = false,
 ) {
   /** True when Save can be pressed: the profile is loaded and nothing is being saved. */
   val canSave: Boolean
     get() = !isLoading && !loadFailed && !isSaving && !isSaved
+
+  /** True when the password change can be sent: a valid form, online and nothing running. */
+  val canChangePassword: Boolean
+    get() = password.isValid && !password.isChanging && !isOffline
+}
+
+/**
+ * State of the "Change password" form. Its three passwords are emptied when it closes.
+ *
+ * @property isOpen true while the form is shown.
+ * @property current the current password, as typed.
+ * @property new the new password, as typed.
+ * @property confirmation the new password typed again.
+ * @property isChanging true while the change is being sent.
+ * @property error why the last change failed; null when it did not fail.
+ * @property isChanged true after a change succeeded, until the form is opened again.
+ */
+data class PasswordChangeState(
+    val isOpen: Boolean = false,
+    val current: String = "",
+    val new: String = "",
+    val confirmation: String = "",
+    val isChanging: Boolean = false,
+    val error: AuthError? = null,
+    val isChanged: Boolean = false,
+) {
+  /** The rules the new password breaks, shown under it once something is typed. */
+  val failedRules: List<PasswordRule>
+    get() = if (new.isEmpty()) emptyList() else PasswordRule.failedRules(new)
+
+  /** True when the confirmation is typed and differs from the new password. */
+  val isMismatch: Boolean
+    get() = confirmation.isNotEmpty() && confirmation != new
+
+  /** True when all three are typed, the new one follows every rule and both copies match. */
+  val isValid: Boolean
+    get() = current.isNotEmpty() && new.isNotEmpty() && failedRules.isEmpty() && confirmation == new
 }
 
 /**
@@ -54,7 +99,8 @@ data class EditProfileUiState(
  * new photo (uploaded first, then saved with the name).
  *
  * @param profileRepository where the profile is loaded and saved.
- * @param authRepository where the signed-in user is read.
+ * @param authRepository where the signed-in user is read and the password changed.
+ * @param connectivityRepository whether the phone is online, as a password change needs it.
  * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
  * @param fileScope the scope the deletion runs in, so the disk is never touched on the main thread.
  *   Production uses a [SupervisorJob] on [Dispatchers.IO]; tests pass a scope on a test dispatcher
@@ -63,6 +109,7 @@ data class EditProfileUiState(
 class EditProfileViewModel(
     private val profileRepository: ProfileRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
     private val fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : ViewModel() {
@@ -77,6 +124,11 @@ class EditProfileViewModel(
 
   init {
     load()
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
   }
 
   /**
@@ -169,6 +221,48 @@ class EditProfileViewModel(
     }
   }
 
+  /** Opens the "Change password" form, empty, and hides the message of an earlier change. */
+  fun openPasswordForm() = _uiState.update {
+    it.copy(password = PasswordChangeState(isOpen = true))
+  }
+
+  /** Closes the form and empties its passwords. Ignored while the change is being sent. */
+  fun closePasswordForm() = updatePassword { if (it.isChanging) it else PasswordChangeState() }
+
+  fun onCurrentPasswordChange(value: String) = updatePassword {
+    it.copy(current = value, error = null)
+  }
+
+  fun onNewPasswordChange(value: String) = updatePassword { it.copy(new = value, error = null) }
+
+  fun onPasswordConfirmationChange(value: String) = updatePassword {
+    it.copy(confirmation = value, error = null)
+  }
+
+  /**
+   * Sends the password change. On success the form closes, its passwords are emptied and
+   * [PasswordChangeState.isChanged] is set; on failure the passwords are kept, with the error.
+   * Ignored unless [EditProfileUiState.canChangePassword].
+   */
+  fun changePassword() {
+    val state = _uiState.value
+    if (!state.canChangePassword) return
+    val form = state.password
+    updatePassword { it.copy(isChanging = true, error = null) }
+    viewModelScope.launch {
+      when (val result = authRepository.changePassword(form.current, form.new)) {
+        is AuthResult.Success -> updatePassword { PasswordChangeState(isChanged = true) }
+        is AuthResult.Failure ->
+            updatePassword { it.copy(isChanging = false, error = result.error) }
+      }
+    }
+  }
+
+  private fun updatePassword(change: (PasswordChangeState) -> PasswordChangeState) =
+      _uiState.update {
+        it.copy(password = change(it.password))
+      }
+
   /** Keeps the edits, so Save can be pressed again. */
   private fun onSaveFailed() = _uiState.update { it.copy(isSaving = false, saveFailed = true) }
 
@@ -192,13 +286,14 @@ class EditProfileViewModel(
   class Factory(
       private val profileRepository: ProfileRepository,
       private val authRepository: AuthRepository,
+      private val connectivityRepository: ConnectivityRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(EditProfileViewModel::class.java)) {
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return EditProfileViewModel(profileRepository, authRepository) as T
+      return EditProfileViewModel(profileRepository, authRepository, connectivityRepository) as T
     }
   }
 }

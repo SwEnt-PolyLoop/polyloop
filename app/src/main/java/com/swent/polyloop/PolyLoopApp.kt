@@ -273,6 +273,7 @@ private fun PolyLoopScaffold(
                     EditProfileViewModel.Factory(
                         profileRepository = RepositoryProvider.profileRepository,
                         authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
                     )
             )
         // Back to the profile, which follows the repository live and so shows the new name and
