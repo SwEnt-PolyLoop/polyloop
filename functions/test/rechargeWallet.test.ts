@@ -120,6 +120,20 @@ describe("rechargeWallet", () => {
     });
   });
 
+  it("returns a repeated recharge as it is, before the overflow check", async () => {
+    const uid = someone();
+    const data = { amount: 10, requestId: randomUUID() };
+    await recharge(uid, data);
+    await fund(uid, { available: MAX_BALANCE - 9, heldAsDeposits: 3, heldForRentals: 4 });
+    const before = [await wallet(uid), await rows(uid)];
+
+    const again = await recharge(uid, data);
+
+    expect(again).toEqual({ available: MAX_BALANCE - 9, heldAsDeposits: 3, heldForRentals: 4 });
+    expect([await wallet(uid), await rows(uid)]).toEqual(before);
+    expect(await rows(uid)).toHaveLength(1);
+  });
+
   it("accepts a recharge up to the highest balance exactly", async () => {
     const uid = someone();
     await fund(uid, { available: MAX_BALANCE - 10 });
@@ -161,7 +175,7 @@ describe("rechargeWallet", () => {
     expect((await wallet(uid))?.available).toBe(5);
   });
 
-  it("refuses a caller not signed in, not verified or not from EPFL, before the input", async () => {
+  it("refuses a caller not signed in, not verified or not from EPFL, first", async () => {
     const uid = someone();
     await fund(uid, { available: 10 });
 
