@@ -75,7 +75,9 @@ enum class DisputeActionError {
   ESCALATE,
   /** The LLM proposal could not be accepted. */
   LLM_ACCEPT,
-  /** The LLM proposal changed just before the user accepted it, so nothing was accepted. */
+  /**
+   * The LLM proposal changed just before the user accepted or rejected it, so nothing was sent on.
+   */
   LLM_PROPOSAL_CHANGED,
   /** The LLM proposal could not be rejected. */
   LLM_REJECT,
@@ -396,8 +398,8 @@ class DisputeViewModel(
   /**
    * Closes the confirmation and rejects the LLM proposal, which sends the dispute to court. Does
    * nothing else unless the confirmation is still open (a new stage closes it) and
-   * [DisputeUiState.canRejectLlm]. If a new attempt started meanwhile, nothing changes and no error
-   * is shown: the new attempt is shown instead.
+   * [DisputeUiState.canRejectLlm]. If a new attempt started meanwhile, nothing changes and the
+   * error asks to check the new proposal, as for an acceptance.
    */
   fun reject() {
     val confirmed = _uiState.value.isConfirmingReject
@@ -421,9 +423,9 @@ class DisputeViewModel(
    * nobody is signed in. The new dispute arrives through the observer; a failure (or nobody signed
    * in) sets [DisputeUiState.actionError] to [error], or to [DisputeActionError.PROPOSAL_CHANGED]
    * when the proposal accepted was no longer the one on the table, and to
-   * [DisputeActionError.LLM_PROPOSAL_CHANGED] when the LLM proposal accepted was on another
-   * attempt. An action refused because the dispute was settled or moved on meanwhile sets none, nor
-   * a reject or a retry refused because another attempt started: the new state shows instead. After
+   * [DisputeActionError.LLM_PROPOSAL_CHANGED] when the LLM proposal accepted or rejected was on
+   * another attempt. An action refused because the dispute was settled or moved on meanwhile sets
+   * none, nor a retry refused because another attempt started: the new state shows instead. After
    * either refusal, the dispute is loaded again if it could not be refreshed, so the new proposal
    * or stage shows. If [closesEditor], the split editor closes whenever no error is set: on a
    * success, and on a refusal because the dispute was settled or moved on, since the draft no
@@ -442,8 +444,9 @@ class DisputeViewModel(
           when {
             failure is ProposalChangedException -> DisputeActionError.PROPOSAL_CHANGED
             failure is LlmProposalChangedException ->
+                // A retry that lost the race got what it asked for: a new attempt.
                 DisputeActionError.LLM_PROPOSAL_CHANGED.takeIf {
-                  error == DisputeActionError.LLM_ACCEPT
+                  error != DisputeActionError.LLM_RETRY
                 }
             failure is StageChangedException -> null
             uid == null || failure != null -> error
