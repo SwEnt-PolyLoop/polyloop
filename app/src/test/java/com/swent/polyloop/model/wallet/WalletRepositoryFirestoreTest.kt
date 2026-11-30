@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.model.wallet
 
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
@@ -14,6 +15,10 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SnapshotMetadata
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.functions.HttpsCallableReference
+import com.google.firebase.functions.HttpsCallableResult
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -491,11 +496,159 @@ class WalletRepositoryFirestoreTest {
 
   // ---------- recharge ----------
 
-  @Test
-  fun rechargeFailsAsNotAvailableYetWithoutReadingOrWriting() = runTest {
-    val result = repository.recharge("me", 10)
+  private val functions = mockk<FirebaseFunctions>()
+  private val callable = mockk<HttpsCallableReference>()
+  private val sent = mutableListOf<Any?>()
+  private val recharger = WalletRepositoryFirestore(db = db, functions = { functions })
 
-    assertTrue(result.exceptionOrNull() is UnsupportedOperationException)
+  /** `rechargeWallet` answers with [data], as the Cloud Function returns it. */
+  private fun rechargeReturns(data: Any?) {
+    // A real result: data is a field MockK can't stub, and the constructor isn't public.
+    val result =
+        HttpsCallableResult::class
+            .java
+            .getDeclaredConstructor(Any::class.java)
+            .apply { isAccessible = true }
+            .newInstance(data)
+    every { functions.getHttpsCallable("rechargeWallet") } returns callable
+    every { callable.call(captureNullable(sent)) } returns Tasks.forResult(result)
+  }
+
+  /** `rechargeWallet` fails with [code] and, if given, the `details.reason` [reason]. */
+  private fun rechargeFails(
+      code: FirebaseFunctionsException.Code,
+      reason: String? = null,
+  ): FirebaseFunctionsException {
+    // Its constructor is internal to the SDK, so the error is a mock of the same class.
+    val error = mockk<FirebaseFunctionsException>(relaxed = true)
+    every { error.code } returns code
+    every { error.details } returns reason?.let { mapOf("reason" to it) }
+    every { functions.getHttpsCallable("rechargeWallet") } returns callable
+    every { callable.call(captureNullable(sent)) } returns Tasks.forException(error)
+    return error
+  }
+
+  private val answer = mapOf("available" to 170, "heldAsDeposits" to 40, "heldForRentals" to 15)
+
+  private fun sentRequestId(index: Int): Any? = (sent[index] as Map<*, *>)["requestId"]
+
+  @Test
+  fun rechargeSendsTheAmountAndARequestIdAndReturnsTheAnsweredWallet() = runTest {
+    rechargeReturns(answer)
+
+    val result = recharger.recharge("me", 50)
+
+    assertEquals(
+        Wallet(available = 170, heldAsDeposits = 40, heldForRentals = 15),
+        result.getOrNull(),
+    )
+    val data = sent.single() as Map<*, *>
+    assertEquals(setOf("amount", "requestId"), data.keys)
+    assertEquals(50, data["amount"])
+    assertTrue((data["requestId"] as String).isNotBlank())
     verify(exactly = 0) { db.collection(any()) }
+  }
+
+  @Test
+  fun rechargeReadsBalancesDecodedAsLong() = runTest {
+    rechargeReturns(
+        mapOf("available" to 2_147_483_647L, "heldAsDeposits" to 0L, "heldForRentals" to 0L)
+    )
+
+    assertEquals(Wallet(available = Int.MAX_VALUE), recharger.recharge("me", 1).getOrNull())
+  }
+
+  @Test
+  fun rechargeUsesANewRequestIdAfterASuccess() = runTest {
+    rechargeReturns(answer)
+
+    recharger.recharge("me", 50)
+    recharger.recharge("me", 50)
+
+    assertTrue(sentRequestId(0) != sentRequestId(1))
+  }
+
+  @Test
+  fun rechargeReusesTheRequestIdOfTheSameAmountAfterALostAnswer() = runTest {
+    rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE)
+    recharger.recharge("me", 50)
+    recharger.recharge("me", 20)
+    rechargeReturns(answer)
+
+    recharger.recharge("me", 50)
+    recharger.recharge("me", 50)
+
+    assertEquals(sentRequestId(0), sentRequestId(2))
+    assertTrue(sentRequestId(1) != sentRequestId(0))
+    assertTrue(sentRequestId(3) != sentRequestId(2))
+  }
+
+  @Test
+  fun rechargeKeepsTheRequestIdOfAnAnswerWithNoWallet() = runTest {
+    for (data in
+        listOf(
+            null,
+            "ok",
+            mapOf("available" to 10, "heldAsDeposits" to 0),
+            mapOf("available" to -1, "heldAsDeposits" to 0, "heldForRentals" to 0),
+            mapOf("available" to 2.5, "heldAsDeposits" to 0, "heldForRentals" to 0),
+            mapOf("available" to 3_000_000_000L, "heldAsDeposits" to 0, "heldForRentals" to 0),
+        )) {
+      rechargeReturns(data)
+
+      val result = recharger.recharge("me", 50)
+
+      assertTrue(result.exceptionOrNull() is IllegalStateException)
+    }
+    assertEquals(1, sent.map { (it as Map<*, *>)["requestId"] }.toSet().size)
+  }
+
+  @Test
+  fun rechargeTurnsInvalidArgumentIntoIllegalArgumentAndForgetsTheRequestId() = runTest {
+    val error = rechargeFails(FirebaseFunctionsException.Code.INVALID_ARGUMENT)
+
+    val result = recharger.recharge("me", 50)
+
+    val failure = result.exceptionOrNull()
+    assertTrue(failure is IllegalArgumentException)
+    assertSame(error, failure?.cause)
+    recharger.recharge("me", 50)
+    assertTrue(sentRequestId(0) != sentRequestId(1))
+  }
+
+  @Test
+  fun rechargeTurnsOverflowIntoArithmeticAndForgetsTheRequestId() = runTest {
+    val error = rechargeFails(FirebaseFunctionsException.Code.FAILED_PRECONDITION, "OVERFLOW")
+
+    val result = recharger.recharge("me", 50)
+
+    val failure = result.exceptionOrNull()
+    assertTrue(failure is ArithmeticException)
+    assertSame(error, failure?.cause)
+    recharger.recharge("me", 50)
+    assertTrue(sentRequestId(0) != sentRequestId(1))
+  }
+
+  @Test
+  fun rechargePassesOtherFailuresOn() = runTest {
+    for (failed in
+        listOf(
+            rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE),
+            rechargeFails(FirebaseFunctionsException.Code.FAILED_PRECONDITION, "OTHER"),
+            rechargeFails(FirebaseFunctionsException.Code.FAILED_PRECONDITION),
+            rechargeFails(FirebaseFunctionsException.Code.PERMISSION_DENIED),
+        )) {
+      every { callable.call(any()) } returns Tasks.forException(failed)
+
+      assertSame(failed, recharger.recharge("me", 50).exceptionOrNull())
+    }
+  }
+
+  @Test
+  fun rechargeRefusesAnAmountOutOfRangeWithoutCallingTheServer() = runTest {
+    for (chf in listOf(0, -1, WalletRepository.MAX_RECHARGE + 1)) {
+      assertTrue(recharger.recharge("me", chf).exceptionOrNull() is IllegalArgumentException)
+    }
+    verify(exactly = 0) { functions.getHttpsCallable(any()) }
   }
 }

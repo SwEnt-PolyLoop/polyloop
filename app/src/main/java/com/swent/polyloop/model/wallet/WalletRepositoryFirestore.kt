@@ -7,11 +7,19 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
 import com.swent.polyloop.model.firestore.isValidDocumentId
+import com.swent.polyloop.model.firestore.refusalReason
 import com.swent.polyloop.model.firestore.serverConfirmedSnapshotsAsFlow
+import com.swent.polyloop.model.firestore.withFirebaseErrors
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.tasks.await
 
 /**
  * [WalletRepository] backed by Firestore: the balance at `wallets/{uid}` and the history at
@@ -25,10 +33,26 @@ import kotlinx.coroutines.flow.flowOf
  * a reinstall, or a first launch offline), so nothing is emitted until then. The same goes for an
  * empty history. That is deliberate: do not force a server read here.
  *
+ * A recharge goes through the Cloud Function `rechargeWallet`, which alone changes the balance.
+ *
  * @param db the Firestore instance; tests pass a mock.
+ * @param functions gives the Cloud Functions client. A provider, not an instance, so that Firebase
+ *   is only touched when a Function is called.
  */
-class WalletRepositoryFirestore(private val db: FirebaseFirestore = Firebase.firestore) :
-    WalletRepository {
+class WalletRepositoryFirestore(
+    private val db: FirebaseFirestore = Firebase.firestore,
+    private val functions: () -> FirebaseFunctions = {
+      FirebaseFunctions.getInstance(FUNCTIONS_REGION)
+    },
+) : WalletRepository {
+
+  /**
+   * The `requestId` of each recharge sent without a definite answer, by user and amount, so that
+   * sending the same amount again reuses it and the server adds the PolyPoints once, even if the
+   * first answer was lost. Kept in memory only: a recharge whose answer was lost before the app was
+   * killed is not recognised afterwards.
+   */
+  private val pendingRequestIds = ConcurrentHashMap<Pair<String, Int>, String>()
 
   /**
    * An invalid [uid] (blank, or containing `/`) has no wallet, so it reads as an empty one without
@@ -65,14 +89,94 @@ class WalletRepositoryFirestore(private val db: FirebaseFirestore = Firebase.fir
   }
 
   /**
-   * Always fails with an [UnsupportedOperationException]: recharging needs a Cloud Function that
-   * does not exist yet, and the app must not write the balance itself. The interface's
-   * [IllegalArgumentException] and [ArithmeticException] cases do not apply, as nothing is sent.
-   * `WalletViewModel` turns any failure into `RechargeStatus.ERROR`.
+   * Calls `rechargeWallet` with [chf] and a `requestId`, and returns the balances it answers. An
+   * amount outside [WalletRepository.MIN_RECHARGE]..[WalletRepository.MAX_RECHARGE] fails with an
+   * [IllegalArgumentException] without calling the server, and so does the server's
+   * `invalid-argument`; its `OVERFLOW` refusal fails with an [ArithmeticException]. Any other
+   * failure is passed on.
+   *
+   * The `requestId` is made once per recharge and reused when the same [uid] sends the same [chf]
+   * again after a failure that may have reached the server (a lost connection, a timeout), so a
+   * retry never adds the PolyPoints twice. It is forgotten once the server answers with the wallet
+   * or refuses the recharge, so the next recharge gets a new one.
    */
-  override suspend fun recharge(uid: String, chf: Int): Result<Wallet> =
-      Result.failure(UnsupportedOperationException("Recharging is not available yet"))
+  override suspend fun recharge(uid: String, chf: Int): Result<Wallet> {
+    if (chf !in WalletRepository.MIN_RECHARGE..WalletRepository.MAX_RECHARGE) {
+      return Result.failure(
+          IllegalArgumentException(
+              "A recharge must be from ${WalletRepository.MIN_RECHARGE} to ${WalletRepository.MAX_RECHARGE} CHF"
+          )
+      )
+    }
+    val key = uid to chf
+    val requestId = pendingRequestIds.getOrPut(key) { UUID.randomUUID().toString() }
+    val input = mapOf(AMOUNT to chf, REQUEST_ID to requestId)
+    val result = withFirebaseErrors {
+      val data = functions().getHttpsCallable(RECHARGE_WALLET).call(input).await().data
+      // The recharge went through; an unreadable answer keeps the id, so a retry reads it again.
+      walletFromAnswer(data)?.let { Result.success(it) }
+          ?: Result.failure(IllegalStateException("$RECHARGE_WALLET returned no wallet"))
+    }
+    val error = result.exceptionOrNull()
+    if (result.isSuccess || isRefusal(error)) pendingRequestIds.remove(key)
+    return error?.let(::rechargeRefusal)?.let { Result.failure(it) } ?: result
+  }
+
+  /**
+   * The [Wallet] in the answer of `rechargeWallet`, or null if a balance is missing or not a whole
+   * number from 0 to [Int.MAX_VALUE]. Callable results come back as JSON numbers, decoded as
+   * Integer, Long or Double.
+   */
+  private fun walletFromAnswer(data: Any?): Wallet? {
+    val fields = data as? Map<*, *> ?: return null
+    fun balance(field: String): Int? =
+        (fields[field] as? Number)
+            ?.takeIf { it is Int || it is Long }
+            ?.toLong()
+            ?.takeIf { it in 0..Int.MAX_VALUE.toLong() }
+            ?.toInt()
+    return Wallet(
+        available = balance(WalletFields.AVAILABLE) ?: return null,
+        heldAsDeposits = balance(WalletFields.HELD_AS_DEPOSITS) ?: return null,
+        heldForRentals = balance(WalletFields.HELD_FOR_RENTALS) ?: return null,
+    )
+  }
+
+  /** Whether [error] is the server refusing the recharge, so it was not applied. */
+  private fun isRefusal(error: Throwable?): Boolean =
+      (error as? FirebaseFunctionsException)?.code in REFUSAL_CODES
+
+  /** The exception the interface promises for [error], or null to pass [error] on as it is. */
+  private fun rechargeRefusal(error: Throwable): Exception? =
+      when {
+        (error as? FirebaseFunctionsException)?.code ==
+            FirebaseFunctionsException.Code.INVALID_ARGUMENT ->
+            IllegalArgumentException("The recharge was refused", error)
+        refusalReason(error) == OVERFLOW ->
+            ArithmeticException("The recharge would overflow the balance").apply {
+              initCause(error)
+            }
+        else -> null
+      }
 
   private fun walletDocument(uid: String): DocumentReference =
       db.collection(WalletFields.COLLECTION).document(uid)
+
+  private companion object {
+    const val RECHARGE_WALLET = "rechargeWallet"
+    const val AMOUNT = "amount"
+    const val REQUEST_ID = "requestId"
+
+    /** The `details.reason` of a recharge refused because it would overflow the balance. */
+    const val OVERFLOW = "OVERFLOW"
+
+    /** The refusals the server sends after its checks, having written nothing. */
+    val REFUSAL_CODES =
+        setOf(
+            FirebaseFunctionsException.Code.INVALID_ARGUMENT,
+            FirebaseFunctionsException.Code.FAILED_PRECONDITION,
+            FirebaseFunctionsException.Code.UNAUTHENTICATED,
+            FirebaseFunctionsException.Code.PERMISSION_DENIED,
+        )
+  }
 }
