@@ -72,6 +72,15 @@ fun EditProfileScreen(
       onRetry = viewModel::retry,
       onSaved = onSaved,
       cameraPermissionGranted = cameraPermissionGranted,
+      changePasswordActions =
+          ChangePasswordActions(
+              onOpen = viewModel::openPasswordForm,
+              onClose = viewModel::closePasswordForm,
+              onCurrentChange = viewModel::onCurrentPasswordChange,
+              onNewChange = viewModel::onNewPasswordChange,
+              onConfirmationChange = viewModel::onPasswordConfirmationChange,
+              onSend = viewModel::changePassword,
+          ),
       modifier = modifier,
   )
 }
@@ -83,7 +92,9 @@ fun EditProfileScreen(
  * whole screen in a full-screen dialog, like in Create listing; Back closes it.
  * [cameraPermissionGranted] is the answer to the last camera permission request, null if it was
  * never asked; a refusal shows how to allow the camera. Back does nothing while saving, so the user
- * sees whether it worked and can try again if not; leaving anyway does not cut the save off.
+ * sees whether it worked and can try again if not; leaving anyway does not cut the save off. Under
+ * "Save", "Change password" opens its own form (see [ChangePasswordSection]); Back also waits while
+ * a password change is sent.
  */
 @Composable
 fun EditProfileContent(
@@ -98,9 +109,10 @@ fun EditProfileContent(
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
     cameraPermissionGranted: Boolean? = null,
+    changePasswordActions: ChangePasswordActions = ChangePasswordActions(),
 ) {
   LaunchedEffect(uiState.isSaved) { if (uiState.isSaved) onSaved() }
-  BackHandler(enabled = uiState.isSaving) {}
+  BackHandler(enabled = uiState.isSaving || uiState.password.isChanging) {}
   Box(
       modifier =
           modifier
@@ -121,6 +133,7 @@ fun EditProfileContent(
               onTakePhoto = onTakePhoto,
               onSave = onSave,
               cameraPermissionGranted = cameraPermissionGranted,
+              changePasswordActions = changePasswordActions,
           )
     }
     if (uiState.isCameraOpen) {
@@ -172,6 +185,7 @@ private fun EditProfileForm(
     onTakePhoto: () -> Unit,
     onSave: () -> Unit,
     cameraPermissionGranted: Boolean?,
+    changePasswordActions: ChangePasswordActions,
 ) {
   val enabled = !uiState.isSaving
   Column(
@@ -233,5 +247,6 @@ private fun EditProfileForm(
         Text(stringResource(R.string.edit_profile_save))
       }
     }
+    ChangePasswordSection(uiState = uiState, actions = changePasswordActions)
   }
 }

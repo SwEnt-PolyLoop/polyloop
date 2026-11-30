@@ -89,6 +89,16 @@
     <string name="edit_profile_save">Save</string>
     <string name="edit_profile_save_error">Your profile could not be saved. Check your connection and try again.</string>
     <string name="edit_profile_load_error">Could not load your profile</string>
+    <string name="edit_profile_change_password">Change password</string>
+    <string name="edit_profile_current_password">Current password</string>
+    <string name="edit_profile_new_password">New password</string>
+    <string name="edit_profile_password_confirmation">New password again</string>
+    <string name="edit_profile_password_mismatch">The passwords don\'t match.</string>
+    <string name="edit_profile_wrong_current_password">Your current password is wrong.</string>
+    <string name="edit_profile_password_changed">Your password was changed.</string>
+    <string name="edit_profile_cancel">Cancel</string>
+    <string name="edit_profile_show_password">Show password</string>
+    <string name="edit_profile_hide_password">Hide password</string>
 
     <!-- My rentals -->
     <string name="my_rentals_title">My rentals</string>
