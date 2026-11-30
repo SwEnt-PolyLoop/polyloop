@@ -54,11 +54,11 @@ class HandoverCameraTest {
                   phase = HandoverPhase.PICKUP,
                   pickupDate = pickupDay,
                   serverToday = pickupDay,
+                  isCameraOpen = isCameraOpen,
               ),
           onRetry = {},
           onAddPhoto = {},
           onRetryUpload = {},
-          isCameraOpen = isCameraOpen,
           onCloseCamera = { closes++ },
       )
     }

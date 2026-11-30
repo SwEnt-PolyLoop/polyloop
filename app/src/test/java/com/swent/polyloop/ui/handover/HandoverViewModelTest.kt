@@ -651,6 +651,46 @@ class HandoverViewModelTest {
   }
 
   @Test
+  fun theCameraOpensAndCloses() {
+    val vm = viewModel()
+    assertFalse(vm.uiState.value.isCameraOpen)
+
+    vm.openCamera()
+    assertTrue(vm.uiState.value.isCameraOpen)
+
+    vm.closeCamera()
+    assertFalse(vm.uiState.value.isCameraOpen)
+  }
+
+  @Test
+  fun aPhotoTakenLeavesTheCameraOpenForItsFlash() {
+    val vm = viewModel()
+    vm.openCamera()
+
+    vm.addPhoto("file1")
+
+    assertEquals(1, handoverRepository.addPhotoCalls)
+    // The camera closes itself through closeCamera once the flash is over.
+    assertTrue(vm.uiState.value.isCameraOpen)
+  }
+
+  @Test
+  fun aLoadErrorAndARetryLeaveTheCameraOpen() {
+    val live = liveRental()
+    val vm = viewModel(rentals = live)
+    vm.openCamera()
+
+    live.error.value = RuntimeException("listener broke")
+    assertTrue(vm.uiState.value.loadFailed)
+    assertTrue(vm.uiState.value.isCameraOpen)
+    live.error.value = null
+    vm.retry()
+
+    assertFalse(vm.uiState.value.loadFailed)
+    assertTrue(vm.uiState.value.isCameraOpen)
+  }
+
+  @Test
   fun aFailedPhotoIsDroppedAndItsFileDeletedOncePickedUp() {
     val vm = viewModel()
     handoverRepository.failure = RuntimeException("offline")

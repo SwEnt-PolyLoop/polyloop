@@ -94,12 +94,11 @@ import java.time.format.DateTimeFormatter
 fun HandoverScreen(viewModel: HandoverViewModel) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
-  var isCameraOpen by rememberSaveable { mutableStateOf(false) }
   var cameraPermissionGranted by rememberSaveable { mutableStateOf<Boolean?>(null) }
   val cameraPermissionLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraPermissionGranted = granted
-        if (granted) isCameraOpen = true
+        if (granted) viewModel.openCamera()
       }
   // Back on screen, an unknown server day is read again, in case the server failed to answer.
   LifecycleStartEffect(viewModel) {
@@ -112,11 +111,10 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
       onAddPhoto = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
       onRetryUpload = viewModel::retryUpload,
       onRetryServerToday = viewModel::retryServerToday,
-      isCameraOpen = isCameraOpen,
       cameraPermissionGranted = cameraPermissionGranted,
       // The camera closes by itself once the photo's flash is over.
       onPhotoTaken = viewModel::addPhoto,
-      onCloseCamera = { isCameraOpen = false },
+      onCloseCamera = viewModel::closeCamera,
       onCaptureFailed = viewModel::onCaptureFailed,
       onScan = { scanQrCode(context, viewModel::onCodeScanned, viewModel::onScannerFailed) },
       onItemFine = viewModel::confirmItemFine,
@@ -130,10 +128,10 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
  * returned item, or the borrower waiting for it. [onAddPhoto] is called when an empty photo tile is
  * tapped, [onRetryUpload] when the photo that failed to upload is, and [onRetryServerToday] when
  * "Retry" is tapped under the note asking to connect; photo times are shown in [zone]. While
- * [isCameraOpen], the in-app camera fills the screen for one photo, given to [onPhotoTaken], or to
- * [onCaptureFailed] if the shot fails; [cameraPermissionGranted] false shows how to allow the
- * camera. [onScan] is called when "Scan QR code" is pressed. On the lender's check, [onItemFine]
- * and [onFlagDamage] send their answer.
+ * [HandoverUiState.isCameraOpen], the in-app camera fills the screen for one photo, given to
+ * [onPhotoTaken], or to [onCaptureFailed] if the shot fails, and [onCloseCamera] closes it;
+ * [cameraPermissionGranted] false shows how to allow the camera. [onScan] is called when "Scan QR
+ * code" is pressed. On the lender's check, [onItemFine] and [onFlagDamage] send their answer.
  */
 @Composable
 fun HandoverContent(
@@ -143,7 +141,6 @@ fun HandoverContent(
     onRetryUpload: () -> Unit,
     modifier: Modifier = Modifier,
     onRetryServerToday: () -> Unit = {},
-    isCameraOpen: Boolean = false,
     cameraPermissionGranted: Boolean? = null,
     onPhotoTaken: (uri: String) -> Unit = {},
     onCloseCamera: () -> Unit = {},
@@ -249,7 +246,7 @@ fun HandoverContent(
   (uiState.photos + uiState.pickupPhotos)
       .find { it.id == enlargedId }
       ?.let { PhotoViewer(it, zone, onClose = { enlargedId = null }) }
-  if (isCameraOpen) {
+  if (uiState.isCameraOpen) {
     // Its own window, so the camera covers the whole screen, the top bar too; Back closes it.
     Dialog(
         onDismissRequest = onCloseCamera,
