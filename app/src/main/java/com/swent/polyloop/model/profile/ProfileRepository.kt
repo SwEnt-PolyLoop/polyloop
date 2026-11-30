@@ -59,4 +59,28 @@ interface ProfileRepository {
    * if [uid] is blank or contains '/'.
    */
   suspend fun uploadProfilePhoto(uid: String, photoUri: String): Result<String>
+
+  /**
+   * The reviews of [uid] (see [Review]), newest first, emitted again every time they change. A
+   * malformed review is skipped. Empty for an invalid [uid]. A read error is thrown to the
+   * collector, which handles it with `catch`.
+   *
+   * By default, the cache answers first, so a user can read their own reviews offline; an empty
+   * list from the cache is not emitted, as it may only mean the cache holds nothing, until the
+   * server confirms it. With [fromServer], only lists the server confirmed are emitted, since the
+   * cache may hold only some of someone else's reviews. Offline, that flow neither emits nor fails:
+   * it waits for the server, and a list it emitted before stays the latest without being marked as
+   * old. The caller shows the offline state itself, from `ConnectivityRepository.isOnline`, as
+   * ProfileViewModel already does for someone else's listings.
+   */
+  fun observeReviews(uid: String, fromServer: Boolean = false): Flow<List<Review>>
+
+  /**
+   * The review of [revieweeId] for the rental [rentalId], read once, or null if there is none (or
+   * it is malformed, or an id is invalid). A user's own review of a rental lives under the other
+   * participant, so pass the other participant as [revieweeId] to know whether the user already
+   * rated it. It is read from the server only: offline, it fails. Fails with the cause if it cannot
+   * be read.
+   */
+  suspend fun getReview(revieweeId: String, rentalId: String): Result<Review?>
 }

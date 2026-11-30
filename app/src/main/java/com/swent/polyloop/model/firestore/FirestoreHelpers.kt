@@ -177,6 +177,24 @@ internal fun <T> Query.serverConfirmedSnapshotsAsFlow(transform: (QuerySnapshot)
     )
 
 /**
+ * Like [snapshotsAsFlow] for a query, but ignores every result that comes from the local cache, for
+ * a query whose cached result may be incomplete: the cache holds only the documents the phone has
+ * read before, so it may list only some of them. Offline, nothing is emitted until the server
+ * answers again; a result emitted before stays the collector's latest.
+ *
+ * The listener uses [MetadataChanges.INCLUDE]: when the server confirms a result already served
+ * from the cache, only its metadata changes, so without it Firestore would not deliver it.
+ * Metadata-only events can repeat a value, so collectors should apply `distinctUntilChanged()`. A
+ * read error closes the flow, as with [snapshotsAsFlow].
+ */
+internal fun <T> Query.serverOnlySnapshotsAsFlow(transform: (QuerySnapshot) -> T): Flow<T> =
+    listenAsFlow(
+        { listener -> addSnapshotListener(MetadataChanges.INCLUDE) { s, e -> listener(s, e) } },
+        transform,
+        accept = { !it.metadata.isFromCache },
+    )
+
+/**
  * The shared body of the flows above: [register] starts a listener that gives each event as a
  * snapshot or an error. An event with neither is ignored, and so is a snapshot that [accept]
  * refuses.

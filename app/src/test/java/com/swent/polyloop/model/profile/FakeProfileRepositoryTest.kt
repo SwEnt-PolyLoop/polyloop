@@ -2,8 +2,11 @@
 
 package com.swent.polyloop.model.profile
 
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -234,5 +237,106 @@ class FakeProfileRepositoryTest {
     assertTrue(upload.isSuccess)
     assertSame(failure, update.exceptionOrNull())
     assertEquals(listOf(john), repository.profiles)
+  }
+
+  // ---------- reviews ----------
+
+  private val older = Review("r1", "a1", "Ana", 5, "Drill", Instant.parse("2026-11-01T10:00:00Z"))
+  private val newer = Review("r2", "a2", "Ben", 3, "Tent", Instant.parse("2026-11-02T10:00:00Z"))
+
+  @Test
+  fun observeReviewsEmitsNewestFirstAndEachChange() = runTest {
+    val repository = FakeProfileRepository(reviews = mapOf("u1" to listOf(older)))
+    val emitted = mutableListOf<List<Review>>()
+
+    val collector =
+        launch(UnconfinedTestDispatcher(testScheduler)) {
+          repository.observeReviews("u1", fromServer = true).toList(emitted)
+        }
+    repository.setReviews("u1", listOf(older, newer))
+    collector.cancel()
+
+    assertEquals(listOf(listOf(older), listOf(newer, older)), emitted)
+    assertEquals(listOf("u1" to true), repository.reviewObservations)
+  }
+
+  @Test
+  fun observeReviewsIsEmptyForAUserWithoutReviews() = runTest {
+    assertEquals(emptyList<Review>(), FakeProfileRepository().observeReviews("u1").first())
+  }
+
+  @Test
+  fun observeReviewsThrowsTheFailure() = runTest {
+    val repository = FakeProfileRepository(failure = failure)
+    var caught: Throwable? = null
+
+    repository.observeReviews("u1").catch { caught = it }.collect {}
+
+    assertSame(failure, caught)
+  }
+
+  @Test
+  fun observeReviewsIsEmptyForAnInvalidUid() = runTest {
+    for (uid in listOf("", " ", "a/b")) {
+      val repository =
+          FakeProfileRepository(failure = failure, reviews = mapOf(uid to listOf(older)))
+
+      assertEquals(emptyList<Review>(), repository.observeReviews(uid, fromServer = true).first())
+      assertEquals(listOf(uid to true), repository.reviewObservations)
+    }
+  }
+
+  @Test
+  fun getReviewIsNullForAnInvalidId() = runTest {
+    for ((revieweeId, rentalId) in
+        listOf("" to "r1", " " to "r1", "a/b" to "r1", "u1" to "", "u1" to " ", "u1" to "a/b")) {
+      val repository =
+          FakeProfileRepository(failure = failure, reviews = mapOf(revieweeId to listOf(older)))
+
+      assertEquals(Result.success(null), repository.getReview(revieweeId, rentalId))
+    }
+  }
+
+  @Test
+  fun gateDoesNotHoldReviewsOfAnInvalidId() = runTest {
+    val repository = FakeProfileRepository(gate = CompletableDeferred())
+
+    val review = async(UnconfinedTestDispatcher(testScheduler)) { repository.getReview("u1", "") }
+    val reviews =
+        async(UnconfinedTestDispatcher(testScheduler)) { repository.observeReviews("a/b").first() }
+
+    assertTrue(review.isCompleted)
+    assertTrue(reviews.isCompleted)
+    assertEquals(Result.success(null), review.await())
+    assertEquals(emptyList<Review>(), reviews.await())
+  }
+
+  @Test
+  fun getReviewFindsTheReviewOfTheRental() = runTest {
+    val repository = FakeProfileRepository(reviews = mapOf("u1" to listOf(older, newer)))
+
+    assertEquals(Result.success(newer), repository.getReview("u1", "r2"))
+    assertEquals(Result.success(null), repository.getReview("u1", "r3"))
+    assertEquals(Result.success(null), repository.getReview("u2", "r2"))
+  }
+
+  @Test
+  fun getReviewFailsWithTheFailure() = runTest {
+    val repository = FakeProfileRepository(failure = failure)
+
+    assertSame(failure, repository.getReview("u1", "r1").exceptionOrNull())
+  }
+
+  @Test
+  fun gateHoldsGetReviewUntilItIsCompleted() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository = FakeProfileRepository(gate = gate, reviews = mapOf("u1" to listOf(older)))
+
+    val call = async(UnconfinedTestDispatcher(testScheduler)) { repository.getReview("u1", "r1") }
+    assertFalse(call.isCompleted)
+
+    gate.complete(Unit)
+
+    assertEquals(Result.success(older), call.await())
   }
 }
