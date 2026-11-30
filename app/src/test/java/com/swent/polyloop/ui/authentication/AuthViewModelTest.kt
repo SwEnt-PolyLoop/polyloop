@@ -1229,4 +1229,79 @@ class AuthViewModelTest {
       AuthViewModel.Factory(repository, profileRepository).create(Other::class.java)
     }
   }
+
+  // ---------- profile check at start ----------
+
+  /** Opens the screen with [user] already signed in, as when the app starts. */
+  private fun startSignedIn(user: AuthUser, profiles: List<UserProfile> = emptyList()) {
+    repository.signedInUser = user
+    profileRepository = FakeProfileRepository(profiles)
+    viewModel = AuthViewModel(repository, profileRepository)
+  }
+
+  private val ben = AuthUser(uid = "ben", email = "ben@epfl.ch", name = "Ben")
+
+  @Test
+  fun aUserSignedInWithAProfileGoesOnAtStart() {
+    startSignedIn(ben, listOf(UserProfile("ben", "Ben", "ben@epfl.ch")))
+
+    assertTrue(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun aUserSignedInWithANameButNoProfileGetsItCreatedAtStart() {
+    startSignedIn(ben)
+
+    assertEquals(listOf(UserProfile("ben", "Ben", "ben@epfl.ch")), profileRepository.profiles)
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aUserSignedInWithoutNameOrProfileIsAskedTheNameAtStartThenLetIn() {
+    startSignedIn(ben.copy(name = ""))
+    assertTrue(state.isAskingName)
+    assertFalse(state.isSignedIn)
+
+    viewModel.onNameChange("Benjamin")
+    viewModel.submitName()
+
+    assertEquals(
+        listOf(UserProfile("ben", "Benjamin", "ben@epfl.ch")),
+        profileRepository.profiles,
+    )
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aProfileThatCannotBeReadAtStartLetsTheUserInWithoutSigningOut() {
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(failure = IllegalStateException("offline"))
+    viewModel = AuthViewModel(repository, profileRepository)
+
+    assertTrue(state.isSignedIn)
+    assertFalse("signOut()" in repository.calls)
+  }
+
+  @Test
+  fun onlyTheSpinnerShowsWhileTheProfileIsReadAtStart() {
+    val gate = CompletableDeferred<Unit>()
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(listOf(UserProfile("ben", "Ben", "ben@epfl.ch")))
+    profileRepository.gate = gate
+    viewModel = AuthViewModel(repository, profileRepository)
+    assertTrue(state.isCheckingProfile)
+    assertFalse(state.isSignedIn)
+
+    gate.complete(Unit)
+
+    assertFalse(state.isCheckingProfile)
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun nobodySignedInChecksNoProfileAtStart() {
+    assertFalse(state.isCheckingProfile)
+    assertFalse(state.isSignedIn)
+  }
 }

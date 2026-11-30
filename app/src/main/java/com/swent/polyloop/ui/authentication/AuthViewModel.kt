@@ -55,6 +55,8 @@ enum class AuthMode {
  * @property resetCooldownEmail the normalized address the last reset email went to; the countdown
  *   only applies to it, like [resendCooldownEmail].
  * @property isSignedIn true once a verified user is signed in; the app then leaves this screen.
+ * @property isCheckingProfile true while the profile of a user already signed in when the app
+ *   starts is read; the screen shows only a spinner meanwhile.
  */
 data class AuthUiState(
     val mode: AuthMode = AuthMode.LOG_IN,
@@ -74,6 +76,7 @@ data class AuthUiState(
     val resetCooldownSeconds: Int = 0,
     val resetCooldownEmail: String = "",
     val isSignedIn: Boolean = false,
+    val isCheckingProfile: Boolean = false,
 ) {
   /** Only checked when signing up, where the name is required. */
   val isNameBlank: Boolean
@@ -145,6 +148,29 @@ class AuthViewModel(
 
   /** The signed-in user who still has to type their name before their profile is created. */
   private var userWithoutName: AuthUser? = null
+
+  init {
+    authRepository.getCurrentUser()?.let { checkProfileAtStart(it) }
+  }
+
+  /**
+   * A user already signed in when the app starts goes on only once their profile exists: the app
+   * may have been killed on "What's your name?" or while the profile was being created. A profile
+   * that cannot be read (offline with nothing cached, a server error) lets them in, as nearly every
+   * user has one, rather than blocking them.
+   */
+  private fun checkProfileAtStart(user: AuthUser) {
+    _uiState.update { it.copy(isCheckingProfile = true) }
+    viewModelScope.launch {
+      val profile = profileRepository.getProfile(user.uid)
+      when {
+        profile.isFailure || profile.getOrNull() != null -> onSignedIn()
+        user.name.isNotBlank() -> createProfile(user, user.name)
+        else -> askName(user)
+      }
+      _uiState.update { it.copy(isCheckingProfile = false) }
+    }
+  }
 
   fun onNameChange(name: String) = _uiState.update { it.copy(name = name, error = null) }
 
@@ -338,12 +364,15 @@ class AuthViewModel(
     when {
       profile.isFailure -> onProfileFailure()
       profile.getOrNull() != null -> onSignedIn()
-      else -> {
-        userWithoutName = user
-        _uiState.update {
-          it.copy(isAskingName = true, isAwaitingVerification = false, hasAttemptedSubmit = false)
-        }
-      }
+      else -> askName(user)
+    }
+  }
+
+  /** Opens the "What's your name?" step for [user], whose profile is created once they type it. */
+  private fun askName(user: AuthUser) {
+    userWithoutName = user
+    _uiState.update {
+      it.copy(isAskingName = true, isAwaitingVerification = false, hasAttemptedSubmit = false)
     }
   }
 
