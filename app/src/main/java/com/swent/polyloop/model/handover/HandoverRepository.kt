@@ -10,9 +10,10 @@ interface HandoverRepository {
 
   /**
    * The photos the signed-in user took of the rental [rentalId] in [phase], oldest first, including
-   * those still waiting in the upload queue (their url is then the phone's file). Emits again when
-   * one is added. The flow fails with an [IllegalStateException] if nobody is signed in, or with
-   * the cause if they cannot be loaded.
+   * those still waiting in the upload queue (their url is then the phone's file) and those the
+   * server refused, each marked by its [HandoverPhoto.sync]. Emits again when one is added. The
+   * flow fails with an [IllegalStateException] if nobody is signed in, or with the cause if they
+   * cannot be loaded.
    */
   fun observeMyPhotos(rentalId: String, phase: HandoverPhase): Flow<List<HandoverPhoto>>
 
@@ -58,8 +59,11 @@ interface HandoverRepository {
 
   /**
    * Tells, as the signed-in lender, that the item of the returned rental [rentalId] came back fine:
-   * the whole deposit goes back to the borrower and the rental closes. Fails if nobody is signed
-   * in, the user is not the lender, the rental is not Returned, or it cannot be sent.
+   * the deposit, less any late fees, goes back to the borrower and the rental closes. Succeeds if
+   * the rental was already closed by this answer. Fails with an [IllegalArgumentException] if
+   * [rentalId] is invalid, with an [IllegalStateException] if nobody is signed in, or with the
+   * cause if the user is not the lender, the rental is no longer Returned (e.g. damage was flagged
+   * first), or it cannot be sent.
    */
   suspend fun confirmReturnOk(rentalId: String): Result<Unit>
 }

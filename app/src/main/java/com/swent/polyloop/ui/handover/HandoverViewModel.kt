@@ -13,6 +13,7 @@ import com.swent.polyloop.model.handover.HandoverCode
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.handover.HandoverRepository
+import com.swent.polyloop.model.handover.PhotoSync
 import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.handover.ScanRefusedException
 import com.swent.polyloop.model.handover.WrongCodeException
@@ -40,8 +41,9 @@ enum class ScanError {
   /** The scan could not be sent (e.g. the connection dropped); scanning again sends it again. */
   NOT_SENT,
   /**
-   * The server refused the scan for a reason it does not name (e.g. not the pickup day by its
-   * clock, or the price cannot be paid); scanning again only helps once that is fixed.
+   * The server refused the scan for a reason it does not name (e.g. not the pickup day, or before
+   * the return day, by its clock, or the price cannot be paid at pickup); scanning again only helps
+   * once that is fixed.
    */
   REFUSED,
   /** The rental can no longer take the scan, e.g. it was cancelled meanwhile. */
@@ -88,8 +90,11 @@ enum class ReturnCheck {
  * @property isLoadingPhotos true until the photos followed are read for the first time; only the
  *   lender's check shows it.
  * @property photosFailed true when the photos could not be loaded.
- * @property failedPhoto the photo whose upload failed, kept to try again; null when none did.
- * @property isOffline true while the phone has no connection; no photo can be uploaded then.
+ * @property refusedPhotos how many of the user's photos of [phase] the server refused; they are not
+ *   in [photos].
+ * @property failedPhoto the photo that could not be queued, kept to try again; null when none.
+ * @property isOffline true while the phone has no connection; photos still go into the upload
+ *   queue, which sends them once it is back.
  * @property code the secret code the user shows as a QR code, when they show it (see [showsCode]);
  *   null until read.
  * @property codeFingerprint the fingerprint of the code the user scans, when they scan; null until
@@ -126,6 +131,7 @@ data class HandoverUiState(
     val pickupPhotos: List<HandoverPhoto> = emptyList(),
     val isLoadingPhotos: Boolean = false,
     val photosFailed: Boolean = false,
+    val refusedPhotos: Int = 0,
     val isUploading: Boolean = false,
     val failedPhoto: FailedPhoto? = null,
     val isOffline: Boolean = false,
@@ -176,15 +182,14 @@ data class HandoverUiState(
         }
 
   /**
-   * True when a photo can be uploaded: on the handover day and not past its end, before the pickup
-   * is confirmed, online, under 20, none uploading.
+   * True when a photo can be added to the upload queue, online or offline: on the handover day and
+   * not past its end, before the pickup is confirmed, under 20, none being added.
    */
   val canUpload: Boolean
     get() =
         isHandoverDay &&
             !isDayOver &&
             !isPickedUp &&
-            !isOffline &&
             photos.size < HandoverPhoto.MAX_PHOTOS &&
             !isUploading
 
@@ -229,10 +234,12 @@ data class HandoverUiState(
 
   /**
    * True when the lender checks the returned item; the borrower only waits for them. It stays true
-   * while their answer is sent and once it is, even if the rental moves on meanwhile.
+   * while their answer is sent, once it is, and once it failed, even if the rental moves on
+   * meanwhile: an answer the server applied but whose reply was lost moves the rental on, and the
+   * lender then sees the error and sends it again, which the server accepts as already done.
    */
   val isReturnCheck: Boolean
-    get() = isLender && (isReturned || sendingCheck != null || checkSent != null)
+    get() = isLender && (isReturned || sendingCheck != null || checkSent != null || checkFailed)
 
   /** True when the lender can answer: online, with no answer being sent or already sent. */
   val canSendCheck: Boolean
@@ -592,8 +599,7 @@ class HandoverViewModel(
       // A code still being read for the phase shown before must not land in this one; loadCode
       // cancels it too, so this matters when no phase is shown any more.
       codeJob?.cancel()
-      // The server makes no return code yet, so only the pickup's is read.
-      if (phase == HandoverPhase.PICKUP) loadCode(phase, _uiState.value.showsCode)
+      phase?.let { loadCode(it, _uiState.value.showsCode) }
       // Read after the rental is shown, not awaited with it: the Function can take seconds on a
       // cold start. Only a rental that takes photos needs the day, read when its phase is first
       // shown and kept on later changes; an unknown day is read again by retryServerToday, not on
@@ -645,6 +651,7 @@ class HandoverViewModel(
       it.copy(
           photos = emptyList(),
           pickupPhotos = emptyList(),
+          refusedPhotos = 0,
           isLoadingPhotos = phases.isNotEmpty(),
           photosFailed = false,
       )
@@ -657,12 +664,14 @@ class HandoverViewModel(
           handoverRepository
               .observeMyPhotos(rentalId, shown)
               .catch { _uiState.update { it.copy(photosFailed = true, isLoadingPhotos = false) } }
-              .collect { photos ->
+              .collect { all ->
+                // A photo the server refused is not one of the user's photos: it is only counted.
+                val (refused, photos) = all.partition { it.sync == PhotoSync.REFUSED }
                 read += shown
                 _uiState.update {
                   val withPhotos =
                       if (check && shown == HandoverPhase.PICKUP) it.copy(pickupPhotos = photos)
-                      else it.copy(photos = photos)
+                      else it.copy(photos = photos, refusedPhotos = refused.size)
                   withPhotos.copy(isLoadingPhotos = read.size < phases.size)
                 }
               }
@@ -682,8 +691,8 @@ class HandoverViewModel(
           if (shows) handoverRepository.getCodeToShow(rentalId, phase)
           else handoverRepository.getCodeFingerprint(rentalId, phase)
       // A code not made yet cannot be used either, so it is reported the same way, with Retry.
-      // Since #435 the server makes the code when the offer is accepted, so only a rental accepted
-      // before that has none.
+      // The server makes the code when the offer is accepted, so only a pickup rental accepted
+      // before #435, or a rental already active before #489, has none.
       val value = result.getOrNull()
       _uiState.update {
         when {

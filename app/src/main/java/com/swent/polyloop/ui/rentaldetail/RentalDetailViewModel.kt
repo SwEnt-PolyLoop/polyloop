@@ -18,6 +18,7 @@ import com.swent.polyloop.ui.components.isOfferExpired
 import com.swent.polyloop.ui.components.withNowAtExpiries
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,19 +32,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
+ * How many late days an overdue rental has before its item counts as lost: the late-fee job marks
+ * it Lost after the third late day.
+ */
+const val OVERDUE_GRACE_DAYS = 3
+
+/**
  * State of the Rental detail screen for one rental, with raw values the screen formats itself.
  * [errorMsg] is non-null when the rental could not be read; it is blank when the failure carried no
  * message, and the screen then shows a generic text. [notFound] is true when there is no such
  * rental. [isSupported] is false for a status the screen does not handle yet (anything but
- * Requested, Accepted, Active, Returned, Disputed, Cancelled and Declined): only [itemTitle] is
- * then set, for the placeholder. [isLender] is true when the signed-in user owns the item. [sentAt]
- * is when the request was sent, [endDate] the return day and [rentalPrice] the total price in
- * PolyPoints. [suggestedDeposit] is the listing's item value in PolyPoints, or null when the
- * listing is missing or could not be read. [pickupArea] is the name copied on the rental, or the
- * listing's if the request was sent before the listing was geocoded. [pickupPoint] is the listing's
- * public point, or null when the listing is missing, could not be read or is not geocoded yet.
- * [otherPerson] is the borrower for the lender and the owner for the borrower. [isOffline] is true
- * while the phone has no connection; the screen then shows the pickup area of a request as a
+ * Requested, Accepted, Active, Overdue, Returned, Disputed, Cancelled and Declined): only
+ * [itemTitle] is then set, for the placeholder. [isLender] is true when the signed-in user owns the
+ * item. [sentAt] is when the request was sent, [endDate] the return day and [rentalPrice] the total
+ * price in PolyPoints. [suggestedDeposit] is the listing's item value in PolyPoints, or null when
+ * the listing is missing or could not be read. [pickupArea] is the name copied on the rental, or
+ * the listing's if the request was sent before the listing was geocoded. [pickupPoint] is the
+ * listing's public point, or null when the listing is missing, could not be read or is not geocoded
+ * yet. [otherPerson] is the borrower for the lender and the owner for the borrower. [isOffline] is
+ * true while the phone has no connection; the screen then shows the pickup area of a request as a
  * placeholder instead of the map. [offer] is the deposit offer waiting for an answer, if any,
  * [isOfferMine] is true when the signed-in user wrote it, and [isOfferExpired] once it has expired
  * by the phone's clock, even before the hourly `expireOffers` job removes it. [deposit] is the
@@ -52,17 +59,17 @@ import kotlinx.coroutines.launch
  * return, in PolyPoints, and 0 when the return was never late. [cancelledAt] is when the rental was
  * cancelled, null when unknown (not cancelled, or cancelled before the field existed). [returnedAt]
  * is when the item was given back, null when unknown (not returned, or returned before the field
- * existed). [serverToday] is today by the server's clock, which Start Pickup, Start Return and the
- * cancel window of an accepted rental go by: read only for an accepted or active rental (never for
- * a returned, cancelled or declined one), again each time the screen comes back (so a screen left
- * open across days does not keep an old day), and null until it is read or when it is unknown (the
- * server was not reached since the phone booted). [isReadingServerToday] is true while it is being
- * read with no day known yet, so the screen can tell a read still running from an unknown date; a
- * re-read of a known day leaves it false. [isCancelling] is true while a cancel is being sent, and
- * [cancelError] is non-null when the last one failed (blank when the failure carried no message,
- * like [errorMsg]). [liveUpdatesStopped] is true once following the rental failed, until the next
- * load: the offer is then hidden because it may be out of date, so a missing offer no longer means
- * there is none.
+ * existed). [serverToday] is today by the server's clock, which Start Pickup, Start Return, the
+ * cancel window of an accepted rental and the late day of an overdue one go by: read only for an
+ * accepted, active or overdue rental (never for a returned, cancelled or declined one), again each
+ * time the screen comes back (so a screen left open across days does not keep an old day), and null
+ * until it is read or when it is unknown (the server was not reached since the phone booted).
+ * [isReadingServerToday] is true while it is being read with no day known yet, so the screen can
+ * tell a read still running from an unknown date; a re-read of a known day leaves it false.
+ * [isCancelling] is true while a cancel is being sent, and [cancelError] is non-null when the last
+ * one failed (blank when the failure carried no message, like [errorMsg]). [liveUpdatesStopped] is
+ * true once following the rental failed, until the next load: the offer is then hidden because it
+ * may be out of date, so a missing offer no longer means there is none.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
@@ -137,6 +144,37 @@ data class RentalDetailUiState(
         else -> false
       }
     }
+
+  /**
+   * How many days an overdue rental is past its last day ([endDate]) by [serverToday], never below
+   * 1. Null for any other status, or while either date is unknown.
+   *
+   * Never below 1: a day read just before the server's midnight can still be [endDate], for example
+   * when the rental turned Overdue while the screen was open and kept the day read before. An
+   * overdue rental is always at least one day late.
+   */
+  val daysLate: Int?
+    get() {
+      if (status != RentalStatus.OVERDUE) return null
+      val today = serverToday ?: return null
+      val lastDay = endDate ?: return null
+      return ChronoUnit.DAYS.between(lastDay, today).toInt().coerceAtLeast(1)
+    }
+
+  /**
+   * The late day the bar shows: [daysLate] capped at [OVERDUE_GRACE_DAYS], and null whenever
+   * [daysLate] is. Only this one is capped: the item is lost only once the job marks it Lost, so
+   * until then the bar stays on its last day, while [daysLate] keeps counting every late day.
+   */
+  val overdueDay: Int?
+    get() = daysLate?.coerceAtMost(OVERDUE_GRACE_DAYS)
+
+  /**
+   * What is left of the deposit once the late fees are taken from it, never below 0, as on
+   * Handover's deposit footer.
+   */
+  val depositLeft: Int
+    get() = (deposit - lateFees).coerceAtLeast(0)
 }
 
 /**
@@ -154,19 +192,20 @@ data class OtherPerson(
 )
 
 /**
- * Shows one rental as seen by the signed-in user. Requested, Accepted, Active, Returned, Disputed,
- * Cancelled and Declined are handled so far. The rental is read once, then followed, so that the
- * offer, an acceptance and a decline show without a reload. It follows the network status from
- * [connectivityRepository], so the screen knows when to replace the map. For an accepted or active
- * rental, it reads today from [serverClock], so that Start Pickup, Start Return and the cancel
- * window of an accepted rental do not go by the phone's date, which the user can change; a request
- * has no deadline, so it does not need that date, and neither does a cancelled, declined or
- * returned one. The screen shows without waiting for it. [cancel] asks the server to cancel a
- * requested or accepted rental. The date is read again each time the screen comes back
- * ([onScreenResumed]), and an unknown date when the phone comes back online. A requested rental
- * whose listing could not be read (e.g. opened offline, listing not cached) reads it again when the
- * phone comes back online, to fill the suggested deposit and the map point. The offer shows as
- * expired once it expires by [clock], checked again each time the screen comes back.
+ * Shows one rental as seen by the signed-in user. Requested, Accepted, Active, Overdue, Returned,
+ * Disputed, Cancelled and Declined are handled so far. The rental is read once, then followed, so
+ * that the offer, an acceptance and a decline show without a reload. It follows the network status
+ * from [connectivityRepository], so the screen knows when to replace the map. For an accepted,
+ * active or overdue rental, it reads today from [serverClock], so that Start Pickup, Start Return,
+ * the cancel window of an accepted rental and the late day of an overdue one do not go by the
+ * phone's date, which the user can change; a request has no deadline, so it does not need that
+ * date, and neither does a cancelled, declined or returned one. The screen shows without waiting
+ * for it. [cancel] asks the server to cancel a requested or accepted rental. The date is read again
+ * each time the screen comes back ([onScreenResumed]), and an unknown date when the phone comes
+ * back online. A requested rental whose listing could not be read (e.g. opened offline, listing not
+ * cached) reads it again when the phone comes back online, to fill the suggested deposit and the
+ * map point. The offer shows as expired once it expires by [clock], checked again each time the
+ * screen comes back.
  */
 class RentalDetailViewModel(
     private val rentalId: String,
@@ -221,14 +260,14 @@ class RentalDetailViewModel(
   }
 
   /**
-   * Reads today from [serverClock] again when the screen comes back, for an accepted or active
-   * rental, even when a day is already known: the ViewModel can stay in memory across days (behind
-   * Handover, or with the app in the background), so a day read earlier would keep Start Pickup or
-   * Start Return grey on the very day they should open, or leave cancelling open after its last
-   * day. [ServerClock] works offline from its saved time, so this needs no connection. It does
-   * nothing while the rental is loading (no status yet), for a status with nothing that goes by the
-   * server's day, or while a read is running. It also checks the offer's expiry again by [clock],
-   * whose wait stops while the phone sleeps.
+   * Reads today from [serverClock] again when the screen comes back, for an accepted, active or
+   * overdue rental, even when a day is already known: the ViewModel can stay in memory across days
+   * (behind Handover, or with the app in the background), so a day read earlier would keep Start
+   * Pickup or Start Return grey on the very day they should open, leave cancelling open after its
+   * last day, or keep an overdue rental on an old late day. [ServerClock] works offline from its
+   * saved time, so this needs no connection. It does nothing while the rental is loading (no status
+   * yet), for a status with nothing that goes by the server's day, or while a read is running. It
+   * also checks the offer's expiry again by [clock], whose wait stops while the phone sleeps.
    */
   fun onScreenResumed() {
     offerRechecks.tryEmit(Unit)
@@ -263,9 +302,9 @@ class RentalDetailViewModel(
   }
 
   /**
-   * Reads today from [serverClock] for Start Pickup, Start Return or the cancel window, unless a
-   * read is already running. Whatever it returns replaces the day, null included (unknown, e.g.
-   * after a reboot).
+   * Reads today from [serverClock] for Start Pickup, Start Return, the cancel window or the late
+   * day, unless a read is already running. Whatever it returns replaces the day, null included
+   * (unknown, e.g. after a reboot).
    *
    * @param showReading whether [RentalDetailUiState.isReadingServerToday] turns true during the
    *   read. False when a day is already known, so the bottom button keeps its look until the new
@@ -406,8 +445,8 @@ class RentalDetailViewModel(
   }
 
   /**
-   * Reads today for Start Pickup, Start Return or the cancel window when [readsServerToday], then
-   * follows the rental live until the collection ends or fails.
+   * Reads today for Start Pickup, Start Return, the cancel window or the late day when
+   * [readsServerToday], then follows the rental live until the collection ends or fails.
    *
    * A failure of the live updates hides the offer rather than leaving it out of date. A rental
    * cancelled or returned meanwhile shows as Cancelled or Returned, with its date, without a
@@ -416,11 +455,13 @@ class RentalDetailViewModel(
    * placeholder. The listing id never changes, so it is not copied from the live rental.
    *
    * @param uid the signed-in user, used to tell whether the live offer is theirs.
-   * @param readsServerToday true when the rental is accepted or active (see [needsServerToday]).
+   * @param readsServerToday true when the rental is accepted, active or overdue (see
+   *   [needsServerToday]).
    */
   private suspend fun followRental(uid: String, readsServerToday: Boolean) {
     // Read after the state is shown, not awaited with the listing and profile: only the bottom
-    // button and the cancel row need the date, and the Function can take seconds on a cold start.
+    // button, the cancel row and the late-day bar need the date, and the Function can take seconds
+    // on a cold start.
     var serverTodayAsked = readsServerToday
     if (serverTodayAsked) readServerToday()
     // A read error here stops the updates: the rental read above stays on screen, but not its
@@ -459,7 +500,8 @@ class RentalDetailViewModel(
           // A request accepted, or picked up, while the screen is open now needs the date for its
           // button. Asked once, so an unknown date is not asked again at every change of the
           // rental: from Accepted to Active, the day already read for Start Pickup serves Start
-          // Return too, and reconnecting still reads it if it is unknown.
+          // Return too, and from Active to Overdue it serves the late day (read again when the
+          // screen comes back); reconnecting still reads it if it is unknown.
           if (live != null && needsServerToday(live.status) && !serverTodayAsked) {
             serverTodayAsked = true
             readServerToday()
@@ -474,6 +516,7 @@ class RentalDetailViewModel(
             RentalStatus.REQUESTED,
             RentalStatus.ACCEPTED,
             RentalStatus.ACTIVE,
+            RentalStatus.OVERDUE,
             RentalStatus.RETURNED,
             RentalStatus.DISPUTED,
             RentalStatus.CANCELLED,
@@ -482,15 +525,19 @@ class RentalDetailViewModel(
 
     /**
      * Whether [status] shows something that goes by the server's day: Start Pickup and the cancel
-     * window (Accepted), or Start Return (Active). A request has no deadline, so it needs no day,
-     * and nothing on a cancelled or a declined rental goes by a day: it has no button and no cancel
-     * row. Nor on a returned one: "Check the item" opens at any time, and there is no cancel row. A
-     * rental that turns Returned while the screen is open keeps the day it had, which nothing reads
-     * any more. A request never reads the day, so one declined while the screen is open reads none
-     * either.
+     * window (Accepted), Start Return (Active), or the late day, "Day n of 3" (Overdue), read from
+     * the server because the phone's date can be changed. Start Return on an overdue rental does
+     * not use it: the rental is past its last day by definition, so it never waits for a day. A
+     * request has no deadline, so it needs no day, and nothing on a cancelled or a declined rental
+     * goes by a day: it has no button and no cancel row. Nor on a returned one: "Check the item"
+     * opens at any time, and there is no cancel row. A rental that turns Returned while the screen
+     * is open keeps the day it had, which nothing reads any more. A request never reads the day, so
+     * one declined while the screen is open reads none either.
      */
     fun needsServerToday(status: RentalStatus?): Boolean =
-        status == RentalStatus.ACCEPTED || status == RentalStatus.ACTIVE
+        status == RentalStatus.ACCEPTED ||
+            status == RentalStatus.ACTIVE ||
+            status == RentalStatus.OVERDUE
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */

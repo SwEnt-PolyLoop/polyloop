@@ -467,6 +467,18 @@
     <string name="rental_detail_check_item">Check the item</string>
     <string name="rental_detail_returned_body">Check the item against your pickup photos. The deposit stays held until a decision.</string>
     <string name="rental_detail_returned_body_borrower">The item is being checked against the pickup photos. The deposit is released once everything is confirmed fine.</string>
+    <!-- The headline of an overdue rental: how many days it is past its last day, by the server's date -->
+    <plurals name="rental_detail_overdue_headline">
+        <item quantity="one">%1$d day late</item>
+        <item quantity="other">%1$d days late</item>
+    </plurals>
+    <!-- The body of an overdue rental, e.g. "Was due 8 Oct. …" -->
+    <string name="rental_detail_overdue_body">Was due %1$s. Each late day takes the price per day + 2 PP from the deposit.</string>
+    <!-- Under the late-day bar of an overdue rental, e.g. "Day 1 of 3" -->
+    <string name="rental_detail_overdue_day">Day %1$d of %2$d</string>
+    <!-- Under the late-day bar of an overdue rental, e.g. "Lost after day 3" -->
+    <string name="rental_detail_overdue_lost_after">Lost after day %1$d</string>
+    <string name="rental_detail_late_fees_so_far_label">Late fees so far</string>
 
     <!-- Dispute -->
     <string name="dispute_title">Dispute</string>
@@ -565,6 +577,14 @@
     <string name="handover_take_photo">Take a photo</string>
     <string name="handover_photos_done">Pickup photos done</string>
     <string name="handover_return_photos_done">Return photos done</string>
+    <string name="handover_photos_done_offline">Pickup photos done. They upload when you\'re back online.</string>
+    <string name="handover_return_photos_done_offline">Return photos done. They upload when you\'re back online.</string>
+    <!-- On a photo still waiting in the upload queue -->
+    <string name="handover_photo_not_synced">Not synced</string>
+    <plurals name="handover_photos_refused">
+        <item quantity="one">%1$d photo couldn\'t be saved.</item>
+        <item quantity="other">%1$d photos couldn\'t be saved.</item>
+    </plurals>
     <plurals name="handover_photos_missing">
         <item quantity="one">Take %1$d more photo</item>
         <item quantity="other">Take %1$d more photos</item>
@@ -586,6 +606,8 @@
     <string name="handover_close_photo">Close the photo</string>
     <string name="handover_deposit_held_lender">Deposit held</string>
     <string name="handover_deposit_held_borrower">Your deposit, held</string>
+    <!-- The lender's footer once "Item is fine" was sent -->
+    <string name="handover_deposit_released">Deposit released</string>
     <!-- The deposit on Handover, in PolyPoints, e.g. "80 PP" -->
     <string name="handover_deposit_amount">%1$d PP</string>
     <!-- The deposit on Handover when it is not known (stored as 0) -->
@@ -601,6 +623,7 @@
     </plurals>
     <string name="handover_code_description">Your handover QR code</string>
     <string name="handover_code_no_copy">Connect to the internet once to prepare the pickup.</string>
+    <string name="handover_code_no_copy_return">Connect to the internet once to prepare the return.</string>
     <string name="handover_code_error">Couldn\'t load your code.</string>
     <!-- Under the QR code while offline, e.g. "Once Mara has scanned, you're done. …" -->
     <string name="handover_code_offline_note">Once %1$s has scanned, you\'re done. This updates when you\'re back online.</string>
@@ -610,6 +633,7 @@
     <string name="handover_scan_title_lender">Scan the lender\'s code</string>
     <string name="handover_scan_title_borrower">Scan the borrower\'s code</string>
     <string name="handover_scan_hint">Scanning confirms you received the item and starts the rental.</string>
+    <string name="handover_scan_hint_return">Scanning confirms the item is back.</string>
     <string name="handover_scan_button">Scan QR code</string>
     <string name="handover_scan_sending">Sending…</string>
     <plurals name="handover_scan_photos_missing">
@@ -623,21 +647,24 @@
     <string name="handover_scan_wrong_code_no_name">This isn\'t the right code. Scan the code on their Handover screen.</string>
     <string name="handover_scan_not_sent">The scan couldn\'t be sent. Try again in a moment.</string>
     <string name="handover_scan_refused">The pickup couldn\'t be confirmed. Check that you have enough PolyPoints for this rental and that today is the pickup day.</string>
+    <string name="handover_scan_refused_return">The return couldn\'t be confirmed. Check that today is the return day or later.</string>
     <string name="handover_scan_unavailable">The scanner couldn\'t open. Try again in a moment.</string>
     <string name="handover_scan_rental_changed">This rental changed and can\'t be picked up any more. Open the rental to see where it stands.</string>
+    <string name="handover_scan_rental_changed_return">This rental changed and can\'t be returned any more. Open the rental to see where it stands.</string>
     <!-- Once the borrower has scanned, e.g. "Picked up by Mara · the rental has started" -->
     <string name="handover_code_picked_up">Picked up by %1$s · the rental has started</string>
     <string name="handover_code_picked_up_no_name">Picked up · the rental has started</string>
     <!-- The lender's check of the returned item (Figma 17b) -->
     <string name="handover_return_scanned">Return scanned</string>
     <string name="handover_deposit_stays_held">The deposit stays held until you decide.</string>
+    <!-- Once "Item is fine" was sent, e.g. "The deposit was released to Mara." -->
+    <string name="handover_deposit_released_to">The deposit was released to %1$s.</string>
+    <string name="handover_deposit_released_to_no_name">The deposit was released to the borrower.</string>
     <string name="handover_before_after">Before and after</string>
     <string name="handover_no_photos">No photos</string>
     <string name="handover_same_condition">Is the item in the same condition?</string>
     <string name="handover_item_fine">Item is fine</string>
-    <!-- Under "Item is fine", e.g. "Releases the full deposit to Mara" -->
-    <string name="handover_item_fine_detail">Releases the full deposit to %1$s</string>
-    <string name="handover_item_fine_detail_no_name">Releases the full deposit to the borrower</string>
+    <string name="handover_item_fine_detail">Closes the rental, deposit is released</string>
     <string name="handover_flag_damage">Flag damage</string>
     <string name="handover_flag_damage_detail">Opens a dispute, deposit stays held</string>
     <string name="handover_check_sending">Sending your answer</string>

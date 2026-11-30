@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,11 +78,11 @@ import java.util.Locale
 /**
  * The Rental detail screen, showing the rental loaded by [viewModel]. [onChatClick] opens the
  * rental's chat, [onPersonClick] the other person's profile, [onStartPickupClick] the pickup
- * (Handover) of an accepted rental, [onStartReturnClick] the return (Handover) of an active one,
- * [onViewDisputeClick] the dispute of a disputed one, [onCheckItemClick] the lender's return check
- * (Handover) of a returned one, and [onReviewRequestClick] Review request, for the lender of a
- * request with no offer. Confirming a cancel calls [RentalDetailViewModel.cancel]. The app's top
- * bar is drawn by the navigation scaffold, not here.
+ * (Handover) of an accepted rental, [onStartReturnClick] the return (Handover) of an active or
+ * overdue one, [onViewDisputeClick] the dispute of a disputed one, [onCheckItemClick] the lender's
+ * return check (Handover) of a returned one, and [onReviewRequestClick] Review request, for the
+ * lender of a request with no offer. Confirming a cancel calls [RentalDetailViewModel.cancel]. The
+ * app's top bar is drawn by the navigation scaffold, not here.
  */
 @Composable
 fun RentalDetailScreen(
@@ -116,23 +117,25 @@ fun RentalDetailScreen(
 
 /**
  * Stateless Rental detail content: a loading indicator, an error with a Retry button, a not-found
- * message, a placeholder for a status not built yet, or the Requested, Accepted, Active, Returned,
- * Disputed, Cancelled or Declined rental, depending on [uiState]. An Accepted rental has "Start
- * Pickup" ([onStartPickupClick]) pinned at the bottom, an Active one "Start Return"
+ * message, a placeholder for a status not built yet, or the Requested, Accepted, Active, Overdue,
+ * Returned, Disputed, Cancelled or Declined rental, depending on [uiState]. An Accepted rental has
+ * "Start Pickup" ([onStartPickupClick]) pinned at the bottom, an Active one "Start Return"
  * ([onStartReturnClick]) and a Disputed one "View Dispute" ([onViewDisputeClick]); a request with
- * no offer has "Review request" ([onReviewRequestClick]) for its lender. A Returned rental has its
- * stage strip, status, details, the person card and, for the lender only, "Check the item"
- * ([onCheckItemClick]), with no meeting point or cancel row. A Cancelled or Declined rental has
- * only its status, its details and the person card: no stage strip, meeting point, cancel row or
- * bottom button. A Requested or Accepted rental has a cancel row (see [CancelRow]) whose button
- * opens a confirm sheet; "Yes" there calls [onCancelClick]. [today] and [zone] decide how dates are
- * written (e.g. whether the year is shown, and the day of a cancel or return date); tests pass
- * fixed values so their expected texts do not depend on the day they run. [today] is the phone's
- * date, so it is only used to write dates: Start Pickup, Start Return and the cancel window of an
- * accepted rental go by [RentalDetailUiState.serverToday] instead, and stay grey while
- * [RentalDetailUiState.isReadingServerToday]. A request has no cancel window. [locale] decides the
- * language of the month and weekday names; tests pass a fixed one so their expected dates do not
- * depend on the device's language.
+ * no offer has "Review request" ([onReviewRequestClick]) for its lender. An Overdue rental looks
+ * like an Active one, with its late day in the status card and its late fees in the details, and
+ * has no cancel row; its "Start Return" is always enabled. A Returned rental has its stage strip,
+ * status, details, the person card and, for the lender only, "Check the item" ([onCheckItemClick]),
+ * with no meeting point or cancel row. A Cancelled or Declined rental has only its status, its
+ * details and the person card: no stage strip, meeting point, cancel row or bottom button. A
+ * Requested or Accepted rental has a cancel row (see [CancelRow]) whose button opens a confirm
+ * sheet; "Yes" there calls [onCancelClick]. [today] and [zone] decide how dates are written (e.g.
+ * whether the year is shown, and the day of a cancel or return date); tests pass fixed values so
+ * their expected texts do not depend on the day they run. [today] is the phone's date, so it is
+ * only used to write dates: Start Pickup, Start Return and the cancel window of an accepted rental
+ * go by [RentalDetailUiState.serverToday] instead, and stay grey while
+ * [RentalDetailUiState.isReadingServerToday], and so does the late day of an overdue rental. A
+ * request has no cancel window. [locale] decides the language of the month and weekday names; tests
+ * pass a fixed one so their expected dates do not depend on the device's language.
  */
 @Composable
 fun RentalDetailContent(
@@ -228,8 +231,9 @@ fun RentalDetailContent(
                     dropOffAddress = uiState.returnAddress,
                 )
             // The item is with the borrower, so only where it goes back matters now: the return
-            // address alone, without a second "Drop-off" line.
-            RentalStatus.ACTIVE ->
+            // address alone, without a second "Drop-off" line. A late item goes back there too.
+            RentalStatus.ACTIVE,
+            RentalStatus.OVERDUE ->
                 PickupPoint(
                     label = stringResource(R.string.rental_detail_return_point_label),
                     labelTag = C.Tag.rental_detail_return_point_label,
@@ -297,11 +301,12 @@ fun RentalDetailContent(
 
 /**
  * The main action at the bottom of the screen, for both roles: "Start Pickup" once accepted, "Start
- * Return" once active, "Check the item" once returned, for the lender only ([onCheckItemClick];
- * nothing for the borrower), "View Dispute" once disputed, and, for the lender of a request with no
- * offer, "Review request"; nothing otherwise for a request. Start Pickup opens on the pickup day
- * and Start Return on the return day, both by the server's date (see [ServerDayButton]); before
- * that day, the day it opens is written in [locale].
+ * Return" once active or overdue, "Check the item" once returned, for the lender only
+ * ([onCheckItemClick]; nothing for the borrower), "View Dispute" once disputed, and, for the lender
+ * of a request with no offer, "Review request"; nothing otherwise for a request. Start Pickup opens
+ * on the pickup day and Start Return of an active rental on the return day, both by the server's
+ * date (see [ServerDayButton]); before that day, the day it opens is written in [locale]. Start
+ * Return of an overdue rental is always enabled, with nothing under it.
  */
 @Composable
 private fun ActionBar(
@@ -350,6 +355,17 @@ private fun ActionBar(
               availableOnTag = C.Tag.rental_detail_return_available_on,
               needsConnectionText = stringResource(R.string.rental_detail_return_needs_connection),
               needsConnectionTag = C.Tag.rental_detail_return_needs_connection,
+              onClick = onStartReturnClick,
+          )
+        }
+    RentalStatus.OVERDUE ->
+        // Not a ServerDayButton: an overdue rental is past its last day by definition, so the
+        // return is already open and never waits for the server's day, even while it is unknown
+        // or being read. Nor does it need endDate.
+        ActionBarSurface {
+          ActionButton(
+              text = stringResource(R.string.rental_detail_start_return),
+              enabled = true,
               onClick = onStartReturnClick,
           )
         }
@@ -460,9 +476,9 @@ private fun ActionButton(text: String, enabled: Boolean, onClick: () -> Unit) {
 /**
  * The stages after the request, one bar each; the reached ones are red and the current one has a
  * bold label. A Requested rental has reached none of them, so all four stay grey; an Accepted one
- * has reached the first, an Active one the first two, up to In use, and a Returned or Disputed one
- * the first three, up to Returned. A Cancelled or Declined rental never started, so the screen does
- * not draw it.
+ * has reached the first, an Active or Overdue one the first two, up to In use (a late item is still
+ * in use), and a Returned or Disputed one the first three, up to Returned. A Cancelled or Declined
+ * rental never started, so the screen does not draw it.
  */
 @Composable
 private fun StageStrip(status: RentalStatus?) {
@@ -476,7 +492,8 @@ private fun StageStrip(status: RentalStatus?) {
   val reachedCount =
       when (status) {
         RentalStatus.ACCEPTED -> 1
-        RentalStatus.ACTIVE -> 2
+        RentalStatus.ACTIVE,
+        RentalStatus.OVERDUE -> 2
         RentalStatus.RETURNED,
         RentalStatus.DISPUTED -> 3
         else -> 0
@@ -523,6 +540,8 @@ private fun StageStrip(status: RentalStatus?) {
  * written in [locale], with its year only when it is not [today]'s year. While an offer waits for
  * an answer, the card says where it stands instead (Figma frame 13.10). Once accepted, it gives the
  * pickup day (Figma frame 13.01); once active, the return day (Figma frame 13.02-active). Once
+ * overdue, how many days late it is, the day it was due and what each late day costs, then the
+ * late-day bar ([OverdueProgress]), the same for both roles (Figma frame 13.03-overdue). Once
  * returned, it gives the return day, then asks the lender to check the item against their pickup
  * photos (Figma frame 13.04b-returned-lender) and tells the borrower the item is being checked
  * (Figma frame 13.04-returned). Once disputed, it says that damage was flagged and the deposit
@@ -551,17 +570,27 @@ private fun StatusCard(
           horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         status?.let { StatusBadge(it) }
-        Text(
-            text = statusHeadline(uiState, today, zone, locale),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.testTag(C.Tag.rental_detail_status_headline),
-        )
+        statusHeadline(uiState, today, zone, locale)?.let {
+          Text(
+              text = it,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              modifier = Modifier.testTag(C.Tag.rental_detail_status_headline),
+          )
+        }
       }
+      val end = uiState.endDate
       val body: String? =
           when {
             status == RentalStatus.ACCEPTED -> stringResource(R.string.rental_detail_accepted_body)
             status == RentalStatus.ACTIVE -> stringResource(R.string.rental_detail_active_body)
+            status == RentalStatus.OVERDUE ->
+                end?.let {
+                  stringResource(
+                      R.string.rental_detail_overdue_body,
+                      formatDay(it, withYear = it.year != today.year, locale = locale),
+                  )
+                }
             status == RentalStatus.RETURNED ->
                 stringResource(
                     if (uiState.isLender) R.string.rental_detail_returned_body
@@ -599,7 +628,53 @@ private fun StatusCard(
             modifier = Modifier.testTag(C.Tag.rental_detail_status_body),
         )
       }
+      if (status == RentalStatus.OVERDUE) OverdueProgress(overdueDay = uiState.overdueDay)
     }
+  }
+}
+
+/**
+ * The late-day bar of an overdue rental: a grey track whose red part fills [overdueDay] out of
+ * [OVERDUE_GRACE_DAYS], with "Day n of 3" under it on the left and "Lost after day 3" on the right.
+ */
+@Composable
+private fun OverdueProgress(overdueDay: Int?) {
+  // Null while the server's day is unknown or being read: the bar and "Day n of 3" are hidden
+  // rather than guessed from the phone's date, which can be wrong or changed by the user. "Lost
+  // after day 3" does not depend on the day, so it stays.
+  overdueDay?.let { day ->
+    Box(
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(8.dp)
+                .background(MaterialTheme.colorScheme.outline, CircleShape)
+                .testTag(C.Tag.rental_detail_overdue_bar)
+    ) {
+      Box(
+          modifier =
+              Modifier.fillMaxWidth(day.toFloat() / OVERDUE_GRACE_DAYS)
+                  .height(8.dp)
+                  .background(MaterialTheme.colorScheme.primary, CircleShape)
+      )
+    }
+  }
+  Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    overdueDay?.let {
+      Text(
+          text = stringResource(R.string.rental_detail_overdue_day, it, OVERDUE_GRACE_DAYS),
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.Bold,
+          modifier = Modifier.testTag(C.Tag.rental_detail_overdue_day),
+      )
+    }
+    // Keeps "Lost after day 3" on the right, with or without "Day n of 3".
+    Spacer(Modifier.weight(1f))
+    Text(
+        text = stringResource(R.string.rental_detail_overdue_lost_after, OVERDUE_GRACE_DAYS),
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.testTag(C.Tag.rental_detail_overdue_lost_after),
+    )
   }
 }
 
@@ -607,9 +682,10 @@ private fun StatusCard(
  * The headline of the status card: the cancel day once cancelled (read in [zone]), or "Cancelled"
  * alone when it is unknown; the day the item was given back once returned (read in [zone]), or
  * "Returned" alone when it is unknown; "Request declined" once declined, with no date (the rental
- * records none); "Damage flagged" once disputed, the return day once active, the pickup day once
- * accepted, else where the offer stands. Days are written in [locale], with their year only when it
- * is not [today]'s year.
+ * records none); "Damage flagged" once disputed, how many days late once overdue ("1 day late"),
+ * the return day once active, the pickup day once accepted, else where the offer stands. Days are
+ * written in [locale], with their year only when it is not [today]'s year. Null only for an overdue
+ * rental whose server day is unknown or being read, which then shows its badge alone.
  */
 @Composable
 private fun statusHeadline(
@@ -617,7 +693,7 @@ private fun statusHeadline(
     today: LocalDate,
     zone: ZoneId,
     locale: Locale,
-): String {
+): String? {
   if (uiState.status == RentalStatus.CANCELLED) {
     val cancelledDay =
         uiState.cancelledAt?.atZone(zone)?.toLocalDate()
@@ -642,6 +718,11 @@ private fun statusHeadline(
   }
   if (uiState.status == RentalStatus.DISPUTED) {
     return stringResource(R.string.rental_detail_disputed_headline)
+  }
+  if (uiState.status == RentalStatus.OVERDUE) {
+    // From the server's day, like the bar: no count is better than one guessed from the phone.
+    val daysLate = uiState.daysLate ?: return null
+    return pluralStringResource(R.plurals.rental_detail_overdue_headline, daysLate, daysLate)
   }
   val end = uiState.endDate
   if (uiState.status == RentalStatus.ACTIVE && end != null) {
@@ -697,9 +778,11 @@ private fun offerBody(offer: DepositOffer, isMine: Boolean, zone: ZoneId, locale
  * "—". A returned or disputed rental shows the dates without the return day, the price as paid, the
  * deposit as held and the late fees, even when they are 0 (Figma frames 13.04-returned and 13.09).
  * An active rental shows the dates, the "Return by" day, the price as paid and the deposit as held,
- * without late fees (Figma frame 13.02-active). A cancelled or declined rental shows the dates, the
- * price as returned and the deposit as released, with no deposit row when it is 0 (Figma frames
- * 13.07-cancelled and 13.06-declined). The dates are written in [locale].
+ * without late fees (Figma frame 13.02-active). An overdue rental shows the same rows as an active
+ * one, with the deposit left after the late fees as held, then "Late fees so far", even at 0 (Figma
+ * frame 13.03-overdue). A cancelled or declined rental shows the dates, the price as returned and
+ * the deposit as released, with no deposit row when it is 0 (Figma frames 13.07-cancelled and
+ * 13.06-declined). The dates are written in [locale].
  */
 @Composable
 private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: Locale) {
@@ -707,7 +790,9 @@ private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: 
   // still held.
   val isHandedBack =
       uiState.status == RentalStatus.RETURNED || uiState.status == RentalStatus.DISPUTED
-  val isActive = uiState.status == RentalStatus.ACTIVE
+  val isOverdue = uiState.status == RentalStatus.OVERDUE
+  // An overdue item is still with the borrower, so it shows the rows of an active rental.
+  val isActive = uiState.status == RentalStatus.ACTIVE || isOverdue
   // Cancelled and Declined show the same rows: the rental ended before the item changed hands.
   val endedBeforePickup =
       uiState.status == RentalStatus.CANCELLED || uiState.status == RentalStatus.DECLINED
@@ -755,38 +840,13 @@ private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: 
               ),
           valueTag = C.Tag.rental_detail_price,
       )
-      // A rental cancelled while requested had no deposit yet. Once accepted, 0 would mean unknown
-      // ("—" above), but a cancelled rental has no deposit left to show either way, so the row
-      // goes. A declined rental never had its deposit held, so today it never shows the row; it is
-      // kept behind the same check because the row is shared with Cancelled.
-      if (endedBeforePickup && uiState.deposit > 0) {
-        InfoRow(
-            label = stringResource(R.string.rental_detail_accepted_deposit_label),
-            value = stringResource(R.string.rental_detail_deposit_released, uiState.deposit),
-            valueTag = C.Tag.rental_detail_accepted_deposit,
-        )
-      }
-      if (uiState.status == RentalStatus.ACCEPTED || isActive || isHandedBack) {
-        // An accepted deposit is at least 1, so 0 means it is unknown: "—", not "0 PP · held".
-        InfoRow(
-            label = stringResource(R.string.rental_detail_accepted_deposit_label),
-            value =
-                if (uiState.deposit > 0) {
-                  stringResource(R.string.rental_detail_deposit_held, uiState.deposit)
-                } else {
-                  stringResource(R.string.rental_detail_deposit_unknown)
-                },
-            valueTag = C.Tag.rental_detail_accepted_deposit,
-        )
-      }
-      // Shown even at 0, so both sides see that nothing was taken from the deposit for lateness.
-      if (isHandedBack) {
-        InfoRow(
-            label = stringResource(R.string.rental_detail_late_fees_label),
-            value = stringResource(R.string.rental_detail_late_fees, uiState.lateFees),
-            valueTag = C.Tag.rental_detail_late_fees,
-        )
-      }
+      DepositRows(
+          uiState = uiState,
+          isOverdue = isOverdue,
+          isActive = isActive,
+          isHandedBack = isHandedBack,
+          endedBeforePickup = endedBeforePickup,
+      )
       uiState.offer?.let {
         InfoRow(
             label = stringResource(R.string.rental_detail_offer_label),
@@ -807,6 +867,62 @@ private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: 
             )
           }
     }
+  }
+}
+
+/**
+ * The deposit and late-fee rows of [DetailsCard], in its column: the deposit as released once
+ * cancelled or declined, as held from acceptance on, and the late fees once overdue, returned or
+ * disputed. The flags are the ones [DetailsCard] works out from the status.
+ */
+@Composable
+private fun DepositRows(
+    uiState: RentalDetailUiState,
+    isOverdue: Boolean,
+    isActive: Boolean,
+    isHandedBack: Boolean,
+    endedBeforePickup: Boolean,
+) {
+  // A rental cancelled while requested had no deposit yet. Once accepted, 0 would mean unknown
+  // ("—" above), but a cancelled rental has no deposit left to show either way, so the row
+  // goes. A declined rental never had its deposit held, so today it never shows the row; it is
+  // kept behind the same check because the row is shared with Cancelled.
+  if (endedBeforePickup && uiState.deposit > 0) {
+    InfoRow(
+        label = stringResource(R.string.rental_detail_accepted_deposit_label),
+        value = stringResource(R.string.rental_detail_deposit_released, uiState.deposit),
+        valueTag = C.Tag.rental_detail_accepted_deposit,
+    )
+  }
+  if (uiState.status == RentalStatus.ACCEPTED || isActive || isHandedBack) {
+    // An accepted deposit is at least 1, so 0 means it is unknown: "—", not "0 PP · held".
+    // Overdue shows what is left: the late fees were already taken from the held deposit and
+    // paid to the lender, as Handover's footer shows. Returned and Disputed still show the
+    // full deposit, with the late fees on their own row.
+    val held = if (isOverdue) uiState.depositLeft else uiState.deposit
+    InfoRow(
+        label = stringResource(R.string.rental_detail_accepted_deposit_label),
+        value =
+            if (uiState.deposit > 0) {
+              stringResource(R.string.rental_detail_deposit_held, held)
+            } else {
+              stringResource(R.string.rental_detail_deposit_unknown)
+            },
+        valueTag = C.Tag.rental_detail_accepted_deposit,
+    )
+  }
+  // Shown even at 0, so both sides see that nothing was taken from the deposit for lateness.
+  // "So far" while overdue, as more are taken each late day.
+  if (isHandedBack || isOverdue) {
+    InfoRow(
+        label =
+            stringResource(
+                if (isOverdue) R.string.rental_detail_late_fees_so_far_label
+                else R.string.rental_detail_late_fees_label
+            ),
+        value = stringResource(R.string.rental_detail_late_fees, uiState.lateFees),
+        valueTag = C.Tag.rental_detail_late_fees,
+    )
   }
 }
 
@@ -876,8 +992,8 @@ internal fun PersonCard(person: OtherPerson, onClick: () -> Unit, onChatClick: (
  * An exact meeting point: the [label] (tagged [labelTag]), a map box, and the [address] with its
  * "Navigate" button ([NavigableAddress], tagged [addressTag], [navigateTag] and [errorTag]). Once
  * accepted it is the pickup point (Figma frame 13.01), with [dropOffAddress] on a "Drop-off" line
- * under it; once active, the return point alone (Figma frame 13.02-active), with no
- * [dropOffAddress]. A missing address reads as "not known yet".
+ * under it; once active or overdue, the return point alone (Figma frames 13.02-active and
+ * 13.03-overdue), with no [dropOffAddress]. A missing address reads as "not known yet".
  */
 @Composable
 private fun PickupPoint(
