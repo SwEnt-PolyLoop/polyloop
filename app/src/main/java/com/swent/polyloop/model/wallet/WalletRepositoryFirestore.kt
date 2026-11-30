@@ -98,7 +98,9 @@ class WalletRepositoryFirestore(
    * The `requestId` is made once per recharge and reused when the same [uid] sends the same [chf]
    * again after a failure that may have reached the server (a lost connection, a timeout), so a
    * retry never adds the PolyPoints twice. It is forgotten once the server answers with the wallet
-   * or refuses the recharge, so the next recharge gets a new one.
+   * or refuses the recharge, so the next recharge gets a new one. An answer without a valid wallet
+   * fails with an [IllegalStateException] and keeps the request id, so a retry with the same amount
+   * cannot add the PolyPoints twice.
    */
   override suspend fun recharge(uid: String, chf: Int): Result<Wallet> {
     if (chf !in WalletRepository.MIN_RECHARGE..WalletRepository.MAX_RECHARGE) {
@@ -123,9 +125,12 @@ class WalletRepositoryFirestore(
   }
 
   /**
-   * The [Wallet] in the answer of `rechargeWallet`, or null if a balance is missing or not a whole
-   * number from 0 to [Int.MAX_VALUE]. Callable results come back as JSON numbers, decoded as
-   * Integer, Long or Double.
+   * The [Wallet] in the answer of `rechargeWallet`. Callable results come back as JSON numbers,
+   * decoded as Integer, Long or Double.
+   *
+   * @param data the answer's data, as the callable returned it.
+   * @return the wallet, or null when [data] is not a map, or when one of its three balances is
+   *   missing, not a whole number (a Double), negative or above [Int.MAX_VALUE].
    */
   private fun walletFromAnswer(data: Any?): Wallet? {
     val fields = data as? Map<*, *> ?: return null

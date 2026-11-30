@@ -33,8 +33,13 @@ export interface RechargeInput {
 /**
  * The input of a recharge: a whole [RechargeInput.amount] from [MIN_RECHARGE] to [MAX_RECHARGE],
  * and a [RechargeInput.requestId] that is a non-blank string of at most [MAX_REQUEST_ID_LENGTH]
- * characters with no `/`, so it can be part of a document id. Throws an `invalid-argument` error
- * naming the first field that is wrong.
+ * characters with no `/`, so it can be part of a document id. Any other field is ignored.
+ *
+ * @param data the callable's input, as the app sent it.
+ * @returns the amount and the request's id, the id unchanged (not trimmed).
+ * @throws RequestError `invalid-argument`, naming the first field that is wrong, when `amount` is
+ *   not a number, not whole, or outside [MIN_RECHARGE]..[MAX_RECHARGE], or when `requestId` is not
+ *   a string, is blank, is longer than [MAX_REQUEST_ID_LENGTH] characters or contains `/`.
  */
 export function parseRechargeInput(data: unknown): RechargeInput {
   const { amount, requestId } = asFields(data);
