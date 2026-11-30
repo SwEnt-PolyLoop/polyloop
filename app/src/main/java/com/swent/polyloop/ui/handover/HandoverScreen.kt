@@ -114,10 +114,8 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
       onRetryServerToday = viewModel::retryServerToday,
       isCameraOpen = isCameraOpen,
       cameraPermissionGranted = cameraPermissionGranted,
-      onPhotoTaken = { uri ->
-        isCameraOpen = false
-        viewModel.addPhoto(uri)
-      },
+      // The camera closes by itself once the photo's flash is over.
+      onPhotoTaken = viewModel::addPhoto,
       onCloseCamera = { isCameraOpen = false },
       onCaptureFailed = viewModel::onCaptureFailed,
       onScan = { scanQrCode(context, viewModel::onCodeScanned, viewModel::onScannerFailed) },

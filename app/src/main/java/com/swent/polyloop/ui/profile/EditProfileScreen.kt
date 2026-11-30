@@ -131,7 +131,7 @@ fun EditProfileContent(
           properties =
               DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
       ) {
-        // One photo: the ViewModel closes the camera as soon as it is taken.
+        // One photo: the camera closes itself once the photo's flash is over.
         PolyLoopCamera(
             photoCount = 0,
             maxPhotos = 1,
