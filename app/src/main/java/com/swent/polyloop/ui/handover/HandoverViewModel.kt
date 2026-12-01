@@ -344,7 +344,7 @@ class HandoverViewModel(
     viewModelScope.launch {
       var wasOnline: Boolean? = null
       connectivityRepository.isOnline.collect { online ->
-        _uiState.update { it.copy(isOffline = !online) }
+        _uiState.update { it.copy(isOffline = !online).disarmedIfCannotSend() }
         // Connecting loads again a rental that could not be read, and reads an unknown day,
         // which the note asks to connect for.
         if (online && wasOnline == false) {
@@ -563,25 +563,58 @@ class HandoverViewModel(
   /** Deletes the file the camera prepared for a shot that failed; it was never a photo. */
   fun onCaptureFailed(photoUri: String) = deletePhoto(photoUri)
 
-  /** Tells, as the lender, that the returned item is fine, which releases the deposit. */
-  fun confirmItemFine() =
-      sendCheck(ReturnCheck.ITEM_FINE) { handoverRepository.confirmReturnOk(rentalId) }
+  /**
+   * Arms the lender's [answer], to be confirmed by a slide, in place of the other one if that was
+   * armed. Ignored when no answer can be sent (see [HandoverUiState.canSendCheck]).
+   */
+  fun armCheck(answer: ReturnCheck) {
+    if (_uiState.value.canSendCheck) _uiState.update { it.copy(armedCheck = answer) }
+  }
 
-  /** Tells, as the lender, that the returned item is damaged, which opens a dispute. */
-  fun flagDamage() =
-      sendCheck(ReturnCheck.DAMAGE_FLAGGED) { disputeRepository.openDispute(rentalId) }
+  /** Disarms the armed answer, so nothing is sent; an error shown stays until the next send. */
+  fun disarmCheck() = _uiState.update { it.copy(armedCheck = null) }
 
-  /** Sends the lender's [answer] with [send], if it can be sent now (see `canSendCheck`). */
-  private fun sendCheck(answer: ReturnCheck, send: suspend () -> Result<Unit>) {
-    if (!_uiState.value.canSendCheck) return
-    _uiState.update { it.copy(sendingCheck = answer, checkFailed = false) }
+  /**
+   * Sends the armed answer: "Item is fine" releases the deposit, "Flag damage" opens a dispute.
+   * Ignored when none is armed; an armed answer can always be sent, as it is disarmed as soon as it
+   * cannot. An answer that could not be sent is armed again, so the lender only slides again. One
+   * refused because the rental moved on is not: only the other answer can have moved it on from
+   * Returned, so that one counts as sent, and the screen shows what it did to the deposit.
+   */
+  fun sendCheck() {
+    val answer = _uiState.value.armedCheck ?: return
+    _uiState.update { it.copy(armedCheck = null, sendingCheck = answer, failedCheck = null) }
     viewModelScope.launch {
-      val sent = send().isSuccess
+      val failure = send(answer).exceptionOrNull()
+      val error =
+          when (failure) {
+            null -> null
+            is RentalChangedException -> CheckError.RENTAL_CHANGED
+            else -> CheckError.NOT_SENT
+          }
       _uiState.update {
-        it.copy(sendingCheck = null, checkFailed = !sent, checkSent = answer.takeIf { sent })
+        it.copy(
+                armedCheck = answer.takeIf { error == CheckError.NOT_SENT },
+                sendingCheck = null,
+                failedCheck = error?.let { reason -> FailedCheck(answer, reason) },
+                checkSent =
+                    when (error) {
+                      null -> answer
+                      CheckError.RENTAL_CHANGED -> answer.other
+                      CheckError.NOT_SENT -> null
+                    },
+            )
+            .disarmedIfCannotSend()
       }
     }
   }
+
+  /** Sends the lender's [answer] to the server. */
+  private suspend fun send(answer: ReturnCheck): Result<Unit> =
+      when (answer) {
+        ReturnCheck.ITEM_FINE -> handoverRepository.confirmReturnOk(rentalId)
+        ReturnCheck.DAMAGE_FLAGGED -> disputeRepository.openDispute(rentalId)
+      }
 
   private fun upload(photoUri: String) {
     val phase = _uiState.value.phase ?: return
@@ -687,7 +720,7 @@ class HandoverViewModel(
               isPickedUp = pickedUp,
           )
       // The code and the scan belong to one phase.
-      if (phaseChanged) updated.withoutScan() else updated
+      (if (phaseChanged) updated.withoutScan() else updated).disarmedIfCannotSend()
     }
     dropStaleFailedPhoto()
     if (phaseChanged) {
