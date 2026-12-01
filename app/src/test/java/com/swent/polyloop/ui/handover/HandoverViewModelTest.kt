@@ -1342,12 +1342,60 @@ class HandoverViewModelTest {
     sendCheck()
   }
 
+  @Test
+  fun anArmedAnswerIsNotSentAndTappingTheOtherArmsItInstead() {
+    val vm = lenderCheck()
+
+    vm.armCheck(ReturnCheck.ITEM_FINE)
+    assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.armedCheck)
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
+    assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.armedCheck)
+    vm.disarmCheck()
+    vm.sendCheck() // nothing armed any more
+    assertNull(vm.uiState.value.armedCheck)
+    assertEquals(emptyList<String>(), handoverRepository.confirmedReturns)
+    assertEquals(emptyList<Any>(), disputeRepository.disputes)
+  }
 
 
 
+  @Test
+  fun theArmedAnswerIsDisarmedOfflineAndStaysDisarmedOnceOnline() {
+    val vm = lenderCheck()
+    vm.armCheck(ReturnCheck.ITEM_FINE)
+
+    connectivity.setOnline(false)
+    assertNull(vm.uiState.value.armedCheck)
+    vm.armCheck(ReturnCheck.ITEM_FINE)
+    assertNull(vm.uiState.value.armedCheck)
+    connectivity.setOnline(true)
+    assertNull(vm.uiState.value.armedCheck)
+  }
 
 
+  @Test
+  fun theArmedAnswerIsDisarmedWhenTheRentalMovesOnElsewhere() {
+    val live = LiveRental(rental.copy(status = RentalStatus.RETURNED), rentalRepository)
+    signInAsLender()
+    val vm = viewModel(rentals = live)
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
 
+    live.live.value = rental.copy(status = RentalStatus.CLOSED) // answered on another phone
+    assertNull(vm.uiState.value.armedCheck)
+    assertFalse(vm.uiState.value.isReturnCheck)
+  }
+
+  @Test
+  fun theArmedAnswerStaysArmedWhenTheRentalIsShownAgain() {
+    val returned = rental.copy(status = RentalStatus.RETURNED)
+    val live = LiveRental(returned, rentalRepository)
+    signInAsLender()
+    val vm = viewModel(rentals = live)
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
+
+    live.live.value = returned.copy(lastMessage = "See you") // a chat message re-emits the rental
+    assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.armedCheck)
+  }
 
   // ---------- factory ----------
 
