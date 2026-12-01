@@ -81,8 +81,9 @@ import java.util.Locale
  * (Handover) of an accepted rental, [onStartReturnClick] the return (Handover) of an active or
  * overdue one, [onViewDisputeClick] the dispute of a disputed one, [onCheckItemClick] the lender's
  * return check (Handover) of a returned one, and [onReviewRequestClick] Review request, for the
- * lender of a request with no offer. Confirming a cancel calls [RentalDetailViewModel.cancel]. The
- * app's top bar is drawn by the navigation scaffold, not here.
+ * lender of a request with no offer. Confirming a cancel calls [RentalDetailViewModel.cancel], and
+ * the review prompt of a closed rental calls the ViewModel too. The app's top bar is drawn by the
+ * navigation scaffold, not here.
  */
 @Composable
 fun RentalDetailScreen(
@@ -112,6 +113,10 @@ fun RentalDetailScreen(
       onCheckItemClick = onCheckItemClick,
       onCancelClick = viewModel::cancel,
       onReviewRequestClick = onReviewRequestClick,
+      onReviewStarClick = viewModel::selectReviewStars,
+      onSubmitReview = viewModel::submitReview,
+      onReviewLater = viewModel::closeReviewPrompt,
+      onRateClick = viewModel::openReviewPrompt,
   )
 }
 
@@ -128,13 +133,15 @@ fun RentalDetailScreen(
  * ([onCheckItemClick]), with no meeting point or cancel row. A Cancelled or Declined rental has
  * only its status, its details and the person card: no stage strip, meeting point, cancel row or
  * bottom button. A Closed rental has its stage strip, status, details and the person card, the same
- * for both roles, with no meeting point, cancel row or bottom button. A Requested or Accepted
- * rental has a cancel row (see [CancelRow]) whose button opens a confirm sheet; "Yes" there calls
- * [onCancelClick]. [today] and [zone] decide how dates are written (e.g. whether the year is shown,
- * and the day of a cancel, return or close date); tests pass fixed values so their expected texts
- * do not depend on the day they run. [today] is the phone's date, so it is only used to write
- * dates: Start Pickup, Start Return and the cancel window of an accepted rental go by
- * [RentalDetailUiState.serverToday] instead, and stay grey while
+ * for both roles, with no meeting point, cancel row or bottom button. A closed rental the user has
+ * not rated yet shows the review prompt ([ReviewPromptDialog]): a star calls [onReviewStarClick],
+ * "Submit" [onSubmitReview] and "Later" [onReviewLater]; once closed, "Rate [name]" in the status
+ * card calls [onRateClick]. A Requested or Accepted rental has a cancel row (see [CancelRow]) whose
+ * button opens a confirm sheet; "Yes" there calls [onCancelClick]. [today] and [zone] decide how
+ * dates are written (e.g. whether the year is shown, and the day of a cancel, return or close
+ * date); tests pass fixed values so their expected texts do not depend on the day they run. [today]
+ * is the phone's date, so it is only used to write dates: Start Pickup, Start Return and the cancel
+ * window of an accepted rental go by [RentalDetailUiState.serverToday] instead, and stay grey while
  * [RentalDetailUiState.isReadingServerToday], and so does the late day of an overdue rental. A
  * request has no cancel window. [locale] decides the language of the month and weekday names; tests
  * pass a fixed one so their expected dates do not depend on the device's language.
@@ -152,6 +159,10 @@ fun RentalDetailContent(
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
     onReviewRequestClick: () -> Unit = {},
+    onReviewStarClick: (stars: Int) -> Unit = {},
+    onSubmitReview: () -> Unit = {},
+    onReviewLater: () -> Unit = {},
+    onRateClick: () -> Unit = {},
     today: LocalDate = LocalToday.current,
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = LocalConfiguration.current.locales[0],
@@ -206,7 +217,13 @@ fun RentalDetailContent(
           if (uiState.status != RentalStatus.CANCELLED && uiState.status != RentalStatus.DECLINED) {
             StageStrip(status = uiState.status)
           }
-          StatusCard(uiState = uiState, today = today, zone = zone, locale = locale)
+          StatusCard(
+              uiState = uiState,
+              today = today,
+              zone = zone,
+              locale = locale,
+              onRateClick = onRateClick,
+          )
           DetailsCard(uiState = uiState, today = today, locale = locale)
           uiState.otherPerson?.let { person ->
             PersonCard(
@@ -298,6 +315,19 @@ fun RentalDetailContent(
               onDismiss = { isCancelSheetOpen = false },
           )
         }
+        val reviewPrompt = uiState.reviewPrompt
+        if (reviewPrompt?.isOpen == true) {
+          ReviewPromptDialog(
+              prompt = reviewPrompt,
+              isLender = uiState.isLender,
+              name = uiState.otherPerson?.name.orEmpty(),
+              itemTitle = uiState.itemTitle,
+              canSubmit = uiState.canSubmitReview,
+              onStarClick = onReviewStarClick,
+              onSubmit = onSubmitReview,
+              onLater = onReviewLater,
+          )
+        }
       }
     }
   }
@@ -308,10 +338,10 @@ fun RentalDetailContent(
  * Return" once active or overdue, "Check the item" once returned, for the lender only
  * ([onCheckItemClick]; nothing for the borrower), "View Dispute" once disputed, and, for the lender
  * of a request with no offer, "Review request"; nothing otherwise for a request, nor for a closed
- * rental, where nothing is left to do (the review prompt comes with #573). Start Pickup opens on
- * the pickup day and Start Return of an active rental on the return day, both by the server's date
- * (see [ServerDayButton]); before that day, the day it opens is written in [locale]. Start Return
- * of an overdue rental is always enabled, with nothing under it.
+ * rental, whose review prompt has its own button in the status card. Start Pickup opens on the
+ * pickup day and Start Return of an active rental on the return day, both by the server's date (see
+ * [ServerDayButton]); before that day, the day it opens is written in [locale]. Start Return of an
+ * overdue rental is always enabled, with nothing under it.
  */
 @Composable
 private fun ActionBar(
@@ -556,7 +586,8 @@ private fun StageStrip(status: RentalStatus?) {
  * 13.07-cancelled). Once declined, it says the request was declined and the rental price is given
  * back, with no date, the same for both roles (Figma frame 13.06-declined). Once closed, it gives
  * the close day and says how it closed, the deposit released or the dispute settled, the same for
- * both roles (Figma frame 13.05-closed and its dispute variant).
+ * both roles (Figma frame 13.05-closed and its dispute variant), then, while the user has not rated
+ * the other person and "Later" closed the review prompt, "Rate [name]", which calls [onRateClick].
  */
 @Composable
 private fun StatusCard(
@@ -564,6 +595,7 @@ private fun StatusCard(
     today: LocalDate,
     zone: ZoneId,
     locale: Locale,
+    onRateClick: () -> Unit,
 ) {
   val status = uiState.status
   val sentAt = uiState.sentAt
@@ -645,6 +677,20 @@ private fun StatusCard(
         )
       }
       if (status == RentalStatus.OVERDUE) OverdueProgress(overdueDay = uiState.overdueDay)
+      // In the status card, as a closed rental has no bottom button.
+      if (uiState.reviewPrompt?.isOpen == false) {
+        OutlinedButton(
+            onClick = onRateClick,
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.rental_detail_review_rate_button),
+        ) {
+          Text(
+              stringResource(
+                  R.string.rental_detail_review_rate,
+                  reviewName(uiState.otherPerson?.name.orEmpty(), uiState.isLender),
+              )
+          )
+        }
+      }
     }
   }
 }

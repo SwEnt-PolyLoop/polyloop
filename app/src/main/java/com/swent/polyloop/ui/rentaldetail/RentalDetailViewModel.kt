@@ -12,6 +12,7 @@ import com.swent.polyloop.model.dispute.DisputeRepository
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.profile.ProfileRepository
+import com.swent.polyloop.model.profile.REVIEW_STARS
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
@@ -49,6 +50,19 @@ enum class ClosedBy {
 }
 
 /**
+ * The prompt to rate the other person of a closed rental (Figma frame 26). [isOpen] is false once
+ * "Later" closed the dialog; the status card then has "Rate [name]", which opens it again. [stars]
+ * is the number of stars chosen, 0 until one is. [isSending] is true while the review is being
+ * sent, and [failed] once the last send failed; the stars chosen are kept, so it can be sent again.
+ */
+data class ReviewPrompt(
+    val isOpen: Boolean = true,
+    val stars: Int = 0,
+    val isSending: Boolean = false,
+    val failed: Boolean = false,
+)
+
+/**
  * State of the Rental detail screen for one rental, with raw values the screen formats itself.
  * [errorMsg] is non-null when the rental could not be read; it is blank when the failure carried no
  * message, and the screen then shows a generic text. [notFound] is true when there is no such
@@ -84,7 +98,10 @@ enum class ClosedBy {
  * being sent, and [cancelError] is non-null when the last one failed (blank when the failure
  * carried no message, like [errorMsg]). [liveUpdatesStopped] is true once following the rental
  * failed, until the next load: the offer is then hidden because it may be out of date, so a missing
- * offer no longer means there is none.
+ * offer no longer means there is none. [reviewPrompt] is the prompt to rate the other person, set
+ * only for a closed rental whose review the server confirmed the user has not sent yet; null
+ * otherwise, while it is being read, when it cannot be read (offline, an error), and once the
+ * review is sent.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
@@ -119,6 +136,7 @@ data class RentalDetailUiState(
     val isCancelling: Boolean = false,
     val cancelError: String? = null,
     val liveUpdatesStopped: Boolean = false,
+    val reviewPrompt: ReviewPrompt? = null,
 ) {
   // Computed rather than stored, so they can never go out of sync with the fields they come from.
 
@@ -193,6 +211,17 @@ data class RentalDetailUiState(
    */
   val depositLeft: Int
     get() = (deposit - lateFees).coerceAtLeast(0)
+
+  /**
+   * Whether "Submit" in the review prompt is enabled: a star is chosen, nothing is being sent, and
+   * the phone is online, as only the server saves a review.
+   */
+  val canSubmitReview: Boolean
+    get() =
+        reviewPrompt != null &&
+            reviewPrompt.stars in REVIEW_STARS &&
+            !reviewPrompt.isSending &&
+            !isOffline
 }
 
 /**
@@ -225,7 +254,10 @@ data class OtherPerson(
  * ([onScreenResumed]), and an unknown date when the phone comes back online. A requested rental
  * whose listing could not be read (e.g. opened offline, listing not cached) reads it again when the
  * phone comes back online, to fill the suggested deposit and the map point. The offer shows as
- * expired once it expires by [clock], checked again each time the screen comes back.
+ * expired once it expires by [clock], checked again each time the screen comes back. For a closed
+ * rental, it also reads from [profileRepository] whether the user already rated the other person,
+ * and if not, prompts them to ([submitReview]); "Later" ([closeReviewPrompt]) closes the prompt for
+ * as long as this ViewModel lives, that is until Rental detail is opened again from another screen.
  */
 class RentalDetailViewModel(
     private val rentalId: String,
@@ -246,6 +278,11 @@ class RentalDetailViewModel(
   private var serverTodayRead: Job? = null
   private var listingReread: Job? = null
   private var disputeRead: Job? = null
+  private var reviewRead: Job? = null
+  // Set by "Later", so a reload keeps the prompt closed; "Rate [name]" clears it.
+  private var isReviewPromptClosed = false
+  // Set once the review is sent, so a reload never asks again, even before the server has it.
+  private var isReviewSent = false
   // The listing whose read failed, so it is read again on reconnection; null once read (a missing
   // listing counts as read).
   private var failedListingId: String? = null
@@ -324,6 +361,61 @@ class RentalDetailViewModel(
   }
 
   /**
+   * Chooses [stars] (1 to 5) in the review prompt. Does nothing without a prompt, while the review
+   * is being sent, or for a number out of range.
+   */
+  fun selectReviewStars(stars: Int) {
+    if (stars !in REVIEW_STARS) return
+    updateReviewPrompt { if (it.isSending) it else it.copy(stars = stars) }
+  }
+
+  /**
+   * Sends the review with the stars chosen, if [RentalDetailUiState.canSubmitReview]; otherwise
+   * does nothing. On success the prompt goes away and does not come back, the "Rate [name]" button
+   * included. A failure keeps the prompt and its stars and sets [ReviewPrompt.failed], which the
+   * next attempt clears.
+   */
+  fun submitReview() {
+    val state = _uiState.value
+    if (!state.canSubmitReview) return
+    val stars = state.reviewPrompt?.stars ?: return
+    updateReviewPrompt { it.copy(isSending = true, failed = false) }
+    viewModelScope.launch {
+      val sent = profileRepository.submitReview(rentalId, stars).isSuccess
+      if (sent) {
+        isReviewSent = true
+        _uiState.update { it.copy(reviewPrompt = null) }
+      } else {
+        updateReviewPrompt { it.copy(isSending = false, failed = true) }
+      }
+    }
+  }
+
+  /**
+   * "Later": closes the review prompt, which "Rate [name]" opens again ([openReviewPrompt]). It
+   * stays closed when the screen comes back (from another screen above it or from the background)
+   * and after a reload, as this ViewModel remembers it; Rental detail opened again from another
+   * screen gets a new ViewModel, which prompts again. Does nothing while the review is being sent.
+   */
+  fun closeReviewPrompt() {
+    if (_uiState.value.reviewPrompt?.isSending != false) return
+    isReviewPromptClosed = true
+    updateReviewPrompt { it.copy(isOpen = false, failed = false) }
+  }
+
+  /** "Rate [name]": opens the review prompt again after "Later". */
+  fun openReviewPrompt() {
+    if (_uiState.value.reviewPrompt == null) return
+    isReviewPromptClosed = false
+    updateReviewPrompt { it.copy(isOpen = true) }
+  }
+
+  /** Applies [change] to the review prompt, if there is one. */
+  private fun updateReviewPrompt(change: (ReviewPrompt) -> ReviewPrompt) {
+    _uiState.update { state -> state.copy(reviewPrompt = state.reviewPrompt?.let(change)) }
+  }
+
+  /**
    * Reads today from [serverClock] for Start Pickup, Start Return, the cancel window or the late
    * day, unless a read is already running. Whatever it returns replaces the day, null included
    * (unknown, e.g. after a reboot).
@@ -394,6 +486,28 @@ class RentalDetailViewModel(
     }
   }
 
+  /**
+   * Reads once whether the user already rated [otherUid] for this closed rental, and sets
+   * [RentalDetailUiState.reviewPrompt] when they have not. Only a closed rental needs this, so no
+   * other status reads it. The review is read from the server only, so offline, like after any
+   * failed read, there is no prompt rather than one for a rental the user may have rated already.
+   * Nothing is read once the review is sent. [load] cancels a running read, so an old answer cannot
+   * land after a reload.
+   */
+  private fun readReview(otherUid: String) {
+    reviewRead?.cancel()
+    if (isReviewSent) return
+    reviewRead = viewModelScope.launch {
+      val review =
+          profileRepository.getReview(otherUid, rentalId).getOrElse {
+            return@launch
+          }
+      // A review sent while this read ran is not asked for again.
+      if (review != null || isReviewSent) return@launch
+      _uiState.update { it.copy(reviewPrompt = ReviewPrompt(isOpen = !isReviewPromptClosed)) }
+    }
+  }
+
   /** Loads the rental again, e.g. after an error. */
   fun retry() = load()
 
@@ -403,8 +517,10 @@ class RentalDetailViewModel(
     loading?.cancel()
     // A re-read still running would otherwise land its result after the reload.
     listingReread?.cancel()
-    // Likewise for the dispute read; the new load reads it again if the rental is still closed.
+    // Likewise for the dispute and review reads; the new load reads them again if the rental is
+    // still closed.
     disputeRead?.cancel()
+    reviewRead?.cancel()
     failedListingId = null
     // The next load restarts the live updates; [cancel] reads the rental again while they are
     // stopped, to show its result.
@@ -481,7 +597,8 @@ class RentalDetailViewModel(
             cancelledAt = rental.cancelledAt,
             returnedAt = rental.returnedAt,
             closedAt = rental.closedAt,
-            // closedBy is not kept from before a retry: this load reads the dispute again.
+            // closedBy and reviewPrompt are not kept from before a retry: this load reads the
+            // dispute and the review again.
             // Kept from before a retry, so a read still running or a date already known stays.
             serverToday = it.serverToday,
             isReadingServerToday = it.isReadingServerToday,
@@ -491,6 +608,7 @@ class RentalDetailViewModel(
       }
       followRental(
           uid,
+          otherUid,
           readsServerToday = needsServerToday(rental.status),
           readsClosedBy = rental.status == RentalStatus.CLOSED,
       )
@@ -499,31 +617,41 @@ class RentalDetailViewModel(
 
   /**
    * Reads today for Start Pickup, Start Return, the cancel window or the late day when
-   * [readsServerToday], and how a closed rental closed when [readsClosedBy], then follows the
-   * rental live until the collection ends or fails.
+   * [readsServerToday], and how a closed rental closed and whether the user rated it when
+   * [readsClosedBy], then follows the rental live until the collection ends or fails.
    *
    * A failure of the live updates hides the offer rather than leaving it out of date. A rental
    * cancelled, returned or closed meanwhile shows as Cancelled, Returned or Closed, with its date,
-   * without a reload (a rental that turns Closed reads its dispute then), and a request declined
-   * meanwhile shows as Declined, with no offer, without a reload either; one that moves to a status
-   * the screen does not handle yet (e.g. Lost) shows the placeholder. The listing id never changes,
-   * so it is not copied from the live rental.
+   * without a reload (a rental that turns Closed reads its dispute and the review then, so the
+   * prompt shows as soon as it closes), and a request declined meanwhile shows as Declined, with no
+   * offer, without a reload either; one that moves to a status the screen does not handle yet (e.g.
+   * Lost) shows the placeholder. The listing id never changes, so it is not copied from the live
+   * rental.
    *
    * @param uid the signed-in user, used to tell whether the live offer is theirs.
+   * @param otherUid the other participant, whom the user rates (see [readReview]).
    * @param readsServerToday true when the rental is accepted, active or overdue (see
    *   [needsServerToday]).
-   * @param readsClosedBy true when the rental is closed (see [readClosedBy]).
+   * @param readsClosedBy true when the rental is closed (see [readClosedBy] and [readReview]).
    */
-  private suspend fun followRental(uid: String, readsServerToday: Boolean, readsClosedBy: Boolean) {
+  private suspend fun followRental(
+      uid: String,
+      otherUid: String,
+      readsServerToday: Boolean,
+      readsClosedBy: Boolean,
+  ) {
     // Read after the state is shown, not awaited with the listing and profile: only the bottom
     // button, the cancel row and the late-day bar need the date, and the Function can take seconds
     // on a cold start.
     var serverTodayAsked = readsServerToday
     if (serverTodayAsked) readServerToday()
-    // Not awaited either: until it answers, the screen shows the closed rental without saying how
-    // it closed.
+    // Not awaited either: until they answer, the screen shows the closed rental without saying how
+    // it closed, and without the review prompt.
     var closedByAsked = readsClosedBy
-    if (closedByAsked) readClosedBy()
+    if (closedByAsked) {
+      readClosedBy()
+      readReview(otherUid)
+    }
     // A read error here stops the updates: the rental read above stays on screen, but not its
     // offer, which could be out of date. The chat hides its offer card in the same way.
     rentalRepository
@@ -563,6 +691,7 @@ class RentalDetailViewModel(
           if (live?.status == RentalStatus.CLOSED && !closedByAsked) {
             closedByAsked = true
             readClosedBy()
+            readReview(otherUid)
           }
           // A request accepted, or picked up, while the screen is open now needs the date for its
           // button. Asked once, so an unknown date is not asked again at every change of the

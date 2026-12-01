@@ -21,3 +21,7 @@ val OfflineBrown = Color(0xFF7A3B12) // offline banner text
 
 // Positive amounts in the Wallet history (Figma frame 27), "Settled" pill text
 val PositiveGreen = Color(0xFF1E6B2E)
+
+// The stars of the review prompt (Figma frame 26): chosen, and not chosen.
+val StarGold = Color(0xFFE8A317)
+val StarEmpty = Color(0xFFDAD7CE)

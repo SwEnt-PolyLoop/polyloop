@@ -1,0 +1,195 @@
+// Made with Claude.
+
+package com.swent.polyloop.ui.rentaldetail
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.swent.polyloop.R
+import com.swent.polyloop.model.rental.RentalStatus
+import com.swent.polyloop.resources.C
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The review prompt of a closed rental on Rental detail (Figma frame 26). */
+@RunWith(AndroidJUnit4::class)
+class RentalDetailReviewPromptTest {
+
+  @get:Rule val composeTestRule = createComposeRule()
+
+  private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+  private val prompted =
+      RentalDetailUiState(
+          itemTitle = "Ski helmet",
+          status = RentalStatus.CLOSED,
+          startDate = LocalDate.of(2026, 10, 1),
+          endDate = LocalDate.of(2026, 10, 8),
+          rentalPrice = 120,
+          otherPerson = OtherPerson("lea", "Léa", averageRating = 4.6, reviewCount = 5),
+          deposit = 60,
+          closedAt = Instant.parse("2026-10-09T07:15:00Z"),
+          closedBy = ClosedBy.RETURN_OK,
+          reviewPrompt = ReviewPrompt(),
+      )
+
+  private val clicks = mutableListOf<String>()
+
+  private fun setContent(state: RentalDetailUiState = prompted) {
+    composeTestRule.setContent {
+      RentalDetailContent(
+          uiState = state,
+          onRetry = {},
+          onChatClick = {},
+          onPersonClick = {},
+          onStartPickupClick = {},
+          onStartReturnClick = {},
+          onViewDisputeClick = {},
+          onCheckItemClick = {},
+          onCancelClick = {},
+          onReviewStarClick = { clicks += "star$it" },
+          onSubmitReview = { clicks += "submit" },
+          onReviewLater = { clicks += "later" },
+          onRateClick = { clicks += "rate" },
+          today = LocalDate.of(2026, 10, 10),
+          zone = ZoneId.of("Europe/Zurich"),
+          locale = Locale.ENGLISH,
+      )
+    }
+  }
+
+  private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+
+  private fun button(tag: String) = composeTestRule.onNodeWithTag(tag)
+
+  @Test
+  fun theBorrowerIsAskedAboutRentingFromTheLender() {
+    setContent()
+
+    node(C.Tag.rental_detail_review_dialog).assertIsDisplayed()
+    node(C.Tag.rental_detail_review_title).assertTextEquals("How was renting from Léa?")
+    node(C.Tag.rental_detail_review_item).assertTextEquals("Ski helmet · rental closed")
+    for (star in 1..5) button(C.Tag.rentalDetailReviewStar(star)).assertIsDisplayed()
+    button(C.Tag.rental_detail_review_later).assertIsEnabled()
+  }
+
+  @Test
+  fun theLenderIsAskedAboutLendingToTheBorrower() {
+    setContent(prompted.copy(isLender = true))
+
+    node(C.Tag.rental_detail_review_title).assertTextEquals("How was lending to Léa?")
+  }
+
+  @Test
+  fun anUnknownNameReadsAsTheLenderOrTheBorrower() {
+    val noName = prompted.copy(otherPerson = OtherPerson("lea", "", null, null))
+    setContent(noName.copy(isLender = true))
+
+    node(C.Tag.rental_detail_review_title)
+        .assertTextEquals(
+            context.getString(
+                R.string.rental_detail_review_title_lender,
+                context.getString(R.string.rental_detail_review_unknown_borrower),
+            )
+        )
+  }
+
+  @Test
+  fun submitIsDisabledUntilAStarIsChosen() {
+    setContent()
+
+    button(C.Tag.rental_detail_review_submit).assertIsNotEnabled()
+    for (star in 1..5) button(C.Tag.rentalDetailReviewStar(star)).assertIsNotSelected()
+  }
+
+  @Test
+  fun withStarsChosenTheyAreSelectedAndSubmitSends() {
+    setContent(prompted.copy(reviewPrompt = ReviewPrompt(stars = 3)))
+
+    for (star in 1..3) button(C.Tag.rentalDetailReviewStar(star)).assertIsSelected()
+    for (star in 4..5) button(C.Tag.rentalDetailReviewStar(star)).assertIsNotSelected()
+    button(C.Tag.rental_detail_review_submit).assertIsEnabled().performClick()
+    assertEquals(listOf("submit"), clicks)
+  }
+
+  @Test
+  fun submitIsDisabledOfflineEvenWithAStar() {
+    setContent(prompted.copy(isOffline = true, reviewPrompt = ReviewPrompt(stars = 3)))
+
+    button(C.Tag.rental_detail_review_submit).assertIsNotEnabled()
+  }
+
+  @Test
+  fun tappingAStarGivesItsNumber() {
+    setContent()
+
+    button(C.Tag.rentalDetailReviewStar(4)).performClick()
+
+    assertEquals(listOf("star4"), clicks)
+  }
+
+  @Test
+  fun whileSendingASpinnerShowsAndEveryButtonIsDisabled() {
+    setContent(prompted.copy(reviewPrompt = ReviewPrompt(stars = 3, isSending = true)))
+
+    node(C.Tag.rental_detail_review_sending).assertIsDisplayed()
+    button(C.Tag.rental_detail_review_submit).assertIsNotEnabled()
+    button(C.Tag.rental_detail_review_later).assertIsNotEnabled()
+    button(C.Tag.rentalDetailReviewStar(1)).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aFailedSendShowsTheErrorInTheDialog() {
+    setContent(prompted.copy(reviewPrompt = ReviewPrompt(stars = 3, failed = true)))
+
+    node(C.Tag.rental_detail_review_error)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.rental_detail_review_error))
+    button(C.Tag.rental_detail_review_submit).assertIsEnabled()
+  }
+
+  @Test
+  fun laterClosesThePrompt() {
+    setContent()
+
+    button(C.Tag.rental_detail_review_later).performClick()
+
+    assertEquals(listOf("later"), clicks)
+  }
+
+  @Test
+  fun afterLaterTheStatusCardOffersToRateAgain() {
+    setContent(prompted.copy(reviewPrompt = ReviewPrompt(isOpen = false)))
+
+    node(C.Tag.rental_detail_review_dialog).assertDoesNotExist()
+    button(C.Tag.rental_detail_review_rate_button)
+        .performScrollTo()
+        .assertIsDisplayed()
+        .assertTextEquals("Rate Léa")
+        .performClick()
+    assertEquals(listOf("rate"), clicks)
+  }
+
+  @Test
+  fun withoutAPromptThereIsNoDialogAndNoRateButton() {
+    setContent(prompted.copy(reviewPrompt = null))
+
+    node(C.Tag.rental_detail_review_dialog).assertDoesNotExist()
+    node(C.Tag.rental_detail_review_rate_button).assertDoesNotExist()
+  }
+}
