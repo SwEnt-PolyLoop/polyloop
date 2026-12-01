@@ -43,6 +43,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -1178,10 +1179,10 @@ class HandoverViewModelTest {
     val vm = lenderCheck()
     assertTrue(vm.uiState.value.canSendCheck)
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.sendingCheck)
     assertFalse(vm.uiState.value.canSendCheck)
-    vm.flagDamage() // ignored while the first answer is sent
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED) // ignored while the first answer is sent
     assertEquals(emptyList<Any>(), disputeRepository.disputes)
 
     gate.complete(Unit)
@@ -1199,7 +1200,7 @@ class HandoverViewModelTest {
     handoverRepository.gate = gate
     val vm = viewModel(rentals = live)
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     live.live.value = rental.copy(status = RentalStatus.CLOSED) // before the answer's result
     assertTrue(vm.uiState.value.isReturnCheck)
     assertEquals(3, vm.uiState.value.pickupPhotos.size)
@@ -1217,7 +1218,7 @@ class HandoverViewModelTest {
     handoverRepository.gate = gate
     val vm = viewModel(rentals = live)
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     live.error.value = RuntimeException("listener broke")
     assertTrue(vm.uiState.value.loadFailed)
     assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.sendingCheck)
@@ -1225,7 +1226,7 @@ class HandoverViewModelTest {
     live.error.value = null
     vm.retry()
     assertFalse(vm.uiState.value.canSendCheck)
-    vm.flagDamage() // the first answer is still being sent
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED) // the first answer is still being sent
     assertEquals(emptyList<Any>(), disputeRepository.disputes)
 
     gate.complete(Unit)
@@ -1252,14 +1253,14 @@ class HandoverViewModelTest {
     val vm = lenderCheck()
     disputeRepository.failure = RuntimeException("down")
 
-    vm.flagDamage()
-    assertTrue(vm.uiState.value.checkFailed)
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertNull(vm.uiState.value.checkSent)
     assertTrue(vm.uiState.value.canSendCheck)
 
     disputeRepository.failure = null
-    vm.flagDamage()
-    assertFalse(vm.uiState.value.checkFailed)
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
+    assertNull(vm.uiState.value.failedCheck)
     assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.checkSent)
     assertEquals(DisputeStage.SETTLE, disputeRepository.disputes.single().stage)
   }
@@ -1271,9 +1272,9 @@ class HandoverViewModelTest {
     val vm = viewModel(rentals = live)
     disputeRepository.failure = RuntimeException("down")
 
-    vm.flagDamage()
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
     live.live.value = rental.copy(status = RentalStatus.RETURNED, lastMessage = "Any news?")
-    assertTrue(vm.uiState.value.checkFailed)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertTrue(vm.uiState.value.canSendCheck)
   }
 
@@ -1286,15 +1287,15 @@ class HandoverViewModelTest {
     val gate = CompletableDeferred<Unit>()
     handoverRepository.gate = gate
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     live.live.value = rental.copy(status = RentalStatus.CLOSED) // the server closed it
     gate.complete(Unit)
-    assertTrue(vm.uiState.value.checkFailed)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertTrue(vm.uiState.value.isReturnCheck)
     assertTrue(vm.uiState.value.canSendCheck)
 
     handoverRepository.confirmFailure = null
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.checkSent)
     assertTrue(vm.uiState.value.isReturnCheck)
   }
@@ -1306,33 +1307,47 @@ class HandoverViewModelTest {
     val vm = viewModel(rentals = live)
     disputeRepository.failure = RuntimeException("reply lost")
 
-    vm.flagDamage() // fails before the new status arrives, unlike Item is fine above
+    // Fails before the new status arrives, unlike Item is fine above.
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
     live.live.value = rental.copy(status = RentalStatus.DISPUTED) // the server opened it
-    assertTrue(vm.uiState.value.checkFailed)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertTrue(vm.uiState.value.isReturnCheck)
     assertTrue(vm.uiState.value.canSendCheck)
 
     disputeRepository.failure = null
-    vm.flagDamage()
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
     assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.checkSent)
   }
 
   @Test
   fun noAnswerIsSentOfflineByTheBorrowerOrTwice() {
     useStatus(RentalStatus.RETURNED)
-    viewModel().confirmItemFine() // the borrower
+    viewModel().answer(ReturnCheck.ITEM_FINE) // the borrower
 
     val vm = lenderCheck()
     connectivity.setOnline(false)
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     assertEquals(emptyList<String>(), handoverRepository.confirmedReturns)
 
     connectivity.setOnline(true)
-    vm.confirmItemFine()
-    vm.flagDamage() // already answered
+    vm.answer(ReturnCheck.ITEM_FINE)
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED) // already answered
     assertEquals(listOf(rental.id), handoverRepository.confirmedReturns)
     assertEquals(emptyList<Any>(), disputeRepository.disputes)
   }
+
+  /** Arms [answer] then slides it, as the lender does on the check. */
+  private fun HandoverViewModel.answer(answer: ReturnCheck) {
+    armCheck(answer)
+    sendCheck()
+  }
+
+
+
+
+
+
+
 
   // ---------- factory ----------
 
