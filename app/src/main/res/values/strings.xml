@@ -683,9 +683,11 @@
     <!-- Once the borrower has scanned, e.g. "Picked up by Mara · the rental has started" -->
     <string name="handover_code_picked_up">Picked up by %1$s · the rental has started</string>
     <string name="handover_code_picked_up_no_name">Picked up · the rental has started</string>
-    <!-- The lender's check of the returned item (Figma 17b) -->
+    <!-- The lender's check of the returned item (Figma 17, 17a–17c) -->
     <string name="handover_return_scanned">Return scanned</string>
     <string name="handover_deposit_stays_held">The deposit stays held until you decide.</string>
+    <!-- Once "Flag damage" was sent -->
+    <string name="handover_deposit_held_until_settled">The deposit stays held until the dispute is settled.</string>
     <!-- Once "Item is fine" was sent, e.g. "The deposit was released to Mara." -->
     <string name="handover_deposit_released_to">The deposit was released to %1$s.</string>
     <string name="handover_deposit_released_to_no_name">The deposit was released to the borrower.</string>

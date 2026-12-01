@@ -124,8 +124,9 @@ private fun ReturnedScaffold(
 
 /**
  * A green check with "Return scanned" and "The deposit stays held until you decide.", or, once the
- * lender's "Item is fine" was sent, that the deposit was released to the borrower. The time of the
- * scan is not shown until rentals store it.
+ * lender's answer was applied (see [HandoverUiState.checkSent]), that the deposit was released to
+ * the borrower or stays held until the dispute is settled. The time of the scan is not shown until
+ * rentals store it.
  */
 @Composable
 private fun ReturnScannedCard(uiState: HandoverUiState) {
@@ -152,18 +153,20 @@ private fun ReturnScannedCard(uiState: HandoverUiState) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.testTag(C.Tag.handover_return_scanned),
         )
+        val subtitle =
+            when {
+              uiState.checkSent == null -> stringResource(R.string.handover_deposit_stays_held)
+              uiState.checkSent == ReturnCheck.DAMAGE_FLAGGED ->
+                  stringResource(R.string.handover_deposit_held_until_settled)
+              uiState.otherPersonName.isBlank() ->
+                  stringResource(R.string.handover_deposit_released_to_no_name)
+              else -> stringResource(R.string.handover_deposit_released_to, uiState.otherPersonName)
+            }
         Text(
-            text =
-                when {
-                  uiState.checkSent != ReturnCheck.ITEM_FINE ->
-                      stringResource(R.string.handover_deposit_stays_held)
-                  uiState.otherPersonName.isBlank() ->
-                      stringResource(R.string.handover_deposit_released_to_no_name)
-                  else ->
-                      stringResource(R.string.handover_deposit_released_to, uiState.otherPersonName)
-                },
+            text = subtitle,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(C.Tag.handover_return_subtitle),
         )
       }
     }
