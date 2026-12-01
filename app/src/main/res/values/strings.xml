@@ -479,6 +479,18 @@
     <!-- Under the late-day bar of an overdue rental, e.g. "Lost after day 3" -->
     <string name="rental_detail_overdue_lost_after">Lost after day %1$d</string>
     <string name="rental_detail_late_fees_so_far_label">Late fees so far</string>
+    <!-- The headline of a closed rental, e.g. "Closed 9 Oct" -->
+    <string name="rental_detail_closed_headline">Closed %1$s</string>
+    <!-- The headline of a closed rental whose close date is not known -->
+    <string name="rental_detail_closed_headline_no_date">Closed</string>
+    <!-- The body of a rental closed by the lender's "Item is fine", the same for both roles -->
+    <string name="rental_detail_closed_body_released">The deposit was released.</string>
+    <!-- The body of a rental closed by a dispute agreement, the same for both roles -->
+    <string name="rental_detail_closed_body_settled">The dispute was settled.</string>
+    <!-- The deposit of a rental closed by a dispute agreement, e.g. "43 PP · split" -->
+    <string name="rental_detail_deposit_split">%1$d PP · split</string>
+    <!-- The deposit of a closed rental while it is not known yet how it closed, e.g. "43 PP" -->
+    <string name="rental_detail_deposit_amount">%1$d PP</string>
 
     <!-- Dispute -->
     <string name="dispute_title">Dispute</string>

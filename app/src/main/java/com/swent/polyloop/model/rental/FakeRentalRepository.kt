@@ -267,12 +267,24 @@ class FakeRentalRepository(
    * Changes the status of [rentalId] as a Cloud Function would (e.g. ACTIVE after the pickup scan),
    * so that whoever follows the rental sees it change. Does nothing for an unknown id. A non-null
    * [returnedAt] is set on the rental too, as the return scan's Cloud Function does when it makes
-   * the rental RETURNED; null leaves the rental's own [Rental.returnedAt] as it is.
+   * the rental RETURNED; null leaves the rental's own [Rental.returnedAt] as it is. Likewise, a
+   * non-null [closedAt] is set on the rental, as the Cloud Functions that close a rental will; null
+   * leaves [Rental.closedAt] as it is.
    */
-  fun setStatus(rentalId: String, status: RentalStatus, returnedAt: Instant? = null) {
+  fun setStatus(
+      rentalId: String,
+      status: RentalStatus,
+      returnedAt: Instant? = null,
+      closedAt: Instant? = null,
+  ) {
     stored.update { rentals ->
       rentals.map {
-        if (it.id == rentalId) it.copy(status = status, returnedAt = returnedAt ?: it.returnedAt)
+        if (it.id == rentalId)
+            it.copy(
+                status = status,
+                returnedAt = returnedAt ?: it.returnedAt,
+                closedAt = closedAt ?: it.closedAt,
+            )
         else it
       }
     }

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
@@ -132,6 +133,7 @@ class RentalDetailViewModelTest {
           rentalRepository,
           listingRepository,
           profileRepository,
+          FakeDisputeRepository(currentUid = { null }),
           authRepository,
           connectivityRepository,
           serverClock(),
@@ -143,6 +145,7 @@ class RentalDetailViewModelTest {
           rentalRepository,
           listingRepository,
           profileRepository,
+          FakeDisputeRepository(currentUid = { null }),
           authRepository,
           connectivityRepository,
           serverClock(),
@@ -223,7 +226,7 @@ class RentalDetailViewModelTest {
 
   @Test
   fun statusNotBuiltYetIsUnsupportedAndKeepsOnlyItsTitle() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.CLOSED)))
+    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.LOST)))
 
     val state = viewModel().uiState.value
 
@@ -326,7 +329,7 @@ class RentalDetailViewModelTest {
 
   @Test
   fun unsupportedRentalDoesNotReadTheListing() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.CLOSED)))
+    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.LOST)))
 
     viewModel()
 
@@ -453,7 +456,7 @@ class RentalDetailViewModelTest {
 
   @Test
   fun retryOfAnUnsupportedRentalKeepsTheOfflineState() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.CLOSED)))
+    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.LOST)))
     val vm = viewModel()
     connectivityRepository.setOnline(false)
 
@@ -492,6 +495,7 @@ class RentalDetailViewModelTest {
             repository,
             listingRepository,
             profileRepository,
+            FakeDisputeRepository(currentUid = { null }),
             authRepository,
             connectivityRepository,
             serverClock(repository),

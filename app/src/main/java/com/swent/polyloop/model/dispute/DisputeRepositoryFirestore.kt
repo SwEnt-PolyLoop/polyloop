@@ -11,7 +11,7 @@ import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
 import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.refusalReason
-import com.swent.polyloop.model.firestore.snapshotsAsFlow
+import com.swent.polyloop.model.firestore.serverConfirmedSnapshotsAsFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -36,17 +36,23 @@ class DisputeRepositoryFirestore(
 ) : DisputeRepository {
 
   /**
-   * Follows `disputes/{rentalId}` with a plain snapshot listener, so the dispute stays readable
-   * offline from the cache. An invalid [rentalId] (blank, or containing `/`) has no dispute, so it
-   * emits null without touching Firestore. A document that breaks the schema closes the flow with
-   * an [IllegalStateException] (see [disputeFromDocument]), like a read error. It is converted in
-   * the flow, not in the snapshot listener, where a throw would not reach the collector.
+   * Follows `disputes/{rentalId}`, so a dispute the phone has read stays readable offline from the
+   * cache. A missing dispute is emitted only once the server confirms it: offline, Firestore
+   * answers "missing" from the cache for a dispute it never read, which Rental detail would show as
+   * a deposit "released" for a rental closed by its dispute.
+   *
+   * An invalid [rentalId] (blank, or containing `/`) has no dispute, so it emits null without
+   * touching Firestore. A document that breaks the schema closes the flow with an
+   * [IllegalStateException] (see [disputeFromDocument]), like a read error. It is converted in the
+   * flow, not in the snapshot listener, where a throw would not reach the collector.
    */
   override fun observeDispute(rentalId: String): Flow<Dispute?> {
     if (!isValidDocumentId(rentalId)) return flowOf(null)
     return db.collection(DisputeFields.COLLECTION)
         .document(rentalId)
-        .snapshotsAsFlow { snapshot -> snapshot.getData(ServerTimestampBehavior.ESTIMATE) }
+        .serverConfirmedSnapshotsAsFlow { snapshot ->
+          snapshot.getData(ServerTimestampBehavior.ESTIMATE)
+        }
         .map { data -> data?.let { disputeFromDocument(rentalId, it) } }
         .distinctUntilChanged()
   }

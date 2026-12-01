@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.rentaldetail
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.FakeRentalRepository
@@ -87,6 +88,7 @@ class RentalDetailViewModelOfferTest {
           repository,
           FakeListingRepository(),
           FakeProfileRepository(),
+          FakeDisputeRepository(currentUid = { null }),
           FakeAuthRepository(signedInUser = user),
           FakeConnectivityRepository(),
           ServerClock(
@@ -190,7 +192,7 @@ class RentalDetailViewModelOfferTest {
   fun aRentalThatMovesToAStatusNotBuiltShowsThePlaceholder() = runTest {
     val vm = viewModel()
 
-    rentals.setStatus("r1", RentalStatus.CLOSED)
+    rentals.setStatus("r1", RentalStatus.LOST)
 
     assertFalse(vm.uiState.value.isSupported)
     assertEquals("Camping tent", vm.uiState.value.itemTitle)
