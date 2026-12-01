@@ -172,6 +172,42 @@ class FakeRentalRepositoryTest {
   }
 
   @Test
+  fun setStatusWithACloseDateSetsBoth() = runTest {
+    val repository = repository()
+    val rental = repository.requestRental(listing, "Vida", borrower, start, end).getOrThrow()
+    val closedAt = Instant.parse("2026-10-09T09:15:00Z")
+
+    repository.setStatus(rental.id, RentalStatus.CLOSED, closedAt = closedAt)
+
+    assertEquals(
+        rental.copy(status = RentalStatus.CLOSED, closedAt = closedAt),
+        repository.getRental(rental.id).getOrThrow(),
+    )
+  }
+
+  @Test
+  fun setStatusWithoutACloseDateKeepsTheOneStored() = runTest {
+    val repository = repository()
+    val rental = repository.requestRental(listing, "Vida", borrower, start, end).getOrThrow()
+    val closedAt = Instant.parse("2026-10-09T09:15:00Z")
+    repository.setStatus(rental.id, RentalStatus.CLOSED, closedAt = closedAt)
+
+    repository.setStatus(rental.id, RentalStatus.CLOSED)
+
+    assertEquals(closedAt, repository.getRental(rental.id).getOrThrow()?.closedAt)
+  }
+
+  @Test
+  fun setStatusWithoutACloseDateLeavesItNull() = runTest {
+    val repository = repository()
+    val rental = repository.requestRental(listing, "Vida", borrower, start, end).getOrThrow()
+
+    repository.setStatus(rental.id, RentalStatus.CLOSED)
+
+    assertNull(repository.getRental(rental.id).getOrThrow()?.closedAt)
+  }
+
+  @Test
   fun removeLeavesItsFollowersWithNull() = runTest {
     val repository = repository()
     val rental = repository.requestRental(listing, "Vida", borrower, start, end).getOrThrow()

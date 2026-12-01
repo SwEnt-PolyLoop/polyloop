@@ -37,6 +37,7 @@ internal object RentalFields {
   const val OFFER_EXPIRES_AT = "expiresAt"
   const val CANCELLED_AT = "cancelledAt"
   const val RETURNED_AT = "returnedAt"
+  const val CLOSED_AT = "closedAt"
   const val CREATED_AT = "createdAt"
   const val LAST_MESSAGE = "lastMessage"
   const val LAST_MESSAGE_AT = "lastMessageAt"
@@ -47,7 +48,7 @@ internal object RentalFields {
  * (ids, dates, status, prices, `createdAt`) is missing or has the wrong type. Copied names, title,
  * photo, areas, addresses and the last message read as "" when missing, `lastMessageAt` as
  * `createdAt`, `deposit` and `lateFees` as 0, a missing or malformed `offer` as no offer, and a
- * missing or malformed `cancelledAt` or `returnedAt` as null.
+ * missing or malformed `cancelledAt`, `returnedAt` or `closedAt` as null.
  */
 internal fun rentalFromDocument(id: String, data: Map<String, Any?>): Rental? {
   val createdAt = instantOrNull(data[RentalFields.CREATED_AT]) ?: return null
@@ -81,6 +82,10 @@ internal fun rentalFromDocument(id: String, data: Map<String, Any?>): Rental? {
       // field existed have none, so missing reads as null: the screen then shows "Returned" with
       // no date.
       returnedAt = instantOrNull(data[RentalFields.RETURNED_AT]),
+      // Only Cloud Functions will write closedAt ("Item is fine" and the dispute settlement), and
+      // none does yet, so rentals closed before then have none: missing reads as null, and the
+      // screen then shows "Closed" with no date.
+      closedAt = instantOrNull(data[RentalFields.CLOSED_AT]),
       createdAt = createdAt,
       lastMessage = data.stringOrEmpty(RentalFields.LAST_MESSAGE),
       lastMessageAt = instantOrNull(data[RentalFields.LAST_MESSAGE_AT]) ?: createdAt,
