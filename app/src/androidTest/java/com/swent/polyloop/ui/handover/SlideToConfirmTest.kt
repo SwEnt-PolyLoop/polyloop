@@ -73,6 +73,29 @@ class SlideToConfirmTest {
     assertEquals(0, confirmed)
   }
 
+  @Test
+  fun aTapOnTheTrackConfirmsNothing() {
+    track.performClick()
 
+    composeTestRule.runOnIdle { assertEquals(0, confirmed) }
+  }
 
+  @Test
+  fun aScreenReadersDoubleTapConfirmsUnderItsLabel() {
+    val action = track.fetchSemanticsNode().config[SemanticsActions.OnClick]
+    assertEquals("Confirm Item is fine", action.label)
+
+    track.performSemanticsAction(SemanticsActions.OnClick)
+    composeTestRule.runOnIdle { assertEquals(1, confirmed) }
+  }
+
+  @Test
+  fun theCancelButtonCancelsWithoutConfirming() {
+    composeTestRule.onNodeWithTag(C.Tag.handover_slide_cancel).performClick()
+
+    composeTestRule.runOnIdle {
+      assertEquals(1, cancelled)
+      assertEquals(0, confirmed)
+    }
+  }
 }
