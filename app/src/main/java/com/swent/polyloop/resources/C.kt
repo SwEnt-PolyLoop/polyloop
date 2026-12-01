@@ -376,6 +376,10 @@ object C {
     const val handover_check_progress = "handover_check_progress"
     const val handover_check_error = "handover_check_error"
     const val handover_check_sent = "handover_check_sent"
+    const val handover_slide = "handover_slide"
+    const val handover_slide_track = "handover_slide_track"
+    const val handover_slide_knob = "handover_slide_knob"
+    const val handover_slide_cancel = "handover_slide_cancel"
     const val handover_waiting_check = "handover_waiting_check"
 
     const val top_bar = "top_bar"

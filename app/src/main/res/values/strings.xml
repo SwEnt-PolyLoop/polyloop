@@ -699,6 +699,11 @@
     <string name="handover_check_sending">Sending your answer</string>
     <string name="handover_check_failed">Could not send your answer. Try again.</string>
     <string name="handover_check_sent">Your answer was sent.</string>
+    <!-- The armed answer, confirmed by dragging its knob to the end (Figma 17a, 17b) -->
+    <string name="handover_slide_to_confirm">Slide to confirm</string>
+    <!-- What a double tap on the armed answer does, read by screen readers, e.g. "Confirm Item is fine" -->
+    <string name="handover_slide_confirm">Confirm %1$s</string>
+    <string name="handover_slide_cancel">Cancel</string>
     <!-- The borrower once the return is scanned, while the lender checks the item -->
     <string name="handover_waiting_check">The return was scanned. %1$s now checks the item against the pickup photos.</string>
     <string name="handover_waiting_check_no_name">The return was scanned. The lender now checks the item against the pickup photos.</string>
