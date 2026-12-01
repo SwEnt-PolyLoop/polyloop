@@ -376,7 +376,6 @@ object C {
     const val handover_flag_damage_button = "handover_flag_damage_button"
     const val handover_check_progress = "handover_check_progress"
     const val handover_check_error = "handover_check_error"
-    const val handover_check_sent = "handover_check_sent"
     const val handover_slide = "handover_slide"
     const val handover_slide_track = "handover_slide_track"
     const val handover_slide_knob = "handover_slide_knob"

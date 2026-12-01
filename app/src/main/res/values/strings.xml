@@ -700,7 +700,8 @@
     <string name="handover_flag_damage_detail">Opens a dispute, deposit stays held</string>
     <string name="handover_check_sending">Sending your answer</string>
     <string name="handover_check_failed">Could not send your answer. Try again.</string>
-    <string name="handover_check_sent">Your answer was sent.</string>
+    <!-- In the "Flag damage" button once it was sent -->
+    <string name="handover_dispute_opened">Dispute opened</string>
     <!-- The armed answer, confirmed by dragging its knob to the end (Figma 17a, 17b) -->
     <string name="handover_slide_to_confirm">Slide to confirm</string>
     <!-- What a double tap on the armed answer does, read by screen readers, e.g. "Confirm Item is fine" -->

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -48,9 +50,10 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * The lender's check of the returned item (Figma 17b): the header, that the return was scanned,
- * their pickup and return photos side by side, and "Item is fine" or "Flag damage", given to
- * [onItemFine] and [onFlagDamage], over the deposit footer. Tapping a photo gives its id to
+ * The lender's check of the returned item (Figma 17, 17a–17c): the header, that the return was
+ * scanned, their pickup and return photos side by side, and "Item is fine" or "Flag damage" over
+ * the deposit footer. Tapping an answer gives it to [onArmCheck]; sliding the armed one calls
+ * [onSendCheck], and its cancel button [onDisarmCheck]. Tapping a photo gives its id to
  * [onPhotoClick]; [onRetryPhotos] loads the photos again after they failed to load.
  */
 @Composable
@@ -59,13 +62,14 @@ internal fun ReturnCheckContent(
     zone: ZoneId,
     onPhotoClick: (id: String) -> Unit,
     onRetryPhotos: () -> Unit,
-    onItemFine: () -> Unit,
-    onFlagDamage: () -> Unit,
+    onArmCheck: (ReturnCheck) -> Unit,
+    onSendCheck: () -> Unit,
+    onDisarmCheck: () -> Unit,
 ) {
   ReturnedScaffold(uiState, Modifier.testTag(C.Tag.handover_return_check)) {
     ReturnScannedCard(uiState)
     BeforeAfterCard(uiState, zone, onPhotoClick, onRetryPhotos)
-    CheckButtons(uiState, onItemFine, onFlagDamage)
+    CheckButtons(uiState, onArmCheck, onSendCheck, onDisarmCheck)
   }
 }
 
@@ -93,7 +97,7 @@ internal fun WaitingForCheckContent(uiState: HandoverUiState) {
 
 /**
  * The header and [content] scrolling over the deposit footer pinned at the bottom, which says the
- * deposit was released once the lender's "Item is fine" was sent.
+ * deposit was released once the lender's "Item is fine" was applied.
  */
 @Composable
 private fun ReturnedScaffold(
@@ -257,14 +261,14 @@ private fun PhotoSection(
 
 /**
  * "Is the item in the same condition?", then "Item is fine" and "Flag damage", each with what it
- * does. The one being sent shows a spinner, then a line under them says whether it was sent or
- * failed.
+ * does (see [CheckAnswer]).
  */
 @Composable
 private fun CheckButtons(
     uiState: HandoverUiState,
-    onItemFine: () -> Unit,
-    onFlagDamage: () -> Unit,
+    onArmCheck: (ReturnCheck) -> Unit,
+    onSendCheck: () -> Unit,
+    onDisarmCheck: () -> Unit,
 ) {
   Column(
       verticalArrangement =
@@ -275,82 +279,139 @@ private fun CheckButtons(
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
     )
-    val shape = RoundedCornerShape(dimensionResource(R.dimen.handover_check_button_corner))
-    Button(
-        onClick = onItemFine,
-        enabled = uiState.canSendCheck,
-        shape = shape,
-        modifier = Modifier.fillMaxWidth().testTag(C.Tag.handover_item_fine_button),
-    ) {
-      CheckButtonContent(
-          title = stringResource(R.string.handover_item_fine),
-          detail = stringResource(R.string.handover_item_fine_detail),
-          isSending = uiState.sendingCheck == ReturnCheck.ITEM_FINE,
-      )
-    }
-    val damageColor = MaterialTheme.colorScheme.secondary
-    OutlinedButton(
-        onClick = onFlagDamage,
-        enabled = uiState.canSendCheck,
-        shape = shape,
-        border =
-            if (uiState.canSendCheck)
-                BorderStroke(dimensionResource(R.dimen.handover_check_button_border), damageColor)
-            else ButtonDefaults.outlinedButtonBorder(enabled = false),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = damageColor),
-        modifier = Modifier.fillMaxWidth().testTag(C.Tag.handover_flag_damage_button),
-    ) {
-      CheckButtonContent(
-          title = stringResource(R.string.handover_flag_damage),
-          detail = stringResource(R.string.handover_flag_damage_detail),
-          isSending = uiState.sendingCheck == ReturnCheck.DAMAGE_FLAGGED,
-      )
-    }
-    if (uiState.checkFailed) {
-      Text(
-          text = stringResource(R.string.handover_check_failed),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier.testTag(C.Tag.handover_check_error),
-      )
-    }
-    if (uiState.checkSent != null) {
-      Text(
-          text = stringResource(R.string.handover_check_sent),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.handover_check_sent),
-      )
+    ReturnCheck.entries.forEach { answer ->
+      CheckAnswer(answer, uiState, { onArmCheck(answer) }, onSendCheck, onDisarmCheck)
     }
   }
 }
 
 /**
- * A button's [title] above its [detail], or a spinner while its answer [isSending], which screen
- * readers announce as the answer being sent.
+ * The button of the lender's [answer], tapped to arm it with [onArm]. While the answer is sent it
+ * spins, and once applied (see [HandoverUiState.checkSent]) it says what it did ("Deposit
+ * released", "Dispute opened").
  */
 @Composable
-private fun CheckButtonContent(title: String, detail: String, isSending: Boolean) {
-  if (isSending) {
-    val sending = stringResource(R.string.handover_check_sending)
-    CircularProgressIndicator(
-        color = LocalContentColor.current,
-        strokeWidth = dimensionResource(R.dimen.handover_check_spinner_stroke),
-        modifier =
-            Modifier.padding(dimensionResource(R.dimen.handover_check_button_padding))
-                .size(dimensionResource(R.dimen.handover_check_spinner_size))
-                .testTag(C.Tag.handover_check_progress)
-                .semantics { contentDescription = sending },
-    )
-    return
+private fun CheckAnswer(
+    answer: ReturnCheck,
+    uiState: HandoverUiState,
+    onArm: () -> Unit,
+    onSend: () -> Unit,
+    onDisarm: () -> Unit,
+) {
+  val isFine = answer == ReturnCheck.ITEM_FINE
+  val title =
+      stringResource(if (isFine) R.string.handover_item_fine else R.string.handover_flag_damage)
+  val detail =
+      stringResource(
+          if (isFine) R.string.handover_item_fine_detail else R.string.handover_flag_damage_detail
+      )
+  val sent =
+      stringResource(
+          if (isFine) R.string.handover_deposit_released else R.string.handover_dispute_opened
+      )
+  val tag = if (isFine) C.Tag.handover_item_fine_button else C.Tag.handover_flag_damage_button
+  val shape = RoundedCornerShape(dimensionResource(R.dimen.handover_check_button_corner))
+  val colors = MaterialTheme.colorScheme
+  // "Item is fine" is filled, "Flag damage" outlined (Figma 17).
+  val container = if (isFine) colors.primary else Color.Transparent
+  val content = if (isFine) colors.onPrimary else colors.secondary
+  // The answer being sent or applied keeps its colours (Figma 17c), though it can no longer be
+  // tapped; the other one is greyed out.
+  val chosen = answer == uiState.sendingCheck || answer == uiState.checkSent
+  val border =
+      if (uiState.canSendCheck || chosen)
+          BorderStroke(dimensionResource(R.dimen.handover_check_button_border), content)
+      else ButtonDefaults.outlinedButtonBorder(enabled = false)
+  // At least the same height in every state, so at the default font size the button does not
+  // resize when armed, sent or sending.
+  val modifier =
+      Modifier.fillMaxWidth()
+          .heightIn(min = dimensionResource(R.dimen.handover_check_button_height))
+          .testTag(tag)
+  when {
+    isFine ->
+        Button(
+            onClick = onArm,
+            enabled = uiState.canSendCheck,
+            shape = shape,
+            colors =
+                if (chosen)
+                    ButtonDefaults.buttonColors(
+                        disabledContainerColor = container,
+                        disabledContentColor = content,
+                    )
+                else ButtonDefaults.buttonColors(),
+            modifier = modifier,
+        ) {
+          CheckButtonContent(answer, uiState, title, detail, sent)
+        }
+    else ->
+        OutlinedButton(
+            onClick = onArm,
+            enabled = uiState.canSendCheck,
+            shape = shape,
+            border = border,
+            colors =
+                ButtonDefaults.outlinedButtonColors(
+                    contentColor = content,
+                    disabledContentColor =
+                        if (chosen) content
+                        else ButtonDefaults.outlinedButtonColors().disabledContentColor,
+                ),
+            modifier = modifier,
+        ) {
+          CheckButtonContent(answer, uiState, title, detail, sent)
+        }
   }
-  Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      modifier =
-          Modifier.padding(vertical = dimensionResource(R.dimen.handover_check_button_padding)),
-  ) {
-    Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    Text(text = detail, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+}
+
+/**
+ * The content of the button of [answer]: a spinner while it is sent, which screen readers announce
+ * as the answer being sent; [sent] once it was; otherwise its [title] above its [detail].
+ */
+@Composable
+private fun CheckButtonContent(
+    answer: ReturnCheck,
+    uiState: HandoverUiState,
+    title: String,
+    detail: String,
+    sent: String,
+) {
+  val padding =
+      Modifier.padding(vertical = dimensionResource(R.dimen.handover_check_button_padding))
+  when (answer) {
+    uiState.sendingCheck -> {
+      val sending = stringResource(R.string.handover_check_sending)
+      CircularProgressIndicator(
+          color = LocalContentColor.current,
+          strokeWidth = dimensionResource(R.dimen.handover_check_spinner_stroke),
+          modifier =
+              Modifier.padding(dimensionResource(R.dimen.handover_check_button_padding))
+                  .size(dimensionResource(R.dimen.handover_check_spinner_size))
+                  .testTag(C.Tag.handover_check_progress)
+                  .semantics { contentDescription = sending },
+      )
+    }
+    uiState.checkSent ->
+        Text(
+            text = sent,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = padding,
+        )
+    else ->
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = padding) {
+          Text(
+              text = title,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+          )
+          Text(
+              text = detail,
+              style = MaterialTheme.typography.bodyMedium,
+              textAlign = TextAlign.Center,
+          )
+        }
   }
 }
 
