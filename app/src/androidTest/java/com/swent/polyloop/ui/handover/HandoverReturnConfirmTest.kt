@@ -210,6 +210,19 @@ class HandoverReturnConfirmTest {
     }
   }
 
+  @Test
+  fun theSlideOfEachAnswerSaysWhatItsButtonSays() {
+    // The slide has its own copy of the button's text, on two lines: one must not change alone.
+    val texts =
+        mapOf(
+            R.string.handover_item_fine_detail to R.string.handover_item_fine_slide_detail,
+            R.string.handover_flag_damage_detail to R.string.handover_flag_damage_slide_detail,
+        )
+    for ((button, slide) in texts) {
+      val (first, second) = string(button).split(", ", limit = 2)
+      assertEquals("$first\n${second.replaceFirstChar { it.uppercase() }}", string(slide))
+    }
+  }
 
   @Test
   fun backIsBlockedWhileTheAnswerIsSent() {
