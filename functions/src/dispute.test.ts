@@ -421,7 +421,7 @@ describe("who has seen each system message", () => {
     const escalated = await disputed();
 
     await acceptSplit(db, BORROWER, { rentalId: settled, lenderPercent: 50 }, NOW);
-    await escalateDispute(db, BORROWER, escalated);
+    await escalateDispute(db, BORROWER, escalated, NOW);
 
     for (const id of [settled, escalated]) {
       expect(hasSeenLastMessage(await rental(id), BORROWER)).toBe(true);
