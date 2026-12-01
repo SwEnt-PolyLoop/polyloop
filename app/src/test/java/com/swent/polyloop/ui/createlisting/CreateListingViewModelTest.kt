@@ -242,6 +242,16 @@ class CreateListingViewModelTest {
   }
 
   @Test
+  fun movePhotoToItsOwnPlaceChangesNothing() {
+    addPhotos(3)
+    val before = state
+
+    viewModel.movePhoto(1, 1)
+
+    assertEquals(before, state)
+  }
+
+  @Test
   fun movePhotoDeletesNoFile() {
     val vm = recordingViewModel()
     repeat(3) { vm.onPhotoTaken("photo$it") }
