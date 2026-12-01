@@ -308,6 +308,28 @@ class HandoverReturnConfirmTest {
     composeTestRule.onNodeWithTag(C.Tag.handover_check_error).assertDoesNotExist()
   }
 
+  @Test
+  fun anAnswerRefusedAsTheRentalChangedSaysSoUnderItAndShowsTheOtherAsSent() {
+    // "Item is fine" was refused: "Flag damage" was applied first.
+    val changed = FailedCheck(ReturnCheck.ITEM_FINE, CheckError.RENTAL_CHANGED)
+    setContent(check.copy(failedCheck = changed, checkSent = ReturnCheck.DAMAGE_FLAGGED))
+
+    val error = composeTestRule.onNodeWithTag(C.Tag.handover_check_error).performScrollTo()
+    error.assertTextEquals(string(R.string.handover_check_rental_changed))
+    text(C.Tag.handover_return_subtitle, string(R.string.handover_deposit_held_until_settled))
+    text(C.Tag.handover_deposit_label, "Deposit held")
+    val other =
+        composeTestRule
+            .onNodeWithTag(C.Tag.handover_flag_damage_button)
+            .assertTextEquals(string(R.string.handover_dispute_opened))
+            .assertIsNotEnabled()
+    val button = composeTestRule.onNodeWithTag(C.Tag.handover_item_fine_button)
+    button.assertIsNotEnabled()
+    // Under the button that failed, so above the other one.
+    val bounds = error.getUnclippedBoundsInRoot()
+    assertTrue(bounds.top >= button.getUnclippedBoundsInRoot().bottom)
+    assertTrue(bounds.bottom <= other.getUnclippedBoundsInRoot().top)
+  }
 
   @Test
   fun offlineOrAfterAFailureTheButtonsShowWhyAndWhen() {
@@ -471,4 +493,40 @@ class HandoverReturnConfirmTest {
     composeTestRule.runOnIdle { assertEquals(listOf(rental.id), handovers.confirmedReturns) }
   }
 
+  @Test
+  fun aLostItemIsFineThenAFlagDamageRefusedAsTheRentalMovedOnShowTheDepositReleased() {
+    val handovers =
+        FakeHandoverRepository(currentUid = "owner", confirmFailure = IOException("dropped"))
+    val disputes =
+        FakeDisputeRepository(currentUid = { "owner" }, failure = RentalChangedException())
+    val rentals = LiveRental(rental, FakeRentalRepository(listOf(rental)))
+    composeTestRule.setContent {
+      HandoverScreen(lenderViewModel(handovers, rentals, disputes = disputes))
+    }
+
+    armAndSlide(C.Tag.handover_item_fine_button)
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_check_error)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.handover_check_failed))
+    // The server applied "Item is fine" and closed the rental, but its reply was lost.
+    composeTestRule.runOnIdle { rentals.live.value = rental.copy(status = RentalStatus.CLOSED) }
+
+    // Tapping the other answer arms it instead; the error stays until it is sent, and the server
+    // refuses it, as the rental moved on: "Item is fine" was applied, so the deposit was released.
+    armAndSlide(C.Tag.handover_flag_damage_button)
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_check_error)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.handover_check_rental_changed))
+    composeTestRule.onNodeWithTag(C.Tag.handover_slide).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_item_fine_button)
+        .assertTextEquals(string(R.string.handover_deposit_released))
+        .assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.handover_flag_damage_button).assertIsNotEnabled()
+    text(C.Tag.handover_return_subtitle, "The deposit was released to Borrower.")
+    text(C.Tag.handover_deposit_label, "Deposit released")
+    composeTestRule.runOnIdle { assertEquals(emptyList<String>(), handovers.confirmedReturns) }
+  }
 }
