@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.rentaldetail
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InMemoryServerClockStore
@@ -101,6 +102,7 @@ class RentalDetailViewModelAcceptedTest {
         repository,
         FakeListingRepository(),
         FakeProfileRepository(),
+        FakeDisputeRepository(currentUid = { null }),
         FakeAuthRepository(signedInUser = AuthUser("borrower", "l@epfl.ch", "Loca")),
         connectivity,
         ServerClock(

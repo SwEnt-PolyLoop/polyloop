@@ -323,6 +323,7 @@ private fun PolyLoopScaffold(
                         rentalRepository = RepositoryProvider.rentalRepository,
                         listingRepository = RepositoryProvider.listingRepository,
                         profileRepository = RepositoryProvider.profileRepository,
+                        disputeRepository = RepositoryProvider.disputeRepository,
                         authRepository = RepositoryProvider.authRepository,
                         connectivityRepository = RepositoryProvider.connectivityRepository,
                         serverClock = RepositoryProvider.serverClock,
