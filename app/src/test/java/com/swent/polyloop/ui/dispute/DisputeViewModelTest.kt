@@ -138,7 +138,34 @@ class DisputeViewModelTest {
 
   @Test
   fun depositIsTheOneOfTheRental() {
-    assertEquals(60, viewModel().uiState.value.deposit)
+    val state = viewModel().uiState.value
+
+    assertEquals(60, state.deposit)
+    assertFalse(state.afterLateFees)
+  }
+
+  @Test
+  fun depositAndSharesAreWhatIsLeftAfterLateFees() {
+    // 40 PP held, 14 PP of late fees already paid to the lender: 26 PP left to split.
+    rentals = FakeRentalRepository(listOf(pump.copy(deposit = 40, lateFees = 14)))
+    disputes = fakeDisputes(open.copy(proposals = listOf(Proposal("lender", 50, now))))
+
+    val state = viewModel().uiState.value
+
+    assertEquals(26, state.deposit)
+    assertTrue(state.afterLateFees)
+    assertEquals(13, state.youGetBack)
+  }
+
+  @Test
+  fun lateFeesAboveTheDepositLeaveNothingToSplit() {
+    rentals = FakeRentalRepository(listOf(pump.copy(deposit = 10, lateFees = 14)))
+
+    val state = viewModel().uiState.value
+
+    assertEquals(0, state.deposit)
+    // The header must still say why the deposit reads 0 PP.
+    assertTrue(state.afterLateFees)
   }
 
   @Test

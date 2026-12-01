@@ -68,7 +68,13 @@ internal fun DisputeHeader(uiState: DisputeUiState) {
       )
     }
     Text(
-        text = stringResource(R.string.dispute_item_deposit, uiState.itemTitle, uiState.deposit),
+        text =
+            stringResource(
+                if (uiState.afterLateFees) R.string.dispute_item_deposit_after_late_fees
+                else R.string.dispute_item_deposit,
+                uiState.itemTitle,
+                uiState.deposit,
+            ),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag(C.Tag.dispute_item_deposit),
