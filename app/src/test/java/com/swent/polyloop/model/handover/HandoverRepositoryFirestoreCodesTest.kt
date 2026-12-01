@@ -231,11 +231,25 @@ class HandoverRepositoryFirestoreCodesTest {
   }
 
   @Test
-  fun aRefusedItemIsFineIsPassedOnAsItIs() = runTest {
-    // Unlike a scan, a rental that changed meanwhile gets no exception of its own.
-    val refusal = refusedWith(mapOf("reason" to "RENTAL_CHANGED"))
+  fun itemIsFineOnARentalThatChangedIsARentalChangedException() = runTest {
+    // E.g. damage was flagged first.
+    refusedWith(mapOf("reason" to "RENTAL_CHANGED"))
 
-    assertSame(refusal, repository.confirmReturnOk("r1").exceptionOrNull())
+    assertTrue(repository.confirmReturnOk("r1").exceptionOrNull() is RentalChangedException)
+  }
+
+  @Test
+  fun anyOtherFailureOfItemIsFineIsPassedOnAsItIs() = runTest {
+    // An unknown refusal, a refusal without a reason, or no answer (e.g. the connection dropped).
+    for (refusal in
+        listOf(
+            refusedWith(mapOf("reason" to "SOMETHING_ELSE")),
+            refusedWith(details = null, code = FirebaseFunctionsException.Code.PERMISSION_DENIED),
+            refusedWith(details = null, code = FirebaseFunctionsException.Code.UNAVAILABLE),
+        )) {
+      every { callable.call(any()) } returns Tasks.forException(refusal)
+      assertSame(refusal, repository.confirmReturnOk("r1").exceptionOrNull())
+    }
   }
 
   @Test

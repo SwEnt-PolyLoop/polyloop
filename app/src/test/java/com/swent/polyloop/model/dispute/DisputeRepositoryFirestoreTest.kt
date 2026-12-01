@@ -17,6 +17,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.HttpsCallableReference
 import com.google.firebase.functions.HttpsCallableResult
+import com.swent.polyloop.model.handover.RentalChangedException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -137,13 +138,20 @@ class DisputeRepositoryFirestoreTest {
   }
 
   @Test
+  fun openDisputeOnARentalThatChangedIsARentalChangedException() = runTest {
+    // E.g. "Item is fine" was sent first.
+    refusedWith(mapOf("reason" to "RENTAL_CHANGED"))
+
+    assertTrue(repository.openDispute("r1").exceptionOrNull() is RentalChangedException)
+  }
+
+  @Test
   fun anyOtherRefusalStaysAsItIs() = runTest {
     val refusals =
         listOf(
             refusedWith(details = null),
             refusedWith(mapOf("reason" to "SOMETHING_ELSE")),
-            // A rental no longer Returned (openDispute) is a plain failure, read by no screen.
-            refusedWith(mapOf("reason" to "RENTAL_CHANGED")),
+            refusedWith(null, code = FirebaseFunctionsException.Code.UNAVAILABLE),
             refusedWith(
                 mapOf("reason" to "STAGE_CHANGED"),
                 code = FirebaseFunctionsException.Code.PERMISSION_DENIED,
