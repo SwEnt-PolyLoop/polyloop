@@ -691,6 +691,17 @@ class HandoverViewModelTest {
   }
 
   @Test
+  fun aMissingRentalLeavesTheCameraOpen() {
+    val vm = viewModel()
+    vm.openCamera()
+
+    rentalRepository.remove(rental.id)
+
+    assertTrue(vm.uiState.value.notFound)
+    assertTrue(vm.uiState.value.isCameraOpen)
+  }
+
+  @Test
   fun aFailedPhotoIsDroppedAndItsFileDeletedOncePickedUp() {
     val vm = viewModel()
     handoverRepository.failure = RuntimeException("offline")
