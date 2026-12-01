@@ -1357,7 +1357,43 @@ class HandoverViewModelTest {
     assertEquals(emptyList<Any>(), disputeRepository.disputes)
   }
 
+  @Test
+  fun anAnswerNotSentIsArmedAgainAndKeepsItsErrorUntilTheNextSend() {
+    val vm = lenderCheck()
+    handoverRepository.confirmFailure = IOException("connection dropped")
 
+    vm.answer(ReturnCheck.ITEM_FINE)
+    val failed = FailedCheck(ReturnCheck.ITEM_FINE, CheckError.NOT_SENT)
+    assertEquals(failed, vm.uiState.value.failedCheck)
+    assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.armedCheck)
+    vm.disarmCheck()
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
+    assertEquals(failed, vm.uiState.value.failedCheck)
+
+    vm.sendCheck()
+    assertNull(vm.uiState.value.failedCheck)
+    assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.checkSent)
+  }
+
+  @Test
+  fun anAnswerRefusedAsTheRentalChangedCountsTheOtherAsSentAndLetsNoAnswerGo() {
+    for (answer in ReturnCheck.entries) {
+      val vm = lenderCheck()
+      handoverRepository.confirmFailure = RentalChangedException()
+      disputeRepository.failure = RentalChangedException()
+
+      vm.answer(answer)
+      val state = vm.uiState.value
+      assertEquals(FailedCheck(answer, CheckError.RENTAL_CHANGED), state.failedCheck)
+      // Only the other answer can have moved the rental on from Returned.
+      assertEquals(answer.other, state.checkSent)
+      assertNull(state.armedCheck)
+      assertTrue(state.isReturnCheck)
+      assertFalse(state.canSendCheck)
+      vm.armCheck(ReturnCheck.ITEM_FINE)
+      assertNull(vm.uiState.value.armedCheck)
+    }
+  }
 
   @Test
   fun theArmedAnswerIsDisarmedOfflineAndStaysDisarmedOnceOnline() {
@@ -1372,6 +1408,19 @@ class HandoverViewModelTest {
     assertNull(vm.uiState.value.armedCheck)
   }
 
+  @Test
+  fun anAnswerNotSentIsNotArmedAgainOnceOffline() {
+    val vm = lenderCheck()
+    handoverRepository.confirmFailure = IOException("connection dropped")
+    val gate = CompletableDeferred<Unit>()
+    handoverRepository.gate = gate
+
+    vm.answer(ReturnCheck.ITEM_FINE)
+    connectivity.setOnline(false)
+    gate.complete(Unit)
+    assertNull(vm.uiState.value.armedCheck)
+    assertEquals(CheckError.NOT_SENT, vm.uiState.value.failedCheck?.error)
+  }
 
   @Test
   fun theArmedAnswerIsDisarmedWhenTheRentalMovesOnElsewhere() {
