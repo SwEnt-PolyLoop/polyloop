@@ -2,6 +2,9 @@
 
 package com.swent.polyloop.ui.handover
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +15,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -21,6 +26,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -32,6 +39,7 @@ import com.swent.polyloop.model.handover.FakeHandoverRepository
 import com.swent.polyloop.model.handover.FakeHandoverRepository.StoredPhoto
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
+import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InMemoryServerClockStore
 import com.swent.polyloop.model.rental.Rental
@@ -39,12 +47,14 @@ import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
 import com.swent.polyloop.resources.C
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,7 +79,9 @@ class HandoverReturnConfirmTest {
           photos = photos(4, HandoverPhase.RETURN),
       )
 
-  private var damageFlagged = 0
+  private val armed = mutableListOf<ReturnCheck>()
+  private var sends = 0
+  private var disarms = 0
   private var retries = 0
 
   private fun setContent(uiState: HandoverUiState) {
@@ -79,7 +91,9 @@ class HandoverReturnConfirmTest {
           onRetry = { retries++ },
           onAddPhoto = {},
           onRetryUpload = {},
-          onFlagDamage = { damageFlagged++ },
+          onArmCheck = { armed += it },
+          onSendCheck = { sends++ },
+          onDisarmCheck = { disarms++ },
           zone = ZoneOffset.UTC,
       )
     }
@@ -95,6 +109,10 @@ class HandoverReturnConfirmTest {
             "https://example.com/$phase$it.jpg",
         )
       }
+
+  /** The app's text [id], so the new check texts are read from strings.xml. */
+  private fun string(id: Int, vararg args: Any): String =
+      InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
   private fun text(tag: String, expected: String) =
       composeTestRule.onNodeWithTag(tag).assertTextEquals(expected)
@@ -158,15 +176,22 @@ class HandoverReturnConfirmTest {
   }
 
   @Test
-  fun flagDamageSendsItsAnswer() {
+  fun tappingAnAnswerArmsItWithoutSendingIt() {
     setContent(check)
 
     composeTestRule
         .onNodeWithTag(C.Tag.handover_flag_damage_button)
         .performScrollTo()
         .performClick()
-    assertEquals(1, damageFlagged)
+    composeTestRule.runOnIdle {
+      assertEquals(listOf(ReturnCheck.DAMAGE_FLAGGED), armed)
+      assertEquals(0, sends)
+    }
   }
+
+
+
+
 
   @Test
   fun whileAnAnswerIsSentItsButtonSpinsAndBothAreDisabled() {
@@ -184,9 +209,15 @@ class HandoverReturnConfirmTest {
   }
 
   @Test
-  fun onceItemIsFineIsSentTheDepositReadsReleased() {
+  fun onceItemIsFineIsSentItsButtonAndTheDepositReadReleased() {
     setContent(check.copy(checkSent = ReturnCheck.ITEM_FINE))
 
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_item_fine_button)
+        .performScrollTo()
+        .assertIsNotEnabled()
+        .assertTextEquals(string(R.string.handover_deposit_released))
+    composeTestRule.onNodeWithTag(C.Tag.handover_flag_damage_button).assertIsNotEnabled()
     composeTestRule.onNodeWithText("The deposit was released to Borrower.").assertIsDisplayed()
     composeTestRule.onNodeWithText("The deposit stays held until you decide.").assertDoesNotExist()
     text(C.Tag.handover_deposit_label, "Deposit released")
@@ -201,12 +232,20 @@ class HandoverReturnConfirmTest {
   }
 
   @Test
-  fun onceDamageIsFlaggedTheDepositStaysHeld() {
+  fun onceDamageIsFlaggedItsButtonSaysSoAndTheDepositStaysHeldUntilTheDisputeIsSettled() {
     setContent(check.copy(checkSent = ReturnCheck.DAMAGE_FLAGGED))
 
-    composeTestRule.onNodeWithText("The deposit stays held until you decide.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(string(R.string.handover_deposit_held_until_settled))
+        .assertIsDisplayed()
     text(C.Tag.handover_deposit_label, "Deposit held")
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_flag_damage_button)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.handover_dispute_opened))
+    composeTestRule.onNodeWithTag(C.Tag.handover_check_error).assertDoesNotExist()
   }
+
 
   @Test
   fun offlineOrAfterAFailureTheButtonsShowWhyAndWhen() {
@@ -217,9 +256,17 @@ class HandoverReturnConfirmTest {
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.handover_item_fine_button).assertIsNotEnabled()
 
-    uiState = check.copy(checkFailed = true)
+    uiState = check.copy(failedCheck = FailedCheck(ReturnCheck.ITEM_FINE, CheckError.NOT_SENT))
     composeTestRule.onNodeWithTag(C.Tag.handover_item_fine_button).assertIsEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.handover_check_error).performScrollTo().assertIsDisplayed()
+    val error = composeTestRule.onNodeWithTag(C.Tag.handover_check_error).performScrollTo()
+    error.assertTextEquals(string(R.string.handover_check_failed))
+    // An answer that can be sent again leaves the deposit to decide.
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_return_subtitle)
+        .assertTextEquals(string(R.string.handover_deposit_stays_held))
+    // Under "Item is fine", which failed, so above "Flag damage".
+    val flagDamage = composeTestRule.onNodeWithTag(C.Tag.handover_flag_damage_button)
+    assertTrue(error.getUnclippedBoundsInRoot().bottom <= flagDamage.getUnclippedBoundsInRoot().top)
   }
 
   @Test
@@ -283,16 +330,20 @@ class HandoverReturnConfirmTest {
     override fun observeRental(id: String): Flow<Rental?> = live
   }
 
-  /** The ViewModel of the returned [rental], seen by its lender, with [handovers] and [rentals]. */
+  /**
+   * The ViewModel of the returned [rental], seen by its lender, with [handovers], [rentals] and
+   * [disputes].
+   */
   private fun lenderViewModel(
       handovers: FakeHandoverRepository,
       rentals: RentalRepository = FakeRentalRepository(listOf(rental)),
+      disputes: FakeDisputeRepository = FakeDisputeRepository(currentUid = { "owner" }),
   ): HandoverViewModel {
     return HandoverViewModel(
         rental.id,
         rentals,
         handovers,
-        FakeDisputeRepository(currentUid = { "owner" }),
+        disputes,
         FakeAuthRepository(signedInUser = AuthUser("owner", "lender@epfl.ch", "Lender")),
         FakeConnectivityRepository(),
         ServerClock(rentals, InMemoryServerClockStore(), bootCount = { 0 }),
@@ -313,6 +364,20 @@ class HandoverReturnConfirmTest {
     composeTestRule.onNodeWithTag(C.Tag.handover_no_after_photos).assertExists()
   }
 
+  /** Slides the knob of the armed answer to the end. */
+  private fun slide() {
+    val width = composeTestRule.onNodeWithTag(C.Tag.handover_slide).fetchSemanticsNode().size.width
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_slide_knob, useUnmergedTree = true)
+        .performTouchInput { swipeRight(startX = centerX, endX = centerX + width) }
+  }
+
+  /** Taps the button tagged [tag], then slides its knob to the end. */
+  private fun armAndSlide(tag: String) {
+    composeTestRule.onNodeWithTag(tag).performScrollTo().performClick()
+    slide()
+  }
+
   @Test
   fun theLenderRetriesAnAnswerWhoseReplyWasLostThenSeesItSentAndTheDepositReleased() {
     val handovers =
@@ -322,22 +387,26 @@ class HandoverReturnConfirmTest {
     composeTestRule.setContent { HandoverScreen(lenderViewModel(handovers, rentals)) }
     composeTestRule.onAllNodesWithTag(C.Tag.handover_before_photo).assertCountEquals(3)
 
-    composeTestRule.onNodeWithTag(C.Tag.handover_item_fine_button).performScrollTo().performClick()
+    armAndSlide(C.Tag.handover_item_fine_button)
     // The server closed the rental, but its reply was lost: the lender keeps the check and the
-    // error.
+    // error, with the answer armed again.
     composeTestRule.runOnIdle { rentals.live.value = rental.copy(status = RentalStatus.CLOSED) }
     composeTestRule.onNodeWithTag(C.Tag.handover_check_error).performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.handover_check_sent).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.handover_slide).assertIsDisplayed()
     composeTestRule.runOnIdle { assertEquals(emptyList<String>(), handovers.confirmedReturns) }
 
     handovers.confirmFailure = null
-    composeTestRule.onNodeWithTag(C.Tag.handover_item_fine_button).performScrollTo().performClick()
+    slide()
     composeTestRule.onNodeWithTag(C.Tag.handover_check_error).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.handover_check_sent).performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.handover_item_fine_button).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_item_fine_button)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.handover_deposit_released))
+        .assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.handover_flag_damage_button).assertIsNotEnabled()
     composeTestRule.onNodeWithText("The deposit was released to Borrower.").assertExists()
     text(C.Tag.handover_deposit_label, "Deposit released")
     composeTestRule.runOnIdle { assertEquals(listOf(rental.id), handovers.confirmedReturns) }
   }
+
 }
