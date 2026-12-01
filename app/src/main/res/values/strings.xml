@@ -173,6 +173,9 @@
     <string name="create_listing_photo_count">%1$d of %2$d · at least %3$d</string>
     <string name="create_listing_photo_description">Photo %1$d</string>
     <string name="create_listing_remove_photo">Remove photo %1$d</string>
+    <string name="create_listing_move_photo_left">Move photo %1$d left</string>
+    <string name="create_listing_move_photo_right">Move photo %1$d right</string>
+    <string name="create_listing_cover_photo">Cover</string>
     <string name="create_listing_add_photo">Add photo</string>
     <string name="create_listing_camera_permission_denied">Allow the camera for PolyLoop in your phone\'s app settings to take photos.</string>
     <string name="create_listing_camera_close">Close camera</string>

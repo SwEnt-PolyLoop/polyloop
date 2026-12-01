@@ -193,6 +193,66 @@ class CreateListingViewModelTest {
   }
 
   @Test
+  fun movePhotoLeftSwapsItWithThePreviousOneAndChangesNothingElse() {
+    addPhotos(3)
+
+    viewModel.movePhoto(2, 1)
+
+    assertEquals(CreateListingUiState(photos = listOf("photo0", "photo2", "photo1")), state)
+  }
+
+  @Test
+  fun movePhotoRightSwapsItWithTheNextOne() {
+    addPhotos(3)
+
+    viewModel.movePhoto(0, 1)
+
+    assertEquals(listOf("photo1", "photo0", "photo2"), state.photos)
+  }
+
+  @Test
+  fun movePhotoToTheFirstPlaceMakesItTheCover() {
+    addPhotos(4)
+
+    viewModel.movePhoto(3, 0)
+
+    assertEquals(listOf("photo3", "photo0", "photo1", "photo2"), state.photos)
+  }
+
+  @Test
+  fun movePhotoFromTheFirstToTheLastPlaceShiftsTheOthersLeft() {
+    addPhotos(4)
+
+    viewModel.movePhoto(0, 3)
+
+    assertEquals(listOf("photo1", "photo2", "photo3", "photo0"), state.photos)
+  }
+
+  @Test
+  fun movePhotoIgnoresIndexesOutOfRange() {
+    addPhotos(3)
+    val before = state
+
+    viewModel.movePhoto(-1, 0)
+    viewModel.movePhoto(3, 0)
+    viewModel.movePhoto(0, -1)
+    viewModel.movePhoto(0, 3)
+
+    assertEquals(before, state)
+  }
+
+  @Test
+  fun movePhotoDeletesNoFile() {
+    val vm = recordingViewModel()
+    repeat(3) { vm.onPhotoTaken("photo$it") }
+
+    vm.movePhoto(1, 0)
+
+    assertTrue(deleted.isEmpty())
+    assertEquals(listOf("photo1", "photo0", "photo2"), vm.uiState.value.photos)
+  }
+
+  @Test
   fun closingTheCameraDeletesNothing() {
     val vm = recordingViewModel()
     vm.onPhotoTaken("photo0")

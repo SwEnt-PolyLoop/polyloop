@@ -32,8 +32,9 @@ import kotlinx.coroutines.launch
  *   [Listing.MAX_AMOUNT].
  * @property itemValue the item value as typed, shown as the suggested deposit; same rule as
  *   [pricePerDay].
- * @property photos the URIs of the photos taken, in order. Reordering photos (SCREENS.md) comes
- *   later.
+ * @property photos the URIs of the photos taken, in the order shown and saved. The first one is the
+ *   cover, shown on Browse, My rentals and the listing rows of Profile;
+ *   [CreateListingViewModel.movePhoto] reorders them.
  * @property hasAttemptedPublish true once the user pressed "Publish", so the screen can show the
  *   errors of empty fields from then on.
  * @property isPublishing true while the listing is being published; "Publish" is disabled then.
@@ -233,6 +234,18 @@ class CreateListingViewModel(
     val removed = _uiState.value.photos.getOrNull(index) ?: return
     _uiState.update { it.copy(photos = it.photos.filterIndexed { i, _ -> i != index }) }
     deleteFiles(listOf(removed))
+  }
+
+  /**
+   * Moves the photo at [from] to [to], shifting the photos between them by one place. Ignored when
+   * either position has no photo, and while a publish is running.
+   *
+   * @param from the photo's position in the photo row, starting at 0.
+   * @param to its new position, starting at 0.
+   */
+  fun movePhoto(from: Int, to: Int) = _uiState.update {
+    if (it.isPublishing || from !in it.photos.indices || to !in it.photos.indices) it
+    else it.copy(photos = it.photos.toMutableList().apply { add(to, removeAt(from)) })
   }
 
   /**

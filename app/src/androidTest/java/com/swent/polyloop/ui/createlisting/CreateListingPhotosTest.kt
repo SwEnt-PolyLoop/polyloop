@@ -5,23 +5,34 @@ package com.swent.polyloop.ui.createlisting
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.resources.C
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +46,7 @@ class CreateListingPhotosTest {
 
   private var addPhotoClicks = 0
   private val removedIndexes = mutableListOf<Int>()
+  private val moves = mutableListOf<Pair<Int, Int>>()
 
   private fun photos(count: Int) = List(count) { "" }
 
@@ -59,6 +71,7 @@ class CreateListingPhotosTest {
           onCloseCamera = {},
           onCaptureFailed = {},
           onPublish = {},
+          onMovePhoto = { from, to -> moves += from to to },
       )
     }
   }
@@ -117,6 +130,78 @@ class CreateListingPhotosTest {
 
     tile(C.Tag.create_listing_remove_photo_ + 0).assertIsEnabled()
     tile(C.Tag.create_listing_add_photo).assertIsEnabled()
+  }
+
+  @Test
+  fun arrowsCallOnMovePhotoWithThePhotosNewIndex() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    tile(C.Tag.create_listing_move_photo_left_ + 1).performClick()
+    tile(C.Tag.create_listing_move_photo_right_ + 1).performClick()
+
+    assertEquals(listOf(1 to 0, 1 to 2), moves)
+  }
+
+  @Test
+  fun firstPhotoHasNoLeftArrowAndLastPhotoNoRightArrow() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    node(C.Tag.create_listing_move_photo_left_ + 0).assertDoesNotExist()
+    tile(C.Tag.create_listing_move_photo_right_ + 0).assertIsDisplayed()
+    tile(C.Tag.create_listing_move_photo_left_ + 2).assertIsDisplayed()
+    node(C.Tag.create_listing_move_photo_right_ + 2).assertDoesNotExist()
+  }
+
+  @Test
+  fun arrowsNameTheirPhotoAndDirection() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_move_photo_left_ + 1)
+        .assertContentDescriptionEquals(
+            context.getString(R.string.create_listing_move_photo_left, 2)
+        )
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_move_photo_right_ + 1)
+        .assertContentDescriptionEquals(
+            context.getString(R.string.create_listing_move_photo_right, 2)
+        )
+  }
+
+  @Test
+  fun arrowsAreDisabledWhilePublishing() {
+    setContent(CreateListingUiState(photos = photos(3), isPublishing = true))
+
+    tile(C.Tag.create_listing_move_photo_right_ + 0).assertIsNotEnabled()
+    tile(C.Tag.create_listing_move_photo_left_ + 2).assertIsNotEnabled()
+  }
+
+  @Test
+  fun arrowsTakeTapsWithin48DpEvenPastTheTilesEdge() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    tile(C.Tag.create_listing_move_photo_right_ + 0)
+        .assertTouchWidthIsEqualTo(48.dp)
+        .assertTouchHeightIsEqualTo(48.dp)
+        // 6 dp right of the 24 dp arrow: past the tile's edge, in the gap before the next photo.
+        .performTouchInput { click(Offset(width + 6.dp.toPx(), centerY)) }
+
+    assertEquals(listOf(0 to 1), moves)
+  }
+
+  @Test
+  fun coverMarkShowsOnTheFirstPhotoOnly() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.create_listing_cover_photo, useUnmergedTree = true)
+        .assertCountEquals(1)
+    val cover =
+        node(C.Tag.create_listing_cover_photo)
+            .assertTextEquals(context.getString(R.string.create_listing_cover_photo))
+            .getUnclippedBoundsInRoot()
+    val firstPhoto = node(C.Tag.create_listing_photo_ + 0).getUnclippedBoundsInRoot()
+    assertTrue(cover.left >= firstPhoto.left && cover.right <= firstPhoto.right)
   }
 
   @Test

@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.createlisting
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -46,18 +50,19 @@ private val PHOTO_TILE_SIZE = 88.dp
 private val PHOTO_TILE_CORNER = 12.dp
 
 /**
- * The photo row with a remove button on each photo, the "Add photo" tile while more photos fit, and
- * the number of photos still needed to publish. With [showError] (the user pressed "Publish"
- * without enough photos), that hint is also marked as an error for accessibility. While
- * [isPublishing] the remove buttons and the "Add photo" tile are disabled.
+ * The photo row with a remove button and move arrows on each photo, the "Add photo" tile while more
+ * photos fit, and the number of photos still needed to publish. With [showError] (the user pressed
+ * "Publish" without enough photos), that hint is also marked as an error for accessibility. While
+ * [isPublishing] the remove buttons, the arrows and the "Add photo" tile are disabled.
  *
- * @param photos the URIs of the photos taken so far, in display order.
+ * @param photos the URIs of the photos taken so far, in display order; the first one is the cover.
  * @param canAddPhoto whether another photo still fits, which shows the "Add photo" tile.
  * @param missingPhotos how many more photos are needed to publish; the hint shows when above 0.
  * @param showError whether the missing-photos hint is also marked as an error.
- * @param isPublishing whether a publish is running, which disables the remove buttons and the tile.
+ * @param isPublishing whether a publish is running, which disables the buttons and the tile.
  * @param onAddPhoto called when the user taps the "Add photo" tile.
  * @param onRemovePhoto called with the index of the photo whose remove button was tapped.
+ * @param onMovePhoto called with the index of the photo whose arrow was tapped and its new index.
  */
 @Composable
 internal fun PhotosCard(
@@ -68,6 +73,7 @@ internal fun PhotosCard(
     isPublishing: Boolean,
     onAddPhoto: () -> Unit,
     onRemovePhoto: (index: Int) -> Unit,
+    onMovePhoto: (from: Int, to: Int) -> Unit,
 ) {
   OutlinedCard(modifier = Modifier.fillMaxWidth()) {
     Column(
@@ -102,8 +108,10 @@ internal fun PhotosCard(
           PhotoTile(
               uri = uri,
               index = index,
+              isLast = index == photos.lastIndex,
               enabled = !isPublishing,
               onRemove = { onRemovePhoto(index) },
+              onMove = { to -> onMovePhoto(index, to) },
           )
         }
         if (canAddPhoto) {
@@ -159,39 +167,116 @@ internal fun CameraPermissionMessage(permissionGranted: Boolean?, modifier: Modi
 }
 
 /**
- * A square photo with a small remove button in its corner.
+ * A square photo with a small remove button in its top corner, and arrows in its bottom corners
+ * that move it one place left or right: the first photo has no left arrow, the last one no right
+ * arrow. The first photo is the listing's cover and carries a "Cover" mark.
+ *
+ * Only the photo is clipped to the rounded corners, not the tile, so that each button takes taps in
+ * a 48 dp square around it, even past the tile's edge.
  *
  * @param uri the photo to show.
  * @param index the photo's position in the row, starting at 0; used in descriptions and test tags.
- * @param enabled whether the remove button reacts to taps.
+ * @param isLast whether it is the last photo of the row, which has no right arrow.
+ * @param enabled whether the buttons react to taps.
  * @param onRemove called when the remove button is tapped.
+ * @param onMove called with the photo's new position when an arrow is tapped.
  */
 @Composable
-private fun PhotoTile(uri: String, index: Int, enabled: Boolean, onRemove: () -> Unit) {
-  Box(modifier = Modifier.size(PHOTO_TILE_SIZE).clip(RoundedCornerShape(PHOTO_TILE_CORNER))) {
+private fun PhotoTile(
+    uri: String,
+    index: Int,
+    isLast: Boolean,
+    enabled: Boolean,
+    onRemove: () -> Unit,
+    onMove: (to: Int) -> Unit,
+) {
+  Box(modifier = Modifier.size(PHOTO_TILE_SIZE)) {
     ListingPhoto(
         url = uri,
         contentDescription = stringResource(R.string.create_listing_photo_description, index + 1),
-        modifier = Modifier.fillMaxSize().testTag(C.Tag.create_listing_photo_ + index),
-    )
-    Surface(
-        onClick = onRemove,
-        enabled = enabled,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
         modifier =
-            Modifier.align(Alignment.TopEnd)
-                .padding(4.dp)
-                .size(24.dp)
-                .testTag(C.Tag.create_listing_remove_photo_ + index),
-    ) {
-      Icon(
-          Icons.Default.Close,
-          contentDescription = stringResource(R.string.create_listing_remove_photo, index + 1),
-          modifier = Modifier.padding(4.dp),
+            Modifier.fillMaxSize()
+                .clip(RoundedCornerShape(PHOTO_TILE_CORNER))
+                .testTag(C.Tag.create_listing_photo_ + index),
+    )
+    if (index == 0) CoverMark(Modifier.align(Alignment.TopStart))
+    TileButton(
+        icon = Icons.Default.Close,
+        contentDescription = stringResource(R.string.create_listing_remove_photo, index + 1),
+        enabled = enabled,
+        onClick = onRemove,
+        tag = C.Tag.create_listing_remove_photo_ + index,
+        modifier = Modifier.align(Alignment.TopEnd),
+    )
+    if (index > 0) {
+      TileButton(
+          icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+          contentDescription = stringResource(R.string.create_listing_move_photo_left, index + 1),
+          enabled = enabled,
+          onClick = { onMove(index - 1) },
+          tag = C.Tag.create_listing_move_photo_left_ + index,
+          modifier = Modifier.align(Alignment.BottomStart),
+      )
+    }
+    if (!isLast) {
+      TileButton(
+          icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+          contentDescription = stringResource(R.string.create_listing_move_photo_right, index + 1),
+          enabled = enabled,
+          onClick = { onMove(index + 1) },
+          tag = C.Tag.create_listing_move_photo_right_ + index,
+          modifier = Modifier.align(Alignment.BottomEnd),
       )
     }
   }
+}
+
+/**
+ * A small round button over a photo tile, drawn at 24 dp; Compose takes taps in a 48 dp square
+ * around it.
+ *
+ * @param icon the button's icon.
+ * @param contentDescription what the button does, read by screen readers.
+ * @param enabled whether the button reacts to taps.
+ * @param onClick called when the button is tapped.
+ * @param tag the button's test tag.
+ * @param modifier places the button in the tile.
+ */
+@Composable
+private fun TileButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier,
+) {
+  Surface(
+      onClick = onClick,
+      enabled = enabled,
+      shape = CircleShape,
+      color = MaterialTheme.colorScheme.surface,
+      modifier = modifier.padding(4.dp).size(24.dp).testTag(tag),
+  ) {
+    Icon(icon, contentDescription = contentDescription, modifier = Modifier.padding(4.dp))
+  }
+}
+
+/** The "Cover" mark on the first photo, the one shown on Browse, My rentals and in Profile. */
+@Composable
+private fun CoverMark(modifier: Modifier = Modifier) {
+  Text(
+      text = stringResource(R.string.create_listing_cover_photo),
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onPrimaryContainer,
+      maxLines = 1,
+      modifier =
+          modifier
+              .padding(4.dp)
+              .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp))
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+              .testTag(C.Tag.create_listing_cover_photo),
+  )
 }
 
 /**
@@ -240,6 +325,7 @@ private fun PhotosCardPreview() {
         isPublishing = false,
         onAddPhoto = {},
         onRemovePhoto = {},
+        onMovePhoto = { _, _ -> },
     )
   }
 }
