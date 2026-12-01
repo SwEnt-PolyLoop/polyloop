@@ -26,7 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The review prompt of a closed rental on Rental detail (Figma frame 26). */
+/** The review prompt of a closed rental on Rental detail (Figma frames 13.12 and 13.12c). */
 @RunWith(AndroidJUnit4::class)
 class RentalDetailReviewPromptTest {
 

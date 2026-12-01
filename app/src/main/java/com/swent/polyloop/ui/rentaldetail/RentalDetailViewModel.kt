@@ -50,10 +50,11 @@ enum class ClosedBy {
 }
 
 /**
- * The prompt to rate the other person of a closed rental (Figma frame 26). [isOpen] is false once
- * "Later" closed the dialog; the status card then has "Rate [name]", which opens it again. [stars]
- * is the number of stars chosen, 0 until one is. [isSending] is true while the review is being
- * sent, and [failed] once the last send failed; the stars chosen are kept, so it can be sent again.
+ * The prompt to rate the other person of a closed rental (Figma frame 13.12). [isOpen] is false
+ * once "Later" closed the dialog; the status card then has "Rate [name]", which opens it again.
+ * [stars] is the number of stars chosen, 0 until one is. [isSending] is true while the review is
+ * being sent, and [failed] once the last send failed; the stars chosen are kept, so it can be sent
+ * again.
  */
 data class ReviewPrompt(
     val isOpen: Boolean = true,

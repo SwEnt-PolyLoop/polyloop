@@ -42,10 +42,10 @@ import com.swent.polyloop.ui.theme.StarEmpty
 import com.swent.polyloop.ui.theme.StarGold
 
 /**
- * The prompt to rate the other person of a closed rental (Figma frame 26): their initial, "How was
- * renting from [Lender]?" for the borrower or "How was lending to [Borrower]?" for the lender, the
- * item's [itemTitle] with "rental closed", 5 stars, "Later" and "Submit". A blank [name] reads as
- * "the lender" or "the borrower". A star calls [onStarClick] with its number. "Submit" calls
+ * The prompt to rate the other person of a closed rental (Figma frame 13.12): their initial, "How
+ * was renting from [Lender]?" for the borrower or "How was lending to [Borrower]?" for the lender,
+ * the item's [itemTitle] with "rental closed", 5 stars, "Later" and "Submit". A blank [name] reads
+ * as "the lender" or "the borrower". A star calls [onStarClick] with its number. "Submit" calls
  * [onSubmit] and is enabled only when [canSubmit]. While [ReviewPrompt.isSending], it shows a
  * spinner, every button and star is disabled, and Back or a tap outside does nothing; otherwise
  * "Later", Back and a tap outside call [onLater]. A failed send shows an error above the buttons.
