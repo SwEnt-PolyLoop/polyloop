@@ -5,6 +5,9 @@ package com.swent.polyloop.ui.createlisting
 import android.Manifest
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -13,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -112,6 +117,15 @@ class CreateListingCameraTest {
   }
 
   @Test
+  fun createListingOpensTheBackCamera() {
+    viewModel.openCamera()
+    setContent()
+
+    node(C.Tag.create_listing_camera)
+        .assert(SemanticsMatcher.expectValue(CameraLensKey, CameraLens.BACK))
+  }
+
+  @Test
   fun closeButtonClosesTheCameraAndKeepsThePhotos() {
     viewModel.onPhotoTaken("a")
     viewModel.openCamera()
@@ -207,7 +221,7 @@ class CreateListingCameraTest {
           maxPhotos = maxPhotos,
           onPhotoTaken = onPhotoTaken,
           onClose = onClose,
-          preview = { _, modifier -> Box(modifier) },
+          preview = { _, _, modifier -> Box(modifier) },
           capture = fake::capture,
           onCaptureFailed = onCaptureFailed,
           fileDispatcher = fileDispatcher,
@@ -332,7 +346,7 @@ class CreateListingCameraTest {
               closes++
               showCamera = false
             },
-            preview = { _, modifier -> Box(modifier) },
+            preview = { _, _, modifier -> Box(modifier) },
             capture = fake::capture,
             onCaptureFailed = {},
             fileDispatcher = Dispatchers.Main,
@@ -365,7 +379,7 @@ class CreateListingCameraTest {
           photoCount = photoCount,
           onPhotoTaken = { photoCount++ },
           onClose = { closed = true },
-          preview = { _, modifier -> Box(modifier) },
+          preview = { _, _, modifier -> Box(modifier) },
           capture = fake::capture,
           onCaptureFailed = {},
           fileDispatcher = Dispatchers.Main,
@@ -518,7 +532,7 @@ class CreateListingCameraTest {
           maxPhotos = 1,
           onPhotoTaken = { photoCount++ },
           onClose = { closed = true },
-          preview = { _, modifier -> Box(modifier) },
+          preview = { _, _, modifier -> Box(modifier) },
           capture = fake::capture,
           onCaptureFailed = {},
           fileDispatcher = Dispatchers.Main,
@@ -595,6 +609,112 @@ class CreateListingCameraTest {
     }
   }
 
+  /** The camera the fake preview was last shown with. */
+  private var previewLens: CameraLens? = null
+
+  /**
+   * Shows the camera with a fake preview that records its camera in [previewLens] and fails to
+   * start [failingLens], and a count that follows the photos taken, from [photoCount].
+   */
+  private fun setSwitchableCameraContent(
+      fake: FakeCapture,
+      photoCount: MutableIntState = mutableIntStateOf(0),
+      initialLens: CameraLens = CameraLens.BACK,
+      failingLens: CameraLens? = null,
+  ) {
+    composeTestRule.setContent {
+      PolyLoopCameraContent(
+          photoCount = photoCount.intValue,
+          onPhotoTaken = { photoCount.intValue++ },
+          onClose = {},
+          preview = { lens, onBindError, modifier ->
+            SideEffect { previewLens = lens }
+            if (lens == failingLens) LaunchedEffect(lens) { onBindError() }
+            Box(modifier)
+          },
+          capture = fake::capture,
+          onCaptureFailed = {},
+          initialLens = initialLens,
+          canSwitchCamera = true,
+          fileDispatcher = Dispatchers.Main,
+          animationsEnabled = false,
+      )
+    }
+  }
+
+  /** Takes one photo with the fake capture. */
+  private fun takePhoto(fake: FakeCapture) {
+    node(C.Tag.create_listing_camera_shutter).performClick()
+    composeTestRule.runOnIdle { fake.onSaved() }
+    composeTestRule.waitForIdle()
+    fake.file?.delete()
+  }
+
+  @Test
+  fun theCameraOpensOnTheCameraItIsGiven() {
+    setSwitchableCameraContent(FakeCapture(), initialLens = CameraLens.FRONT)
+
+    composeTestRule.runOnIdle { assertEquals(CameraLens.FRONT, previewLens) }
+    node(C.Tag.create_listing_camera)
+        .assert(SemanticsMatcher.expectValue(CameraLensKey, CameraLens.FRONT))
+  }
+
+  @Test
+  fun withOneCameraThereIsNoSwitchButton() {
+    setCameraContent(FakeCapture())
+
+    node(C.Tag.create_listing_camera_switch).assertDoesNotExist()
+  }
+
+  @Test
+  fun aSwitchShowsTheOtherCameraAndKeepsThePhotosAndTheCount() {
+    val fake = FakeCapture()
+    val photoCount = mutableIntStateOf(2)
+    setSwitchableCameraContent(fake, photoCount)
+    takePhoto(fake)
+
+    node(C.Tag.create_listing_camera_switch).performClick()
+
+    composeTestRule.runOnIdle { assertEquals(CameraLens.FRONT, previewLens) }
+    assertEquals(3, photoCount.intValue)
+    node(C.Tag.create_listing_camera_count)
+        .assertTextEquals(context.getString(R.string.create_listing_camera_count, 3, 10))
+    // The other camera takes photos too, counted after the ones already taken.
+    takePhoto(fake)
+    node(C.Tag.create_listing_camera_count)
+        .assertTextEquals(context.getString(R.string.create_listing_camera_count, 4, 10))
+    // Switching again goes back to the first camera.
+    node(C.Tag.create_listing_camera_switch).performClick()
+    composeTestRule.runOnIdle { assertEquals(CameraLens.BACK, previewLens) }
+  }
+
+  @Test
+  fun aCameraThatFailsToStartAfterASwitchShowsTheErrorUntilTheNextSwitch() {
+    setSwitchableCameraContent(FakeCapture(), failingLens = CameraLens.FRONT)
+    node(C.Tag.create_listing_camera_error).assertDoesNotExist()
+
+    node(C.Tag.create_listing_camera_switch).performClick()
+
+    node(C.Tag.create_listing_camera_error)
+        .assertTextEquals(context.getString(R.string.create_listing_camera_error))
+    node(C.Tag.create_listing_camera_switch).assertIsEnabled().performClick()
+    node(C.Tag.create_listing_camera_error).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(CameraLens.BACK, previewLens) }
+  }
+
+  @Test
+  fun theSwitchIsDisabledWhileAPhotoIsBeingSaved() {
+    val fake = FakeCapture()
+    setSwitchableCameraContent(fake)
+
+    node(C.Tag.create_listing_camera_shutter).performClick()
+
+    node(C.Tag.create_listing_camera_switch).assertIsNotEnabled()
+    composeTestRule.runOnIdle { fake.onSaved() }
+    node(C.Tag.create_listing_camera_switch).assertIsEnabled()
+    fake.file?.delete()
+  }
+
   @Test
   fun closingTheCameraWhileTheFileIsPreparedStartsNoCapture() {
     val queued = mutableListOf<Runnable>()
@@ -612,7 +732,7 @@ class CreateListingCameraTest {
             photoCount = 0,
             onPhotoTaken = {},
             onClose = {},
-            preview = { _, modifier -> Box(modifier) },
+            preview = { _, _, modifier -> Box(modifier) },
             capture = fake::capture,
             onCaptureFailed = {},
             fileDispatcher = manual,

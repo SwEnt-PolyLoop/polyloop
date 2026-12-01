@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swent.polyloop.R
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.ProfileAvatar
+import com.swent.polyloop.ui.createlisting.CameraLens
 import com.swent.polyloop.ui.createlisting.CameraPermissionMessage
 import com.swent.polyloop.ui.createlisting.PolyLoopCamera
 
@@ -131,7 +132,8 @@ fun EditProfileContent(
           properties =
               DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
       ) {
-        // One photo: the camera closes itself once the photo's flash is over.
+        // One photo: the camera closes itself once the photo's flash is over. A profile photo is
+        // usually a selfie, so it opens on the front camera.
         PolyLoopCamera(
             photoCount = 0,
             maxPhotos = 1,
@@ -139,6 +141,7 @@ fun EditProfileContent(
             onClose = onCloseCamera,
             onCaptureFailed = onCaptureFailed,
             keepPhotos = listOfNotNull(uiState.newPhotoUri),
+            initialLens = CameraLens.FRONT,
         )
       }
     }
