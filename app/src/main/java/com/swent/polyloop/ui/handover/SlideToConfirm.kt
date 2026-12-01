@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
@@ -33,7 +32,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,9 +64,10 @@ import kotlinx.coroutines.launch
  * An armed answer (Figma 17a, 17b): a knob to drag to the end of the track, "Slide to confirm" and
  * the answer's [detail], then a cancel button behind a divider, in the current content colour.
  * [onConfirm] is called only once the knob is dragged all the way to the divider; released before,
- * it slides back and nothing happens. [onCancel] is called by the cancel button. The knob is
- * filled with the content colour, with an arrow in [knobContentColor]. Screen readers skip the
- * knob: a double tap on the track, announced as [confirmLabel], confirms instead.
+ * it slides back and nothing happens. [onCancel] is called by the cancel button. The knob is an
+ * arrow in [knobContentColor] at the head of a trail in the content colour, which runs from the
+ * start and turns the text it covers [knobContentColor]. Screen readers skip the knob: a double tap
+ * on the track, announced as [confirmLabel], confirms instead.
  */
 @Composable
 internal fun SlideToConfirm(
@@ -103,7 +109,8 @@ internal fun SlideToConfirm(
  * The track of [SlideToConfirm]: the knob, at the start, over "Slide to confirm" and [detail]. The
  * knob follows the finger along the track and calls [onConfirm] when released at its end, then goes
  * back to the start, in case the answer is armed again at once (it failed to be sent); anywhere
- * else it slides back to the start. A new drag stops that slide where the knob is.
+ * else it slides back to the start. A new drag stops that slide where the knob is. A trail follows
+ * the knob from the start, with the text it covers in [knobContentColor].
  */
 @Composable
 private fun SlideTrack(
@@ -126,14 +133,49 @@ private fun SlideTrack(
       offset.snapTo((offset.value + delta).coerceIn(0f, maxOffset))
     }
   }
+  val trailColor = LocalContentColor.current
+  val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val paddingPx = with(LocalDensity.current) { padding.toPx() }
+  val knobCorner = dimensionResource(R.dimen.handover_slide_knob_corner)
+  val knobCornerPx = with(LocalDensity.current) { knobCorner.toPx() }
+  // The left and right edges of the trail, from the start of a track this wide to the knob.
+  val trailEdges = { width: Float ->
+    val end = offset.value + knobPx - paddingPx
+    if (isRtl) width - end to width - paddingPx else paddingPx to end
+  }
   Box(
       contentAlignment = Alignment.CenterStart,
-      modifier = modifier.onSizeChanged { trackWidth = it.width },
+      modifier =
+          modifier
+              .onSizeChanged { trackWidth = it.width }
+              .drawBehind {
+                val (left, right) = trailEdges(size.width)
+                // As tall as the text, so it covers every line. At rest, it is the knob itself.
+                drawRoundRect(
+                    color = trailColor,
+                    topLeft = Offset(left, 0f),
+                    size = Size(right - left, size.height),
+                    cornerRadius = CornerRadius(knobCornerPx),
+                )
+              },
   ) {
-    SlideText(detail, LocalContentColor.current)
+    SlideText(detail, trailColor)
+    // The same text in the knob's arrow colour, shown only over the trail, so it stays readable.
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier =
+            Modifier.matchParentSize()
+                .clearAndSetSemantics {}
+                .drawWithContent {
+                  val (left, right) = trailEdges(size.width)
+                  clipRect(left = left, right = right) { this@drawWithContent.drawContent() }
+                },
+    ) {
+      SlideText(detail, knobContentColor)
+    }
     Surface(
-        shape = RoundedCornerShape(dimensionResource(R.dimen.handover_slide_knob_corner)),
-        color = LocalContentColor.current,
+        // Only its arrow is drawn, over the trail, so it hides no more of the text than that.
+        color = Color.Transparent,
         contentColor = knobContentColor,
         modifier =
             Modifier.padding(padding)
