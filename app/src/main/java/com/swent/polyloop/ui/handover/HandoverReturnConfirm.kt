@@ -261,7 +261,7 @@ private fun PhotoSection(
 
 /**
  * "Is the item in the same condition?", then "Item is fine" and "Flag damage", each with what it
- * does (see [CheckAnswer]).
+ * does, and under the one that failed, why (see [CheckAnswer]).
  */
 @Composable
 private fun CheckButtons(
@@ -286,9 +286,10 @@ private fun CheckButtons(
 }
 
 /**
- * The button of the lender's [answer], tapped to arm it with [onArm]. While the answer is sent it
- * spins, and once applied (see [HandoverUiState.checkSent]) it says what it did ("Deposit
- * released", "Dispute opened").
+ * The button of the lender's [answer], tapped to arm it with [onArm]. Armed, it shows the slide
+ * that calls [onSend], or [onDisarm] from its cancel button. While the answer is sent it spins, and
+ * once applied (see [HandoverUiState.checkSent]) it says what it did ("Deposit released", "Dispute
+ * opened"). Under it, the reason the answer was not sent, if it failed.
  */
 @Composable
 private fun CheckAnswer(
@@ -329,6 +330,26 @@ private fun CheckAnswer(
           .heightIn(min = dimensionResource(R.dimen.handover_check_button_height))
           .testTag(tag)
   when {
+    uiState.armedCheck == answer ->
+        Surface(
+            shape = shape,
+            color = container,
+            contentColor = content,
+            border = border.takeUnless { isFine },
+            modifier = modifier,
+        ) {
+          SlideToConfirm(
+              detail =
+                  stringResource(
+                      if (isFine) R.string.handover_item_fine_slide_detail
+                      else R.string.handover_flag_damage_slide_detail
+                  ),
+              confirmLabel = stringResource(R.string.handover_slide_confirm, title),
+              knobContentColor = if (isFine) colors.primary else colors.onSecondary,
+              onConfirm = onSend,
+              onCancel = onDisarm,
+          )
+        }
     isFine ->
         Button(
             onClick = onArm,
@@ -363,6 +384,19 @@ private fun CheckAnswer(
           CheckButtonContent(answer, uiState, title, detail, sent)
         }
   }
+  val error = uiState.failedCheck?.takeIf { it.answer == answer }?.error ?: return
+  Text(
+      text =
+          stringResource(
+              when (error) {
+                CheckError.NOT_SENT -> R.string.handover_check_failed
+                CheckError.RENTAL_CHANGED -> R.string.handover_check_rental_changed
+              }
+          ),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.error,
+      modifier = Modifier.testTag(C.Tag.handover_check_error),
+  )
 }
 
 /**

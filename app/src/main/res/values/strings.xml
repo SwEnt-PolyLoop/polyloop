@@ -698,8 +698,12 @@
     <string name="handover_item_fine_detail">Closes the rental, deposit is released</string>
     <string name="handover_flag_damage">Flag damage</string>
     <string name="handover_flag_damage_detail">Opens a dispute, deposit stays held</string>
+    <!-- The same consequences on two lines, in the slide of an armed answer -->
+    <string name="handover_item_fine_slide_detail">Closes the rental\nDeposit is released</string>
+    <string name="handover_flag_damage_slide_detail">Opens a dispute\nDeposit stays held</string>
     <string name="handover_check_sending">Sending your answer</string>
     <string name="handover_check_failed">Could not send your answer. Try again.</string>
+    <string name="handover_check_rental_changed">This rental has already moved on, so this answer can no longer be sent.</string>
     <!-- In the "Flag damage" button once it was sent -->
     <string name="handover_dispute_opened">Dispute opened</string>
     <!-- The armed answer, confirmed by dragging its knob to the end (Figma 17a, 17b) -->
