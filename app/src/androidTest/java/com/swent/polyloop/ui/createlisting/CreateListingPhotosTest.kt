@@ -2,10 +2,12 @@
 
 package com.swent.polyloop.ui.createlisting
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -183,7 +186,8 @@ class CreateListingPhotosTest {
     tile(C.Tag.create_listing_move_photo_right_ + 0)
         .assertTouchWidthIsEqualTo(48.dp)
         .assertTouchHeightIsEqualTo(48.dp)
-        // 6 dp right of the 24 dp arrow: past the tile's edge, in the gap before the next photo.
+        // 6 dp right of the 24 dp arrow, so 2 dp past the tile's edge, in the gap before the next
+        // photo.
         .performTouchInput { click(Offset(width + 6.dp.toPx(), centerY)) }
 
     assertEquals(listOf(0 to 1), moves)
@@ -202,6 +206,46 @@ class CreateListingPhotosTest {
             .getUnclippedBoundsInRoot()
     val firstPhoto = node(C.Tag.create_listing_photo_ + 0).getUnclippedBoundsInRoot()
     assertTrue(cover.left >= firstPhoto.left && cover.right <= firstPhoto.right)
+  }
+
+  /** Shows the photos card alone, with [photos] and the text scaled by [fontScale]. */
+  private fun setPhotosCard(photos: () -> List<String>, fontScale: Float = 1f) {
+    composeTestRule.setContent {
+      val density = LocalDensity.current
+      CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+        PhotosCard(
+            photos = photos(),
+            canAddPhoto = true,
+            missingPhotos = 0,
+            showError = false,
+            isPublishing = false,
+            onAddPhoto = {},
+            onRemovePhoto = {},
+            onMovePhoto = { _, _ -> },
+        )
+      }
+    }
+  }
+
+  @Test
+  fun aMovedTileMovesWithItsPhoto() {
+    var photos by mutableStateOf(listOf("a", "b", "c"))
+    setPhotosCard({ photos })
+    val tileOfA = node(C.Tag.create_listing_photo_ + 0).fetchSemanticsNode().id
+
+    photos = listOf("b", "a", "c")
+
+    // The same node, now second: Compose moved the tile instead of showing "b" in it.
+    assertEquals(tileOfA, node(C.Tag.create_listing_photo_ + 1).fetchSemanticsNode().id)
+  }
+
+  @Test
+  fun coverMarkStaysClearOfTheRemoveButtonAtALargeFontSize() {
+    setPhotosCard({ photos(3) }, fontScale = 2f)
+
+    val cover = node(C.Tag.create_listing_cover_photo).getUnclippedBoundsInRoot()
+    val remove = node(C.Tag.create_listing_remove_photo_ + 0).getUnclippedBoundsInRoot()
+    assertTrue(cover.right <= remove.left)
   }
 
   @Test
