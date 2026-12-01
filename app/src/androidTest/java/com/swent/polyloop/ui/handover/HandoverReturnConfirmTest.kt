@@ -189,9 +189,71 @@ class HandoverReturnConfirmTest {
     }
   }
 
+  @Test
+  fun anArmedAnswerShowsItsSlideWhileTheOtherCanStillBeTapped() {
+    setContent(check.copy(armedCheck = ReturnCheck.ITEM_FINE))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_item_fine_button)
+        .performScrollTo()
+        .assert(hasAnyDescendant(hasText(string(R.string.handover_slide_to_confirm))))
+        .assert(hasAnyDescendant(hasText(string(R.string.handover_item_fine_slide_detail))))
+    composeTestRule.onNodeWithTag(C.Tag.handover_slide_cancel).performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.handover_flag_damage_button)
+        .performScrollTo()
+        .assertIsEnabled()
+        .performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(1, disarms)
+      assertEquals(listOf(ReturnCheck.DAMAGE_FLAGGED), armed)
+    }
+  }
 
 
+  @Test
+  fun backIsBlockedWhileTheAnswerIsSent() {
+    var backs = 0
+    lateinit var backDispatcher: OnBackPressedDispatcher
+    var uiState by mutableStateOf(check.copy(sendingCheck = ReturnCheck.ITEM_FINE))
+    composeTestRule.setContent {
+      backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      BackHandler { backs++ } // stands for the navigation, which would leave the screen
+      HandoverContent(uiState = uiState, onRetry = {}, onAddPhoto = {}, onRetryUpload = {})
+    }
 
+    composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(0, backs) }
+
+    // Once the server answered, Back leaves again.
+    uiState = check.copy(checkSent = ReturnCheck.ITEM_FINE)
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(1, backs) }
+  }
+
+  @Test
+  fun backDisarmsTheArmedAnswer() {
+    var backs = 0
+    lateinit var backDispatcher: OnBackPressedDispatcher
+    composeTestRule.setContent {
+      backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      BackHandler { backs++ } // stands for the navigation, which would leave the screen
+      HandoverContent(
+          uiState = check.copy(armedCheck = ReturnCheck.ITEM_FINE),
+          onRetry = {},
+          onAddPhoto = {},
+          onRetryUpload = {},
+          onDisarmCheck = { disarms++ },
+      )
+    }
+
+    composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+    composeTestRule.runOnIdle {
+      assertEquals(1, disarms)
+      assertEquals(0, backs)
+    }
+  }
 
   @Test
   fun whileAnAnswerIsSentItsButtonSpinsAndBothAreDisabled() {
