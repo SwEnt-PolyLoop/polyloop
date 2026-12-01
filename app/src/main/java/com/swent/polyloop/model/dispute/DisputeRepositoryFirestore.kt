@@ -8,10 +8,12 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import com.google.firebase.functions.FirebaseFunctions
 import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
+import com.swent.polyloop.model.firestore.RENTAL_CHANGED
 import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.refusalReason
 import com.swent.polyloop.model.firestore.serverConfirmedSnapshotsAsFlow
+import com.swent.polyloop.model.handover.RentalChangedException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -82,8 +84,9 @@ class DisputeRepositoryFirestore(
   /**
    * Calls the Cloud Function [name] with [data]. A refusal or a lost connection is a failure; a
    * request that lost a race fails with [ProposalChangedException], [StageChangedException] or
-   * [LlmProposalChangedException], read from the refusal's `details.reason`, never from its
-   * message.
+   * [LlmProposalChangedException] (`disputeRules.ts`), or with [RentalChangedException] when
+   * `openDispute` finds the rental no longer Returned (`rentalRules.ts`), read from the refusal's
+   * `details.reason`, never from its message.
    */
   private suspend fun callFunction(name: String, data: Map<String, Any>): Result<Unit> {
     val result = callCloudFunction(functions(), name, data)
@@ -96,6 +99,7 @@ class DisputeRepositoryFirestore(
         PROPOSAL_CHANGED -> ProposalChangedException()
         STAGE_CHANGED -> StageChangedException()
         LLM_PROPOSAL_CHANGED -> LlmProposalChangedException()
+        RENTAL_CHANGED -> RentalChangedException()
         else -> null
       }
 
