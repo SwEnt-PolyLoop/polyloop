@@ -78,13 +78,13 @@ enum class ClosedBy {
  * late day of an overdue one go by: read only for an accepted, active or overdue rental (never for
  * a returned, cancelled, declined or closed one), again each time the screen comes back (so a
  * screen left open across days does not keep an old day), and null until it is read or when it is
- * unknown (the server was not reached since the phone booted).
- * [isReadingServerToday] is true while it is being read with no day known yet, so the screen can
- * tell a read still running from an unknown date; a re-read of a known day leaves it false.
- * [isCancelling] is true while a cancel is being sent, and [cancelError] is non-null when the last
- * one failed (blank when the failure carried no message, like [errorMsg]). [liveUpdatesStopped] is
- * true once following the rental failed, until the next load: the offer is then hidden because it
- * may be out of date, so a missing offer no longer means there is none.
+ * unknown (the server was not reached since the phone booted). [isReadingServerToday] is true while
+ * it is being read with no day known yet, so the screen can tell a read still running from an
+ * unknown date; a re-read of a known day leaves it false. [isCancelling] is true while a cancel is
+ * being sent, and [cancelError] is non-null when the last one failed (blank when the failure
+ * carried no message, like [errorMsg]). [liveUpdatesStopped] is true once following the rental
+ * failed, until the next load: the offer is then hidden because it may be out of date, so a missing
+ * offer no longer means there is none.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
@@ -213,15 +213,15 @@ data class OtherPerson(
  * Shows one rental as seen by the signed-in user. Requested, Accepted, Active, Overdue, Returned,
  * Disputed, Cancelled, Declined and Closed are handled so far. The rental is read once, then
  * followed, so that the offer, an acceptance and a decline show without a reload. It follows the
- * network status from [connectivityRepository], so the screen knows when to replace the map. For
- * an accepted, active or overdue rental, it reads today from [serverClock], so that Start Pickup,
+ * network status from [connectivityRepository], so the screen knows when to replace the map. For an
+ * accepted, active or overdue rental, it reads today from [serverClock], so that Start Pickup,
  * Start Return, the cancel window of an accepted rental and the late day of an overdue one do not
- * go by the phone's date, which the user can change; a request has no deadline, so it does not
- * need that date, and neither does a cancelled, declined, returned or closed one. The screen shows
+ * go by the phone's date, which the user can change; a request has no deadline, so it does not need
+ * that date, and neither does a cancelled, declined, returned or closed one. The screen shows
  * without waiting for it. For a closed rental only, it reads the rental's dispute from
- * [disputeRepository], once per load, to tell whether it closed through "Item is fine" or a
- * settled dispute; the screen shows without waiting for that either. [cancel] asks the server to
- * cancel a requested or accepted rental. The date is read again each time the screen comes back
+ * [disputeRepository], once per load, to tell whether it closed through "Item is fine" or a settled
+ * dispute; the screen shows without waiting for that either. [cancel] asks the server to cancel a
+ * requested or accepted rental. The date is read again each time the screen comes back
  * ([onScreenResumed]), and an unknown date when the phone comes back online. A requested rental
  * whose listing could not be read (e.g. opened offline, listing not cached) reads it again when the
  * phone comes back online, to fill the suggested deposit and the map point. The offer shows as

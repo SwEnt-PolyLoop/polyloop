@@ -127,14 +127,14 @@ fun RentalDetailScreen(
  * stage strip, status, details, the person card and, for the lender only, "Check the item"
  * ([onCheckItemClick]), with no meeting point or cancel row. A Cancelled or Declined rental has
  * only its status, its details and the person card: no stage strip, meeting point, cancel row or
- * bottom button. A Closed rental has its stage strip, status, details and the person card, the
- * same for both roles, with no meeting point, cancel row or bottom button. A Requested or Accepted
+ * bottom button. A Closed rental has its stage strip, status, details and the person card, the same
+ * for both roles, with no meeting point, cancel row or bottom button. A Requested or Accepted
  * rental has a cancel row (see [CancelRow]) whose button opens a confirm sheet; "Yes" there calls
  * [onCancelClick]. [today] and [zone] decide how dates are written (e.g. whether the year is shown,
  * and the day of a cancel, return or close date); tests pass fixed values so their expected texts
- * do not depend on the day they run. [today] is the phone's date, so it is
- * only used to write dates: Start Pickup, Start Return and the cancel window of an accepted rental
- * go by [RentalDetailUiState.serverToday] instead, and stay grey while
+ * do not depend on the day they run. [today] is the phone's date, so it is only used to write
+ * dates: Start Pickup, Start Return and the cancel window of an accepted rental go by
+ * [RentalDetailUiState.serverToday] instead, and stay grey while
  * [RentalDetailUiState.isReadingServerToday], and so does the late day of an overdue rental. A
  * request has no cancel window. [locale] decides the language of the month and weekday names; tests
  * pass a fixed one so their expected dates do not depend on the device's language.
@@ -308,10 +308,10 @@ fun RentalDetailContent(
  * Return" once active or overdue, "Check the item" once returned, for the lender only
  * ([onCheckItemClick]; nothing for the borrower), "View Dispute" once disputed, and, for the lender
  * of a request with no offer, "Review request"; nothing otherwise for a request, nor for a closed
- * rental, where nothing is left to do (the review prompt comes with #573). Start Pickup opens
- * on the pickup day and Start Return of an active rental on the return day, both by the server's
- * date (see [ServerDayButton]); before that day, the day it opens is written in [locale]. Start
- * Return of an overdue rental is always enabled, with nothing under it.
+ * rental, where nothing is left to do (the review prompt comes with #573). Start Pickup opens on
+ * the pickup day and Start Return of an active rental on the return day, both by the server's date
+ * (see [ServerDayButton]); before that day, the day it opens is written in [locale]. Start Return
+ * of an overdue rental is always enabled, with nothing under it.
  */
 @Composable
 private fun ActionBar(
@@ -699,10 +699,10 @@ private fun OverdueProgress(overdueDay: Int?) {
  * alone when it is unknown; the day the item was given back once returned (read in [zone]), or
  * "Returned" alone when it is unknown; the close day once closed (read in [zone]), or "Closed"
  * alone when it is unknown; "Request declined" once declined, with no date (the rental records
- * none); "Damage flagged" once disputed, how many days late once overdue ("1 day late"),
- * the return day once active, the pickup day once accepted, else where the offer stands. Days are
- * written in [locale], with their year only when it is not [today]'s year. Null only for an overdue
- * rental whose server day is unknown or being read, which then shows its badge alone.
+ * none); "Damage flagged" once disputed, how many days late once overdue ("1 day late"), the return
+ * day once active, the pickup day once accepted, else where the offer stands. Days are written in
+ * [locale], with their year only when it is not [today]'s year. Null only for an overdue rental
+ * whose server day is unknown or being read, which then shows its badge alone.
  */
 @Composable
 private fun statusHeadline(
@@ -907,8 +907,8 @@ private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: 
 /**
  * The deposit and late-fee rows of [DetailsCard], in its column: the deposit as released once
  * cancelled or declined, as held from acceptance on, and the late fees once overdue, returned or
- * disputed. The flags are the ones [DetailsCard] works out from the status. A closed rental has
- * its own rows ([ClosedDepositRows]).
+ * disputed. The flags are the ones [DetailsCard] works out from the status. A closed rental has its
+ * own rows ([ClosedDepositRows]).
  */
 @Composable
 private fun DepositRows(
