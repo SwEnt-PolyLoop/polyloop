@@ -268,7 +268,7 @@ class AuthScreenTest {
 
     composeTestRule.runOnIdle {
       assertEquals(
-          listOf(UserProfile("uid1", VALID_NAME, VALID_EMAIL)),
+          listOf(UserProfile("uid1", VALID_NAME)),
           profileRepository.profiles,
       )
       assertTrue(viewModel.uiState.value.isSignedIn)

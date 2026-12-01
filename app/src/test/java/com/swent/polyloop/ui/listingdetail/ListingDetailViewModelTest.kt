@@ -71,8 +71,7 @@ class ListingDetailViewModelTest {
     repository = FakeListingRepository(listings = listOf(listing))
     rentalRepository = FakeRentalRepository()
     authRepository = FakeAuthRepository(signedInUser = me)
-    profileRepository =
-        FakeProfileRepository(profiles = listOf(UserProfile("owner", "Mara", "mara@epfl.ch")))
+    profileRepository = FakeProfileRepository(profiles = listOf(UserProfile("owner", "Mara")))
     connectivityRepository = FakeConnectivityRepository()
     walletRepository = FakeWalletRepository(wallet = Wallet(available = 489, heldAsDeposits = 50))
   }
@@ -130,7 +129,7 @@ class ListingDetailViewModelTest {
 
   @Test
   fun holdsTheOwnersProfile() {
-    val mara = UserProfile("owner", "Mara", "mara@epfl.ch", averageRating = 4.5, reviewCount = 3)
+    val mara = UserProfile("owner", "Mara", averageRating = 4.5, reviewCount = 3)
     profileRepository = FakeProfileRepository(profiles = listOf(mara))
     repository.listings = listOf(listing.copy(ownerId = "owner"))
 

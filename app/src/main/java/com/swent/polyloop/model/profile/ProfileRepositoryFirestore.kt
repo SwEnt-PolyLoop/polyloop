@@ -55,15 +55,11 @@ class ProfileRepositoryFirestore(
   // Lazy for the same reason: only submitReview calls a Cloud Function.
   private val functions by lazy(functionsProvider)
 
-  override suspend fun createProfileIfMissing(
-      uid: String,
-      email: String,
-      name: String,
-  ): Result<Unit> {
+  override suspend fun createProfileIfMissing(uid: String, name: String): Result<Unit> {
     if (!isValidDocumentId(uid)) return invalidId(uid)
     return withFirebaseErrors {
       val document = profileDocument(uid)
-      val profile = UserProfile(uid = uid, name = name, email = email)
+      val profile = UserProfile(uid = uid, name = name)
       when {
         document.get().await().exists() -> Result.success(Unit)
         // Merge writes only the fields the app owns and keeps the others, e.g. the rating fields
@@ -72,7 +68,6 @@ class ProfileRepositoryFirestore(
           document.set(
               mapOf(
                   ProfileFields.NAME to profile.name,
-                  ProfileFields.EMAIL to profile.email,
                   ProfileFields.PHOTO_URL to profile.photoUrl,
               ),
               SetOptions.merge(),

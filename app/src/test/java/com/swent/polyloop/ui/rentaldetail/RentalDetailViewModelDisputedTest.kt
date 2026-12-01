@@ -62,8 +62,8 @@ class RentalDetailViewModelDisputedTest {
   private val profiles =
       FakeProfileRepository(
           listOf(
-              UserProfile("owner", "Mara Rossi", "mara@epfl.ch", "", 4.5, 12),
-              UserProfile("borrower", "Loca Meier", "loca@epfl.ch", "", 3.0, 2),
+              UserProfile("owner", "Mara Rossi", "", 4.5, 12),
+              UserProfile("borrower", "Loca Meier", "", 3.0, 2),
           )
       )
 

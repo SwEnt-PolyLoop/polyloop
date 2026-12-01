@@ -68,8 +68,8 @@ class RentalDetailViewModelOverdueTest {
 
   private val profiles =
       listOf(
-          UserProfile("owner", "Mara Rossi", "m@epfl.ch", averageRating = 4.6, reviewCount = 5),
-          UserProfile("borrower", "Loca Meier", "l@epfl.ch", averageRating = 3.0, reviewCount = 2),
+          UserProfile("owner", "Mara Rossi", averageRating = 4.6, reviewCount = 5),
+          UserProfile("borrower", "Loca Meier", averageRating = 3.0, reviewCount = 2),
       )
 
   private lateinit var rentals: FakeRentalRepository

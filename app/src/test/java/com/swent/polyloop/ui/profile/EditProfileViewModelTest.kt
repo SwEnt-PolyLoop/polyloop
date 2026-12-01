@@ -31,8 +31,7 @@ import org.junit.Test
 class EditProfileViewModelTest {
 
   private val oldPhoto = "https://example.com/old.jpg"
-  private val me =
-      UserProfile(uid = "me", name = "John", email = "john@epfl.ch", photoUrl = oldPhoto)
+  private val me = UserProfile(uid = "me", name = "John", photoUrl = oldPhoto)
   private val newPhoto = "file:///data/listing_photos/new.jpg"
   private val failure = IllegalStateException("offline")
 
@@ -43,7 +42,10 @@ class EditProfileViewModelTest {
   fun setUp() {
     Dispatchers.setMain(UnconfinedTestDispatcher())
     profiles = FakeProfileRepository(listOf(me))
-    auth = FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = me.email, name = "John"))
+    auth =
+        FakeAuthRepository(
+            signedInUser = AuthUser(uid = "me", email = "john@epfl.ch", name = "John")
+        )
   }
 
   @After
@@ -430,7 +432,7 @@ class EditProfileViewModelTest {
     auth.signedInUser = null
     val vm = viewModel()
     vm.onNameChange("Johnny")
-    auth.signedInUser = AuthUser(uid = "me", email = me.email, name = "John")
+    auth.signedInUser = AuthUser(uid = "me", email = "john@epfl.ch", name = "John")
 
     vm.save()
 

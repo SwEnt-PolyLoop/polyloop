@@ -61,7 +61,6 @@ class ProfileScreenTest {
       UserProfile(
           uid = "me",
           name = "John",
-          email = "john@epfl.ch",
           averageRating = 4.5,
           reviewCount = 2,
       )
@@ -96,7 +95,7 @@ class ProfileScreenTest {
           isLoading = false,
       )
 
-  private val jane = UserProfile(uid = "jane", name = "Jane", email = "jane@epfl.ch")
+  private val jane = UserProfile(uid = "jane", name = "Jane")
 
   // Someone else's rentals are not read, so their listings do not know where they stand.
   private val janesProfile =
@@ -385,7 +384,7 @@ class ProfileScreenTest {
 
   @Test
   fun profileWithoutNameOrReviewsShowsPlaceholders() {
-    setContent(ownProfile.copy(profile = UserProfile(uid = "me", name = " ", email = "")))
+    setContent(ownProfile.copy(profile = UserProfile(uid = "me", name = " ")))
 
     node(C.Tag.profile_avatar).assertTextEquals("?")
     node(C.Tag.profile_name).assertTextEquals(context.getString(R.string.profile_name_placeholder))

@@ -44,7 +44,6 @@ class PolyLoopDrawerTest {
       UserProfile(
           uid = "me",
           name = "john",
-          email = "john@epfl.ch",
           averageRating = 4.5,
           reviewCount = 2,
       )

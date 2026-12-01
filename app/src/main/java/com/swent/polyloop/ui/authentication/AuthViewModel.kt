@@ -349,7 +349,7 @@ class AuthViewModel(
 
   /** Creates the profile if it is missing, then lets the user in. */
   private suspend fun createProfile(user: AuthUser, name: String) {
-    val created = profileRepository.createProfileIfMissing(user.uid, user.email, name).isSuccess
+    val created = profileRepository.createProfileIfMissing(user.uid, name).isSuccess
     userWithoutName = null
     if (created) onSignedIn() else onProfileFailure()
   }

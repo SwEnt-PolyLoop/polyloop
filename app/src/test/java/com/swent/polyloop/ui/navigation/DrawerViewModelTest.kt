@@ -30,11 +30,10 @@ class DrawerViewModelTest {
       UserProfile(
           uid = "me",
           name = "John",
-          email = "john@epfl.ch",
           averageRating = 4.5,
           reviewCount = 2,
       )
-  private val jane = UserProfile(uid = "jane", name = "Jane", email = "jane@epfl.ch")
+  private val jane = UserProfile(uid = "jane", name = "Jane")
 
   private lateinit var profiles: FakeProfileRepository
   private lateinit var auth: FakeAuthRepository
@@ -43,7 +42,10 @@ class DrawerViewModelTest {
   fun setUp() {
     Dispatchers.setMain(UnconfinedTestDispatcher())
     profiles = FakeProfileRepository(listOf(me, jane))
-    auth = FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = me.email, name = "John"))
+    auth =
+        FakeAuthRepository(
+            signedInUser = AuthUser(uid = "me", email = "john@epfl.ch", name = "John")
+        )
   }
 
   @After
@@ -89,7 +91,7 @@ class DrawerViewModelTest {
     auth.signedInUser = null
     val vm = viewModel()
 
-    auth.signedInUser = AuthUser(uid = "jane", email = jane.email, name = "Jane")
+    auth.signedInUser = AuthUser(uid = "jane", email = "jane@epfl.ch", name = "Jane")
     vm.refresh()
 
     assertEquals(jane, vm.uiState.value.profile)
@@ -169,7 +171,7 @@ class DrawerViewModelTest {
     val vm = viewModel()
     assertFalse(vm.uiState.value.isAdmin)
 
-    auth.signedInUser = AuthUser(uid = "jane", email = jane.email, name = "Jane")
+    auth.signedInUser = AuthUser(uid = "jane", email = "jane@epfl.ch", name = "Jane")
     vm.refresh()
 
     assertTrue(vm.uiState.value.isAdmin)

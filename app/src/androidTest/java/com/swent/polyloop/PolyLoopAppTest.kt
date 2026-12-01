@@ -196,9 +196,9 @@ class PolyLoopAppTest {
   private val profileRepository =
       FakeProfileRepository(
           listOf(
-              UserProfile(uid = "me", name = "Me", email = "me@epfl.ch"),
-              UserProfile(uid = "user-1", name = "User", email = "user@epfl.ch"),
-              UserProfile(uid = "owner-1", name = "Owner", email = "owner@epfl.ch"),
+              UserProfile(uid = "me", name = "Me"),
+              UserProfile(uid = "user-1", name = "User"),
+              UserProfile(uid = "owner-1", name = "Owner"),
           )
       )
 
