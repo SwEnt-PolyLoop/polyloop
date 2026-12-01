@@ -225,12 +225,12 @@ class FirestoreRulesTest {
   // ---------- users ----------
 
   @Test
-  fun userCreatesOnlyTheirOwnProfileWithTheirEmail() =
+  fun userCreatesOnlyTheirOwnProfile() =
       runBlocking<Unit> {
         val other = newAccount()
         val me = newAccount()
         val users = db.collection("users")
-        val profile = mapOf("name" to "Ben", "email" to me.email, "photoUrl" to "")
+        val profile = mapOf("name" to "Ben", "photoUrl" to "")
 
         assertDenied { users.document(other.uid).set(profile).await() }
         assertDenied { users.document(me.uid).set(profile + ("email" to other.email)).await() }
@@ -240,6 +240,16 @@ class FirestoreRulesTest {
         // Others may read it.
         signInAs(other)
         assertEquals("Ben", users.document(me.uid).get(Source.SERVER).await().getString("name"))
+      }
+
+  @Test
+  fun olderAppMayStillSendItsOwnEmailWithANewProfile() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        db.collection("users")
+            .document(me.uid)
+            .set(mapOf("name" to "Ben", "email" to me.email.uppercase(), "photoUrl" to ""))
+            .await()
       }
 
   @Test
