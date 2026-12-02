@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { DocumentReference, Firestore, Timestamp, getFirestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
+import * as autoCancel from "../src/autoCancel";
 import {
   AUTO_CANCEL_TEXT,
   autoCancelBlockedRentals,
@@ -11,11 +12,13 @@ import {
   isAutoCancelDayAt,
 } from "../src/autoCancel";
 import { CANCELLED } from "../src/cancel";
+import { autoCancelRentals } from "../src/index";
 import { hasSeenLastMessage } from "../src/testing/readTimes";
 import { People, fund, people, rows, wallet } from "../src/testing/walletFixtures";
 
 jest.mock("firebase-functions/logger");
-// serverToday.ts loads firebase-functions, which loads an ES module that Jest cannot load.
+// Firebase loads this ES module to verify tokens, which Jest cannot load; serverToday.ts and
+// index.ts need it.
 jest.mock("jose", () => ({}));
 
 let db: Firestore;
@@ -400,5 +403,44 @@ describe("autoCancelRental", () => {
     expect(await messages(rental.ref)).toEqual([]);
     expect(await wallet(rental.who.borrower)).toEqual(BORROWER_WALLET);
     expect(await wallet(rental.who.lender)).toEqual(LENDER_WALLET);
+  });
+});
+
+describe("deployment", () => {
+  it("runs autoCancelRentals every hour, Zurich time, in the app's region", () => {
+    expect(autoCancelRentals.__endpoint.region).toEqual(["europe-west1"]);
+    expect(autoCancelRentals.__endpoint.scheduleTrigger).toMatchObject({
+      schedule: "every 60 minutes",
+      timeZone: "Europe/Zurich",
+    });
+  });
+
+  it("runs the sweep at the current time and logs how many rentals it cancelled", async () => {
+    const sweep = jest
+      .spyOn(autoCancel, "autoCancelBlockedRentals")
+      .mockResolvedValueOnce({ done: 2, failed: 0 });
+    try {
+      await autoCancelRentals.run({} as never);
+      expect(sweep).toHaveBeenCalledWith(db, expect.any(Date));
+    } finally {
+      sweep.mockRestore();
+    }
+
+    expect(logger.info).toHaveBeenCalledWith("Auto-cancelled 2 rentals.");
+  });
+
+  it("warns when some rentals could not be cancelled", async () => {
+    const sweep = jest
+      .spyOn(autoCancel, "autoCancelBlockedRentals")
+      .mockResolvedValueOnce({ done: 1, failed: 2 });
+    try {
+      await autoCancelRentals.run({} as never);
+    } finally {
+      sweep.mockRestore();
+    }
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Auto-cancelled 1 rentals; 2 could not be cancelled.",
+    );
   });
 });
