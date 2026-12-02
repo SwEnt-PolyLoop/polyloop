@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -145,7 +146,7 @@ private fun ReviewRow(review: Review, today: LocalDate, zone: ZoneId, locale: Lo
       ProfileAvatar(
           photo = "",
           name = review.authorName,
-          size = 40.dp,
+          size = 38.dp,
           initialStyle = MaterialTheme.typography.titleMedium,
       )
       Column(modifier = Modifier.weight(1f)) {
@@ -172,23 +173,28 @@ private fun ReviewRow(review: Review, today: LocalDate, zone: ZoneId, locale: Lo
   }
 }
 
+// The size, gap and colours of the stars of a review row in Figma frame 25 (Profile).
+private val STAR_SIZE = 13.dp
+private val STAR_GAP = 2.dp
+private val STAR_FILLED = Color(0xFFE8A317)
+private val STAR_EMPTY = Color(0xFFDAD7CE)
+
 /** Five small stars, [stars] of them filled, read out as one "n out of 5 stars". */
 @Composable
 private fun Stars(stars: Int, rentalId: String) {
   val description = stringResource(R.string.profile_review_stars, stars)
   Row(
+      horizontalArrangement = Arrangement.spacedBy(STAR_GAP),
       modifier =
           Modifier.semantics { contentDescription = description }
-              .testTag(C.Tag.profile_review_stars_ + rentalId)
+              .testTag(C.Tag.profile_review_stars_ + rentalId),
   ) {
     repeat(5) { index ->
       Icon(
           Icons.Default.Star,
           contentDescription = null,
-          tint =
-              if (index < stars) MaterialTheme.colorScheme.tertiary
-              else MaterialTheme.colorScheme.outlineVariant,
-          modifier = Modifier.size(14.dp).clearAndSetSemantics {},
+          tint = if (index < stars) STAR_FILLED else STAR_EMPTY,
+          modifier = Modifier.size(STAR_SIZE).clearAndSetSemantics {},
       )
     }
   }
