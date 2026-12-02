@@ -39,6 +39,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swent.polyloop.R
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.ProfileAvatar
 import com.swent.polyloop.ui.createlisting.CameraPermissionMessage
 import com.swent.polyloop.ui.createlisting.PolyLoopCamera
@@ -113,28 +114,31 @@ fun EditProfileContent(
 ) {
   LaunchedEffect(uiState.isSaved) { if (uiState.isSaved) onSaved() }
   BackHandler(enabled = uiState.isSaving || uiState.password.isChanging) {}
-  Box(
+  Column(
       modifier =
           modifier
               .fillMaxSize()
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.edit_profile_screen)
   ) {
-    when {
-      uiState.isLoading ->
-          CircularProgressIndicator(
-              modifier = Modifier.align(Alignment.Center).testTag(C.Tag.edit_profile_loading)
-          )
-      uiState.loadFailed -> EditProfileLoadError(onRetry = onRetry)
-      else ->
-          EditProfileForm(
-              uiState = uiState,
-              onNameChange = onNameChange,
-              onTakePhoto = onTakePhoto,
-              onSave = onSave,
-              cameraPermissionGranted = cameraPermissionGranted,
-              changePasswordActions = changePasswordActions,
-          )
+    if (uiState.isOffline) OfflineBanner()
+    Box(modifier = Modifier.weight(1f)) {
+      when {
+        uiState.isLoading ->
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center).testTag(C.Tag.edit_profile_loading)
+            )
+        uiState.loadFailed -> EditProfileLoadError(onRetry = onRetry)
+        else ->
+            EditProfileForm(
+                uiState = uiState,
+                onNameChange = onNameChange,
+                onTakePhoto = onTakePhoto,
+                onSave = onSave,
+                cameraPermissionGranted = cameraPermissionGranted,
+                changePasswordActions = changePasswordActions,
+            )
+      }
     }
     if (uiState.isCameraOpen) {
       // Its own window, so the camera covers the whole screen, the top bar too. Back dismisses the

@@ -520,6 +520,20 @@ class EditProfileViewModelTest {
   }
 
   @Test
+  fun everyOtherFailureOfTheChangeIsShownInTheForm() {
+    for (error in listOf(AuthError.TOO_MANY_REQUESTS, AuthError.WEAK_PASSWORD, AuthError.NETWORK)) {
+      auth.changePasswordResult = AuthResult.Failure(error)
+      val vm = viewModel()
+      vm.fillPasswordForm()
+
+      vm.changePassword()
+
+      assertEquals(error, vm.uiState.value.password.error)
+      assertFalse(vm.uiState.value.password.isChanging)
+    }
+  }
+
+  @Test
   fun whileTheChangeRunsItIsNotSentTwiceAndTheFormStaysOpen() {
     val gate = CompletableDeferred<Unit>()
     auth.gate = gate
@@ -566,7 +580,7 @@ class EditProfileViewModelTest {
   }
 
   @Test
-  fun offlineThePasswordIsNotSentUntilThePhoneIsBackOnline() {
+  fun offlineThePasswordCannotBeSentUntilThePhoneIsBackOnline() {
     val vm = viewModel()
     vm.fillPasswordForm()
     connectivity.setOnline(false)

@@ -186,7 +186,7 @@ private fun PasswordField(
           if (shown) VisualTransformation.None else PasswordVisualTransformation(),
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
       trailingIcon = {
-        IconButton(onClick = { shown = !shown }) {
+        IconButton(onClick = { shown = !shown }, enabled = enabled) {
           Icon(
               painter =
                   painterResource(

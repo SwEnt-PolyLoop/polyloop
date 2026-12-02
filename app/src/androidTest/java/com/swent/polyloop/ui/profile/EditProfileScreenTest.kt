@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -336,9 +338,16 @@ class EditProfileScreenTest {
 
   private fun type(tag: String, text: String) = shown(tag).performTextReplacement(text)
 
-  /** Opens the form on the real screen and types [new] twice, after the current password. */
-  private fun fillPasswordForm(new: String = "NewSecret2!", again: String = new) {
-    showScreen()
+  /**
+   * Opens the form on the real screen and types [new] twice, after the current password. Shows the
+   * screen first unless [screenShown].
+   */
+  private fun fillPasswordForm(
+      new: String = "NewSecret2!",
+      again: String = new,
+      screenShown: Boolean = false,
+  ) {
+    if (!screenShown) showScreen()
     shown(C.Tag.edit_profile_change_password_button).performClick()
     type(C.Tag.edit_profile_current_password_field, "OldSecret1!")
     type(C.Tag.edit_profile_new_password_field, new)
@@ -371,6 +380,7 @@ class EditProfileScreenTest {
     shown(C.Tag.edit_profile_password_changed)
         .assertTextEquals(context.getString(R.string.edit_profile_password_changed))
     node(C.Tag.edit_profile_current_password_field).assertDoesNotExist()
+    node(C.Tag.offline_banner).assertDoesNotExist()
   }
 
   @Test
@@ -382,6 +392,9 @@ class EditProfileScreenTest {
       shown(C.Tag.edit_profile_password_send_button).performClick()
       shown(C.Tag.edit_profile_password_sending).assertIsDisplayed()
       node(C.Tag.edit_profile_password_cancel_button).assertIsNotEnabled()
+      composeTestRule
+          .onAllNodesWithContentDescription(context.getString(R.string.edit_profile_show_password))
+          .assertAll(isNotEnabled())
 
       composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
 
@@ -432,9 +445,14 @@ class EditProfileScreenTest {
   }
 
   @Test
-  fun offlineAValidPasswordCannotBeSent() {
+  fun offlineTheBannerShowsAndAValidPasswordCannotBeSent() {
     connectivity.setOnline(false)
-    fillPasswordForm()
+    showScreen()
+    // Checked before typing: in the test's window, unlike the app's, the keyboard pans the screen
+    // up and hides the top of it.
+    node(C.Tag.offline_banner).assertIsDisplayed()
+
+    fillPasswordForm(screenShown = true)
 
     shown(C.Tag.edit_profile_password_send_button).assertIsNotEnabled()
   }
