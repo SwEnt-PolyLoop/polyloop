@@ -250,10 +250,14 @@ class EditProfileViewModel(
     val form = state.password
     updatePassword { it.copy(isChanging = true, error = null) }
     viewModelScope.launch {
-      when (val result = authRepository.changePassword(form.current, form.new)) {
-        is AuthResult.Success -> updatePassword { PasswordChangeState(isChanged = true) }
-        is AuthResult.Failure ->
-            updatePassword { it.copy(isChanging = false, error = result.error) }
+      // Leaving the screen clears this ViewModel and would cancel the change between its two
+      // Firebase calls, so it runs to the end regardless, like save().
+      withContext(NonCancellable) {
+        when (val result = authRepository.changePassword(form.current, form.new)) {
+          is AuthResult.Success -> updatePassword { PasswordChangeState(isChanged = true) }
+          is AuthResult.Failure ->
+              updatePassword { it.copy(isChanging = false, error = result.error) }
+        }
       }
     }
   }

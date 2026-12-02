@@ -538,6 +538,24 @@ class EditProfileViewModelTest {
   }
 
   @Test
+  fun leavingTheScreenDuringAPasswordChangeStillFinishesIt() {
+    // Like Navigation dropping the screen from the back stack: its ViewModelStore is cleared.
+    val store = ViewModelStore()
+    val vm =
+        ViewModelProvider(store, EditProfileViewModel.Factory(profiles, auth, connectivity))[
+            EditProfileViewModel::class.java]
+    vm.fillPasswordForm()
+    val gate = CompletableDeferred<Unit>()
+    auth.gate = gate
+
+    vm.changePassword()
+    store.clear()
+    gate.complete(Unit)
+
+    assertTrue(vm.uiState.value.password.isChanged)
+  }
+
+  @Test
   fun closingTheFormEmptiesItsPasswords() {
     val vm = viewModel()
     vm.fillPasswordForm()
