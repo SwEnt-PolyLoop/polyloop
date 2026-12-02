@@ -52,7 +52,7 @@ Each screen has its own ViewModel, which holds that screen's state and calls the
 | --- | --- | --- |
 | Sign-up / login | AuthViewModel | Auth; Profile (creates the profile on the first verified sign-in) |
 | Profile & reviews | ProfileViewModel | Profile; Listing ("My listings", and someone else's published listings); Rental (where each of the own listings stands); Auth ("Sign out") |
-| Edit profile | EditProfileViewModel | Profile (loads the profile, uploads the new photo, saves the name and the photo's URL) |
+| Edit profile | EditProfileViewModel | Profile (loads the profile, uploads the new photo, saves the name and the photo's URL); Auth (changes the password) |
 | Wallet | WalletViewModel | Wallet |
 | Chat list | ChatListViewModel | Chat (the item and the other person are copied on each rental, see "Firestore schema") |
 | Chat | ChatViewModel | Chat; Rental (link to Rental detail, the offer card and its answers); Profile (the other person); Listing (the item); `ServerClock` (today by the server's clock, for Start pickup, read only for an accepted rental, and again when the phone comes back online or the chat comes back on screen if it was unknown) |
