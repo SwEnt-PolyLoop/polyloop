@@ -29,23 +29,28 @@ const zurichHour = new Intl.DateTimeFormat("en-US", {
 });
 
 /**
- * True when [startDate] is the day in Zurich at [now] and it is [AUTO_CANCEL_HOUR] or later there.
- * An invalid date is never the day.
+ * True when the auto-cancel is due at [now] for a rental starting on [startDate]: that day is
+ * before today in Zurich, or is today and it is [AUTO_CANCEL_HOUR] or later there. An invalid date
+ * is never due.
  *
  * @param startDate the rental's first day, as stored.
  * @param now the current time.
  */
-export function isAutoCancelDayAt(startDate: unknown, now: Date): boolean {
-  if (!isDateString(startDate) || startDate !== zurichDay(now)) return false;
+export function isAutoCancelDueAt(startDate: unknown, now: Date): boolean {
+  if (!isDateString(startDate)) return false;
+  const today = zurichDay(now);
+  // A missed run must not leave the money held, and a rental still blocked after its pickup day
+  // was already blocked on it.
+  if (startDate < today) return true;
+  if (startDate !== today) return false;
   const hour = zurichHour.formatToParts(now).find((part) => part.type === "hour")?.value;
   return Number(hour) >= AUTO_CANCEL_HOUR;
 }
 
 /**
- * Cancels every ACCEPTED rental on its auto-cancel day at [now] whose item is not back from
+ * Cancels every ACCEPTED rental whose auto-cancel is due at [now] and whose item is not back from
  * another rental of the same listing. One failure is logged and does not stop the others; the next
- * run retries it. The query is on `status` alone, so it needs no composite index; the day is
- * checked here.
+ * run retries it. The query is on `status` alone; the day is checked here.
  *
  * @param db the Firestore database.
  * @param now the current time, passed so that tests can set it.
@@ -57,12 +62,14 @@ export async function autoCancelBlockedRentals(
   now: Date,
   cancel: typeof autoCancelRental = autoCancelRental,
 ): Promise<SweepCounts> {
+  // `startDate <= today` would be a range, which with `status ==` needs a composite index we don't
+  // have; ACCEPTED rentals are few and only two fields are read.
   const rentals = await db
     .collection("rentals")
     .where("status", "==", ACCEPTED)
     .select("startDate", "listingId")
     .get();
-  const due = rentals.docs.filter((doc) => isAutoCancelDayAt(doc.get("startDate"), now));
+  const due = rentals.docs.filter((doc) => isAutoCancelDueAt(doc.get("startDate"), now));
   return runSweep(
     due.map((doc) => doc.ref),
     (ref) => cancel(ref, now),
@@ -71,7 +78,7 @@ export async function autoCancelBlockedRentals(
 }
 
 /**
- * Cancels one rental, in one transaction, if it is still ACCEPTED, on its auto-cancel day at [now],
+ * Cancels one rental, in one transaction, if it is still ACCEPTED, its auto-cancel is due at [now],
  * and another rental of its listing is ACTIVE, OVERDUE or LOST. It does what a participant's cancel
  * of an accepted rental does (`writeCancel`): the price and the deposit go back to the borrower,
  * with the SYSTEM message [AUTO_CANCEL_TEXT], seen by nobody. All reads come before any write.
@@ -92,7 +99,7 @@ export async function autoCancelRental(
     // Read again, with the listing's other rentals below: a pickup or a return scanned since the
     // query must stop the cancel.
     const rental = (await tx.get(rentalRef)).data();
-    if (rental?.status !== ACCEPTED || !isAutoCancelDayAt(rental.startDate, now)) return false;
+    if (rental?.status !== ACCEPTED || !isAutoCancelDueAt(rental.startDate, now)) return false;
     // requirePerson checks any id that must be a non-empty string, not only a person's.
     const listingId = requirePerson(rental.listingId, "listing");
     if (!(await isItemOut(tx, db, listingId, rentalRef.id))) return false;

@@ -9,7 +9,7 @@ import {
   AUTO_CANCEL_TEXT,
   autoCancelBlockedRentals,
   autoCancelRental,
-  isAutoCancelDayAt,
+  isAutoCancelDueAt,
 } from "../src/autoCancel";
 import { CANCELLED } from "../src/cancel";
 import { autoCancelRentals } from "../src/index";
@@ -218,23 +218,23 @@ async function expectUntouched({ who, ref, listingId }: Accepted, startDate = PI
   expect(await bookedRanges(listingId)).toEqual([{ start: startDate, end: END }, OTHER_RANGE]);
 }
 
-describe("isAutoCancelDayAt", () => {
+describe("isAutoCancelDueAt", () => {
   it("is the pickup day from noon in Zurich, in winter and in summer", () => {
-    expect(isAutoCancelDayAt(PICKUP, BEFORE_NOON)).toBe(false);
-    expect(isAutoCancelDayAt(PICKUP, NOON)).toBe(true);
-    expect(isAutoCancelDayAt(PICKUP, LAST_MINUTE)).toBe(true);
-    expect(isAutoCancelDayAt(SUMMER_PICKUP, SUMMER_BEFORE_NOON)).toBe(false);
-    expect(isAutoCancelDayAt(SUMMER_PICKUP, SUMMER_NOON)).toBe(true);
+    expect(isAutoCancelDueAt(PICKUP, BEFORE_NOON)).toBe(false);
+    expect(isAutoCancelDueAt(PICKUP, NOON)).toBe(true);
+    expect(isAutoCancelDueAt(PICKUP, LAST_MINUTE)).toBe(true);
+    expect(isAutoCancelDueAt(SUMMER_PICKUP, SUMMER_BEFORE_NOON)).toBe(false);
+    expect(isAutoCancelDueAt(SUMMER_PICKUP, SUMMER_NOON)).toBe(true);
   });
 
-  it("is never another day", () => {
-    expect(isAutoCancelDayAt(PICKUP, DAY_BEFORE_AFTERNOON)).toBe(false);
-    expect(isAutoCancelDayAt(PICKUP, DAY_AFTER)).toBe(false);
+  it("is never before the pickup day, and always after it", () => {
+    expect(isAutoCancelDueAt(PICKUP, DAY_BEFORE_AFTERNOON)).toBe(false);
+    expect(isAutoCancelDueAt(PICKUP, DAY_AFTER)).toBe(true);
   });
 
   it("is never an invalid date", () => {
     for (const startDate of [undefined, null, "", "2001-02-30", "10.12.2001", 20011210]) {
-      expect(isAutoCancelDayAt(startDate, NOON)).toBe(false);
+      expect(isAutoCancelDueAt(startDate, NOON)).toBe(false);
     }
   });
 });
@@ -274,9 +274,39 @@ describe("autoCancelBlockedRentals", () => {
     await expectUntouched(rental);
   });
 
+  it("leaves the rental alone when only rentals of another listing have their item out", async () => {
+    const rental = await accepted();
+    const otherListing = randomUUID();
+    for (const status of ["ACTIVE", "OVERDUE", "LOST"]) {
+      await previous(otherListing, status);
+    }
+
+    expect(await autoCancelBlockedRentals(db, NOON)).toEqual({ done: 0, failed: 0 });
+
+    await expectUntouched(rental);
+  });
+
+  it("cancels the rental the day after its pickup day when the previous one is OVERDUE", async () => {
+    const rental = await accepted();
+    await previous(rental.listingId, "OVERDUE");
+    const before = Date.now();
+
+    expect(await autoCancelBlockedRentals(db, DAY_AFTER)).toEqual({ done: 1, failed: 0 });
+
+    await expectAutoCancelled(rental, before);
+  });
+
+  it("leaves the rental alone the day after its pickup day when the previous one is RETURNED", async () => {
+    const rental = await accepted();
+    await previous(rental.listingId, "RETURNED");
+
+    expect(await autoCancelBlockedRentals(db, DAY_AFTER)).toEqual({ done: 0, failed: 0 });
+
+    await expectUntouched(rental);
+  });
+
   for (const [name, now] of [
     ["the afternoon of the day before", DAY_BEFORE_AFTERNOON],
-    ["the day after", DAY_AFTER],
     ["one second before noon", BEFORE_NOON],
   ] as const) {
     it(`leaves the rental alone on ${name}`, async () => {
