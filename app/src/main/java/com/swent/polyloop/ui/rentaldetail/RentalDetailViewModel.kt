@@ -256,9 +256,10 @@ data class OtherPerson(
  * whose listing could not be read (e.g. opened offline, listing not cached) reads it again when the
  * phone comes back online, to fill the suggested deposit and the map point. The offer shows as
  * expired once it expires by [clock], checked again each time the screen comes back. For a closed
- * rental, it also reads from [profileRepository] whether the user already rated the other person,
- * and if not, prompts them to ([submitReview]); "Later" ([closeReviewPrompt]) closes the prompt for
- * as long as this ViewModel lives, that is until Rental detail is opened again from another screen.
+ * rental, it also reads from [profileRepository] whether the user already rated the other person
+ * (again when the phone comes back online, if the read failed), and if not, prompts them to
+ * ([submitReview]); "Later" ([closeReviewPrompt]) closes the prompt for as long as this ViewModel
+ * lives, that is until Rental detail is opened again from another screen.
  */
 class RentalDetailViewModel(
     private val rentalId: String,
@@ -284,6 +285,8 @@ class RentalDetailViewModel(
   // unreadable: a read that started before the send can still answer "not rated", and must not
   // bring the prompt back.
   private var isReviewSent = false
+  // Set when the review could not be read, so it is read again on reconnection; cleared once read.
+  private var hasReviewReadFailed = false
   // The listing whose read failed, so it is read again on reconnection; null once read (a missing
   // listing counts as read).
   private var failedListingId: String? = null
@@ -314,6 +317,9 @@ class RentalDetailViewModel(
           readServerToday()
         }
         if (reconnected && state.status == RentalStatus.REQUESTED) readListingAgain()
+        // Without it, a review that failed to be read would show no prompt until Rental detail
+        // is opened again.
+        if (reconnected && hasReviewReadFailed) state.otherPerson?.uid?.let { readReview(it) }
         wasOnline = online
       }
     }
@@ -491,8 +497,9 @@ class RentalDetailViewModel(
    * the prompt. Only a closed rental needs this, so no other status reads it. The review is read
    * from the server only, so offline, like after any failed read, nothing changes: no prompt on a
    * first read rather than one for a rental the user may have rated already, and the last answer
-   * kept on a reload. Nothing is read once the review is sent. [load] cancels a running read, so an
-   * old answer cannot land after a reload.
+   * kept on a reload. A failed read is tried again when the phone comes back online. Nothing is
+   * read once the review is sent. [load] cancels a running read, so an old answer cannot land after
+   * a reload.
    */
   private fun readReview(otherUid: String) {
     reviewRead?.cancel()
@@ -500,8 +507,10 @@ class RentalDetailViewModel(
     reviewRead = viewModelScope.launch {
       val review =
           profileRepository.getReview(otherUid, rentalId).getOrElse {
+            hasReviewReadFailed = true
             return@launch
           }
+      hasReviewReadFailed = false
       _uiState.update {
         // A review sent while this read ran is not asked for again.
         val isRated = review != null || isReviewSent
@@ -524,6 +533,8 @@ class RentalDetailViewModel(
     disputeRead?.cancel()
     reviewRead?.cancel()
     failedListingId = null
+    // The new load reads the review again if the rental is still closed.
+    hasReviewReadFailed = false
     // The next load restarts the live updates; [cancel] reads the rental again while they are
     // stopped, to show its result.
     _uiState.update {

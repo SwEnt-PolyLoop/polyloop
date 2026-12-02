@@ -182,6 +182,45 @@ class RentalDetailViewModelReviewTest {
   }
 
   @Test
+  fun aReviewThatCouldNotBeReadIsReadAgainWhenThePhoneIsBackOnline() {
+    fakeProfiles.failure = IllegalStateException("Offline")
+    val vm = viewModel()
+    assertNull(vm.uiState.value.reviewPrompt)
+
+    connectivity.setOnline(false)
+    fakeProfiles.failure = null
+    connectivity.setOnline(true)
+
+    assertEquals(ReviewPrompt(), vm.uiState.value.reviewPrompt)
+    assertEquals(2, profileRepository.getReviewCalls)
+  }
+
+  @Test
+  fun aRentalClosedWhileOpenWhoseReviewCouldNotBeReadIsReadAgainWhenBackOnline() {
+    val vm = viewModel(returned, uid = "owner")
+    fakeProfiles.failure = IllegalStateException("Offline")
+    rentals.setStatus(returned.id, RentalStatus.CLOSED, closedAt = closedAt)
+    assertNull(vm.uiState.value.reviewPrompt)
+
+    connectivity.setOnline(false)
+    fakeProfiles.failure = null
+    connectivity.setOnline(true)
+
+    assertEquals(ReviewPrompt(), vm.uiState.value.reviewPrompt)
+  }
+
+  @Test
+  fun aReviewReadOnceIsNotReadAgainWhenThePhoneIsBackOnline() {
+    val vm = viewModel()
+
+    connectivity.setOnline(false)
+    connectivity.setOnline(true)
+
+    assertEquals(ReviewPrompt(), vm.uiState.value.reviewPrompt)
+    assertEquals(1, profileRepository.getReviewCalls)
+  }
+
+  @Test
   fun whileTheReviewIsReadThereIsNoPrompt() {
     profileRepository.reviewAnswers.add(CompletableDeferred())
 
