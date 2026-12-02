@@ -51,7 +51,7 @@ Each screen has its own ViewModel, which holds that screen's state and calls the
 | Screen | ViewModel | Repositories it uses |
 | --- | --- | --- |
 | Sign-up / login | AuthViewModel | Auth; Profile (creates the profile on the first verified sign-in) |
-| Profile & reviews | ProfileViewModel | Profile; Listing ("My listings", and someone else's published listings); Rental (where each of the own listings stands); Auth ("Sign out") |
+| Profile & reviews | ProfileViewModel | Profile (the profile, and its reviews, the own ones from the cache too and someone else's from the server only, while online); Listing ("My listings", and someone else's published listings); Rental (where each of the own listings stands); Auth ("Sign out") |
 | Edit profile | EditProfileViewModel | Profile (loads the profile, uploads the new photo, saves the name and the photo's URL) |
 | Wallet | WalletViewModel | Wallet |
 | Chat list | ChatListViewModel | Chat (the item and the other person are copied on each rental, see "Firestore schema") |
