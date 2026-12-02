@@ -7,7 +7,9 @@ import { chargeOverdueRentals } from "./lateFees";
 
 /**
  * Charges the late fees at midnight in Zurich, when a new late day starts, and again at 1 a.m. as
- * a second chance if the midnight run failed; a day already paid is never charged again.
+ * a second chance if the midnight run failed; a day already paid is never charged again. From late
+ * day 4 on, it also marks the item lost and pays the rest of the deposit to the lender. The logged
+ * count of updated rentals includes the lost ones.
  */
 export const chargeLateFees = onSchedule(
   { schedule: "0 0,1 * * *", timeZone: "Europe/Zurich" },
