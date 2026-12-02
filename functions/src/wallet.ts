@@ -343,6 +343,11 @@ const DEPOSIT_RELEASED = "DEPOSIT_RELEASED";
 const DEPOSIT_SPLIT = "DEPOSIT_SPLIT";
 /** The `type` of the lender's history row of a late fee; the borrower gets no row. */
 export const LATE_FEE = "LATE_FEE";
+/**
+ * The `type` of the lender's history row of the rest of the deposit, once the item is lost; the
+ * borrower gets no row.
+ */
+export const DEPOSIT_FORFEITED = "DEPOSIT_FORFEITED";
 
 /** The borrower and the lender of a rental, whose wallets a settlement moves. */
 export type SettlementParties = Parties;
