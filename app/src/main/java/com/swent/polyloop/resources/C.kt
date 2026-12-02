@@ -183,6 +183,20 @@ object C {
     const val profile_listings_retry_button = "profile_listings_retry_button"
     const val profile_listings_stale = "profile_listings_stale"
     const val profile_listings_offline = "profile_listings_offline"
+    const val profile_reviews_card = "profile_reviews_card"
+    const val profile_reviews_title = "profile_reviews_title"
+    const val profile_reviews_empty = "profile_reviews_empty"
+    const val profile_reviews_loading = "profile_reviews_loading"
+    const val profile_reviews_error = "profile_reviews_error"
+    const val profile_reviews_retry_button = "profile_reviews_retry_button"
+    const val profile_reviews_offline = "profile_reviews_offline"
+    // Prefixes: each review row is tagged profile_review_ + rentalId, and its name, its
+    // "item · date" line and its stars profile_review_name_, profile_review_detail_ and
+    // profile_review_stars_ + rentalId
+    const val profile_review_ = "profile_review_"
+    const val profile_review_name_ = "profile_review_name_"
+    const val profile_review_detail_ = "profile_review_detail_"
+    const val profile_review_stars_ = "profile_review_stars_"
     // Prefixes: each row is tagged profile_listing_ + listing.id, its pill
     // profile_listing_status_ + listing.id, its draft label profile_listing_draft_ + listing.id
     const val profile_listing_ = "profile_listing_"

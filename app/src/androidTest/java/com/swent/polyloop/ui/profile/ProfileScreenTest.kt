@@ -7,9 +7,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,12 +39,15 @@ import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.profile.FakeProfileRepository
+import com.swent.polyloop.model.profile.Review
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import com.swent.polyloop.utils.FakePhotoServerRule
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -112,6 +119,7 @@ class ProfileScreenTest {
   private var editClicks = 0
   private var retryClicks = 0
   private var retryListingsClicks = 0
+  private var retryReviewsClicks = 0
 
   private fun setContent(state: ProfileUiState) {
     composeTestRule.setContent {
@@ -123,6 +131,9 @@ class ProfileScreenTest {
             onSignOut = { signOutClicks++ },
             onRetry = { retryClicks++ },
             onRetryListings = { retryListingsClicks++ },
+            onRetryReviews = { retryReviewsClicks++ },
+            today = LocalDate.of(2026, 12, 2),
+            zone = ZoneId.of("Europe/Zurich"),
         )
       }
     }
@@ -338,6 +349,167 @@ class ProfileScreenTest {
     node(C.Tag.profile_listings_count).assertDoesNotExist()
     node(C.Tag.profile_listings_empty).assertDoesNotExist()
     node(C.Tag.profile_listings_retry_button).assertDoesNotExist()
+  }
+
+  // ---------- reviews ----------
+
+  private fun review(
+      rentalId: String,
+      authorName: String = "Alice",
+      stars: Int = 4,
+      itemTitle: String = "Projector",
+      createdAt: String = "2026-10-02T10:00:00Z",
+  ) =
+      Review(
+          rentalId = rentalId,
+          authorId = "author-$rentalId",
+          authorName = authorName,
+          stars = stars,
+          itemTitle = itemTitle,
+          createdAt = Instant.parse(createdAt),
+      )
+
+  private fun detailOf(rentalId: String) = node(C.Tag.profile_review_detail_ + rentalId)
+
+  private fun assertReviewsCardIsBelowTheListingsCard() {
+    val listingsBottom = node(C.Tag.profile_listings_card).getUnclippedBoundsInRoot().bottom
+    val reviewsTop = node(C.Tag.profile_reviews_card).getUnclippedBoundsInRoot().top
+    assertTrue(reviewsTop >= listingsBottom)
+    node(C.Tag.profile_reviews_title).assertTextEquals(context.getString(R.string.profile_reviews))
+  }
+
+  @Test
+  fun ownProfileShowsTheReviewsCardBelowMyListings() {
+    setContent(ownProfile)
+
+    assertReviewsCardIsBelowTheListingsCard()
+  }
+
+  @Test
+  fun otherProfileShowsTheReviewsCardBelowTheirListings() {
+    setContent(janesProfile)
+
+    assertReviewsCardIsBelowTheListingsCard()
+  }
+
+  @Test
+  fun aReviewRowShowsTheInitialTheNameTheItemAndDateAndTheStars() {
+    setContent(ownProfile.copy(reviews = listOf(review("r1", stars = 4))))
+
+    node(C.Tag.profile_review_ + "r1").performScrollTo().assertIsDisplayed()
+    node(C.Tag.profile_review_name_ + "r1").assertTextEquals("Alice")
+    detailOf("r1").assertTextEquals("Projector · 2 Oct")
+    node(C.Tag.profile_review_stars_ + "r1")
+        .assert(hasContentDescription(context.getString(R.string.profile_review_stars, 4)))
+    composeTestRule
+        .onNode(
+            hasTestTag(C.Tag.profile_avatar) and
+                hasAnyAncestor(hasTestTag(C.Tag.profile_review_ + "r1")),
+            useUnmergedTree = true,
+        )
+        .assertTextEquals("A")
+  }
+
+  @Test
+  fun reviewsShowInTheOrderTheyAreGiven() {
+    setContent(ownProfile.copy(reviews = listOf(review("new", "Zoe"), review("old", "Bob"))))
+
+    val top = { id: String -> node(C.Tag.profile_review_ + id).getUnclippedBoundsInRoot().top }
+    node(C.Tag.profile_review_ + "old").performScrollTo()
+    assertTrue(top("new") < top("old"))
+  }
+
+  @Test
+  fun theYearShowsOnlyWhenItIsNotThisYear() {
+    setContent(
+        ownProfile.copy(
+            reviews =
+                listOf(
+                    review("now", createdAt = "2026-10-02T10:00:00Z"),
+                    review("before", createdAt = "2025-09-21T10:00:00Z"),
+                )
+        )
+    )
+
+    detailOf("now").performScrollTo().assertTextEquals("Projector · 2 Oct")
+    detailOf("before").performScrollTo().assertTextEquals("Projector · 21 Sep 2025")
+  }
+
+  @Test
+  fun theDayIsWorkedOutInTheGivenZone() {
+    // 23:30 UTC on 1 Oct is already 2 Oct in Zurich.
+    setContent(ownProfile.copy(reviews = listOf(review("r1", createdAt = "2026-10-01T23:30:00Z"))))
+
+    detailOf("r1").performScrollTo().assertTextEquals("Projector · 2 Oct")
+  }
+
+  @Test
+  fun aReviewWithoutAnItemShowsOnlyTheDate() {
+    setContent(ownProfile.copy(reviews = listOf(review("r1", itemTitle = ""))))
+
+    detailOf("r1").performScrollTo().assertTextEquals("2 Oct")
+  }
+
+  @Test
+  fun aReviewWithoutAuthorNameShowsNoNameYetAndTheHeadersFallbackInitial() {
+    setContent(ownProfile.copy(reviews = listOf(review("r1", authorName = "  "))))
+
+    node(C.Tag.profile_review_name_ + "r1")
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.profile_name_placeholder))
+    composeTestRule
+        .onNode(
+            hasTestTag(C.Tag.profile_avatar) and
+                hasAnyAncestor(hasTestTag(C.Tag.profile_review_ + "r1")),
+            useUnmergedTree = true,
+        )
+        .assertTextEquals("?")
+  }
+
+  @Test
+  fun noReviewsSaysSoInTheCardAndKeepsTheHeader() {
+    setContent(ownProfile)
+
+    node(C.Tag.profile_reviews_empty)
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.profile_no_reviews))
+    node(C.Tag.profile_rating).assertIsDisplayed()
+  }
+
+  @Test
+  fun loadingReviewsShowsASpinnerInTheCardOnly() {
+    setContent(ownProfile.copy(reviewsLoading = true))
+
+    node(C.Tag.profile_reviews_loading).performScrollTo().assertIsDisplayed()
+    node(C.Tag.profile_reviews_empty).assertDoesNotExist()
+    node(C.Tag.profile_name).assertIsDisplayed()
+    node(C.Tag.profile_listing_ + "tent").assertIsDisplayed()
+  }
+
+  @Test
+  fun reviewsErrorShowsAMessageWithoutHidingTheProfileAndRetries() {
+    setContent(ownProfile.copy(reviewsError = true))
+
+    node(C.Tag.profile_reviews_error)
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.profile_reviews_error))
+    node(C.Tag.profile_name).assertIsDisplayed()
+    node(C.Tag.profile_listing_ + "tent").assertIsDisplayed()
+    node(C.Tag.profile_reviews_retry_button).performClick()
+    assertEquals(1, retryReviewsClicks)
+    assertEquals(0, retryClicks)
+  }
+
+  @Test
+  fun offlineSaysTheReviewsAreUnavailableInsteadOfShowingThem() {
+    setContent(janesProfile.copy(reviews = listOf(review("r1")), reviewsOffline = true))
+
+    node(C.Tag.profile_reviews_offline)
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.profile_reviews_offline))
+    node(C.Tag.profile_review_ + "r1").assertDoesNotExist()
+    node(C.Tag.profile_reviews_empty).assertDoesNotExist()
+    node(C.Tag.profile_reviews_retry_button).assertDoesNotExist()
   }
 
   @Test
