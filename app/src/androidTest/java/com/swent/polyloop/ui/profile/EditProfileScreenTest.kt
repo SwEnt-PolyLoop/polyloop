@@ -132,11 +132,14 @@ class EditProfileScreenTest {
   // ---------- loading ----------
 
   @Test
-  fun loadingShowsASpinner() {
+  fun loadingShowsASpinnerInTheMiddle() {
     showContent(EditProfileUiState())
 
     node(C.Tag.edit_profile_loading).assertIsDisplayed()
     node(C.Tag.edit_profile_name_field).assertDoesNotExist()
+    val screen = node(C.Tag.edit_profile_screen).fetchSemanticsNode().boundsInRoot
+    val spinner = node(C.Tag.edit_profile_loading).fetchSemanticsNode().boundsInRoot
+    assertEquals(screen.center.x, spinner.center.x, 1f)
   }
 
   @Test

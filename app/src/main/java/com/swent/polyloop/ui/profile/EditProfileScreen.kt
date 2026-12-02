@@ -122,7 +122,7 @@ fun EditProfileContent(
               .testTag(C.Tag.edit_profile_screen)
   ) {
     if (uiState.isOffline) OfflineBanner()
-    Box(modifier = Modifier.weight(1f)) {
+    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
       when {
         uiState.isLoading ->
             CircularProgressIndicator(
