@@ -7,8 +7,18 @@ enum class WalletTransactionType {
   /** The user added PP by recharging (simulated payment). The amount is positive. */
   RECHARGE,
 
-  /** The user paid, or got back, the price of a rental. The amount is negative when paying. */
+  /**
+   * The price of a rental: negative for the borrower when it is held at request, positive for the
+   * lender when they are paid. A price given back before [RENTAL_PRICE_RELEASED] existed has this
+   * type too, with a positive amount.
+   */
   RENTAL_PAYMENT,
+
+  /**
+   * The price held at request was given back to the borrower, after a decline, an expiry or a
+   * cancel. The amount is positive.
+   */
+  RENTAL_PRICE_RELEASED,
 
   /**
    * A late-return fee was taken from the held deposit and paid to the lender. It is recorded only
