@@ -76,10 +76,15 @@ object C {
     const val create_listing_camera_close = "create_listing_camera_close"
     const val create_listing_camera_count = "create_listing_camera_count"
     const val create_listing_camera_error = "create_listing_camera_error"
+    const val create_listing_camera_flash = "create_listing_camera_flash"
     // Prefix: each photo is tagged create_listing_photo_ + its index
     const val create_listing_photo_ = "create_listing_photo_"
     // Prefix: each photo's remove button is tagged create_listing_remove_photo_ + its index
     const val create_listing_remove_photo_ = "create_listing_remove_photo_"
+    // Prefixes: a photo's left and right arrows are tagged with these + the photo's index
+    const val create_listing_move_photo_left_ = "create_listing_move_photo_left_"
+    const val create_listing_move_photo_right_ = "create_listing_move_photo_right_"
+    const val create_listing_cover_photo = "create_listing_cover_photo"
     const val create_listing_add_photo = "create_listing_add_photo"
     const val create_listing_title_field = "create_listing_title_field"
     const val create_listing_title_error = "create_listing_title_error"

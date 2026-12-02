@@ -11,8 +11,10 @@ import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SnapshotMetadata
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.swent.polyloop.model.location.MapPoint
 import io.mockk.every
@@ -258,6 +260,51 @@ class FirestoreHelpersTest {
     documentListener.captured.onEvent(snapshot, null)
 
     assertEquals("u9", id.await())
+  }
+
+  // ---------- serverOnlySnapshotsAsFlow ----------
+
+  private fun listenToQueryWithMetadata() {
+    every { query.addSnapshotListener(MetadataChanges.INCLUDE, capture(listener)) } returns
+        registration
+  }
+
+  private fun querySnapshot(size: Int, fromCache: Boolean) =
+      mockk<QuerySnapshot> {
+        every { size() } returns size
+        every { metadata } returns
+            mockk<SnapshotMetadata> { every { isFromCache } returns fromCache }
+      }
+
+  @Test
+  fun serverOnlySnapshotsAsFlowSkipsCachedResultsAndStopsListeningAfterwards() = runTest {
+    listenToQueryWithMetadata()
+
+    val sizes = async { query.serverOnlySnapshotsAsFlow { it.size() }.take(2).toList() }
+    runCurrent()
+    listener.captured.onEvent(querySnapshot(1, fromCache = true), null)
+    listener.captured.onEvent(querySnapshot(2, fromCache = false), null)
+    listener.captured.onEvent(querySnapshot(0, fromCache = true), null)
+    listener.captured.onEvent(querySnapshot(0, fromCache = false), null)
+
+    // A cached result is skipped whether it is empty or not.
+    assertEquals(listOf(2, 0), sizes.await())
+    verify { registration.remove() }
+  }
+
+  @Test
+  fun serverOnlySnapshotsAsFlowThrowsReadErrorsToTheCollector() = runTest {
+    listenToQueryWithMetadata()
+
+    val error = async {
+      var caught: Throwable? = null
+      query.serverOnlySnapshotsAsFlow { it.size() }.catch { caught = it }.toList()
+      caught
+    }
+    runCurrent()
+    listener.captured.onEvent(null, firestoreError)
+
+    assertSame(firestoreError, error.await())
   }
 
   /** A Cloud Function's refusal with [code] and [details]; its constructor is internal. */

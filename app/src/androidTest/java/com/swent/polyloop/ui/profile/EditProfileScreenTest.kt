@@ -279,12 +279,16 @@ class EditProfileScreenTest {
   }
 
   @Test
-  fun aPhotoTakenClosesTheCameraAndIsSavedWithTheName() {
+  fun aPhotoTakenIsSavedWithTheNameOnceTheCameraCloses() {
     showScreen()
     composeTestRule.runOnIdle { viewModel.openCamera() }
     val photo = photoFile()
 
-    composeTestRule.runOnIdle { viewModel.onPhotoTaken(photo) }
+    // As the camera does: the photo first, then the close once its flash is over.
+    composeTestRule.runOnIdle {
+      viewModel.onPhotoTaken(photo)
+      viewModel.closeCamera()
+    }
     node(C.Tag.create_listing_camera).assertDoesNotExist()
     node(C.Tag.edit_profile_save_button).performClick()
 

@@ -369,6 +369,81 @@ class FirestoreRulesTest {
         assertDenied { profile.update("photoUrl", "https://example.com/new.jpg").await() }
       }
 
+  // ---------- reviews ----------
+
+  /** A review of [revieweeId] by [authorId], written as an admin as submitReview writes it. */
+  private fun seedReview(revieweeId: String, authorId: String): DocumentReference {
+    val rentalId = "rental-${UUID.randomUUID()}"
+    FirebaseEmulator.createDocumentAsAdmin(
+        "users/$revieweeId/reviews/$rentalId",
+        mapOf(
+            "rentalId" to rentalId,
+            "authorId" to authorId,
+            "authorName" to "Ben",
+            "stars" to 4,
+            "itemTitle" to "Camping tent",
+        ),
+    )
+    return db.collection("users").document(revieweeId).collection("reviews").document(rentalId)
+  }
+
+  @Test
+  fun anyVerifiedEpflUserReadsReviews() =
+      runBlocking<Unit> {
+        val reviewee = newAccount()
+        val review = seedReview(reviewee.uid, "author")
+        newAccount()
+
+        assertEquals(4L, review.get(Source.SERVER).await().getLong("stars"))
+        assertEquals(1, review.parent.get(Source.SERVER).await().size())
+      }
+
+  @Test
+  fun unverifiedNonEpflAndSignedOutUsersCannotReadReviews() =
+      runBlocking<Unit> {
+        val reviewee = newAccount()
+        val review = seedReview(reviewee.uid, "author")
+
+        Firebase.auth
+            .createUserWithEmailAndPassword("rules-${UUID.randomUUID()}@epfl.ch", PASSWORD)
+            .await()
+        assertDenied { review.get(Source.SERVER).await() }
+        assertDenied { review.parent.get(Source.SERVER).await() }
+
+        FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@gmail.com", PASSWORD)
+        assertDenied { review.get(Source.SERVER).await() }
+        assertDenied { review.parent.get(Source.SERVER).await() }
+
+        Firebase.auth.signOut()
+        assertDenied { review.get(Source.SERVER).await() }
+        assertDenied { review.parent.get(Source.SERVER).await() }
+      }
+
+  @Test
+  fun noClientWritesAReviewTheRevieweeAndTheAuthorIncluded() =
+      runBlocking<Unit> {
+        val author = newAccount()
+        val reviewee = newAccount()
+        val review = seedReview(reviewee.uid, author.uid)
+        val newReview = review.parent.document("rental-${UUID.randomUUID()}")
+        val fields =
+            mapOf(
+                "rentalId" to newReview.id,
+                "authorId" to author.uid,
+                "authorName" to "Ben",
+                "stars" to 5,
+                "itemTitle" to "Camping tent",
+                "createdAt" to FieldValue.serverTimestamp(),
+            )
+
+        for (account in listOf(author, reviewee)) {
+          signInAs(account)
+          assertDenied { newReview.set(fields).await() }
+          assertDenied { review.update("stars", 1).await() }
+          assertDenied { review.delete().await() }
+        }
+      }
+
   // ---------- listings ----------
 
   @Test

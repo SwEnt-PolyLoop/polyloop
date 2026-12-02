@@ -3,8 +3,8 @@
 package com.swent.polyloop.model.auth
 
 /**
- * A rule a new password must follow at sign-up. The entries are declared in the order their errors
- * are shown.
+ * A rule a new password must follow, at sign-up and when the password is changed. The entries are
+ * declared in the order their errors are shown.
  *
  * @property isMet true when the password follows this rule.
  */
@@ -22,7 +22,8 @@ enum class PasswordRule(private val isMet: (String) -> Boolean) {
 
     /**
      * The longest password the Firebase password policy accepts. Not listed as a rule: nobody types
-     * that much, so a longer one only gets [AuthError.PASSWORD_TOO_LONG] when signing up.
+     * that much, so a longer one only gets [AuthError.PASSWORD_TOO_LONG] when signing up or
+     * changing the password.
      */
     const val MAX_LENGTH_CHARS = 4096
 

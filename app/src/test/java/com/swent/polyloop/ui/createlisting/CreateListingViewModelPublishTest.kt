@@ -168,6 +168,30 @@ class CreateListingViewModelPublishTest {
   }
 
   @Test
+  fun movingAPhotoWhilePublishingKeepsTheOrder() {
+    fillForm()
+    listingRepository.gate = CompletableDeferred()
+    viewModel.onPublish()
+
+    viewModel.movePhoto(0, 1)
+
+    assertEquals(photos, state.photos)
+  }
+
+  @Test
+  fun publishSavesThePhotosInTheOrderShown() {
+    fillForm()
+    viewModel.movePhoto(2, 0)
+
+    viewModel.onPublish()
+
+    assertEquals(
+        listOf(photos[2], photos[0], photos[1]),
+        listingRepository.listings.single().photoUrls,
+    )
+  }
+
+  @Test
   fun aPhotoTakenWhilePublishingIsDeletedAndNotAdded() {
     fillForm()
     listingRepository.gate = CompletableDeferred()

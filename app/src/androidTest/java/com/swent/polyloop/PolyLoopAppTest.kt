@@ -1027,8 +1027,8 @@ class PolyLoopAppTest {
   }
 
   /**
-   * Uses [rental] starting on 1 Oct 2026, with the server's clock at noon in Zurich that day: the
-   * chat's Start pickup shows from the server's day, not the phone's.
+   * Uses [rental] starting on 1 Oct 2026, with the server's clock at noon in Zurich that day: Start
+   * pickup (in the chat and on Rental detail) opens from the server's day, not the phone's.
    */
   private fun useRentalOnItsPickupDay() {
     val pickupDay = LocalDate.of(2026, 10, 1)
@@ -1071,11 +1071,7 @@ class PolyLoopAppTest {
 
   @Test
   fun aDoubleTapOnStartPickupOnRentalDetailOpensOneHandover() {
-    val today = LocalDate.now()
-    RepositoryProvider.rentalRepository =
-        FakeRentalRepository(
-            rentals = listOf(rental.copy(startDate = today, endDate = today.plusDays(2)))
-        )
+    useRentalOnItsPickupDay()
     currentUser = AuthUser("uid", "john@epfl.ch", "John Doe")
     setApp()
     composeTestRule.runOnUiThread {
@@ -1127,6 +1123,46 @@ class PolyLoopAppTest {
     // Once the status card shows, the rental is loaded and its bottom button would show too.
     waitForTag(C.Tag.rental_detail_status_headline)
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_action_button).assertDoesNotExist()
+  }
+
+  /**
+   * Opens Rental detail on a closed copy of [rental] as its borrower, and asserts that it is shown
+   * in full, not as the placeholder, with [body] once the dispute was read.
+   */
+  private fun assertClosedRentalShows(body: String) {
+    useRentals(FakeRentalRepository(rentals = listOf(rental.copy(status = RentalStatus.CLOSED))))
+    currentUser = AuthUser("uid", "john@epfl.ch", "John Doe")
+    setApp()
+    composeTestRule.runOnUiThread {
+      NavigationActions(navController).navigateTo(Screen.RentalDetail.createRoute(rental.id))
+    }
+
+    // The body shows once the dispute is read, after the rest of the screen.
+    waitForTag(C.Tag.rental_detail_status_body)
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.rental_detail_status_body, useUnmergedTree = true)
+        .assertTextEquals(body)
+  }
+
+  @Test
+  fun aClosedRentalWithNoDisputeSaysTheDepositWasReleased() {
+    assertClosedRentalShows("The deposit was released.")
+  }
+
+  @Test
+  fun aClosedRentalWithADisputeSaysTheDisputeWasSettled() {
+    disputes.put(
+        Dispute(
+            rentalId = rental.id,
+            stage = DisputeStage.SETTLE,
+            proposals = listOf(Proposal(listing.ownerId, 70, Instant.now())),
+            escalatesAt = Instant.now().plus(Duration.ofDays(10)),
+            agreedAt = Instant.now(),
+        )
+    )
+
+    assertClosedRentalShows("The dispute was settled.")
   }
 
   @Test

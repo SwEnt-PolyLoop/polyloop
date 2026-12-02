@@ -82,6 +82,7 @@ fun CreateListingScreen(
         onListingPublished(id)
         viewModel.onPublishedHandled()
       },
+      onMovePhoto = viewModel::movePhoto,
   )
 }
 
@@ -97,7 +98,8 @@ fun CreateListingScreen(
  * [PolyLoopCamera] fills the whole screen in a full-screen dialog, over the form, the Publish bar
  * and the top bar; Back closes it. [cameraPermissionGranted] is the answer to the last camera
  * permission request, null if it was never asked; a refusal shows how to allow the camera.
- * [onCaptureFailed] receives the file of a shot that failed, to delete it.
+ * [onCaptureFailed] receives the file of a shot that failed, to delete it. [onMovePhoto] receives
+ * the index of a photo whose arrow was tapped and its new index.
  */
 @Composable
 fun CreateListingContent(
@@ -122,6 +124,7 @@ fun CreateListingContent(
     today: LocalDate = LocalToday.current,
     cameraPermissionGranted: Boolean? = null,
     onListingPublished: (listingId: String) -> Unit = {},
+    onMovePhoto: (from: Int, to: Int) -> Unit = { _, _ -> },
 ) {
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
   val attempted = uiState.hasAttemptedPublish
@@ -159,6 +162,7 @@ fun CreateListingContent(
           isPublishing = uiState.isPublishing,
           onAddPhoto = onAddPhoto,
           onRemovePhoto = onRemovePhoto,
+          onMovePhoto = onMovePhoto,
       )
       CameraPermissionMessage(cameraPermissionGranted)
       LabelledField(

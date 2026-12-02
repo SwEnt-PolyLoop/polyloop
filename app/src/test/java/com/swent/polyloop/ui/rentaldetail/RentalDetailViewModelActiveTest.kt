@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.rentaldetail
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
@@ -90,8 +91,8 @@ class RentalDetailViewModelActiveTest {
     Dispatchers.resetMain()
   }
 
-  // A week after the phone's date, so a day read from the phone would not match.
-  private val serverDay = LocalDate.now().plusWeeks(1)
+  // A week after the return day.
+  private val serverDay = LocalDate.of(2026, 10, 15)
 
   /** Noon on [day] in Zurich, as the server's time. */
   private fun noonOn(day: LocalDate): Instant =
@@ -116,6 +117,7 @@ class RentalDetailViewModelActiveTest {
         repository,
         FakeListingRepository(),
         FakeProfileRepository(profiles),
+        FakeDisputeRepository(currentUid = { null }),
         FakeAuthRepository(signedInUser = AuthUser(uid, "$uid@epfl.ch", uid)),
         connectivity,
         ServerClock(

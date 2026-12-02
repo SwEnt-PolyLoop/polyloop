@@ -2,6 +2,9 @@
 
 package com.swent.polyloop.ui.createlisting
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,6 +18,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.resources.C
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,5 +127,54 @@ class CameraOverlayTest {
     setContent()
 
     node(C.Tag.create_listing_camera_error).assertDoesNotExist()
+  }
+
+  private var liveCount by mutableIntStateOf(3)
+
+  /** Shows the overlay with [liveCount] as its count, then pauses the test clock. */
+  private fun setLiveCountContent(animationsEnabled: Boolean) {
+    composeTestRule.setContent {
+      CameraOverlay(
+          photoCount = liveCount,
+          canTakePhoto = true,
+          errorMessage = null,
+          onShutter = {},
+          onClose = {},
+          animationsEnabled = animationsEnabled,
+      )
+    }
+    composeTestRule.mainClock.autoAdvance = false
+  }
+
+  /** The count's width on screen, which its growth scales. */
+  private fun countWidth() =
+      node(C.Tag.create_listing_camera_count).fetchSemanticsNode().boundsInRoot.width
+
+  @Test
+  fun countGrowsBrieflyWhenItGoesUp() {
+    setLiveCountContent(animationsEnabled = true)
+
+    composeTestRule.runOnUiThread { liveCount = 4 }
+    composeTestRule.mainClock.advanceTimeBy(COUNT_GROWTH_MS / 2L)
+    val grown = countWidth()
+    composeTestRule.mainClock.advanceTimeBy(COUNT_GROWTH_MS.toLong())
+
+    assertTrue(grown > countWidth() * 1.2f)
+    node(C.Tag.create_listing_camera_count)
+        .assertTextEquals(context.getString(R.string.create_listing_camera_count, 4, 10))
+  }
+
+  @Test
+  fun countJustChangesWhenAnimationsAreOff() {
+    setLiveCountContent(animationsEnabled = false)
+
+    composeTestRule.runOnUiThread { liveCount = 4 }
+    composeTestRule.mainClock.advanceTimeByFrame()
+    val changed = countWidth()
+    composeTestRule.mainClock.advanceTimeBy(COUNT_GROWTH_MS / 2L)
+
+    assertEquals(changed, countWidth(), 0.5f)
+    node(C.Tag.create_listing_camera_count)
+        .assertTextEquals(context.getString(R.string.create_listing_camera_count, 4, 10))
   }
 }
