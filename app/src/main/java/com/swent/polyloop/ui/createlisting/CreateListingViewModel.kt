@@ -14,6 +14,7 @@ import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.ui.components.cutTo
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -359,16 +360,3 @@ internal fun storedCreateListingViewModel(
 /** Only the digits 0-9 ("007" is 7), from 1 to [Listing.MAX_AMOUNT]. */
 internal fun String.isWholeNumberAboveZero(): Boolean =
     isNotEmpty() && all { it in '0'..'9' } && (toIntOrNull() ?: 0) in 1..Listing.MAX_AMOUNT
-
-/**
- * The first [maxLength] characters of this text, without splitting an emoji: if the cut falls
- * between the two halves of a surrogate pair, the first half is dropped too.
- *
- * @param maxLength the most characters (UTF-16 units) to keep.
- * @return this text if it is short enough, otherwise its start, at most [maxLength] long.
- */
-internal fun String.cutTo(maxLength: Int): String {
-  val cut = take(maxLength)
-  return if (cut.length < length && cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1)
-  else cut
-}

@@ -339,6 +339,27 @@ class BrowseViewModelTest {
   }
 
   @Test
+  fun setQueryKeepsOnlyTheFirstHundredCharactersOfAPaste() {
+    val vm = filterViewModel()
+    val paste = "drill ".repeat(25)
+
+    vm.setQuery(paste)
+
+    assertEquals(paste.take(ListingFilter.MAX_QUERY_LENGTH), vm.uiState.value.filter.query)
+    assertEquals(listOf(drill), vm.uiState.value.visibleListings)
+  }
+
+  @Test
+  fun setQueryKeepsAQueryOfExactlyTheLimit() {
+    val vm = filterViewModel()
+    val query = "a".repeat(ListingFilter.MAX_QUERY_LENGTH)
+
+    vm.setQuery(query)
+
+    assertEquals(query, vm.uiState.value.filter.query)
+  }
+
+  @Test
   fun toggleCategorySelectsThenDeselectsIt() {
     val vm = filterViewModel()
 

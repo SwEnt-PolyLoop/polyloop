@@ -39,6 +39,9 @@ data class ListingFilter(
   }
 
   companion object {
+    /** Longest search text, in characters (UTF-16 units); Browse cuts what is typed to it. */
+    const val MAX_QUERY_LENGTH = 100
+
     internal const val TITLE_WORD = 5
     internal const val TITLE_WORD_START = 3
     internal const val DESCRIPTION_WORD = 2
