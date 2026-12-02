@@ -1244,7 +1244,7 @@ class AuthViewModelTest {
 
   @Test
   fun aUserSignedInWithAProfileGoesOnAtStart() {
-    startSignedIn(ben, listOf(UserProfile("ben", "Ben", "ben@epfl.ch")))
+    startSignedIn(ben, listOf(UserProfile("ben", "Ben")))
 
     assertTrue(state.isSignedIn)
     assertFalse(state.isCheckingProfile)
@@ -1254,7 +1254,7 @@ class AuthViewModelTest {
   fun aUserSignedInWithANameButNoProfileGetsItCreatedAtStart() {
     startSignedIn(ben)
 
-    assertEquals(listOf(UserProfile("ben", "Ben", "ben@epfl.ch")), profileRepository.profiles)
+    assertEquals(listOf(UserProfile("ben", "Ben")), profileRepository.profiles)
     assertTrue(state.isSignedIn)
   }
 
@@ -1268,7 +1268,7 @@ class AuthViewModelTest {
     viewModel.submitName()
 
     assertEquals(
-        listOf(UserProfile("ben", "Benjamin", "ben@epfl.ch")),
+        listOf(UserProfile("ben", "Benjamin")),
         profileRepository.profiles,
     )
     assertTrue(state.isSignedIn)
@@ -1288,7 +1288,7 @@ class AuthViewModelTest {
   fun onlyTheSpinnerShowsWhileTheProfileIsReadAtStart() {
     val gate = CompletableDeferred<Unit>()
     repository.signedInUser = ben
-    profileRepository = FakeProfileRepository(listOf(UserProfile("ben", "Ben", "ben@epfl.ch")))
+    profileRepository = FakeProfileRepository(listOf(UserProfile("ben", "Ben")))
     profileRepository.gate = gate
     viewModel = AuthViewModel(repository, profileRepository)
     assertTrue(state.isCheckingProfile)
@@ -1305,7 +1305,7 @@ class AuthViewModelTest {
     repository.signedInUser = ben
     val failingCreate =
         object : ProfileRepository by FakeProfileRepository() {
-          override suspend fun createProfileIfMissing(uid: String, email: String, name: String) =
+          override suspend fun createProfileIfMissing(uid: String, name: String) =
               Result.failure<Unit>(IllegalStateException("server error"))
         }
     viewModel = AuthViewModel(repository, failingCreate)
