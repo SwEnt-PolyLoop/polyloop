@@ -485,7 +485,6 @@ private val previewOwner =
     UserProfile(
         uid = "sample-owner",
         name = "Mara",
-        email = "mara@epfl.ch",
         averageRating = 4.8,
         reviewCount = 12,
     )

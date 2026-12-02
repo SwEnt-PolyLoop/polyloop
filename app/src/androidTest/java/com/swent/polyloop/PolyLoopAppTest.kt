@@ -196,9 +196,9 @@ class PolyLoopAppTest {
   private val profileRepository =
       FakeProfileRepository(
           listOf(
-              UserProfile(uid = "me", name = "Me", email = "me@epfl.ch"),
-              UserProfile(uid = "user-1", name = "User", email = "user@epfl.ch"),
-              UserProfile(uid = "owner-1", name = "Owner", email = "owner@epfl.ch"),
+              UserProfile(uid = "me", name = "Me"),
+              UserProfile(uid = "user-1", name = "User"),
+              UserProfile(uid = "owner-1", name = "Owner"),
           )
       )
 
@@ -277,7 +277,7 @@ class PolyLoopAppTest {
         .performClick()
   }
 
-  // isSignedIn is left to its default, so the app reads the user from RepositoryProvider.
+  /** Starts the app, which reads the signed-in user from RepositoryProvider. */
   private fun setApp() {
     composeTestRule.setContent {
       backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
@@ -298,6 +298,8 @@ class PolyLoopAppTest {
     currentUser = me
     currentUserIsAdmin = isAdmin
     setApp()
+    // The app starts on sign-in and goes on to Browse once it has read the profile.
+    waitForTag(C.Tag.browse_screen)
   }
 
   /** Fills the log-in form of the Sign-up / login screen and presses "Log in". */
@@ -353,6 +355,25 @@ class PolyLoopAppTest {
     setApp()
 
     assertCurrentScreen(Screen.Auth)
+    composeTestRule.onNodeWithTag(C.Tag.top_bar).assertDoesNotExist()
+  }
+
+  @Test
+  fun startingSignedInWithAProfileOpensBrowseWithNothingBehindIt() {
+    setAppSignedIn()
+
+    assertCurrentScreen(Screen.Browse)
+    assertNull(navController.previousBackStackEntry)
+  }
+
+  @Test
+  fun startingSignedInWithoutAProfileAsksForTheNameInsteadOfOpeningBrowse() {
+    // Killed on "What's your name?": signed in, but no profile was created.
+    currentUser = AuthUser("new", "new@epfl.ch", "")
+    setApp()
+
+    waitForTag(C.Tag.auth_name_field)
+    assertEquals(Screen.Auth.route, navController.currentDestination?.route)
     composeTestRule.onNodeWithTag(C.Tag.top_bar).assertDoesNotExist()
   }
 
@@ -914,6 +935,22 @@ class PolyLoopAppTest {
     assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
   }
 
+  @Test
+  fun startReturnOfAnOverdueRentalOpensTheHandover() {
+    val returnDay = LocalDate.of(2026, 10, 8)
+    // Two days after the return day: an overdue rental's Start Return never waits for a day.
+    tapActionButtonOnRentalDetail(
+        rental.copy(
+            status = RentalStatus.OVERDUE,
+            startDate = returnDay.minusDays(2),
+            endDate = returnDay,
+        ),
+        serverNow = Instant.parse("2026-10-10T10:00:00Z"),
+    )
+
+    assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
+  }
+
   /**
    * Opens Rental detail on a request borrowed by "uid", taps "Cancel request" once it shows, and
    * returns the fake holding the request, with the confirm sheet open. A request has no deadline,
@@ -1011,8 +1048,8 @@ class PolyLoopAppTest {
   }
 
   /**
-   * Uses [rental] starting on 1 Oct 2026, with the server's clock at noon in Zurich that day: the
-   * chat's Start pickup shows from the server's day, not the phone's.
+   * Uses [rental] starting on 1 Oct 2026, with the server's clock at noon in Zurich that day: Start
+   * pickup (in the chat and on Rental detail) opens from the server's day, not the phone's.
    */
   private fun useRentalOnItsPickupDay() {
     val pickupDay = LocalDate.of(2026, 10, 1)
@@ -1055,11 +1092,7 @@ class PolyLoopAppTest {
 
   @Test
   fun aDoubleTapOnStartPickupOnRentalDetailOpensOneHandover() {
-    val today = LocalDate.now()
-    RepositoryProvider.rentalRepository =
-        FakeRentalRepository(
-            rentals = listOf(rental.copy(startDate = today, endDate = today.plusDays(2)))
-        )
+    useRentalOnItsPickupDay()
     currentUser = AuthUser("uid", "john@epfl.ch", "John Doe")
     setApp()
     composeTestRule.runOnUiThread {
@@ -1111,6 +1144,46 @@ class PolyLoopAppTest {
     // Once the status card shows, the rental is loaded and its bottom button would show too.
     waitForTag(C.Tag.rental_detail_status_headline)
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_action_button).assertDoesNotExist()
+  }
+
+  /**
+   * Opens Rental detail on a closed copy of [rental] as its borrower, and asserts that it is shown
+   * in full, not as the placeholder, with [body] once the dispute was read.
+   */
+  private fun assertClosedRentalShows(body: String) {
+    useRentals(FakeRentalRepository(rentals = listOf(rental.copy(status = RentalStatus.CLOSED))))
+    currentUser = AuthUser("uid", "john@epfl.ch", "John Doe")
+    setApp()
+    composeTestRule.runOnUiThread {
+      NavigationActions(navController).navigateTo(Screen.RentalDetail.createRoute(rental.id))
+    }
+
+    // The body shows once the dispute is read, after the rest of the screen.
+    waitForTag(C.Tag.rental_detail_status_body)
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.rental_detail_status_body, useUnmergedTree = true)
+        .assertTextEquals(body)
+  }
+
+  @Test
+  fun aClosedRentalWithNoDisputeSaysTheDepositWasReleased() {
+    assertClosedRentalShows("The deposit was released.")
+  }
+
+  @Test
+  fun aClosedRentalWithADisputeSaysTheDisputeWasSettled() {
+    disputes.put(
+        Dispute(
+            rentalId = rental.id,
+            stage = DisputeStage.SETTLE,
+            proposals = listOf(Proposal(listing.ownerId, 70, Instant.now())),
+            escalatesAt = Instant.now().plus(Duration.ofDays(10)),
+            agreedAt = Instant.now(),
+        )
+    )
+
+    assertClosedRentalShows("The dispute was settled.")
   }
 
   @Test

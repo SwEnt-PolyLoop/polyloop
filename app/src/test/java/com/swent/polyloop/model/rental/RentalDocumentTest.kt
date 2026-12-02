@@ -132,6 +132,33 @@ class RentalDocumentTest {
   }
 
   @Test
+  fun readsTheCloseDate() {
+    val closedAt = Instant.parse("2026-10-09T09:15:00Z")
+
+    val data = validData + (RentalFields.CLOSED_AT to Timestamp(closedAt))
+
+    val rental = rentalFromDocument("rental-1", data)
+
+    assertEquals(closedAt, rental?.closedAt)
+  }
+
+  @Test
+  fun missingCloseDateReadsAsNull() {
+    val rental = rentalFromDocument("rental-1", validData)
+
+    assertNull(rental?.closedAt)
+  }
+
+  @Test
+  fun aCloseDateOfTheWrongTypeReadsAsNullAndKeepsTheRental() {
+    val rental =
+        rentalFromDocument("rental-1", validData + (RentalFields.CLOSED_AT to "2026-10-09"))
+
+    assertEquals(expectedRental, rental)
+    assertNull(rental?.closedAt)
+  }
+
+  @Test
   fun aMalformedOfferReadsAsNoOfferAndKeepsTheRental() {
     val complete =
         mapOf(

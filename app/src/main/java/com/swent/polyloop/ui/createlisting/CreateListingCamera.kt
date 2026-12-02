@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.createlisting
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.net.Uri
 import androidx.camera.core.CameraSelector
@@ -11,6 +12,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -30,14 +33,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -65,10 +73,13 @@ import kotlinx.coroutines.withContext
  * dialog, which also handles the system Back button.
  *
  * Each shot is saved as a JPEG in `filesDir/listing_photos/` and its file Uri is passed to
- * [onPhotoTaken]. The camera stays open after each shot, so several photos can be taken in a row.
- * It closes through [onClose] with the close button, or by itself once [photoCount] reaches
- * [maxPhotos] (10 for a listing). With [maxPhotos] 1, e.g. for a profile photo, the count is
- * hidden. A camera or capture error shows a short message and keeps the camera open.
+ * [onPhotoTaken]. Each saved shot flashes the preview white, fading out quickly, and, when the
+ * count goes up, makes it grow briefly; with animations turned off, neither plays. The camera stays
+ * open after each shot, so several photos can be taken in a row. It closes through [onClose] with
+ * the close button, or by itself once no more photo fits ([maxPhotos], 10 for a listing), after the
+ * flash of the last shot. With [maxPhotos] 1, e.g. for a profile photo, the count is hidden and the
+ * camera closes after the flash of its photo, so the caller must not close it in [onPhotoTaken]. A
+ * camera or capture error shows a short message, without a flash, and keeps the camera open.
  *
  * When the camera opens, photo files older than a day are deleted in the background, except the
  * ones in [keepPhotos], the photos the caller's form still holds (`file:` URIs).
@@ -141,6 +152,9 @@ fun PolyLoopCamera(
  * @param fileDispatcher where the files are listed, created and deleted, so the main thread never
  *   touches the disk. Production uses [Dispatchers.IO]; tests pass [Dispatchers.Main] so the
  *   Compose test rule waits for the file work.
+ * @param animationsEnabled whether the flash and the count's growth play: false when the user
+ *   turned animations off ("Remove animations", animator duration scale 0). Tests pass it, as the
+ *   CI emulator runs with animations off.
  */
 @Composable
 internal fun PolyLoopCameraContent(
@@ -154,6 +168,7 @@ internal fun PolyLoopCameraContent(
     maxPhotos: Int = Listing.MAX_PHOTOS,
     keepPhotos: List<String> = emptyList(),
     fileDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    animationsEnabled: Boolean = ValueAnimator.areAnimatorsEnabled(),
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -161,6 +176,14 @@ internal fun PolyLoopCameraContent(
   // right after the first already sees it and is ignored.
   var capturing by remember { mutableStateOf(false) }
   var hasError by remember { mutableStateOf(false) }
+  // While the flash shows, no shot starts and the camera does not close, so the last shot is seen.
+  var flashing by remember { mutableStateOf(false) }
+  // The flash's white, fading from FLASH_ALPHA to 0.
+  val flashAlpha = remember { Animatable(0f) }
+  // A single-photo caller always passes photoCount 0, so the shots saved since the camera opened
+  // are what tell it is full.
+  var photosTaken by remember { mutableIntStateOf(0) }
+  val count = maxOf(photoCount, photosTaken)
 
   // Once, when the camera opens, and off the main thread: it lists and deletes files.
   LaunchedEffect(Unit) {
@@ -173,14 +196,25 @@ internal fun PolyLoopCameraContent(
     }
   }
 
-  LaunchedEffect(photoCount) { if (shouldCloseCamera(photoCount, maxPhotos)) onClose() }
+  LaunchedEffect(count, flashing) {
+    if (!flashing && shouldCloseCamera(count, maxPhotos)) onClose()
+  }
 
   Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
     preview({ hasError = true }, Modifier.fillMaxSize())
+    // Over the preview, under the controls, which stay visible.
+    if (flashing) {
+      Box(
+          Modifier.fillMaxSize()
+              .drawBehind { drawRect(Color.White.copy(alpha = flashAlpha.value)) }
+              .testTag(C.Tag.create_listing_camera_flash)
+      )
+    }
     CameraOverlay(
         photoCount = photoCount,
         maxPhotos = maxPhotos,
-        canTakePhoto = canTakePhoto(photoCount, capturing, maxPhotos),
+        canTakePhoto = canTakePhoto(count, capturing || flashing, maxPhotos),
+        animationsEnabled = animationsEnabled,
         errorMessage = if (hasError) stringResource(R.string.create_listing_camera_error) else null,
         onShutter = {
           if (!capturing) {
@@ -203,6 +237,16 @@ internal fun PolyLoopCameraContent(
                   file,
                   {
                     capturing = false
+                    photosTaken++
+                    if (animationsEnabled) {
+                      flashing = true
+                      scope.launch {
+                        flashAlpha.snapTo(FLASH_ALPHA)
+                        repeat(FLASH_HOLD_FRAMES) { withFrameNanos {} }
+                        flashAlpha.animateTo(0f, tween(FLASH_DURATION_MS))
+                        flashing = false
+                      }
+                    }
                     onPhotoTaken(Uri.fromFile(file).toString())
                   },
                   {
@@ -222,8 +266,9 @@ internal fun PolyLoopCameraContent(
 /**
  * The controls over the camera: a close button and the count "[photoCount] / [maxPhotos]" on top
  * (hidden when [maxPhotos] is 1), the [errorMessage] if any in the middle, and the shutter at the
- * bottom, disabled when [canTakePhoto] is false. Everything stays inside the safe area, clear of
- * the status and navigation bars.
+ * bottom, disabled when [canTakePhoto] is false. The count grows briefly each time it goes up,
+ * unless [animationsEnabled] is false. Everything stays inside the safe area, clear of the status
+ * and navigation bars.
  */
 @Composable
 internal fun CameraOverlay(
@@ -234,8 +279,10 @@ internal fun CameraOverlay(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     maxPhotos: Int = Listing.MAX_PHOTOS,
+    animationsEnabled: Boolean = true,
 ) {
   val shutterLabel = stringResource(R.string.create_listing_camera_shutter)
+  val countScale by rememberCountScale(photoCount, animationsEnabled)
   Box(modifier = modifier.fillMaxSize().testTag(C.Tag.create_listing_camera).systemBarsPadding()) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp).align(Alignment.TopStart),
@@ -256,7 +303,13 @@ internal fun CameraOverlay(
         Text(
             text = stringResource(R.string.create_listing_camera_count, photoCount, maxPhotos),
             color = Color.White,
-            modifier = Modifier.padding(start = 8.dp).testTag(C.Tag.create_listing_camera_count),
+            modifier =
+                Modifier.padding(start = 8.dp)
+                    .graphicsLayer {
+                      scaleX = countScale
+                      scaleY = countScale
+                    }
+                    .testTag(C.Tag.create_listing_camera_count),
         )
       }
     }
@@ -284,6 +337,29 @@ internal fun CameraOverlay(
                 .semantics { contentDescription = shutterLabel },
     ) {}
   }
+}
+
+/**
+ * The scale of the count: 1, except right after [photoCount] goes up, when it grows to
+ * [COUNT_GROWTH_SCALE] and back within [COUNT_GROWTH_MS]. It stays 1 when [animationsEnabled] is
+ * false.
+ */
+@Composable
+private fun rememberCountScale(photoCount: Int, animationsEnabled: Boolean): State<Float> {
+  val scale = remember { Animatable(1f) }
+  var lastCount by remember { mutableIntStateOf(photoCount) }
+  LaunchedEffect(photoCount) {
+    val grew = photoCount > lastCount
+    lastCount = photoCount
+    if (grew && animationsEnabled) {
+      scale.animateTo(COUNT_GROWTH_SCALE, tween(COUNT_GROWTH_MS / 2))
+      scale.animateTo(1f, tween(COUNT_GROWTH_MS / 2))
+    } else {
+      // A growth cut short by a new count must not leave the count big.
+      scale.snapTo(1f)
+    }
+  }
+  return scale.asState()
 }
 
 /**

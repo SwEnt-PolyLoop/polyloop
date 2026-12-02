@@ -6,18 +6,24 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.storage
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -75,11 +81,11 @@ class ProfileRepositoryFirestoreEmulatorTest {
   @Test
   fun getProfileReadsAProfileCreatedOnSignIn() {
     runBlocking {
-      repository.createProfileIfMissing(uid, email, "John").getOrThrow()
+      repository.createProfileIfMissing(uid, "John").getOrThrow()
 
       val profile = repository.getProfile(uid).getOrThrow()
 
-      assertEquals(UserProfile(uid = uid, name = "John", email = email), profile)
+      assertEquals(UserProfile(uid = uid, name = "John"), profile)
     }
   }
 
@@ -95,7 +101,7 @@ class ProfileRepositoryFirestoreEmulatorTest {
 
       val profile = repository.getProfile(uid).getOrThrow()
 
-      assertEquals(UserProfile(uid, "Vida", "", "https://example.com/vida.jpg", 0.0, 0), profile)
+      assertEquals(UserProfile(uid, "Vida", "https://example.com/vida.jpg", 0.0, 0), profile)
     }
   }
 
@@ -115,7 +121,7 @@ class ProfileRepositoryFirestoreEmulatorTest {
       repository.updateProfile(uid, "Johnny", photoUrl).getOrThrow()
 
       assertEquals(
-          UserProfile(uid, "Johnny", email, photoUrl, 4.5, 2),
+          UserProfile(uid, "Johnny", photoUrl, 4.5, 2),
           repository.getProfile(uid).getOrThrow(),
       )
     }
@@ -203,8 +209,135 @@ class ProfileRepositoryFirestoreEmulatorTest {
     }
   }
 
+  // ---------- reviews ----------
+
+  private val day = Instant.parse("2026-11-20T10:00:00Z")
+
+  /** A review of [revieweeId] for [rentalId], written as submitReview writes it. */
+  private fun seedReview(
+      revieweeId: String,
+      rentalId: String,
+      createdAt: Instant,
+      fields: Map<String, Any?> = emptyMap(),
+  ): Review {
+    FirebaseEmulator.createDocumentAsAdmin(
+        "users/$revieweeId/reviews/$rentalId",
+        mapOf(
+            "rentalId" to rentalId,
+            "authorId" to "author-$rentalId",
+            "authorName" to "Ana",
+            "stars" to 4,
+            "itemTitle" to "Camping tent",
+            "createdAt" to Timestamp(createdAt.epochSecond, createdAt.nano),
+        ) + fields,
+    )
+    return Review(rentalId, "author-$rentalId", "Ana", 4, "Camping tent", createdAt)
+  }
+
+  /** Seeds three reviews of [uid] and a malformed one; returns the valid ones, newest first. */
+  private fun seedReviews(uid: String): List<Review> {
+    val oldest = seedReview(uid, "rental-a", day)
+    val newest = seedReview(uid, "rental-b", day.plusSeconds(7_200))
+    val middle = seedReview(uid, "rental-c", day.plusSeconds(3_600))
+    seedReview(uid, "rental-bad", day.plusSeconds(10_800), mapOf("stars" to 9))
+    return listOf(newest, middle, oldest)
+  }
+
+  @Test
+  fun observeReviewsReadsTheValidReviewsNewestFirst() {
+    runBlocking {
+      val expected = seedReviews(uid)
+
+      withTimeout(TIMEOUT_MS) {
+        assertEquals(expected, repository.observeReviews(uid).first { it.isNotEmpty() })
+        assertEquals(expected, repository.observeReviews(uid, fromServer = true).first())
+      }
+    }
+  }
+
+  @Test
+  fun observeReviewsEmitsAnEmptyListOnceTheServerConfirmsIt() {
+    runBlocking {
+      withTimeout(TIMEOUT_MS) {
+        assertEquals(emptyList<Review>(), repository.observeReviews(uid).first())
+        assertEquals(emptyList<Review>(), repository.observeReviews(uid, true).first())
+      }
+    }
+  }
+
+  @Test
+  fun observeReviewsEmitsANewReviewLive() {
+    runBlocking {
+      val older = seedReview(uid, "rental-a", day)
+      var newer: Review? = null
+
+      val emitted =
+          withTimeout(TIMEOUT_MS) {
+            repository
+                .observeReviews(uid, fromServer = true)
+                .onEach {
+                  // Added once the first list is shown, so that it reaches the flow as a change.
+                  if (newer == null) newer = seedReview(uid, "rental-b", day.plusSeconds(60))
+                }
+                .first { it.size == 2 }
+          }
+
+      assertEquals(listOf(newer, older), emitted)
+    }
+  }
+
+  @Test
+  fun offlineOnlyTheDefaultReadAnswersFromTheCache() {
+    runBlocking {
+      val expected = seedReviews(uid)
+      // Read once online, so the cache holds them.
+      withTimeout(TIMEOUT_MS) { repository.observeReviews(uid, fromServer = true).first() }
+
+      Firebase.firestore.disableNetwork().await()
+      try {
+        withTimeout(TIMEOUT_MS) { assertEquals(expected, repository.observeReviews(uid).first()) }
+        assertNull(
+            withTimeoutOrNull(OFFLINE_WAIT_MS) {
+              repository.observeReviews(uid, fromServer = true).first()
+            }
+        )
+      } finally {
+        Firebase.firestore.enableNetwork().await()
+      }
+    }
+  }
+
+  @Test
+  fun getReviewReadsTheReviewOfARental() {
+    runBlocking {
+      val review = seedReview(uid, "rental-a", day)
+      seedReview(uid, "rental-bad", day, mapOf("authorId" to ""))
+
+      assertEquals(review, repository.getReview(uid, "rental-a").getOrThrow())
+      assertNull(repository.getReview(uid, "rental-bad").getOrThrow())
+      assertNull(repository.getReview(uid, "rental-none").getOrThrow())
+    }
+  }
+
+  @Test
+  fun getReviewFailsForASignedOutUser() {
+    runBlocking {
+      seedReview(uid, "rental-a", day)
+      Firebase.auth.signOut()
+
+      val error = repository.getReview(uid, "rental-a").exceptionOrNull()
+
+      assertEquals(
+          FirebaseFirestoreException.Code.PERMISSION_DENIED,
+          (error as FirebaseFirestoreException).code,
+      )
+    }
+  }
+
   private companion object {
     const val TIMEOUT_MS = 10_000L
     const val MAX_BYTES = 1024L
+    // How long an offline read from the server is given to (wrongly) answer.
+    const val OFFLINE_WAIT_MS = 2_000L
   }
 }

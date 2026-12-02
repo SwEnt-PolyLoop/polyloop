@@ -225,12 +225,12 @@ class FirestoreRulesTest {
   // ---------- users ----------
 
   @Test
-  fun userCreatesOnlyTheirOwnProfileWithTheirEmail() =
+  fun userCreatesOnlyTheirOwnProfile() =
       runBlocking<Unit> {
         val other = newAccount()
         val me = newAccount()
         val users = db.collection("users")
-        val profile = mapOf("name" to "Ben", "email" to me.email, "photoUrl" to "")
+        val profile = mapOf("name" to "Ben", "photoUrl" to "")
 
         assertDenied { users.document(other.uid).set(profile).await() }
         assertDenied { users.document(me.uid).set(profile + ("email" to other.email)).await() }
@@ -240,6 +240,16 @@ class FirestoreRulesTest {
         // Others may read it.
         signInAs(other)
         assertEquals("Ben", users.document(me.uid).get(Source.SERVER).await().getString("name"))
+      }
+
+  @Test
+  fun olderAppMayStillSendItsOwnEmailWithANewProfile() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        db.collection("users")
+            .document(me.uid)
+            .set(mapOf("name" to "Ben", "email" to me.email.uppercase(), "photoUrl" to ""))
+            .await()
       }
 
   @Test
@@ -367,6 +377,81 @@ class FirestoreRulesTest {
 
         profile.update("name", "Benji").await()
         assertDenied { profile.update("photoUrl", "https://example.com/new.jpg").await() }
+      }
+
+  // ---------- reviews ----------
+
+  /** A review of [revieweeId] by [authorId], written as an admin as submitReview writes it. */
+  private fun seedReview(revieweeId: String, authorId: String): DocumentReference {
+    val rentalId = "rental-${UUID.randomUUID()}"
+    FirebaseEmulator.createDocumentAsAdmin(
+        "users/$revieweeId/reviews/$rentalId",
+        mapOf(
+            "rentalId" to rentalId,
+            "authorId" to authorId,
+            "authorName" to "Ben",
+            "stars" to 4,
+            "itemTitle" to "Camping tent",
+        ),
+    )
+    return db.collection("users").document(revieweeId).collection("reviews").document(rentalId)
+  }
+
+  @Test
+  fun anyVerifiedEpflUserReadsReviews() =
+      runBlocking<Unit> {
+        val reviewee = newAccount()
+        val review = seedReview(reviewee.uid, "author")
+        newAccount()
+
+        assertEquals(4L, review.get(Source.SERVER).await().getLong("stars"))
+        assertEquals(1, review.parent.get(Source.SERVER).await().size())
+      }
+
+  @Test
+  fun unverifiedNonEpflAndSignedOutUsersCannotReadReviews() =
+      runBlocking<Unit> {
+        val reviewee = newAccount()
+        val review = seedReview(reviewee.uid, "author")
+
+        Firebase.auth
+            .createUserWithEmailAndPassword("rules-${UUID.randomUUID()}@epfl.ch", PASSWORD)
+            .await()
+        assertDenied { review.get(Source.SERVER).await() }
+        assertDenied { review.parent.get(Source.SERVER).await() }
+
+        FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@gmail.com", PASSWORD)
+        assertDenied { review.get(Source.SERVER).await() }
+        assertDenied { review.parent.get(Source.SERVER).await() }
+
+        Firebase.auth.signOut()
+        assertDenied { review.get(Source.SERVER).await() }
+        assertDenied { review.parent.get(Source.SERVER).await() }
+      }
+
+  @Test
+  fun noClientWritesAReviewTheRevieweeAndTheAuthorIncluded() =
+      runBlocking<Unit> {
+        val author = newAccount()
+        val reviewee = newAccount()
+        val review = seedReview(reviewee.uid, author.uid)
+        val newReview = review.parent.document("rental-${UUID.randomUUID()}")
+        val fields =
+            mapOf(
+                "rentalId" to newReview.id,
+                "authorId" to author.uid,
+                "authorName" to "Ben",
+                "stars" to 5,
+                "itemTitle" to "Camping tent",
+                "createdAt" to FieldValue.serverTimestamp(),
+            )
+
+        for (account in listOf(author, reviewee)) {
+          signInAs(account)
+          assertDenied { newReview.set(fields).await() }
+          assertDenied { review.update("stars", 1).await() }
+          assertDenied { review.delete().await() }
+        }
       }
 
   // ---------- listings ----------

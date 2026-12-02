@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.rentaldetail
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
@@ -62,8 +63,8 @@ class RentalDetailViewModelDisputedTest {
   private val profiles =
       FakeProfileRepository(
           listOf(
-              UserProfile("owner", "Mara Rossi", "mara@epfl.ch", "", 4.5, 12),
-              UserProfile("borrower", "Loca Meier", "loca@epfl.ch", "", 3.0, 2),
+              UserProfile("owner", "Mara Rossi", "", 4.5, 12),
+              UserProfile("borrower", "Loca Meier", "", 3.0, 2),
           )
       )
 
@@ -89,6 +90,7 @@ class RentalDetailViewModelDisputedTest {
           rentals,
           FakeListingRepository(),
           profiles,
+          FakeDisputeRepository(currentUid = { null }),
           FakeAuthRepository(signedInUser = AuthUser(signedInUid, "$signedInUid@epfl.ch", "")),
           FakeConnectivityRepository(),
           ServerClock(

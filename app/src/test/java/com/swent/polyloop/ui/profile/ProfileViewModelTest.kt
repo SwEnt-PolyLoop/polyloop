@@ -41,9 +41,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModelTest {
 
-  private val me = UserProfile(uid = "me", name = "John", email = "john@epfl.ch")
-  private val jane =
-      UserProfile(uid = "jane", name = "Jane", email = "jane@epfl.ch", averageRating = 4.5)
+  private val me = UserProfile(uid = "me", name = "John")
+  private val jane = UserProfile(uid = "jane", name = "Jane", averageRating = 4.5)
 
   private fun listing(
       id: String,
@@ -759,6 +758,18 @@ class ProfileViewModelTest {
     vm.signOut()
 
     assertFalse(vm.uiState.value.listingsLoading)
+  }
+
+  @Test
+  fun signOutWorksOnTheOwnProfileEvenWhenItIsMissing() {
+    profiles = FakeProfileRepository(listOf(jane))
+    val vm = viewModel()
+    assertTrue(vm.uiState.value.profileNotFound)
+
+    vm.signOut()
+
+    assertEquals(listOf("signOut()"), auth.calls)
+    assertTrue(vm.uiState.value.isSignedOut)
   }
 
   @Test

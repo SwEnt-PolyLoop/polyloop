@@ -10,6 +10,9 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.SnapshotMetadata
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.HttpsCallableReference
@@ -19,9 +22,11 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import java.time.Instant
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -158,17 +163,40 @@ class DisputeRepositoryFirestoreTest {
   private val at = Instant.parse("2026-10-14T10:00:00Z")
   private val listener = slot<EventListener<DocumentSnapshot>>()
 
-  /** Observes `disputes/r1`, whose listener receives [data] (null: no document) on subscribing. */
-  private fun documentHolds(data: Map<String, Any>?) {
+  /** A snapshot of `disputes/r1` holding [data] (null: no document). */
+  private fun snapshot(data: Map<String, Any>?, fromCache: Boolean = false): DocumentSnapshot =
+      mockk {
+        every { getData(ServerTimestampBehavior.ESTIMATE) } returns data
+        every { exists() } returns (data != null)
+        every { metadata } returns
+            mockk<SnapshotMetadata> { every { isFromCache } returns fromCache }
+      }
+
+  /** Mocks `disputes/r1` and returns it. */
+  private fun disputeDocument(): DocumentReference {
     val collection = mockk<CollectionReference>()
     val document = mockk<DocumentReference>()
-    val snapshot =
-        mockk<DocumentSnapshot> { every { getData(ServerTimestampBehavior.ESTIMATE) } returns data }
     every { db.collection(DisputeFields.COLLECTION) } returns collection
     every { collection.document("r1") } returns document
-    every { document.addSnapshotListener(capture(listener)) } answers
+    return document
+  }
+
+  /** Observes `disputes/r1`, whose listener the test calls itself through [listener]. */
+  private fun disputeIsObserved() {
+    val document = disputeDocument()
+    every { document.addSnapshotListener(MetadataChanges.INCLUDE, capture(listener)) } returns
+        mockk<ListenerRegistration>(relaxed = true)
+  }
+
+  /**
+   * Observes `disputes/r1`, whose listener receives [data] (null: no document) from the server on
+   * subscribing.
+   */
+  private fun documentHolds(data: Map<String, Any>?) {
+    val document = disputeDocument()
+    every { document.addSnapshotListener(MetadataChanges.INCLUDE, capture(listener)) } answers
         {
-          listener.captured.onEvent(snapshot, null)
+          listener.captured.onEvent(snapshot(data), null)
           mockk(relaxed = true)
         }
   }
@@ -190,6 +218,31 @@ class DisputeRepositoryFirestoreTest {
     assertNull(repository.observeDispute("r1").first())
     // Only "r1" is mocked, so reaching Firestore for "a/b" would throw.
     assertNull(repository.observeDispute("a/b").first())
+  }
+
+  @Test
+  fun observeDisputeEmitsNothingForAMissingDisputeFromTheCache() = runTest {
+    disputeIsObserved()
+
+    val dispute = async { repository.observeDispute("r1").first() }
+    runCurrent()
+    listener.captured.onEvent(snapshot(null, fromCache = true), null)
+    runCurrent()
+
+    assertTrue(dispute.isActive)
+    dispute.cancel()
+  }
+
+  @Test
+  fun observeDisputeEmitsNullForAMissingDisputeConfirmedByTheServer() = runTest {
+    disputeIsObserved()
+
+    val dispute = async { repository.observeDispute("r1").first() }
+    runCurrent()
+    listener.captured.onEvent(snapshot(null, fromCache = true), null)
+    listener.captured.onEvent(snapshot(null, fromCache = false), null)
+
+    assertNull(dispute.await())
   }
 
   @Test

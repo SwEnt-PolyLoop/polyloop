@@ -13,7 +13,9 @@ interface DisputeRepository {
 
   /**
    * The dispute of the rental [rentalId], emitted again every time it changes, or null if the
-   * rental has none. A read error is thrown to the collector, which handles it with `catch`.
+   * rental has none. Null is emitted only once the server confirms there is none: until then, for
+   * example offline for a dispute the phone never read, nothing is emitted. A read error is thrown
+   * to the collector, which handles it with `catch`.
    */
   fun observeDispute(rentalId: String): Flow<Dispute?>
 

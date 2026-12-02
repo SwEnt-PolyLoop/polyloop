@@ -76,10 +76,15 @@ object C {
     const val create_listing_camera_close = "create_listing_camera_close"
     const val create_listing_camera_count = "create_listing_camera_count"
     const val create_listing_camera_error = "create_listing_camera_error"
+    const val create_listing_camera_flash = "create_listing_camera_flash"
     // Prefix: each photo is tagged create_listing_photo_ + its index
     const val create_listing_photo_ = "create_listing_photo_"
     // Prefix: each photo's remove button is tagged create_listing_remove_photo_ + its index
     const val create_listing_remove_photo_ = "create_listing_remove_photo_"
+    // Prefixes: a photo's left and right arrows are tagged with these + the photo's index
+    const val create_listing_move_photo_left_ = "create_listing_move_photo_left_"
+    const val create_listing_move_photo_right_ = "create_listing_move_photo_right_"
+    const val create_listing_cover_photo = "create_listing_cover_photo"
     const val create_listing_add_photo = "create_listing_add_photo"
     const val create_listing_title_field = "create_listing_title_field"
     const val create_listing_title_error = "create_listing_title_error"
@@ -147,6 +152,7 @@ object C {
     const val auth_reset_screen = "auth_reset_screen"
     const val auth_reset_send_button = "auth_reset_send_button"
     const val auth_reset_sent = "auth_reset_sent"
+    const val auth_checking_profile = "auth_checking_profile"
 
     const val chat_list_screen = "chat_list_screen"
     const val chat_list_title = "chat_list_title"
@@ -199,6 +205,16 @@ object C {
     const val edit_profile_save_error = "edit_profile_save_error"
     const val edit_profile_save_button = "edit_profile_save_button"
     const val edit_profile_saving = "edit_profile_saving"
+    const val edit_profile_change_password_button = "edit_profile_change_password_button"
+    const val edit_profile_current_password_field = "edit_profile_current_password_field"
+    const val edit_profile_new_password_field = "edit_profile_new_password_field"
+    const val edit_profile_password_confirmation_field = "edit_profile_password_confirmation_field"
+    const val edit_profile_password_mismatch = "edit_profile_password_mismatch"
+    const val edit_profile_password_cancel_button = "edit_profile_password_cancel_button"
+    const val edit_profile_password_send_button = "edit_profile_password_send_button"
+    const val edit_profile_password_sending = "edit_profile_password_sending"
+    const val edit_profile_password_error = "edit_profile_password_error"
+    const val edit_profile_password_changed = "edit_profile_password_changed"
 
     const val chat_screen = "chat_screen"
     const val chat_header_name = "chat_header_name"
@@ -283,6 +299,9 @@ object C {
     const val rental_detail_return_point_label = "rental_detail_return_point_label"
     const val rental_detail_return_available_on = "rental_detail_return_available_on"
     const val rental_detail_return_needs_connection = "rental_detail_return_needs_connection"
+    const val rental_detail_overdue_bar = "rental_detail_overdue_bar"
+    const val rental_detail_overdue_day = "rental_detail_overdue_day"
+    const val rental_detail_overdue_lost_after = "rental_detail_overdue_lost_after"
 
     const val review_request_screen = "review_request_screen"
     const val review_request_loading = "review_request_loading"
@@ -343,6 +362,7 @@ object C {
     const val handover_scan_message = "handover_scan_message"
     const val handover_scan_retry_button = "handover_scan_retry_button"
     const val handover_scan_confirmed = "handover_scan_confirmed"
+    const val handover_scan_queued = "handover_scan_queued"
     const val handover_code_picked_up = "handover_code_picked_up"
     const val handover_return_check = "handover_return_check"
     const val handover_return_scanned = "handover_return_scanned"

@@ -34,6 +34,28 @@ internal const val PHOTO_JPEG_QUALITY = 80
  */
 internal const val STALE_PHOTO_AGE_MS = 24L * 60 * 60 * 1000
 
+/** How long the white flash takes to fade out after each photo is saved, in milliseconds. */
+internal const val FLASH_DURATION_MS = 150
+
+/**
+ * The flash's opacity when it starts: white at 60% over the preview, under the controls (Figma
+ * frame 09c). It stays there for [FLASH_HOLD_FRAMES] frames, then fades to 0 in
+ * [FLASH_DURATION_MS].
+ */
+internal const val FLASH_ALPHA = 0.6f
+
+/**
+ * How many frames the flash is drawn at full strength before its fade starts. The fade is timed, so
+ * a slow device that drops frames could skip all of it; these frames make sure it is seen.
+ */
+internal const val FLASH_HOLD_FRAMES = 2
+
+/** How big the count grows, compared with its size at rest, when it goes up. */
+internal const val COUNT_GROWTH_SCALE = 1.3f
+
+/** How long the count takes to grow and shrink back, in milliseconds. */
+internal const val COUNT_GROWTH_MS = 300
+
 /**
  * The size the camera shoots listing photos at: [PHOTO_LONG_SIDE_PX] x [PHOTO_SHORT_SIDE_PX] in
  * 4:3, or the closest size the camera offers, below it first, so a photo never gets bigger than
@@ -132,8 +154,8 @@ private fun canonicalPhotoFile(uri: String): File? = runCatching {
     .getOrNull()
 
 /**
- * True when the shutter may be used: a shot is not already being saved and a photo still fits
- * (fewer than [maxPhotos] taken).
+ * True when the shutter may be used: a shot is not already being saved or flashing ([isCapturing])
+ * and a photo still fits (fewer than [maxPhotos] taken).
  */
 internal fun canTakePhoto(
     photoCount: Int,
@@ -141,6 +163,6 @@ internal fun canTakePhoto(
     maxPhotos: Int = Listing.MAX_PHOTOS,
 ): Boolean = !isCapturing && photoCount < maxPhotos
 
-/** True when the camera closes by itself, because no more photo fits. */
+/** True when no more photo fits, so the camera closes by itself once the last flash is over. */
 internal fun shouldCloseCamera(photoCount: Int, maxPhotos: Int = Listing.MAX_PHOTOS): Boolean =
     photoCount >= maxPhotos

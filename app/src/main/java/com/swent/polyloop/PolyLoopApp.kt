@@ -3,9 +3,12 @@
 package com.swent.polyloop
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
@@ -15,7 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,6 +34,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.swent.polyloop.model.RepositoryProvider
+import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.authentication.AuthScreen
 import com.swent.polyloop.ui.authentication.AuthViewModel
 import com.swent.polyloop.ui.authentication.CheckInboxScreen
@@ -73,20 +79,14 @@ import kotlinx.coroutines.launch
  * Screens that are not built yet show [DummyScreen]; replace each one with the real screen as it is
  * built.
  *
- * @param isSignedIn whether a user is already signed in; decides the start destination. Read once,
- *   on first composition. Tests can pass it directly instead of signing in.
+ * The app always starts on sign-up / login, even for a user already signed in: [AuthViewModel]
+ * checks that their profile exists before letting them on to Browse.
  */
 @Composable
-fun PolyLoopApp(
-    navController: NavHostController = rememberNavController(),
-    isSignedIn: Boolean = RepositoryProvider.authRepository.getCurrentUser() != null,
-) {
+fun PolyLoopApp(navController: NavHostController = rememberNavController()) {
   val navigationActions = remember(navController) { NavigationActions(navController) }
   val currentBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = currentBackStackEntry?.destination?.route
-
-  // Computed once: changing a NavHost's start destination later does not navigate.
-  val startDestination = remember { if (isSignedIn) Screen.Browse.route else Screen.Auth.route }
 
   // Lives as long as the app, shared by every screen's drawer.
   val drawerViewModel: DrawerViewModel =
@@ -126,7 +126,7 @@ fun PolyLoopApp(
   ) {
     // Today's date for every screen, kept up to date across midnight (see LocalToday).
     ProvideToday {
-      PolyLoopScaffold(navController, navigationActions, currentRoute, startDestination) {
+      PolyLoopScaffold(navController, navigationActions, currentRoute) {
         scope.launch { drawerState.open() }
       }
     }
@@ -139,7 +139,6 @@ private fun PolyLoopScaffold(
     navController: NavHostController,
     navigationActions: NavigationActions,
     currentRoute: String?,
-    startDestination: String,
     onMenuClick: () -> Unit,
 ) {
   Scaffold(
@@ -154,7 +153,7 @@ private fun PolyLoopScaffold(
   ) { innerPadding ->
     NavHost(
         navController = navController,
-        startDestination = startDestination,
+        startDestination = Screen.Auth.route,
         // The screens end above the keyboard instead of being pushed up by it (the manifest's
         // adjustResize stops that). The keyboard covers the navigation bar, which innerPadding
         // already leaves room for, so that part is not counted twice.
@@ -174,6 +173,10 @@ private fun PolyLoopScaffold(
         when {
           // Nothing while leaving for Browse, so the form does not flash during the fade.
           authState.isSignedIn -> Unit
+          authState.isCheckingProfile ->
+              Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.testTag(C.Tag.auth_checking_profile))
+              }
           authState.isAwaitingVerification -> CheckInboxScreen(viewModel = authViewModel)
           authState.isResettingPassword -> ForgotPasswordScreen(viewModel = authViewModel)
           else -> AuthScreen(viewModel = authViewModel)
@@ -273,6 +276,7 @@ private fun PolyLoopScaffold(
                     EditProfileViewModel.Factory(
                         profileRepository = RepositoryProvider.profileRepository,
                         authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
                     )
             )
         // Back to the profile, which follows the repository live and so shows the new name and
@@ -323,6 +327,7 @@ private fun PolyLoopScaffold(
                         rentalRepository = RepositoryProvider.rentalRepository,
                         listingRepository = RepositoryProvider.listingRepository,
                         profileRepository = RepositoryProvider.profileRepository,
+                        disputeRepository = RepositoryProvider.disputeRepository,
                         authRepository = RepositoryProvider.authRepository,
                         connectivityRepository = RepositoryProvider.connectivityRepository,
                         serverClock = RepositoryProvider.serverClock,
@@ -332,25 +337,11 @@ private fun PolyLoopScaffold(
             viewModel = rentalDetailViewModel,
             onChatClick = { navController.navigateOrGoBack(Screen.Chat.createRoute(rentalId)) },
             onPersonClick = { uid -> navController.navigate(Screen.UserProfile.createRoute(uid)) },
-            // Single top: a fast double tap opens Handover once, not twice.
-            onStartPickupClick = {
-              navController.navigate(Screen.Handover.createRoute(rentalId)) {
-                launchSingleTop = true
-              }
-            },
-            onStartReturnClick = {
-              navController.navigate(Screen.Handover.createRoute(rentalId)) {
-                launchSingleTop = true
-              }
-            },
+            onStartPickupClick = { navController.openHandover(rentalId) },
+            onStartReturnClick = { navController.openHandover(rentalId) },
             onViewDisputeClick = { navController.navigate(Screen.Dispute.createRoute(rentalId)) },
-            // The lender's return check lives on Handover. Single top: a fast double tap opens it
-            // once.
-            onCheckItemClick = {
-              navController.navigate(Screen.Handover.createRoute(rentalId)) {
-                launchSingleTop = true
-              }
-            },
+            // The lender's return check lives on Handover.
+            onCheckItemClick = { navController.openHandover(rentalId) },
             onReviewRequestClick = {
               navController.navigate(Screen.ReviewRequest.createRoute(rentalId)) {
                 launchSingleTop = true
@@ -410,12 +401,7 @@ private fun PolyLoopScaffold(
             onRentalDetailsClick = {
               navController.navigateOrGoBack(Screen.RentalDetail.createRoute(rentalId))
             },
-            // Single top: a fast double tap opens Handover once, not twice.
-            onStartPickupClick = {
-              navController.navigate(Screen.Handover.createRoute(rentalId)) {
-                launchSingleTop = true
-              }
-            },
+            onStartPickupClick = { navController.openHandover(rentalId) },
             // Back to the form when the chat was opened from it, so no stale form stays behind.
             // Single top otherwise: a fast double tap opens the form once, not twice.
             onReviewRequestClick = {
@@ -509,6 +495,11 @@ private fun NavHostController.navigateOrGoBack(route: String) {
   // Going back and forth between Chat and Rental detail would otherwise stack a new copy of each
   // screen on every hop, and Back would replay them all.
   if (previousRoute() == route) popBackStack() else navigate(route)
+}
+
+/** Opens Handover for [rentalId]. Single top: a fast double tap opens it once, not twice. */
+private fun NavHostController.openHandover(rentalId: String) {
+  navigate(Screen.Handover.createRoute(rentalId)) { launchSingleTop = true }
 }
 
 /** The route of the screen right behind, with its rental id, or null if it has none. */

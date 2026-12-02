@@ -11,6 +11,8 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -718,6 +721,23 @@ class BrowseScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.browse_clear_search).performClick()
     assertShownListings(*listings.map { it.id }.toTypedArray())
+  }
+
+  @Test
+  fun searchFieldNeverShowsMoreThanTheLongestQuery() {
+    setContentWithViewModel(listings)
+    waitForTag(C.Tag.browse_list)
+    val longest = "a".repeat(ListingFilter.MAX_QUERY_LENGTH)
+
+    // A paste longer than the limit, then one more character typed at the limit.
+    composeTestRule.onNodeWithTag(C.Tag.browse_search_bar).performTextInput("a".repeat(150))
+    composeTestRule.onNodeWithTag(C.Tag.browse_search_bar).performTextInput("b")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.browse_search_bar)
+        .assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(longest))
+        )
   }
 
   @Test

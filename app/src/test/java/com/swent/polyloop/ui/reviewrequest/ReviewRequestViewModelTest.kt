@@ -80,7 +80,6 @@ class ReviewRequestViewModelTest {
       UserProfile(
           uid = "borrower",
           name = "Loca Meier",
-          email = "loca@epfl.ch",
           averageRating = 4.5,
           reviewCount = 12,
       )
