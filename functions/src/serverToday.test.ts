@@ -1,7 +1,7 @@
 // Made with Claude.
 
 import { serverToday } from "./index";
-import { zurichDay } from "./serverToday";
+import { zurichDay, zurichDaysAfter } from "./serverToday";
 
 // Firebase loads this ES module to verify tokens, which Jest cannot load; `run` skips that step.
 jest.mock("jose", () => ({}));
@@ -30,6 +30,17 @@ describe("zurichDay", () => {
 
   it("pads a single-digit month and day with a zero", () => {
     expect(zurichDay(new Date("2026-03-05T12:00:00Z"))).toBe("2026-03-05");
+  });
+});
+
+describe("zurichDaysAfter", () => {
+  it("is negative before the date", () => {
+    expect(zurichDaysAfter("2026-11-10", new Date("2026-11-05T12:00:00Z"))).toBe(-5);
+  });
+
+  it("is 0 on the date, then 1 from midnight in Zurich, still the day before in UTC", () => {
+    expect(zurichDaysAfter("2026-11-10", new Date("2026-11-10T22:59:00Z"))).toBe(0);
+    expect(zurichDaysAfter("2026-11-10", new Date("2026-11-10T23:00:00Z"))).toBe(1);
   });
 });
 

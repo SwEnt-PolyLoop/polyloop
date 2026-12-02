@@ -4,8 +4,8 @@ import { DocumentReference, FieldValue, Firestore, Transaction } from "firebase-
 import * as logger from "firebase-functions/logger";
 import { CODE_HASH_FIELDS, HANDOVER_CODES } from "./handoverCode";
 import { writeWithSystemMessage } from "./negotiation";
-import { MAX_LATE_DAYS, Parties, RequestError, dayNumber } from "./rentalRules";
-import { zurichDay } from "./serverToday";
+import { MAX_LATE_DAYS, Parties, RequestError } from "./rentalRules";
+import { zurichDaysAfter } from "./serverToday";
 import { DEPOSIT_FORFEITED, Wallet, writeWallet } from "./wallet";
 
 /**
@@ -40,7 +40,7 @@ export function forfeitRowId(rentalId: string): string {
  * @returns true from late day [LOST_DAY] on.
  */
 export function isLostAt(endDate: string, now: Date): boolean {
-  return dayNumber(zurichDay(now)) - dayNumber(endDate) >= LOST_DAY;
+  return zurichDaysAfter(endDate, now) >= LOST_DAY;
 }
 
 /** What [writeLost] needs, read or computed in the caller's transaction before its writes. */

@@ -10,12 +10,11 @@ import {
   MAX_LATE_DAYS,
   Parties,
   RequestError,
-  dayNumber,
   isDateString,
   listingTitleOf,
   requireParties,
 } from "./rentalRules";
-import { zurichDay } from "./serverToday";
+import { zurichDaysAfter } from "./serverToday";
 import {
   LATE_FEE,
   Wallet,
@@ -57,8 +56,7 @@ export function lateFeeRowId(rentalId: string, day: number): string {
  * @returns the late days, from 0 to [MAX_LATE_DAYS].
  */
 export function lateDaysAt(endDate: string, now: Date): number {
-  const late = dayNumber(zurichDay(now)) - dayNumber(endDate);
-  return Math.min(MAX_LATE_DAYS, Math.max(0, late));
+  return Math.min(MAX_LATE_DAYS, Math.max(0, zurichDaysAfter(endDate, now)));
 }
 
 /**
@@ -154,6 +152,8 @@ interface LateFeeResult {
   lender: Wallet;
   /** The fees taken so far, those of this run included. */
   lateFees: number;
+  /** The deposit not taken yet, after the fees of this run; 0 or more. */
+  left: number;
 }
 
 /** One late day charged by [writeLateFees]. */
@@ -179,7 +179,7 @@ export const OVERDUE_MESSAGE = "Return date passed · the rental is now overdue"
  * @param rentalRef the late rental.
  * @param state what [readLateFees] read in the same transaction.
  * @param now the current time.
- * @returns whether anything was written, and the wallets and late fees after it.
+ * @returns whether anything was written, and the wallets, late fees and deposit left after it.
  * @throws RequestError `internal` when the borrower's `heldAsDeposits` is below the fees: the data
  *   is broken, and nothing is written, OVERDUE included.
  */
@@ -220,7 +220,7 @@ function writeLateFees(
   messages.forEach(({ id, text }, index) =>
     writeWithSystemMessage(tx, rentalRef, text, index === 0 ? fields : {}, null, id),
   );
-  return { changed: messages.length > 0, borrower, lender, lateFees };
+  return { changed: messages.length > 0, borrower, lender, lateFees, left: state.left - total };
 }
 
 /**
@@ -290,7 +290,7 @@ export async function chargeRentalLateFees(
       itemTitle: state.itemTitle,
       held: state.held,
       forfeited,
-      rest: state.left - (result.lateFees - state.lateFees),
+      rest: result.left,
       borrower: result.borrower,
       lender: result.lender,
     });
