@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which form the Sign-up / login screen shows. */
 enum class AuthMode {
@@ -55,6 +56,8 @@ enum class AuthMode {
  * @property resetCooldownEmail the normalized address the last reset email went to; the countdown
  *   only applies to it, like [resendCooldownEmail].
  * @property isSignedIn true once a verified user is signed in; the app then leaves this screen.
+ * @property isCheckingProfile true while the profile of a user already signed in when the app
+ *   starts is read; the screen shows only a spinner meanwhile.
  */
 data class AuthUiState(
     val mode: AuthMode = AuthMode.LOG_IN,
@@ -74,6 +77,7 @@ data class AuthUiState(
     val resetCooldownSeconds: Int = 0,
     val resetCooldownEmail: String = "",
     val isSignedIn: Boolean = false,
+    val isCheckingProfile: Boolean = false,
 ) {
   /** Only checked when signing up, where the name is required. */
   val isNameBlank: Boolean
@@ -145,6 +149,44 @@ class AuthViewModel(
 
   /** The signed-in user who still has to type their name before their profile is created. */
   private var userWithoutName: AuthUser? = null
+
+  init {
+    authRepository.getCurrentUser()?.let { checkProfileAtStart(it) }
+  }
+
+  /**
+   * A user already signed in when the app starts goes on only once their profile exists: the app
+   * may have been killed on "What's your name?" or while the profile was being created. A profile
+   * that cannot be read (offline with nothing cached, a server error), or not within
+   * [PROFILE_CHECK_TIMEOUT_MS], lets them in, as nearly every user has one, rather than blocking
+   * them.
+   *
+   * This differs from logging in, where a failed read signs the user out: logging in needs a
+   * connection anyway, but at start the user may be offline, and signing them out would lock them
+   * out of the rentals and wallet that offline mode keeps readable until they are back online.
+   */
+  private fun checkProfileAtStart(user: AuthUser) {
+    _uiState.update { it.copy(isCheckingProfile = true) }
+    viewModelScope.launch {
+      try {
+        val profile =
+            withTimeoutOrNull(PROFILE_CHECK_TIMEOUT_MS) { profileRepository.getProfile(user.uid) }
+        when {
+          profile == null || profile.isFailure || profile.getOrNull() != null -> onSignedIn()
+          user.name.isNotBlank() -> createProfile(user, user.name)
+          else -> askName(user)
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        // Like a profile that cannot be read: let the user in rather than leave them on the
+        // spinner.
+        onSignedIn()
+      } finally {
+        _uiState.update { it.copy(isCheckingProfile = false) }
+      }
+    }
+  }
 
   fun onNameChange(name: String) = _uiState.update { it.copy(name = name, error = null) }
 
@@ -338,12 +380,15 @@ class AuthViewModel(
     when {
       profile.isFailure -> onProfileFailure()
       profile.getOrNull() != null -> onSignedIn()
-      else -> {
-        userWithoutName = user
-        _uiState.update {
-          it.copy(isAskingName = true, isAwaitingVerification = false, hasAttemptedSubmit = false)
-        }
-      }
+      else -> askName(user)
+    }
+  }
+
+  /** Opens the "What's your name?" step for [user], whose profile is created once they type it. */
+  private fun askName(user: AuthUser) {
+    userWithoutName = user
+    _uiState.update {
+      it.copy(isAskingName = true, isAwaitingVerification = false, hasAttemptedSubmit = false)
     }
   }
 
@@ -466,6 +511,12 @@ class AuthViewModel(
 
     /** How long "Resend email" or "Send reset email" stays disabled after an email was sent. */
     private const val RESEND_COOLDOWN_SECONDS = 60
+
+    /**
+     * How long the profile is read at start before the user is let in anyway. Firestore takes about
+     * 10 s to give up on a server that does not answer, too long to stare at a spinner.
+     */
+    internal const val PROFILE_CHECK_TIMEOUT_MS = 5_000L
 
     /** Sign-up failures that still created the account and sent (or tried to send) the email. */
     private val ACCOUNT_CREATED_ERRORS =

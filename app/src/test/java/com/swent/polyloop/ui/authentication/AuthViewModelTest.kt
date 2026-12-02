@@ -11,6 +11,7 @@ import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.model.profile.FakeProfileRepository
+import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -1228,5 +1229,124 @@ class AuthViewModelTest {
     assertThrows(IllegalArgumentException::class.java) {
       AuthViewModel.Factory(repository, profileRepository).create(Other::class.java)
     }
+  }
+
+  // ---------- profile check at start ----------
+
+  /** Opens the screen with [user] already signed in, as when the app starts. */
+  private fun startSignedIn(user: AuthUser, profiles: List<UserProfile> = emptyList()) {
+    repository.signedInUser = user
+    profileRepository = FakeProfileRepository(profiles)
+    viewModel = AuthViewModel(repository, profileRepository)
+  }
+
+  private val ben = AuthUser(uid = "ben", email = "ben@epfl.ch", name = "Ben")
+
+  @Test
+  fun aUserSignedInWithAProfileGoesOnAtStart() {
+    startSignedIn(ben, listOf(UserProfile("ben", "Ben", "ben@epfl.ch")))
+
+    assertTrue(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun aUserSignedInWithANameButNoProfileGetsItCreatedAtStart() {
+    startSignedIn(ben)
+
+    assertEquals(listOf(UserProfile("ben", "Ben", "ben@epfl.ch")), profileRepository.profiles)
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aUserSignedInWithoutNameOrProfileIsAskedTheNameAtStartThenLetIn() {
+    startSignedIn(ben.copy(name = ""))
+    assertTrue(state.isAskingName)
+    assertFalse(state.isSignedIn)
+
+    viewModel.onNameChange("Benjamin")
+    viewModel.submitName()
+
+    assertEquals(
+        listOf(UserProfile("ben", "Benjamin", "ben@epfl.ch")),
+        profileRepository.profiles,
+    )
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aProfileThatCannotBeReadAtStartLetsTheUserInWithoutSigningOut() {
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(failure = IllegalStateException("offline"))
+    viewModel = AuthViewModel(repository, profileRepository)
+
+    assertTrue(state.isSignedIn)
+    assertFalse("signOut()" in repository.calls)
+  }
+
+  @Test
+  fun onlyTheSpinnerShowsWhileTheProfileIsReadAtStart() {
+    val gate = CompletableDeferred<Unit>()
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(listOf(UserProfile("ben", "Ben", "ben@epfl.ch")))
+    profileRepository.gate = gate
+    viewModel = AuthViewModel(repository, profileRepository)
+    assertTrue(state.isCheckingProfile)
+    assertFalse(state.isSignedIn)
+
+    gate.complete(Unit)
+
+    assertFalse(state.isCheckingProfile)
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aProfileThatCannotBeCreatedAtStartSignsTheUserOut() {
+    repository.signedInUser = ben
+    val failingCreate =
+        object : ProfileRepository by FakeProfileRepository() {
+          override suspend fun createProfileIfMissing(uid: String, email: String, name: String) =
+              Result.failure<Unit>(IllegalStateException("server error"))
+        }
+    viewModel = AuthViewModel(repository, failingCreate)
+
+    assertTrue("signOut()" in repository.calls)
+    assertEquals(AuthError.PROFILE_NOT_CREATED, state.error)
+    assertFalse(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun aProfileReadThatThrowsAtStartLetsTheUserInAndStopsTheSpinner() {
+    repository.signedInUser = ben
+    val throwingRead =
+        object : ProfileRepository by FakeProfileRepository() {
+          override suspend fun getProfile(uid: String): Result<UserProfile?> =
+              throw IllegalStateException("unexpected")
+        }
+    viewModel = AuthViewModel(repository, throwingRead)
+
+    assertTrue(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun aProfileReadThatNeverAnswersAtStartLetsTheUserInAfterTheTimeout() {
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(gate = CompletableDeferred())
+    viewModel = AuthViewModel(repository, profileRepository)
+
+    scheduler.advanceTimeBy(AuthViewModel.PROFILE_CHECK_TIMEOUT_MS - 1)
+    assertTrue(state.isCheckingProfile)
+    scheduler.advanceTimeBy(2)
+
+    assertTrue(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun nobodySignedInChecksNoProfileAtStart() {
+    assertFalse(state.isCheckingProfile)
+    assertFalse(state.isSignedIn)
   }
 }

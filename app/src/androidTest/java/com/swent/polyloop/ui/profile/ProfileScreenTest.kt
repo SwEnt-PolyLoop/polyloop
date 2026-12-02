@@ -410,6 +410,28 @@ class ProfileScreenTest {
     node(C.Tag.profile_retry_button).performClick()
 
     assertEquals(1, retryClicks)
+    // Someone else's profile: nothing to sign out of from here.
+    node(C.Tag.profile_sign_out_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun theOwnProfileThatCannotLoadOffersSignOutUnderRetry() {
+    setContent(ProfileUiState(isOwnProfile = true, isLoading = false, errorMsg = ""))
+
+    node(C.Tag.profile_retry_button).assertIsDisplayed()
+    node(C.Tag.profile_sign_out_button).performClick()
+
+    assertEquals(1, signOutClicks)
+  }
+
+  @Test
+  fun theOwnMissingProfileOffersSignOut() {
+    setContent(ProfileUiState(isOwnProfile = true, isLoading = false, profileNotFound = true))
+
+    node(C.Tag.profile_not_found).assertIsDisplayed()
+    node(C.Tag.profile_sign_out_button).performClick()
+
+    assertEquals(1, signOutClicks)
   }
 
   @Test
@@ -424,6 +446,7 @@ class ProfileScreenTest {
     setContent(ProfileUiState(isLoading = false, profileNotFound = true))
 
     node(C.Tag.profile_not_found).assertIsDisplayed()
+    node(C.Tag.profile_sign_out_button).assertDoesNotExist()
   }
 
   // ---------- with the ViewModel ----------

@@ -277,7 +277,7 @@ class PolyLoopAppTest {
         .performClick()
   }
 
-  // isSignedIn is left to its default, so the app reads the user from RepositoryProvider.
+  /** Starts the app, which reads the signed-in user from RepositoryProvider. */
   private fun setApp() {
     composeTestRule.setContent {
       backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
@@ -298,6 +298,8 @@ class PolyLoopAppTest {
     currentUser = me
     currentUserIsAdmin = isAdmin
     setApp()
+    // The app starts on sign-in and goes on to Browse once it has read the profile.
+    waitForTag(C.Tag.browse_screen)
   }
 
   /** Fills the log-in form of the Sign-up / login screen and presses "Log in". */
@@ -353,6 +355,25 @@ class PolyLoopAppTest {
     setApp()
 
     assertCurrentScreen(Screen.Auth)
+    composeTestRule.onNodeWithTag(C.Tag.top_bar).assertDoesNotExist()
+  }
+
+  @Test
+  fun startingSignedInWithAProfileOpensBrowseWithNothingBehindIt() {
+    setAppSignedIn()
+
+    assertCurrentScreen(Screen.Browse)
+    assertNull(navController.previousBackStackEntry)
+  }
+
+  @Test
+  fun startingSignedInWithoutAProfileAsksForTheNameInsteadOfOpeningBrowse() {
+    // Killed on "What's your name?": signed in, but no profile was created.
+    currentUser = AuthUser("new", "new@epfl.ch", "")
+    setApp()
+
+    waitForTag(C.Tag.auth_name_field)
+    assertEquals(Screen.Auth.route, navController.currentDestination?.route)
     composeTestRule.onNodeWithTag(C.Tag.top_bar).assertDoesNotExist()
   }
 

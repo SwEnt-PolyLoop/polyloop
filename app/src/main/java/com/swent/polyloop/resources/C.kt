@@ -152,6 +152,7 @@ object C {
     const val auth_reset_screen = "auth_reset_screen"
     const val auth_reset_send_button = "auth_reset_send_button"
     const val auth_reset_sent = "auth_reset_sent"
+    const val auth_checking_profile = "auth_checking_profile"
 
     const val chat_list_screen = "chat_list_screen"
     const val chat_list_title = "chat_list_title"
