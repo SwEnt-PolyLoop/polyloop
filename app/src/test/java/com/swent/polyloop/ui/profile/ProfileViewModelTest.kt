@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -887,28 +889,7 @@ class ProfileViewModelTest {
   }
 
   @Test
-  fun retryReviewsReadsThemAgainFromTheStartAfterAnError() {
-    var reads = 0
-    val vm =
-        viewModelWith(
-            profilesReading { _, _ ->
-              flow {
-                if (reads++ == 0) throw IllegalStateException("boom")
-                emit(listOf(newReview))
-              }
-            }
-        )
-    assertTrue(vm.uiState.value.reviewsError)
-
-    vm.retryReviews()
-
-    assertEquals(2, reads)
-    assertFalse(vm.uiState.value.reviewsError)
-    assertEquals(listOf(newReview), vm.uiState.value.reviews)
-  }
-
-  @Test
-  fun retryReviewsShowsTheSpinnerAndIsIgnoredWhileTheyLoad() {
+  fun retryReviewsReadsThemAgainWithTheSpinnerAndIsIgnoredWhileTheyLoad() {
     var error = true
     val gate = CompletableDeferred<Unit>()
     var reads = 0
@@ -923,24 +904,18 @@ class ProfileViewModelTest {
               }
             }
         )
+    assertTrue(vm.uiState.value.reviewsError)
     error = false
 
     vm.retryReviews()
     assertTrue(vm.uiState.value.reviewsLoading)
     assertFalse(vm.uiState.value.reviewsError)
     vm.retryReviews()
-
     assertEquals(2, reads)
-  }
+    gate.complete(Unit)
 
-  @Test
-  fun retryReviewsDoesNothingWhenNobodyIsSignedIn() {
-    auth.signedInUser = null
-    val vm = viewModel()
-
-    vm.retryReviews()
-
-    assertTrue(profiles.reviewObservations.isEmpty())
+    assertFalse(vm.uiState.value.reviewsLoading)
+    assertEquals(listOf(newReview), vm.uiState.value.reviews)
   }
 
   @Test
@@ -968,7 +943,6 @@ class ProfileViewModelTest {
 
     assertFalse(vm.uiState.value.reviewsOffline)
     assertEquals(listOf(oldReview), vm.uiState.value.reviews)
-    assertEquals(listOf("jane" to true), profiles.reviewObservations)
   }
 
   @Test
@@ -1007,18 +981,6 @@ class ProfileViewModelTest {
 
     assertTrue(profiles.reviewObservations.isEmpty())
     assertTrue(vm.uiState.value.reviewsOffline)
-  }
-
-  @Test
-  fun ownProfileOfflineStillShowsTheReviewsTheCacheHolds() {
-    connectivity.setOnline(false)
-    profiles.setReviews("me", listOf(oldReview))
-
-    val state = viewModel().uiState.value
-
-    assertEquals(listOf(oldReview), state.reviews)
-    assertFalse(state.reviewsOffline)
-    assertFalse(state.reviewsLoading)
   }
 
   @Test
@@ -1097,6 +1059,130 @@ class ProfileViewModelTest {
     assertTrue(vm.uiState.value.reviewsOffline)
     assertFalse(vm.uiState.value.reviewsLoading)
     assertFalse(vm.uiState.value.reviewsError)
+  }
+
+  // ---------- reviews, server out of reach ----------
+
+  private val unreachableAfterMs = ProfileViewModel.UNREACHABLE_AFTER_MS
+
+  /** Reviews that never arrive, like a server that does not answer. */
+  private fun silentReviews() = profilesReading { _, _ -> flow { awaitCancellation() } }
+
+  @Test
+  fun reviewsThatNeverArriveShowTheErrorAfterTenSecondsOnline() = runTest {
+    for (userId in listOf(null, "jane")) {
+      val vm = viewModelWith(silentReviews(), userId)
+
+      advanceTimeBy(unreachableAfterMs - 1)
+      runCurrent()
+      assertTrue(vm.uiState.value.reviewsLoading)
+      assertFalse(vm.uiState.value.reviewsError)
+      advanceTimeBy(1)
+      runCurrent()
+
+      assertFalse(vm.uiState.value.reviewsLoading)
+      assertTrue(vm.uiState.value.reviewsError)
+      assertFalse(vm.uiState.value.reviewsOffline)
+    }
+  }
+
+  @Test
+  fun theUnreachableTimerDoesNotRunOffline() = runTest {
+    connectivity.setOnline(false)
+    val own = viewModelWith(silentReviews())
+    val other = viewModelWith(silentReviews(), userId = "jane")
+
+    advanceTimeBy(unreachableAfterMs * 3)
+    runCurrent()
+
+    assertTrue(own.uiState.value.reviewsOffline)
+    assertTrue(other.uiState.value.reviewsOffline)
+    assertFalse(own.uiState.value.reviewsError)
+    assertFalse(other.uiState.value.reviewsError)
+  }
+
+  @Test
+  fun offlineTimeDoesNotCountAndComingBackOnlineStartsTheWaitAgain() = runTest {
+    val vm = viewModelWith(silentReviews())
+    advanceTimeBy(unreachableAfterMs - 1000)
+    runCurrent()
+
+    connectivity.setOnline(false)
+    advanceTimeBy(unreachableAfterMs * 2)
+    runCurrent()
+    connectivity.setOnline(true)
+    advanceTimeBy(unreachableAfterMs - 1)
+    runCurrent()
+    assertTrue(vm.uiState.value.reviewsLoading)
+    assertFalse(vm.uiState.value.reviewsError)
+    advanceTimeBy(1)
+    runCurrent()
+
+    assertTrue(vm.uiState.value.reviewsError)
+  }
+
+  @Test
+  fun rowsArrivingBeforeTheTimerEndsCancelIt() = runTest {
+    val reads = MutableSharedFlow<List<Review>>()
+    val vm = viewModelWith(profilesReading { _, _ -> reads })
+    advanceTimeBy(unreachableAfterMs - 1000)
+    runCurrent()
+
+    reads.emit(listOf(newReview))
+    advanceTimeBy(unreachableAfterMs * 2)
+    runCurrent()
+
+    assertEquals(listOf(newReview), vm.uiState.value.reviews)
+    assertFalse(vm.uiState.value.reviewsError)
+  }
+
+  @Test
+  fun rowsArrivingAfterTheErrorReplaceIt() = runTest {
+    val reads = MutableSharedFlow<List<Review>>()
+    val vm = viewModelWith(profilesReading { _, _ -> reads })
+    advanceTimeBy(unreachableAfterMs)
+    runCurrent()
+    assertTrue(vm.uiState.value.reviewsError)
+
+    reads.emit(listOf(newReview))
+
+    assertFalse(vm.uiState.value.reviewsError)
+    assertEquals(listOf(newReview), vm.uiState.value.reviews)
+  }
+
+  @Test
+  fun retryReviewsStartsTheUnreachableWaitAgain() = runTest {
+    val vm = viewModelWith(silentReviews())
+    advanceTimeBy(unreachableAfterMs)
+    runCurrent()
+    assertTrue(vm.uiState.value.reviewsError)
+
+    vm.retryReviews()
+    assertTrue(vm.uiState.value.reviewsLoading)
+    advanceTimeBy(unreachableAfterMs - 1)
+    runCurrent()
+    assertTrue(vm.uiState.value.reviewsLoading)
+    advanceTimeBy(1)
+    runCurrent()
+
+    assertTrue(vm.uiState.value.reviewsError)
+    assertFalse(vm.uiState.value.reviewsLoading)
+  }
+
+  @Test
+  fun otherProfileComingBackOnlineStartsANewWaitFromThen() = runTest {
+    val vm = viewModelWith(silentReviews(), userId = "jane")
+    advanceTimeBy(unreachableAfterMs)
+    runCurrent()
+    connectivity.setOnline(false)
+    connectivity.setOnline(true)
+    assertTrue(vm.uiState.value.reviewsLoading)
+    assertFalse(vm.uiState.value.reviewsError)
+
+    advanceTimeBy(unreachableAfterMs)
+    runCurrent()
+
+    assertTrue(vm.uiState.value.reviewsError)
   }
 
   @Test

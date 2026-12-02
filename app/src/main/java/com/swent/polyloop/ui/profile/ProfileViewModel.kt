@@ -15,10 +15,12 @@ import com.swent.polyloop.model.profile.Review
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.RentalRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -49,7 +51,10 @@ import kotlinx.coroutines.launch
  *   Their number may differ from the profile's `reviewCount`, which the header keeps.
  * @property reviewsLoading true while the reviews load, until the first list.
  * @property reviewsError true when the reviews cannot be loaded; the profile still shows, and the
- *   card shows a generic text whatever the cause.
+ *   card shows a generic text whatever the cause. It is also set when no list has arrived after the
+ *   phone has been online for [ProfileViewModel.UNREACHABLE_AFTER_MS]: the server is not answering
+ *   although the phone counts as online (captive-portal Wi-Fi, a router without internet). A list
+ *   that arrives later replaces it.
  * @property reviewsOffline true while the reviews cannot be shown because the phone is offline: on
  *   someone else's profile always (they are read from the server only, so nothing is shown, even
  *   rows read before), and on the own profile only until a first list has arrived (the cache may be
@@ -278,6 +283,18 @@ class ProfileViewModel(
     _uiState.update { it.copy(reviewsLoading = true, reviewsError = false, reviewsOffline = false) }
     if (isOwnProfile && !reviewsRead && phoneOnline == false) showOwnReviewsOffline(true)
     loadingReviews = viewModelScope.launch {
+      // A child of this job, so a restart (retry, or the connection coming back) starts a new wait.
+      launch {
+        // Counts only while online, and starts again each time the phone comes back online.
+        connectivityRepository.isOnline.collectLatest { online ->
+          if (!online) return@collectLatest
+          delay(UNREACHABLE_AFTER_MS)
+          _uiState.update {
+            // Ignored once a list arrived or an error is shown.
+            if (it.reviewsLoading) it.copy(reviewsLoading = false, reviewsError = true) else it
+          }
+        }
+      }
       profileRepository
           .observeReviews(uid, fromServer = !isOwnProfile)
           .catch {
@@ -388,6 +405,16 @@ class ProfileViewModel(
             }
           }
     }
+  }
+
+  companion object {
+    /**
+     * How long the reviews may stay unknown while the phone is online before the card shows the
+     * error: a first answer takes a few seconds at most, while a captive-portal Wi-Fi or a router
+     * without internet never answers. The same wait as the Wallet's. A list that arrives later
+     * still shows.
+     */
+    const val UNREACHABLE_AFTER_MS = 10_000L
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
