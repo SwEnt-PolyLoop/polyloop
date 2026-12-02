@@ -174,6 +174,7 @@ object C {
     const val profile_avatar_photo = "profile_avatar_photo"
     const val profile_name = "profile_name"
     const val profile_rating = "profile_rating"
+    const val profile_rating_stars = "profile_rating_stars"
     const val profile_listings_title = "profile_listings_title"
     const val profile_listings_empty = "profile_listings_empty"
     const val profile_listings_card = "profile_listings_card"

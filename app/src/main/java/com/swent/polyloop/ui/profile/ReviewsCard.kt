@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
 import com.swent.polyloop.model.profile.Review
@@ -167,34 +168,45 @@ private fun ReviewRow(review: Review, today: LocalDate, zone: ZoneId, locale: Lo
             modifier = Modifier.testTag(C.Tag.profile_review_detail_ + review.rentalId),
         )
       }
-      Stars(stars = review.stars, rentalId = review.rentalId)
+      Stars(
+          stars = review.stars,
+          starSize = ROW_STAR_SIZE,
+          modifier = Modifier.testTag(C.Tag.profile_review_stars_ + review.rentalId),
+      )
     }
     HorizontalDivider()
   }
 }
 
-// The size, gap and colours of the stars of a review row in Figma frame 25 (Profile).
-private val STAR_SIZE = 13.dp
+// The gap and colours of the stars in Figma frame 25 (Profile); the size is the caller's: 13 dp in
+// the rows of a review, 15 dp in the header.
 private val STAR_GAP = 2.dp
 private val STAR_FILLED = Color(0xFFE8A317)
 private val STAR_EMPTY = Color(0xFFDAD7CE)
 
-/** Five small stars, [stars] of them filled, read out as one "n out of 5 stars". */
+/** The size of the stars of a review row. */
+private val ROW_STAR_SIZE = 13.dp
+
+/**
+ * Five stars, [stars] of them filled and the rest pale, read out as one "n out of 5 stars". Shared
+ * by the rows of a review and the header of the profile.
+ *
+ * @param stars how many stars are filled, from 0 to 5.
+ * @param starSize the width and height of each star.
+ */
 @Composable
-private fun Stars(stars: Int, rentalId: String) {
+internal fun Stars(stars: Int, starSize: Dp, modifier: Modifier = Modifier) {
   val description = stringResource(R.string.profile_review_stars, stars)
   Row(
       horizontalArrangement = Arrangement.spacedBy(STAR_GAP),
-      modifier =
-          Modifier.semantics { contentDescription = description }
-              .testTag(C.Tag.profile_review_stars_ + rentalId),
+      modifier = modifier.semantics { contentDescription = description },
   ) {
     repeat(5) { index ->
       Icon(
           Icons.Default.Star,
           contentDescription = null,
           tint = if (index < stars) STAR_FILLED else STAR_EMPTY,
-          modifier = Modifier.size(STAR_SIZE).clearAndSetSemantics {},
+          modifier = Modifier.size(starSize).clearAndSetSemantics {},
       )
     }
   }

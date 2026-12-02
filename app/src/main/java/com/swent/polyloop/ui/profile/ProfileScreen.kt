@@ -12,14 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -44,6 +40,10 @@ import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.ProfileAvatar
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToInt
+
+/** The size of the stars of the rating in the header. */
+private val HEADER_STAR_SIZE = 15.dp
 
 /**
  * The Profile screen, for the signed-in user's own profile or someone else's.
@@ -231,7 +231,11 @@ private fun ProfileActions(onEditProfile: () -> Unit, onSignOut: () -> Unit) {
   }
 }
 
-/** Avatar (the photo, or the initial), name, and rating with the number of reviews. */
+/**
+ * Avatar (the photo, or the initial), name, and rating: five stars filled to the average rounded to
+ * the nearest whole star, then the average and the number of reviews; without a review, only the
+ * "No reviews yet" text.
+ */
 @Composable
 private fun ProfileHeader(profile: UserProfile) {
   Column(
@@ -249,13 +253,12 @@ private fun ProfileHeader(profile: UserProfile) {
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (profile.reviewCount > 0) {
-        Icon(
-            Icons.Default.Star,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
-            modifier = Modifier.size(16.dp),
+        Stars(
+            stars = profile.averageRating.roundToInt().coerceIn(0, 5),
+            starSize = HEADER_STAR_SIZE,
+            modifier = Modifier.testTag(C.Tag.profile_rating_stars),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(8.dp))
       }
       Text(
           text =

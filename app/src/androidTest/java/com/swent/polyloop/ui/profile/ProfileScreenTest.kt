@@ -351,6 +351,63 @@ class ProfileScreenTest {
     node(C.Tag.profile_listings_retry_button).assertDoesNotExist()
   }
 
+  // ---------- rating stars in the header ----------
+
+  private fun headerStars(average: Double, count: Int = 12, base: ProfileUiState = ownProfile) =
+      setContent(base.copy(profile = john.copy(averageRating = average, reviewCount = count)))
+
+  private fun assertHeaderStars(filled: Int) =
+      node(C.Tag.profile_rating_stars)
+          .assert(hasContentDescription(context.getString(R.string.profile_review_stars, filled)))
+
+  @Test
+  fun anAverageOfFourPointEightFillsFiveStarsInTheHeader() {
+    headerStars(4.8)
+
+    assertHeaderStars(filled = 5)
+    node(C.Tag.profile_rating).assertIsDisplayed()
+  }
+
+  @Test
+  fun anAverageOfThreeFillsThreeStarsAndLeavesTwoEmpty() {
+    headerStars(3.0)
+
+    assertHeaderStars(filled = 3)
+  }
+
+  @Test
+  fun anAverageOfTwoPointFiveRoundsUpToThreeStars() {
+    headerStars(2.5)
+
+    assertHeaderStars(filled = 3)
+  }
+
+  @Test
+  fun otherProfilesHeaderShowsTheSameStars() {
+    headerStars(4.4, base = janesProfile)
+
+    assertHeaderStars(filled = 4)
+  }
+
+  @Test
+  fun noReviewsDrawsNoStarsInTheHeader() {
+    headerStars(average = 0.0, count = 0)
+
+    node(C.Tag.profile_rating_stars).assertDoesNotExist()
+    node(C.Tag.profile_rating).assertTextEquals(context.getString(R.string.profile_no_reviews))
+  }
+
+  @Test
+  fun theHeaderStarsSitLeftOfTheRatingTextWithAnEightDpGap() {
+    headerStars(4.8)
+
+    val stars = node(C.Tag.profile_rating_stars).getUnclippedBoundsInRoot()
+    val text = node(C.Tag.profile_rating).getUnclippedBoundsInRoot()
+    assertEquals(8f, (text.left - stars.right).value, 0.5f)
+    // 5 stars of 15 dp and 4 gaps of 2 dp; the tolerance covers the rounding to whole pixels.
+    assertEquals(83f, stars.width.value, 1.5f)
+  }
+
   // ---------- reviews ----------
 
   private fun review(
