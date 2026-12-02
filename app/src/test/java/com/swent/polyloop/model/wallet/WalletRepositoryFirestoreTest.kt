@@ -499,7 +499,18 @@ class WalletRepositoryFirestoreTest {
   private val functions = mockk<FirebaseFunctions>()
   private val callable = mockk<HttpsCallableReference>()
   private val sent = mutableListOf<Any?>()
-  private val recharger = WalletRepositoryFirestore(db = db, functions = { functions })
+  private var nowMs = 1_000L
+  private val recharger =
+      WalletRepositoryFirestore(
+          db = db,
+          functions = { functions },
+          elapsedRealtimeMs = { nowMs },
+      )
+
+  /** Moves the fake clock of [recharger] forward by [ms]. */
+  private fun advanceClock(ms: Long) {
+    nowMs += ms
+  }
 
   /** `rechargeWallet` answers with [data], as the Cloud Function returns it. */
   private fun rechargeReturns(data: Any?) {
@@ -581,6 +592,70 @@ class WalletRepositoryFirestoreTest {
     assertEquals(sentRequestId(0), sentRequestId(2))
     assertTrue(sentRequestId(1) != sentRequestId(0))
     assertTrue(sentRequestId(3) != sentRequestId(2))
+  }
+
+  @Test
+  fun rechargeReusesTheRequestIdJustInsideTheWindow() = runTest {
+    rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE)
+    recharger.recharge("me", 50)
+
+    advanceClock(WalletRepositoryFirestore.REQUEST_ID_REUSE_MS - 1)
+    recharger.recharge("me", 50)
+
+    assertEquals(sentRequestId(0), sentRequestId(1))
+  }
+
+  @Test
+  fun rechargeUsesANewRequestIdExactlyAtTheEndOfTheWindow() = runTest {
+    rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE)
+    recharger.recharge("me", 50)
+
+    advanceClock(WalletRepositoryFirestore.REQUEST_ID_REUSE_MS)
+    recharger.recharge("me", 50)
+
+    assertTrue(sentRequestId(0) != sentRequestId(1))
+  }
+
+  @Test
+  fun rechargeUsesANewRequestIdAfterTheWindowEvenAfterALostAnswer() = runTest {
+    rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE)
+    recharger.recharge("me", 50)
+
+    advanceClock(WalletRepositoryFirestore.REQUEST_ID_REUSE_MS + 1)
+    recharger.recharge("me", 50)
+    recharger.recharge("me", 50)
+
+    assertTrue(sentRequestId(0) != sentRequestId(1))
+    assertEquals(sentRequestId(1), sentRequestId(2))
+  }
+
+  @Test
+  fun rechargeDoesNotRefreshTheWindowOnARetry() = runTest {
+    rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE)
+    recharger.recharge("me", 50)
+    advanceClock(WalletRepositoryFirestore.REQUEST_ID_REUSE_MS - 1)
+    recharger.recharge("me", 50)
+
+    advanceClock(1)
+    recharger.recharge("me", 50)
+
+    assertEquals(sentRequestId(0), sentRequestId(1))
+    assertTrue(sentRequestId(0) != sentRequestId(2))
+  }
+
+  @Test
+  fun rechargeKeepsTheRequestIdOfAnotherUserWhenOneExpires() = runTest {
+    rechargeFails(FirebaseFunctionsException.Code.UNAVAILABLE)
+    recharger.recharge("me", 50)
+    advanceClock(WalletRepositoryFirestore.REQUEST_ID_REUSE_MS - 1)
+    recharger.recharge("someone-else", 50)
+
+    advanceClock(1)
+    recharger.recharge("someone-else", 50)
+    recharger.recharge("me", 50)
+
+    assertEquals(sentRequestId(1), sentRequestId(2))
+    assertTrue(sentRequestId(0) != sentRequestId(3))
   }
 
   @Test

@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.model.wallet
 
+import android.os.SystemClock
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
@@ -38,21 +39,30 @@ import kotlinx.coroutines.tasks.await
  * @param db the Firestore instance; tests pass a mock.
  * @param functions gives the Cloud Functions client. A provider, not an instance, so that Firebase
  *   is only touched when a Function is called.
+ * @param elapsedRealtimeMs the monotonic time in milliseconds, which ages the request ids (see
+ *   [REQUEST_ID_REUSE_MS]). It is the time since the phone booted, as for `ServerClock`, so
+ *   changing the phone's date cannot extend or cut the window; tests pass a fake.
  */
 class WalletRepositoryFirestore(
     private val db: FirebaseFirestore = Firebase.firestore,
     private val functions: () -> FirebaseFunctions = {
       FirebaseFunctions.getInstance(FUNCTIONS_REGION)
     },
+    private val elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime,
 ) : WalletRepository {
 
   /**
-   * The `requestId` of each recharge sent without a definite answer, by user and amount, so that
-   * sending the same amount again reuses it and the server adds the PolyPoints once, even if the
-   * first answer was lost. Kept in memory only: a recharge whose answer was lost before the app was
-   * killed is not recognised afterwards.
+   * The `requestId` of each recharge sent without a definite answer, by user and amount, with the
+   * time it was made, so that sending the same amount again within [REQUEST_ID_REUSE_MS] reuses it
+   * and the server adds the PolyPoints once, even if the first answer was lost. Later, the same
+   * amount is a new recharge. The expired entries are dropped at each call, so the map never grows
+   * without limit. Kept in memory only: a recharge whose answer was lost before the app was killed
+   * is not recognised afterwards.
    */
-  private val pendingRequestIds = ConcurrentHashMap<Pair<String, Int>, String>()
+  private val pendingRequestIds = ConcurrentHashMap<Pair<String, Int>, PendingRequestId>()
+
+  /** A `requestId` and the [elapsedRealtimeMs] at which it was made, never refreshed by a retry. */
+  private class PendingRequestId(val id: String, val madeAtMs: Long)
 
   /**
    * An invalid [uid] (blank, or containing `/`) has no wallet, so it reads as an empty one without
@@ -95,12 +105,15 @@ class WalletRepositoryFirestore(
    * `invalid-argument`; its `OVERFLOW` refusal fails with an [ArithmeticException]. Any other
    * failure is passed on.
    *
-   * The `requestId` is made once per recharge and reused when the same [uid] sends the same [chf]
-   * again after a failure that may have reached the server (a lost connection, a timeout), so a
-   * retry never adds the PolyPoints twice. It is forgotten once the server answers with the wallet
-   * or refuses the recharge, so the next recharge gets a new one. An answer without a valid wallet
-   * fails with an [IllegalStateException] and keeps the request id, so a retry with the same amount
-   * cannot add the PolyPoints twice.
+   * The `requestId` is made once per recharge and reused for a few minutes only
+   * ([REQUEST_ID_REUSE_MS], counted from when it was made, not from the last retry): when the same
+   * [uid] sends the same [chf] again within that time after a failure that may have reached the
+   * server (a lost connection, a timeout), a retry never adds the PolyPoints twice. It is forgotten
+   * once the server answers with the wallet or refuses the recharge, so the next recharge gets a
+   * new one. After the window the same amount is a new recharge, so a retry of a lost answer made
+   * later may add the PolyPoints a second time. An answer without a valid wallet fails with an
+   * [IllegalStateException] and keeps the request id, so a retry within the window cannot add the
+   * PolyPoints twice.
    */
   override suspend fun recharge(uid: String, chf: Int): Result<Wallet> {
     if (chf !in WalletRepository.MIN_RECHARGE..WalletRepository.MAX_RECHARGE) {
@@ -111,7 +124,10 @@ class WalletRepositoryFirestore(
       )
     }
     val key = uid to chf
-    val requestId = pendingRequestIds.getOrPut(key) { UUID.randomUUID().toString() }
+    val now = elapsedRealtimeMs()
+    pendingRequestIds.values.removeIf { now - it.madeAtMs >= REQUEST_ID_REUSE_MS }
+    val requestId =
+        pendingRequestIds.getOrPut(key) { PendingRequestId(UUID.randomUUID().toString(), now) }.id
     val input = mapOf(AMOUNT to chf, REQUEST_ID to requestId)
     val result = withFirebaseErrors {
       val data = functions().getHttpsCallable(RECHARGE_WALLET).call(input).await().data
@@ -167,16 +183,24 @@ class WalletRepositoryFirestore(
   private fun walletDocument(uid: String): DocumentReference =
       db.collection(WalletFields.COLLECTION).document(uid)
 
-  private companion object {
-    const val RECHARGE_WALLET = "rechargeWallet"
-    const val AMOUNT = "amount"
-    const val REQUEST_ID = "requestId"
+  companion object {
+    /**
+     * How long a `requestId` is reused for the same user and amount, in milliseconds: 5 minutes.
+     * Long enough for a retry after a lost answer, short enough that a later, deliberate recharge
+     * of the same amount is a new one. An id made exactly this long ago is expired: it is reused
+     * only while less time has passed.
+     */
+    const val REQUEST_ID_REUSE_MS = 5 * 60 * 1000L
+
+    private const val RECHARGE_WALLET = "rechargeWallet"
+    private const val AMOUNT = "amount"
+    private const val REQUEST_ID = "requestId"
 
     /** The `details.reason` of a recharge refused because it would overflow the balance. */
-    const val OVERFLOW = "OVERFLOW"
+    private const val OVERFLOW = "OVERFLOW"
 
     /** The refusals the server sends after its checks, having written nothing. */
-    val REFUSAL_CODES =
+    private val REFUSAL_CODES =
         setOf(
             FirebaseFunctionsException.Code.INVALID_ARGUMENT,
             FirebaseFunctionsException.Code.FAILED_PRECONDITION,
