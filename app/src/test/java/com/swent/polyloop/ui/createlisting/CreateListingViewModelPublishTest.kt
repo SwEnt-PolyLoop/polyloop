@@ -121,7 +121,7 @@ class CreateListingViewModelPublishTest {
   }
 
   @Test
-  fun priceAboveTheItemValueIsNotPublishedUntilEitherFieldIsFixed() {
+  fun priceAboveTheItemValueIsNotPublished() {
     fillForm()
     viewModel.onPricePerDayChange("181")
 
@@ -130,17 +130,29 @@ class CreateListingViewModelPublishTest {
     assertTrue(state.isPriceAboveItemValue)
     assertNull(state.publishedListingId)
     assertFalse(state.isPublishing)
+  }
 
-    // Raising the value clears the error, and so does lowering the price.
+  @Test
+  fun raisingTheItemValueClearsThePriceErrorAndPublishes() {
+    fillForm()
+    viewModel.onPricePerDayChange("181")
+
     viewModel.onItemValueChange("181")
-    assertFalse(state.isPriceAboveItemValue)
-    viewModel.onItemValueChange("180")
-    assertTrue(state.isPriceAboveItemValue)
-    viewModel.onPricePerDayChange("15")
-    assertFalse(state.isPriceAboveItemValue)
-
     viewModel.onPublish()
 
+    assertFalse(state.isPriceAboveItemValue)
+    assertNotNull(state.publishedListingId)
+  }
+
+  @Test
+  fun loweringThePriceClearsThePriceErrorAndPublishes() {
+    fillForm()
+    viewModel.onPricePerDayChange("181")
+
+    viewModel.onPricePerDayChange("15")
+    viewModel.onPublish()
+
+    assertFalse(state.isPriceAboveItemValue)
     assertNotNull(state.publishedListingId)
   }
 
