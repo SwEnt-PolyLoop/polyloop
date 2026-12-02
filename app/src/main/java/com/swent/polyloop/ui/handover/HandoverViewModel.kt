@@ -93,6 +93,9 @@ enum class ReturnCheck {
  * @property refusedPhotos how many of the user's photos of [phase] the server refused; they are not
  *   in [photos].
  * @property failedPhoto the photo that could not be queued, kept to try again; null when none.
+ * @property isCameraOpen true while the in-app camera is shown, for one photo. A photo taken leaves
+ *   it open: the camera closes itself once the photo's flash is over, through
+ *   [HandoverViewModel.closeCamera]. A reload, a load error or a missing rental does not close it.
  * @property isOffline true while the phone has no connection; photos still go into the upload
  *   queue, which sends them once it is back.
  * @property code the secret code the user shows as a QR code, when they show it (see [showsCode]);
@@ -134,6 +137,7 @@ data class HandoverUiState(
     val refusedPhotos: Int = 0,
     val isUploading: Boolean = false,
     val failedPhoto: FailedPhoto? = null,
+    val isCameraOpen: Boolean = false,
     val isOffline: Boolean = false,
     val code: String? = null,
     val codeFingerprint: String? = null,
@@ -258,7 +262,7 @@ data class HandoverUiState(
  * (the time since boot, sleep included) tells [retryServerToday] whether that midnight passed while
  * the phone slept, which stops the wait. [deletePhoto] deletes a photo file: once it is uploaded or
  * refused, when its shot failed, or when a photo that failed to upload can no longer be sent or the
- * screen is left.
+ * screen is left. It also opens and closes the in-app camera.
  */
 class HandoverViewModel(
     private val rentalId: String,
@@ -412,9 +416,16 @@ class HandoverViewModel(
     if (state.codeFailed) loadCode(phase, state.showsCode)
   }
 
+  /** Opens the in-app camera for one photo; the screen calls it once the permission is granted. */
+  fun openCamera() = _uiState.update { it.copy(isCameraOpen = true) }
+
+  /** Closes the in-app camera: with Back, its close button, or by itself after a photo's flash. */
+  fun closeCamera() = _uiState.update { it.copy(isCameraOpen = false) }
+
   /**
    * Uploads the photo just taken at [photoUri]. A photo that cannot be added (see
-   * [HandoverUiState.canAddPhoto]) is deleted.
+   * [HandoverUiState.canAddPhoto]) is deleted. The camera stays open: it closes itself once the
+   * photo's flash is over, through [closeCamera].
    */
   fun addPhoto(photoUri: String) {
     if (_uiState.value.canAddPhoto) upload(photoUri) else deletePhoto(photoUri)
@@ -624,6 +635,7 @@ class HandoverViewModel(
         isDayOver = it.isDayOver,
         isUploading = it.isUploading,
         failedPhoto = it.failedPhoto,
+        isCameraOpen = it.isCameraOpen,
         isSendingScan = it.isSendingScan,
         sendingCheck = it.sendingCheck,
         checkFailed = it.checkFailed,

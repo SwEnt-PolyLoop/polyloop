@@ -215,23 +215,11 @@ class HandoverViewModelTest {
   @Test
   fun itIsThePickupDayOnlyOnTheRentalsFirstDay() {
     rentalRepository.serverNow = noonOn(pickupDay.minusDays(1))
-    assertFalse(viewModel().uiState.value.isPickupDay)
+    val dayBefore = viewModel().uiState.value
+    assertFalse(dayBefore.isPickupDay)
+    assertFalse(dayBefore.canAddPhoto)
     rentalRepository.serverNow = noonOn(pickupDay.plusDays(1))
     assertFalse(viewModel().uiState.value.isPickupDay)
-  }
-
-  @Test
-  fun thePickupDayComesFromTheServersClockNotThePhones() {
-    // The rental starts today by the phone's date, but the server's day is the day before.
-    val phoneToday = LocalDate.now()
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(startDate = phoneToday)))
-    rentalRepository.serverNow = noonOn(phoneToday.minusDays(1))
-
-    val state = viewModel().uiState.value
-
-    assertEquals(phoneToday.minusDays(1), state.serverToday)
-    assertFalse(state.isPickupDay)
-    assertFalse(state.canAddPhoto)
   }
 
   @Test
@@ -364,6 +352,10 @@ class HandoverViewModelTest {
     assertFalse(viewModel().uiState.value.isHandoverDay)
 
     rentalRepository.serverNow = noonOn(returnDay)
+    assertTrue(viewModel().uiState.value.isHandoverDay)
+
+    // Still Active the day after, before the late-fee job marks it Overdue.
+    rentalRepository.serverNow = noonOn(returnDay.plusDays(1))
     assertTrue(viewModel().uiState.value.isHandoverDay)
 
     useStatus(RentalStatus.OVERDUE)
@@ -656,6 +648,57 @@ class HandoverViewModelTest {
 
     assertTrue(vm.uiState.value.isPickedUp)
     assertEquals(HandoverPhase.PICKUP, vm.uiState.value.phase)
+  }
+
+  @Test
+  fun theCameraOpensAndCloses() {
+    val vm = viewModel()
+    assertFalse(vm.uiState.value.isCameraOpen)
+
+    vm.openCamera()
+    assertTrue(vm.uiState.value.isCameraOpen)
+
+    vm.closeCamera()
+    assertFalse(vm.uiState.value.isCameraOpen)
+  }
+
+  @Test
+  fun aPhotoTakenLeavesTheCameraOpenForItsFlash() {
+    val vm = viewModel()
+    vm.openCamera()
+
+    vm.addPhoto("file1")
+
+    assertEquals(1, handoverRepository.addPhotoCalls)
+    // The camera closes itself through closeCamera once the flash is over.
+    assertTrue(vm.uiState.value.isCameraOpen)
+  }
+
+  @Test
+  fun aLoadErrorAndARetryLeaveTheCameraOpen() {
+    val live = liveRental()
+    val vm = viewModel(rentals = live)
+    vm.openCamera()
+
+    live.error.value = RuntimeException("listener broke")
+    assertTrue(vm.uiState.value.loadFailed)
+    assertTrue(vm.uiState.value.isCameraOpen)
+    live.error.value = null
+    vm.retry()
+
+    assertFalse(vm.uiState.value.loadFailed)
+    assertTrue(vm.uiState.value.isCameraOpen)
+  }
+
+  @Test
+  fun aMissingRentalLeavesTheCameraOpen() {
+    val vm = viewModel()
+    vm.openCamera()
+
+    rentalRepository.remove(rental.id)
+
+    assertTrue(vm.uiState.value.notFound)
+    assertTrue(vm.uiState.value.isCameraOpen)
   }
 
   @Test

@@ -42,8 +42,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The camera layer over the form. No photo is taken here: the preview needs a real camera, which
- * the CI emulator may not have, so only the controls are checked.
+ * The camera layer over the form, and the camera's shutter flow. The preview needs a real camera,
+ * which the CI emulator may not have, so photos are taken with a fake capture and an empty preview.
  */
 @RunWith(AndroidJUnit4::class)
 class CreateListingCameraTest {
@@ -198,6 +198,8 @@ class CreateListingCameraTest {
       maxPhotos: Int = Listing.MAX_PHOTOS,
       onCaptureFailed: (String) -> Unit = {},
       fileDispatcher: CoroutineDispatcher = Dispatchers.Main,
+      // Off unless a test needs the flash, so the result does not depend on the device's setting.
+      animationsEnabled: Boolean = false,
   ) {
     composeTestRule.setContent {
       PolyLoopCameraContent(
@@ -209,8 +211,177 @@ class CreateListingCameraTest {
           capture = fake::capture,
           onCaptureFailed = onCaptureFailed,
           fileDispatcher = fileDispatcher,
+          animationsEnabled = animationsEnabled,
       )
     }
+  }
+
+  /** Taps the shutter, lets the photo file be prepared, then pauses the test clock. */
+  private fun tapShutterAndPauseTheClock() {
+    node(C.Tag.create_listing_camera_shutter).performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.mainClock.autoAdvance = false
+  }
+
+  /** Lets half of the flash's fade go by: the flash is still on screen. */
+  private fun waitForHalfTheFlash() {
+    composeTestRule.mainClock.advanceTimeBy(FLASH_DURATION_MS / 2L)
+  }
+
+  /**
+   * Lets the flash run out. It is held for FLASH_HOLD_FRAMES frames before its fade starts, and the
+   * camera reacts on the frame after the fade ends, hence the frames on top of its duration.
+   */
+  private fun waitForTheFlashToEnd() {
+    composeTestRule.mainClock.advanceTimeBy(FLASH_DURATION_MS + 100L)
+    composeTestRule.mainClock.advanceTimeByFrame()
+  }
+
+  @Test
+  fun aSavedPhotoFlashesThePreviewForAMomentThenTheShutterWorksAgain() {
+    val fake = FakeCapture()
+    setCameraContent(fake, animationsEnabled = true)
+    tapShutterAndPauseTheClock()
+    node(C.Tag.create_listing_camera_flash).assertDoesNotExist()
+
+    composeTestRule.runOnUiThread { fake.onSaved() }
+    composeTestRule.mainClock.advanceTimeByFrame()
+
+    node(C.Tag.create_listing_camera_flash).assertIsDisplayed()
+    node(C.Tag.create_listing_camera_shutter).assertIsNotEnabled()
+    waitForHalfTheFlash()
+    node(C.Tag.create_listing_camera_flash).assertIsDisplayed()
+    waitForTheFlashToEnd()
+    node(C.Tag.create_listing_camera_flash).assertDoesNotExist()
+    node(C.Tag.create_listing_camera_shutter).assertIsEnabled()
+  }
+
+  @Test
+  fun aFailedPhotoShowsTheErrorWithoutAFlash() {
+    val fake = FakeCapture()
+    setCameraContent(fake, animationsEnabled = true)
+    tapShutterAndPauseTheClock()
+
+    composeTestRule.runOnUiThread { fake.onError() }
+    composeTestRule.mainClock.advanceTimeByFrame()
+
+    fake.file!!.delete()
+    node(C.Tag.create_listing_camera_error).assertIsDisplayed()
+    node(C.Tag.create_listing_camera_flash).assertDoesNotExist()
+  }
+
+  @Test
+  fun withAnimationsOffASavedPhotoDoesNotFlash() {
+    val fake = FakeCapture()
+    val taken = mutableListOf<String>()
+    setCameraContent(fake, onPhotoTaken = { taken.add(it) }, animationsEnabled = false)
+    tapShutterAndPauseTheClock()
+
+    composeTestRule.runOnUiThread { fake.onSaved() }
+    composeTestRule.mainClock.advanceTimeByFrame()
+
+    assertEquals(1, taken.size)
+    node(C.Tag.create_listing_camera_flash).assertDoesNotExist()
+    node(C.Tag.create_listing_camera_shutter).assertIsEnabled()
+  }
+
+  @Test
+  fun aSinglePhotoCameraHandsThePhotoOverAtOnceAndClosesAfterItsFlash() {
+    val fake = FakeCapture()
+    val taken = mutableListOf<String>()
+    var closed = false
+    // As Edit profile and Handover: one photo, and the count they pass stays 0.
+    setCameraContent(
+        fake,
+        maxPhotos = 1,
+        onPhotoTaken = { taken.add(it) },
+        onClose = { closed = true },
+        animationsEnabled = true,
+    )
+    tapShutterAndPauseTheClock()
+
+    composeTestRule.runOnUiThread { fake.onSaved() }
+    composeTestRule.mainClock.advanceTimeByFrame()
+
+    assertEquals(1, taken.size)
+    assertFalse(closed)
+    node(C.Tag.create_listing_camera_flash).assertIsDisplayed()
+    node(C.Tag.create_listing_camera_shutter).assertIsNotEnabled()
+    waitForHalfTheFlash()
+    assertFalse(closed)
+    waitForTheFlashToEnd()
+    assertTrue(closed)
+    node(C.Tag.create_listing_camera_shutter).assertIsNotEnabled()
+  }
+
+  @Test
+  fun closingTheCameraDuringTheFlashKeepsThePhotoAndClosesItOnce() {
+    val fake = FakeCapture()
+    val taken = mutableListOf<String>()
+    var closes = 0
+    var showCamera by mutableStateOf(true)
+    // As Edit profile and Handover: one photo, and the caller removes the camera when it closes.
+    // Back does the same as the close button: the dialog's onDismissRequest is the same close.
+    composeTestRule.setContent {
+      if (showCamera) {
+        PolyLoopCameraContent(
+            photoCount = 0,
+            maxPhotos = 1,
+            onPhotoTaken = { taken.add(it) },
+            onClose = {
+              closes++
+              showCamera = false
+            },
+            preview = { _, modifier -> Box(modifier) },
+            capture = fake::capture,
+            onCaptureFailed = {},
+            fileDispatcher = Dispatchers.Main,
+            animationsEnabled = true,
+        )
+      }
+    }
+    tapShutterAndPauseTheClock()
+    composeTestRule.runOnUiThread { fake.onSaved() }
+    composeTestRule.mainClock.advanceTimeByFrame()
+    node(C.Tag.create_listing_camera_flash).assertIsDisplayed()
+
+    node(C.Tag.create_listing_camera_close).performClick()
+    composeTestRule.mainClock.advanceTimeByFrame()
+
+    node(C.Tag.create_listing_camera).assertDoesNotExist()
+    // The end of the flash it cut short does not close the camera a second time.
+    waitForTheFlashToEnd()
+    assertEquals(listOf(Uri.fromFile(fake.file).toString()), taken)
+    assertEquals(1, closes)
+  }
+
+  @Test
+  fun theCameraClosesAfterTheFlashOfTheLastPhoto() {
+    val fake = FakeCapture()
+    var photoCount by mutableIntStateOf(Listing.MAX_PHOTOS - 1)
+    var closed = false
+    composeTestRule.setContent {
+      PolyLoopCameraContent(
+          photoCount = photoCount,
+          onPhotoTaken = { photoCount++ },
+          onClose = { closed = true },
+          preview = { _, modifier -> Box(modifier) },
+          capture = fake::capture,
+          onCaptureFailed = {},
+          fileDispatcher = Dispatchers.Main,
+          animationsEnabled = true,
+      )
+    }
+    tapShutterAndPauseTheClock()
+
+    composeTestRule.runOnUiThread { fake.onSaved() }
+    composeTestRule.mainClock.advanceTimeByFrame()
+
+    assertEquals(Listing.MAX_PHOTOS, photoCount)
+    assertFalse(closed)
+    node(C.Tag.create_listing_camera_flash).assertIsDisplayed()
+    waitForTheFlashToEnd()
+    assertTrue(closed)
   }
 
   @Test
@@ -351,6 +522,7 @@ class CreateListingCameraTest {
           capture = fake::capture,
           onCaptureFailed = {},
           fileDispatcher = Dispatchers.Main,
+          animationsEnabled = false,
       )
     }
 

@@ -157,7 +157,7 @@ class EditProfileViewModelTest {
   // ---------- camera ----------
 
   @Test
-  fun aPhotoTakenIsKeptAndClosesTheCamera() {
+  fun aPhotoTakenIsKeptAndTheCameraStaysOpenForItsFlash() {
     val vm = viewModel()
     vm.openCamera()
     assertTrue(vm.uiState.value.isCameraOpen)
@@ -165,7 +165,8 @@ class EditProfileViewModelTest {
     vm.onPhotoTaken(newPhoto)
 
     assertEquals(newPhoto, vm.uiState.value.newPhotoUri)
-    assertFalse(vm.uiState.value.isCameraOpen)
+    // The camera closes itself through closeCamera once the flash is over.
+    assertTrue(vm.uiState.value.isCameraOpen)
     // Nothing is uploaded before Save.
     assertTrue(profiles.uploadedPhotos.isEmpty())
   }

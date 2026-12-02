@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.rentaldetail
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
@@ -105,6 +106,7 @@ class RentalDetailViewModelCancelledTest {
         rentals,
         listings,
         FakeProfileRepository(profiles),
+        FakeDisputeRepository(currentUid = { null }),
         FakeAuthRepository(signedInUser = AuthUser(uid, "$uid@epfl.ch", uid)),
         connectivity,
         ServerClock(
