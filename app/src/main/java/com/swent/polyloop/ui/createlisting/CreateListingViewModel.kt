@@ -14,6 +14,7 @@ import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.ui.components.cutTo
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +33,9 @@ import kotlinx.coroutines.launch
  *   [Listing.MAX_AMOUNT].
  * @property itemValue the item value as typed, shown as the suggested deposit; same rule as
  *   [pricePerDay].
- * @property photos the URIs of the photos taken, in order. Reordering photos (SCREENS.md) comes
- *   later.
+ * @property photos the URIs of the photos taken, in the order shown and saved. The first one is the
+ *   cover, shown on Browse, My rentals and the listing rows of Profile;
+ *   [CreateListingViewModel.movePhoto] reorders them.
  * @property hasAttemptedPublish true once the user pressed "Publish", so the screen can show the
  *   errors of empty fields from then on.
  * @property isPublishing true while the listing is being published; "Publish" is disabled then.
@@ -236,6 +238,18 @@ class CreateListingViewModel(
   }
 
   /**
+   * Moves the photo at [from] to [to], shifting the photos between them by one place. Ignored when
+   * either position has no photo, and while a publish is running.
+   *
+   * @param from the photo's position in the photo row, starting at 0.
+   * @param to its new position, starting at 0.
+   */
+  fun movePhoto(from: Int, to: Int) = _uiState.update {
+    if (it.isPublishing || from !in it.photos.indices || to !in it.photos.indices) it
+    else it.copy(photos = it.photos.toMutableList().apply { add(to, removeAt(from)) })
+  }
+
+  /**
    * Marks the publish attempt, so the screen shows the errors of empty fields, then saves the
    * listing if every check passes (the photos are uploaded first). The title and description are
    * trimmed. On success it sets the new listing's id; on failure, the error. Ignored while a
@@ -346,16 +360,3 @@ internal fun storedCreateListingViewModel(
 /** Only the digits 0-9 ("007" is 7), from 1 to [Listing.MAX_AMOUNT]. */
 internal fun String.isWholeNumberAboveZero(): Boolean =
     isNotEmpty() && all { it in '0'..'9' } && (toIntOrNull() ?: 0) in 1..Listing.MAX_AMOUNT
-
-/**
- * The first [maxLength] characters of this text, without splitting an emoji: if the cut falls
- * between the two halves of a surrogate pair, the first half is dropped too.
- *
- * @param maxLength the most characters (UTF-16 units) to keep.
- * @return this text if it is short enough, otherwise its start, at most [maxLength] long.
- */
-internal fun String.cutTo(maxLength: Int): String {
-  val cut = take(maxLength)
-  return if (cut.length < length && cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1)
-  else cut
-}

@@ -2,7 +2,7 @@
 
 import { onCall } from "firebase-functions/v2/https";
 import { toCallableError } from "./callable";
-import { requireVerifiedEpfl } from "./rentalRules";
+import { dayNumber, requireVerifiedEpfl } from "./rentalRules";
 
 // Rental dates are Swiss days, so today is the day in Zurich, not in UTC: between midnight and
 // 1 a.m. (2 a.m. in summer) in Zurich, UTC is still on the day before.
@@ -23,6 +23,18 @@ export function zurichDay(now: Date): string {
     zurichDate.formatToParts(now).map((part) => [part.type, part.value]),
   );
   return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/**
+ * How many days in Zurich [now] is after [date]: 0 on [date] itself, 1 from midnight in Zurich on
+ * the next day, negative before [date]. The late fees and the lost items count their days with it.
+ *
+ * @param date a valid `YYYY-MM-DD`.
+ * @param now the current time.
+ * @returns the days from [date] to today in Zurich.
+ */
+export function zurichDaysAfter(date: string, now: Date): number {
+  return dayNumber(zurichDay(now)) - dayNumber(date);
 }
 
 /**
