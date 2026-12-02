@@ -2,73 +2,36 @@
 
 package com.swent.polyloop.ui.rentaldetail
 
-import com.swent.polyloop.model.auth.AuthUser
-import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
-import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.profile.Review
-import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
-import com.swent.polyloop.model.rental.InMemoryServerClockStore
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
-import com.swent.polyloop.model.rental.ServerClock
-import com.swent.polyloop.ui.listingdetail.FakeListingRepository
-import java.time.Instant
-import java.time.LocalDate
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.closed
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.closedAt
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.newViewModel
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.profiles
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.rentalsWith
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.returned
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 /**
  * The review prompt of Rental detail: shown on a closed rental the user has not rated yet, read
- * only for a closed rental, and sent, closed with "Later" or opened again with "Rate [name]".
+ * only for a closed rental, and sent, closed with "Later" or opened again with "Rate [name]". The
+ * rental and the people are in [ClosedRentalFixtures].
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class RentalDetailViewModelReviewTest {
 
-  private val now = Instant.parse("2026-10-10T10:00:00Z")
-  private val closedAt = Instant.parse("2026-10-09T09:15:00Z")
-
-  private val returned =
-      Rental(
-          id = "r1",
-          listingId = "l1",
-          listingTitle = "Ski helmet",
-          ownerId = "owner",
-          ownerName = "Mara",
-          borrowerId = "borrower",
-          borrowerName = "Loca",
-          startDate = LocalDate.of(2026, 10, 1),
-          endDate = LocalDate.of(2026, 10, 8),
-          status = RentalStatus.RETURNED,
-          pricePerDay = 15,
-          totalPrice = 120,
-          pickupArea = "Ecublens",
-          dropOffArea = "Renens",
-          deposit = 60,
-          createdAt = Instant.parse("2026-09-20T10:00:00Z"),
-      )
-
-  private val closed = returned.copy(status = RentalStatus.CLOSED, closedAt = closedAt)
-
-  private val profiles =
-      listOf(
-          UserProfile("owner", "Mara Rossi", "m@epfl.ch", averageRating = 4.6, reviewCount = 5),
-          UserProfile("borrower", "Loca Meier", "l@epfl.ch", averageRating = 3.0, reviewCount = 2),
-      )
+  @get:Rule val mainDispatcher = MainDispatcherRule()
 
   /** The borrower's review of the owner for [rentalId]. */
   private fun borrowersReview(rentalId: String = "r1") =
@@ -108,38 +71,22 @@ class RentalDetailViewModelReviewTest {
   private lateinit var profileRepository: ControlledProfileRepository
   private val connectivity = FakeConnectivityRepository()
 
-  private val testDispatcher = UnconfinedTestDispatcher()
-
   @Before
   fun setUp() {
-    Dispatchers.setMain(testDispatcher)
     fakeProfiles = FakeProfileRepository(profiles)
     profileRepository = ControlledProfileRepository(fakeProfiles)
   }
 
-  @After
-  fun tearDown() {
-    Dispatchers.resetMain()
-  }
-
   /** The ViewModel for [rental] as [uid]. */
   private fun viewModel(rental: Rental = closed, uid: String = "borrower"): RentalDetailViewModel {
-    rentals = FakeRentalRepository(rentals = listOf(rental), clock = { now })
-    return RentalDetailViewModel(
-        rental.id,
+    rentals = rentalsWith(rental)
+    return newViewModel(
         rentals,
-        FakeListingRepository(),
-        profileRepository,
-        FakeDisputeRepository(currentUid = { null }),
-        FakeAuthRepository(signedInUser = AuthUser(uid, "$uid@epfl.ch", uid)),
-        connectivity,
-        ServerClock(
-            rentals,
-            InMemoryServerClockStore(),
-            elapsedRealtime = { 0L },
-            bootCount = { 0 },
-            ioDispatcher = testDispatcher,
-        ),
+        rental.id,
+        uid,
+        mainDispatcher.dispatcher,
+        profileRepository = profileRepository,
+        connectivity = connectivity,
     )
   }
 
