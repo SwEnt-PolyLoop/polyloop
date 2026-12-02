@@ -226,7 +226,7 @@ class RentalDetailViewModelTest {
 
   @Test
   fun statusNotBuiltYetIsUnsupportedAndKeepsOnlyItsTitle() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.LOST)))
+    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.FROZEN)))
 
     val state = viewModel().uiState.value
 
@@ -329,7 +329,7 @@ class RentalDetailViewModelTest {
 
   @Test
   fun unsupportedRentalDoesNotReadTheListing() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.LOST)))
+    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.FROZEN)))
 
     viewModel()
 
@@ -456,7 +456,7 @@ class RentalDetailViewModelTest {
 
   @Test
   fun retryOfAnUnsupportedRentalKeepsTheOfflineState() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.LOST)))
+    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.FROZEN)))
     val vm = viewModel()
     connectivityRepository.setOnline(false)
 
