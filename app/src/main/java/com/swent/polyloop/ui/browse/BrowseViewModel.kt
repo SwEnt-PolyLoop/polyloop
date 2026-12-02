@@ -16,6 +16,7 @@ import com.swent.polyloop.model.listing.search
 import com.swent.polyloop.model.location.LocationRepository
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.location.distanceMeters
+import com.swent.polyloop.ui.components.cutTo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,8 +154,13 @@ class BrowseViewModel(
     }
   }
 
-  /** Shows only the listings matching [query]. */
-  fun setQuery(query: String) = updateFilter { it.copy(query = query) }
+  /**
+   * Shows only the listings matching [query], cut to [ListingFilter.MAX_QUERY_LENGTH] characters,
+   * so typing or pasting stops there.
+   */
+  fun setQuery(query: String) = updateFilter {
+    it.copy(query = query.cutTo(ListingFilter.MAX_QUERY_LENGTH))
+  }
 
   /** Selects [category] if it is not selected, deselects it otherwise. */
   fun toggleCategory(category: ListingCategory) = updateFilter {
