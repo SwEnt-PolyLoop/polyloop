@@ -993,13 +993,13 @@ class AuthViewModelTest {
 
     viewModel.submit()
 
-    assertEquals(listOf(UserProfile("uid1", "John", "john@epfl.ch")), profileRepository.profiles)
+    assertEquals(listOf(UserProfile("uid1", "John")), profileRepository.profiles)
     assertTrue(state.isSignedIn)
   }
 
   @Test
   fun logInKeepsAnExistingProfile() {
-    val existing = UserProfile("uid1", "Johnny", "john@epfl.ch", averageRating = 4.5)
+    val existing = UserProfile("uid1", "Johnny", averageRating = 4.5)
     profileRepository = FakeProfileRepository(listOf(existing))
     viewModel = AuthViewModel(repository, profileRepository)
     fillLogIn()
@@ -1017,7 +1017,7 @@ class AuthViewModelTest {
 
     viewModel.confirmVerified()
 
-    assertEquals(listOf(UserProfile("uid1", "John", "john@epfl.ch")), profileRepository.profiles)
+    assertEquals(listOf(UserProfile("uid1", "John")), profileRepository.profiles)
     assertTrue(state.isSignedIn)
   }
 
@@ -1034,7 +1034,7 @@ class AuthViewModelTest {
   @Test
   fun logInWithoutNameButWithAProfileSignsInWithoutTheNameStep() {
     // The name typed on the name step is only saved in the profile, never in the account.
-    val existing = UserProfile("uid1", "Ben", "john@epfl.ch")
+    val existing = UserProfile("uid1", "Ben")
     profileRepository = FakeProfileRepository(listOf(existing))
     viewModel = AuthViewModel(repository, profileRepository)
 
@@ -1080,7 +1080,7 @@ class AuthViewModelTest {
     viewModel.submitName()
 
     assertEquals(
-        listOf(UserProfile("uid1", "Jane Doe", "john@epfl.ch")),
+        listOf(UserProfile("uid1", "Jane Doe")),
         profileRepository.profiles,
     )
     assertTrue(state.isSignedIn)
