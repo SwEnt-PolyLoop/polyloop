@@ -101,8 +101,8 @@ data class ReviewPrompt(
  * failed, until the next load: the offer is then hidden because it may be out of date, so a missing
  * offer no longer means there is none. [reviewPrompt] is the prompt to rate the other person, set
  * only for a closed rental whose review the server confirmed the user has not sent yet; null
- * otherwise, while it is being read, when it cannot be read (offline, an error), and once the
- * review is sent.
+ * otherwise, while it is first read, when it cannot be read (offline, an error), and once the
+ * review is sent. A reload keeps it, with its stars and whether "Later" closed it.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
@@ -280,9 +280,9 @@ class RentalDetailViewModel(
   private var listingReread: Job? = null
   private var disputeRead: Job? = null
   private var reviewRead: Job? = null
-  // Set by "Later", so a reload keeps the prompt closed; "Rate [name]" clears it.
-  private var isReviewPromptClosed = false
-  // Set once the review is sent, so a reload never asks again, even before the server has it.
+  // Set once the review is sent. Not the same as no prompt, which also means not read yet or
+  // unreadable: a read that started before the send can still answer "not rated", and must not
+  // bring the prompt back.
   private var isReviewSent = false
   // The listing whose read failed, so it is read again on reconnection; null once read (a missing
   // listing counts as read).
@@ -395,19 +395,16 @@ class RentalDetailViewModel(
   /**
    * "Later": closes the review prompt, which "Rate [name]" opens again ([openReviewPrompt]). It
    * stays closed when the screen comes back (from another screen above it or from the background)
-   * and after a reload, as this ViewModel remembers it; Rental detail opened again from another
-   * screen gets a new ViewModel, which prompts again. Does nothing while the review is being sent.
+   * and after a reload, which keeps the prompt; Rental detail opened again from another screen gets
+   * a new ViewModel, which prompts again. Does nothing while the review is being sent.
    */
   fun closeReviewPrompt() {
     if (_uiState.value.reviewPrompt?.isSending != false) return
-    isReviewPromptClosed = true
     updateReviewPrompt { it.copy(isOpen = false, failed = false) }
   }
 
   /** "Rate [name]": opens the review prompt again after "Later". */
   fun openReviewPrompt() {
-    if (_uiState.value.reviewPrompt == null) return
-    isReviewPromptClosed = false
     updateReviewPrompt { it.copy(isOpen = true) }
   }
 
@@ -488,12 +485,14 @@ class RentalDetailViewModel(
   }
 
   /**
-   * Reads once whether the user already rated [otherUid] for this closed rental, and sets
-   * [RentalDetailUiState.reviewPrompt] when they have not. Only a closed rental needs this, so no
-   * other status reads it. The review is read from the server only, so offline, like after any
-   * failed read, there is no prompt rather than one for a rental the user may have rated already.
-   * Nothing is read once the review is sent. [load] cancels a running read, so an old answer cannot
-   * land after a reload.
+   * Reads once whether the user already rated [otherUid] for this closed rental. When they have
+   * not, it creates [RentalDetailUiState.reviewPrompt] if there is none yet, and keeps the one a
+   * reload carried over (its stars, and closed if "Later" closed it). When they have, it removes
+   * the prompt. Only a closed rental needs this, so no other status reads it. The review is read
+   * from the server only, so offline, like after any failed read, nothing changes: no prompt on a
+   * first read rather than one for a rental the user may have rated already, and the last answer
+   * kept on a reload. Nothing is read once the review is sent. [load] cancels a running read, so an
+   * old answer cannot land after a reload.
    */
   private fun readReview(otherUid: String) {
     reviewRead?.cancel()
@@ -503,9 +502,11 @@ class RentalDetailViewModel(
           profileRepository.getReview(otherUid, rentalId).getOrElse {
             return@launch
           }
-      // A review sent while this read ran is not asked for again.
-      if (review != null || isReviewSent) return@launch
-      _uiState.update { it.copy(reviewPrompt = ReviewPrompt(isOpen = !isReviewPromptClosed)) }
+      _uiState.update {
+        // A review sent while this read ran is not asked for again.
+        val isRated = review != null || isReviewSent
+        it.copy(reviewPrompt = if (isRated) null else it.reviewPrompt ?: ReviewPrompt())
+      }
     }
   }
 
@@ -598,8 +599,10 @@ class RentalDetailViewModel(
             cancelledAt = rental.cancelledAt,
             returnedAt = rental.returnedAt,
             closedAt = rental.closedAt,
-            // closedBy and reviewPrompt are not kept from before a retry: this load reads the
-            // dispute and the review again.
+            // closedBy is not kept from before a retry: this load reads the dispute again.
+            // Kept from before a retry, with its stars and "Later"; readReview only clears it if
+            // a review is found.
+            reviewPrompt = it.reviewPrompt,
             // Kept from before a retry, so a read still running or a date already known stays.
             serverToday = it.serverToday,
             isReadingServerToday = it.isReadingServerToday,

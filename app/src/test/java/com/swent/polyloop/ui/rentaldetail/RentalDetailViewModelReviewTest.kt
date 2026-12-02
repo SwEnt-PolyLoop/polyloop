@@ -358,6 +358,37 @@ class RentalDetailViewModelReviewTest {
   }
 
   @Test
+  fun aReloadKeepsTheStarsChosen() {
+    val vm = promptedWith(3)
+
+    vm.retry()
+
+    assertEquals(ReviewPrompt(stars = 3), vm.uiState.value.reviewPrompt)
+    assertEquals(2, profileRepository.getReviewCalls)
+  }
+
+  @Test
+  fun aReloadThatFindsAReviewRemovesThePrompt() {
+    val vm = promptedWith(3)
+    fakeProfiles.setReviews("owner", listOf(borrowersReview()))
+
+    vm.retry()
+
+    assertNull(vm.uiState.value.reviewPrompt)
+  }
+
+  @Test
+  fun aReloadWhoseReadFailsKeepsThePromptAsItWas() {
+    val vm = promptedWith(2)
+    vm.closeReviewPrompt()
+    fakeProfiles.failure = IllegalStateException("Offline")
+
+    vm.retry()
+
+    assertEquals(ReviewPrompt(isOpen = false, stars = 2), vm.uiState.value.reviewPrompt)
+  }
+
+  @Test
   fun aNewViewModelPromptsAgainAfterLater() {
     viewModel().closeReviewPrompt()
 
