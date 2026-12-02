@@ -35,3 +35,4 @@ export { acceptLlmProposal } from "./acceptLlmProposal";
 export { rejectLlmProposal } from "./rejectLlmProposal";
 export { retryLlmProposal } from "./retryLlmProposal";
 export { submitReview } from "./submitReview";
+export { rechargeWallet } from "./rechargeWallet";
