@@ -5,7 +5,9 @@ package com.swent.polyloop.ui.profile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -28,7 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,15 +73,18 @@ fun ReviewsCard(
     locale: Locale = LocalConfiguration.current.locales[0],
 ) {
   OutlinedCard(modifier = modifier.fillMaxWidth().testTag(C.Tag.profile_reviews_card)) {
-    Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val showsRows = !isOffline && !isLoading && !hasError && reviews.isNotEmpty()
+    // Measured from the card's outer edge, as in Figma frame 25: the content is 17 dp from the
+    // sides and the bottom, and the title's line (22.95 dp) starts 16.5 dp from the top.
+    Column(modifier = Modifier.padding(start = 17.dp, top = 16.5.dp, end = 17.dp, bottom = 17.dp)) {
       Text(
           text = stringResource(R.string.profile_reviews),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.testTag(C.Tag.profile_reviews_title),
+          style = MaterialTheme.typography.titleMedium.withFullLineHeight(),
+          // The first row starts 0.47 dp under the title's line in Figma; the other states have a
+          // text under it, with the usual 8 dp.
+          modifier =
+              Modifier.padding(bottom = if (showsRows) TITLE_TO_ROWS_GAP else 8.dp)
+                  .testTag(C.Tag.profile_reviews_title),
       )
       when {
         isOffline ->
@@ -140,7 +147,7 @@ private fun ReviewRow(review: Review, today: LocalDate, zone: ZoneId, locale: Lo
       else stringResource(R.string.profile_review_item_date, review.itemTitle, date)
   Column(modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_review_ + review.rentalId)) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -153,15 +160,16 @@ private fun ReviewRow(review: Review, today: LocalDate, zone: ZoneId, locale: Lo
       Column(modifier = Modifier.weight(1f)) {
         Text(
             text = review.authorName.ifBlank { stringResource(R.string.profile_name_placeholder) },
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.withFullLineHeight(),
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag(C.Tag.profile_review_name_ + review.rentalId),
         )
+        Spacer(Modifier.height(2.dp))
         Text(
             text = detail,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.withFullLineHeight(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -177,6 +185,19 @@ private fun ReviewRow(review: Review, today: LocalDate, zone: ZoneId, locale: Lo
     HorizontalDivider()
   }
 }
+
+/**
+ * This style with its whole line height, as in Figma: by default a single line is cut down to the
+ * font's own height, so a 20.25 dp line (15 sp at 1.35) would measure only about 18 dp.
+ */
+private fun TextStyle.withFullLineHeight(): TextStyle =
+    copy(
+        lineHeightStyle =
+            LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+    )
+
+/** The gap between the title's line and the first row, from Figma frame 25. */
+private val TITLE_TO_ROWS_GAP = 0.47.dp
 
 // The gap and colours of the stars in Figma frame 25 (Profile); the size is the caller's: 13 dp in
 // the rows of a review, 15 dp in the header.
