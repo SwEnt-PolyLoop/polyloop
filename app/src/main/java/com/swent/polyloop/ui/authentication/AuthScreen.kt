@@ -54,9 +54,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthError
 import com.swent.polyloop.model.auth.FakeAuthRepository
-import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.PasswordRuleList
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 
 /** Space above the logo, shared by the form and the name step so the header does not move. */
@@ -478,45 +478,6 @@ internal fun AuthTextField(
 }
 
 /**
- * Lists the sign-up password rules still broken, as bullet points under a header.
- *
- * @param rules the broken rules, in display order; not empty.
- */
-@Composable
-private fun PasswordRuleList(rules: List<PasswordRule>) {
-  val color = MaterialTheme.colorScheme.error
-  // A bullet list keeps its lines tight; the theme's default line height spreads them out.
-  val lineHeight = 16.sp
-
-  Text(
-      text = stringResource(R.string.auth_password_rules_header),
-      color = color,
-      fontSize = 13.sp,
-      lineHeight = lineHeight,
-      modifier = Modifier.testTag(C.Tag.auth_password_rules_header),
-  )
-  rules.forEach { rule ->
-    // Wrapped lines stay aligned with the text of their bullet.
-    Row {
-      Text(
-          text = stringResource(R.string.auth_password_rule_bullet),
-          color = color,
-          fontSize = 13.sp,
-          lineHeight = lineHeight,
-          modifier = Modifier.padding(start = 4.dp, end = 6.dp),
-      )
-      Text(
-          text = stringResource(rule.messageRes()),
-          color = color,
-          fontSize = 13.sp,
-          lineHeight = lineHeight,
-          modifier = Modifier.testTag(C.Tag.auth_password_rule),
-      )
-    }
-  }
-}
-
-/**
  * Displays a form action: filled for the main one, outlined for a [secondary] one.
  *
  * @param text button label.
@@ -654,17 +615,6 @@ internal fun AuthError.messageRes(): Int =
       AuthError.NAME_NOT_SAVED -> R.string.auth_error_name_not_saved
       AuthError.PROFILE_NOT_CREATED -> R.string.auth_error_profile_not_created
       AuthError.SIGN_UP_EXPIRED -> R.string.auth_error_sign_up_expired
-    }
-
-/** Converts a broken sign-up password rule into the string resource of its error message. */
-@StringRes
-internal fun PasswordRule.messageRes(): Int =
-    when (this) {
-      PasswordRule.MIN_LENGTH -> R.string.auth_password_rule_min_length
-      PasswordRule.UPPERCASE -> R.string.auth_password_rule_uppercase
-      PasswordRule.LOWERCASE -> R.string.auth_password_rule_lowercase
-      PasswordRule.DIGIT -> R.string.auth_password_rule_digit
-      PasswordRule.SPECIAL -> R.string.auth_password_rule_special
     }
 
 /** Preview of the login form backed by an in-memory authentication repository. */
