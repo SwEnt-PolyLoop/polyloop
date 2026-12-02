@@ -625,7 +625,7 @@ class RentalDetailViewModel(
           uid,
           otherUid,
           readsServerToday = needsServerToday(rental.status),
-          readsClosedBy = rental.status == RentalStatus.CLOSED,
+          isClosed = rental.status == RentalStatus.CLOSED,
       )
     }
   }
@@ -633,7 +633,7 @@ class RentalDetailViewModel(
   /**
    * Reads today for Start Pickup, Start Return, the cancel window or the late day when
    * [readsServerToday], and how a closed rental closed and whether the user rated it when
-   * [readsClosedBy], then follows the rental live until the collection ends or fails.
+   * [isClosed], then follows the rental live until the collection ends or fails.
    *
    * A failure of the live updates hides the offer rather than leaving it out of date. A rental
    * cancelled, returned or closed meanwhile shows as Cancelled, Returned or Closed, with its date,
@@ -647,13 +647,13 @@ class RentalDetailViewModel(
    * @param otherUid the other participant, whom the user rates (see [readReview]).
    * @param readsServerToday true when the rental is accepted, active or overdue (see
    *   [needsServerToday]).
-   * @param readsClosedBy true when the rental is closed (see [readClosedBy] and [readReview]).
+   * @param isClosed true when the rental is closed (see [readClosedBy] and [readReview]).
    */
   private suspend fun followRental(
       uid: String,
       otherUid: String,
       readsServerToday: Boolean,
-      readsClosedBy: Boolean,
+      isClosed: Boolean,
   ) {
     // Read after the state is shown, not awaited with the listing and profile: only the bottom
     // button, the cancel row and the late-day bar need the date, and the Function can take seconds
@@ -662,8 +662,8 @@ class RentalDetailViewModel(
     if (serverTodayAsked) readServerToday()
     // Not awaited either: until they answer, the screen shows the closed rental without saying how
     // it closed, and without the review prompt.
-    var closedByAsked = readsClosedBy
-    if (closedByAsked) {
+    var closedReadsAsked = isClosed
+    if (closedReadsAsked) {
       readClosedBy()
       readReview(otherUid)
     }
@@ -703,8 +703,8 @@ class RentalDetailViewModel(
           }
           // A returned rental the lender confirmed, or a disputed one whose dispute was settled,
           // while the screen is open: asked once, as a closed rental never changes again.
-          if (live?.status == RentalStatus.CLOSED && !closedByAsked) {
-            closedByAsked = true
+          if (live?.status == RentalStatus.CLOSED && !closedReadsAsked) {
+            closedReadsAsked = true
             readClosedBy()
             readReview(otherUid)
           }
