@@ -44,6 +44,17 @@ class RentalDetailViewModelReviewTest {
           createdAt = closedAt,
       )
 
+  /** The lender's review of the borrower for the rental `r1`. */
+  private val lendersReview =
+      Review(
+          rentalId = "r1",
+          authorId = "owner",
+          authorName = "Mara Rossi",
+          stars = 5,
+          itemTitle = "Ski helmet",
+          createdAt = closedAt,
+      )
+
   /**
    * Delegates to [fake] and counts the calls to [getReview]. An answer queued in [reviewAnswers] is
    * awaited instead of the fake's, one per call, to hold a read back. When [submitGate] is set,
@@ -113,12 +124,41 @@ class RentalDetailViewModelReviewTest {
   }
 
   @Test
-  fun aUserWhoAlreadyRatedTheRentalIsNotPrompted() {
+  fun aBorrowerWhoAlreadyRatedTheLenderIsNotPrompted() {
     fakeProfiles.setReviews("owner", listOf(borrowersReview()))
 
     val state = viewModel().uiState.value
 
     assertNull(state.reviewPrompt)
+  }
+
+  @Test
+  fun aLenderWhoAlreadyRatedTheBorrowerIsNotPrompted() {
+    fakeProfiles.setReviews("borrower", listOf(lendersReview))
+
+    val state = viewModel(uid = "owner").uiState.value
+
+    assertNull(state.reviewPrompt)
+  }
+
+  @Test
+  fun theLendersReviewDoesNotCountAsTheBorrowers() {
+    // Each review is stored under the person rated, so the lender's review, under the borrower,
+    // says nothing about whether the borrower rated the lender.
+    fakeProfiles.setReviews("borrower", listOf(lendersReview))
+
+    val state = viewModel(uid = "borrower").uiState.value
+
+    assertEquals(ReviewPrompt(), state.reviewPrompt)
+  }
+
+  @Test
+  fun theBorrowersReviewDoesNotCountAsTheLenders() {
+    fakeProfiles.setReviews("owner", listOf(borrowersReview()))
+
+    val state = viewModel(uid = "owner").uiState.value
+
+    assertEquals(ReviewPrompt(), state.reviewPrompt)
   }
 
   @Test

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -47,6 +48,9 @@ class RentalDetailReviewPromptTest {
           closedBy = ClosedBy.RETURN_OK,
           reviewPrompt = ReviewPrompt(),
       )
+
+  /** [prompted] with no name for the other person, nor any profile. */
+  private val noName = prompted.copy(otherPerson = OtherPerson("lea", "", null, null))
 
   private val clicks = mutableListOf<String>()
 
@@ -96,17 +100,35 @@ class RentalDetailReviewPromptTest {
   }
 
   @Test
-  fun anUnknownNameReadsAsTheLenderOrTheBorrower() {
-    val noName = prompted.copy(otherPerson = OtherPerson("lea", "", null, null))
+  fun anUnknownLenderReadsAsTheLender() {
+    setContent(noName)
+
+    node(C.Tag.rental_detail_review_title).assertTextEquals("How was renting from the lender?")
+  }
+
+  @Test
+  fun anUnknownBorrowerReadsAsTheBorrower() {
     setContent(noName.copy(isLender = true))
 
-    node(C.Tag.rental_detail_review_title)
-        .assertTextEquals(
-            context.getString(
-                R.string.rental_detail_review_title_lender,
-                context.getString(R.string.rental_detail_review_unknown_borrower),
-            )
-        )
+    node(C.Tag.rental_detail_review_title).assertTextEquals("How was lending to the borrower?")
+  }
+
+  @Test
+  fun rateForAnUnknownLenderSaysRateTheLender() {
+    setContent(noName.copy(reviewPrompt = ReviewPrompt(isOpen = false)))
+
+    button(C.Tag.rental_detail_review_rate_button)
+        .performScrollTo()
+        .assertTextEquals("Rate the lender")
+  }
+
+  @Test
+  fun rateForAnUnknownBorrowerSaysRateTheBorrower() {
+    setContent(noName.copy(isLender = true, reviewPrompt = ReviewPrompt(isOpen = false)))
+
+    button(C.Tag.rental_detail_review_rate_button)
+        .performScrollTo()
+        .assertTextEquals("Rate the borrower")
   }
 
   @Test
@@ -118,7 +140,7 @@ class RentalDetailReviewPromptTest {
   }
 
   @Test
-  fun withStarsChosenTheyAreSelectedAndSubmitSends() {
+  fun withStarsChosenTheyAreSelectedAndSubmitCallsOnSubmitReview() {
     setContent(prompted.copy(reviewPrompt = ReviewPrompt(stars = 3)))
 
     for (star in 1..3) button(C.Tag.rentalDetailReviewStar(star)).assertIsSelected()
@@ -164,12 +186,33 @@ class RentalDetailReviewPromptTest {
   }
 
   @Test
-  fun laterClosesThePrompt() {
+  fun laterCallsOnReviewLater() {
     setContent()
 
     button(C.Tag.rental_detail_review_later).performClick()
 
     assertEquals(listOf("later"), clicks)
+  }
+
+  @Test
+  fun backCallsOnReviewLater() {
+    setContent()
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    assertEquals(listOf("later"), clicks)
+  }
+
+  @Test
+  fun backWhileSendingCallsNothingAndTheDialogStays() {
+    setContent(prompted.copy(reviewPrompt = ReviewPrompt(stars = 3, isSending = true)))
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    assertEquals(emptyList<String>(), clicks)
+    node(C.Tag.rental_detail_review_dialog).assertIsDisplayed()
   }
 
   @Test
