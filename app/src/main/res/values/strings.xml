@@ -161,6 +161,7 @@
     <string name="wallet_row_title">%1$s · %2$s</string>
     <string name="wallet_type_recharge">Recharge</string>
     <string name="wallet_type_rental_payment">Rental payment</string>
+    <string name="wallet_type_rental_price_released">Rental price returned</string>
     <string name="wallet_type_late_fee">Late fee received</string>
     <string name="wallet_type_deposit_held">Deposit held</string>
     <string name="wallet_type_deposit_released">Deposit released</string>

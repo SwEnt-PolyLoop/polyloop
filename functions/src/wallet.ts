@@ -176,10 +176,16 @@ export function writeDepositHold(
 }
 
 /**
- * The `type` of the history rows of a rental price: held at request, then paid to the lender or
- * given back to the borrower.
+ * The `type` of the history rows of a rental price: held at request, then paid to the lender. A
+ * price given back was written with this type too before `RENTAL_PRICE_RELEASED` existed.
  */
 export const RENTAL_PAYMENT = "RENTAL_PAYMENT";
+
+/**
+ * The `type` of the history row of a rental price given back to the borrower, so the Wallet does
+ * not show it as a payment the borrower never made.
+ */
+const RENTAL_PRICE_RELEASED = "RENTAL_PRICE_RELEASED";
 
 /**
  * The id of the history row of a rental's price held at request. A fixed id makes the hold
@@ -308,7 +314,7 @@ export function releasePrice(wallet: Wallet, release: PriceRelease): Wallet {
 
 /**
  * Write step of a rental price release, inside the caller's transaction after its reads: sets the
- * borrower's balances to [wallet] and adds the `RENTAL_PAYMENT` row
+ * borrower's balances to [wallet] and adds the `RENTAL_PRICE_RELEASED` row
  * `rental_price_released_<rentalId>` with the amount `+amount`.
  *
  * @param tx the transaction to write in.
@@ -325,7 +331,7 @@ export function writePriceRelease(
 ): void {
   writeWallet(tx, db, release.borrowerId, wallet, {
     id: rentalReleasedRowId(release.rentalId),
-    type: RENTAL_PAYMENT,
+    type: RENTAL_PRICE_RELEASED,
     amount: release.amount,
     itemTitle: release.itemTitle,
   });

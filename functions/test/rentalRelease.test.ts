@@ -94,7 +94,7 @@ async function releasedRow(borrower: string, id: string) {
 async function expectReleased(borrower: string, id: string, expected: Wallet): Promise<void> {
   expect(await wallet(borrower)).toEqual(expected);
   expect(await releasedRow(borrower, id)).toMatchObject({
-    type: "RENTAL_PAYMENT",
+    type: "RENTAL_PRICE_RELEASED",
     amount: PRICE,
     itemTitle: "Camping tent",
   });
@@ -368,6 +368,8 @@ describe("cancelling gives the held price back", () => {
 });
 
 describe("the price goes back once, and only when it was held", () => {
+  // The row has the type of a price given back before RENTAL_PRICE_RELEASED existed: it is found
+  // by its id, whatever its type.
   it("releases nothing more for a rental whose price was already given back", async () => {
     const who = people();
     const id = await heldRequest(who, await listing(who.lender));
