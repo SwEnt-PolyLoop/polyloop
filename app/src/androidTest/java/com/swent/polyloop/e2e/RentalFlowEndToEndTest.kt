@@ -73,7 +73,7 @@ class RentalFlowEndToEndTest : EndToEndTestBase() {
     waitForTag(card)
     composeTestRule.onNodeWithTag(card).performClick()
     waitForText(C.Tag.listing_detail_title, listing.title)
-    pressWhenEnabled(C.Tag.listing_detail_request_button)
+    pressPinned(C.Tag.listing_detail_request_button)
     waitForTag(C.Tag.date_picker_sheet)
     pickDays(start, end)
     pressWhenEnabled(C.Tag.date_picker_confirm_button)
@@ -106,11 +106,13 @@ class RentalFlowEndToEndTest : EndToEndTestBase() {
         .performTextReplacement(DEPOSIT.toString())
     fillField(C.Tag.review_request_pickup, PICKUP_ADDRESS)
     fillField(C.Tag.review_request_return, RETURN_ADDRESS)
-    pressWhenEnabled(C.Tag.review_request_send)
+    pressPinned(C.Tag.review_request_send)
 
     // Sending the offer opens the chat, where it waits for the borrower's answer.
     waitFor(hasTestTag(C.Tag.chat_offer_card), FUNCTION_TIMEOUT_MS)
-    composeTestRule.onNodeWithTag(C.Tag.chat_offer_amount).assertTextEquals(offerAmount)
+    composeTestRule
+        .onNodeWithTag(C.Tag.chat_offer_amount)
+        .assertTextEquals(context.getString(R.string.chat_offer_amount_mine, DEPOSIT))
   }
 
   /** As the borrower, opens the chat of the offer from My rentals and accepts it. */
@@ -121,9 +123,18 @@ class RentalFlowEndToEndTest : EndToEndTestBase() {
     waitForTag(card)
     inNode(card, C.Tag.my_rentals_open_chat_button).performClick()
     waitForText(C.Tag.chat_offer_amount, offerAmount)
-    pressWhenEnabled(C.Tag.chat_offer_accept)
+    pressPinned(C.Tag.chat_offer_accept)
     // The offer card goes away once the rental is accepted.
     waitForNone(hasTestTag(C.Tag.chat_offer_card))
+  }
+
+  /**
+   * Presses the button [tag] once it is enabled. For a button pinned outside the scrolling part of
+   * its screen, which `pressWhenEnabled` cannot scroll to.
+   */
+  private fun pressPinned(tag: String) {
+    waitUntilEnabled(tag)
+    composeTestRule.onNodeWithTag(tag).performClick()
   }
 
   /** Signs out from the profile, then logs in as [accountEmail] through the log-in form. */
