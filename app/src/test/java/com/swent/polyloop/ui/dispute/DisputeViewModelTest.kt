@@ -963,6 +963,26 @@ class DisputeViewModelTest {
   }
 
   @Test
+  fun aRejectConfirmationLeftOpenAfterANewAttemptRejectsNothing() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val vm = viewModel()
+    vm.askReject()
+
+    // The other person tries again, and the new proposal is ready before the user confirms.
+    asLender { retryLlmProposal("pump") }
+    assertFalse(vm.uiState.value.isConfirmingReject)
+    disputes.put(atLlm(ready.copy(attempt = 2)))
+    vm.reject()
+
+    val state = vm.uiState.value
+    assertFalse(state.isConfirmingReject)
+    assertEquals(DisputeStage.LLM_PROPOSAL, state.stage)
+    assertEquals(2, state.llmProposal?.attempt)
+    assertNull(state.actionError)
+    assertEquals(DisputeStage.LLM_PROPOSAL, disputes.disputes.single().stage)
+  }
+
+  @Test
   fun rejectOfAnLlmProposalThatChangedRejectsNothingAndSaysSo() {
     disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
     val vm = viewModel()

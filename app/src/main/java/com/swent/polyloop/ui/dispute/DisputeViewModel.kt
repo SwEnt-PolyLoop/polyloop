@@ -397,9 +397,9 @@ class DisputeViewModel(
 
   /**
    * Closes the confirmation and rejects the LLM proposal, which sends the dispute to court. Does
-   * nothing else unless the confirmation is still open (a new stage closes it) and
-   * [DisputeUiState.canRejectLlm]. If a new attempt started meanwhile, nothing changes and the
-   * error asks to check the new proposal, as for an acceptance.
+   * nothing else unless the confirmation is still open (a new stage or LLM proposal closes it) and
+   * [DisputeUiState.canRejectLlm]. If a new attempt reached the server but not yet the screen,
+   * nothing changes and the error asks to check the new proposal, as for an acceptance.
    */
   fun reject() {
     val confirmed = _uiState.value.isConfirmingReject
@@ -539,8 +539,13 @@ class DisputeViewModel(
           // another stage.
           isConfirmingEscalation =
               it.isConfirmingEscalation && !dispute.isSettled && dispute.stage == it.stage,
+          // A new LLM proposal ends it too: rejecting sends no attempt, so confirming would
+          // reject a proposal the user never saw.
           isConfirmingReject =
-              it.isConfirmingReject && !dispute.isSettled && dispute.stage == it.stage,
+              it.isConfirmingReject &&
+                  !dispute.isSettled &&
+                  dispute.stage == it.stage &&
+                  !llmChanged,
           llmProposal = dispute.llmProposal?.let { llm -> llmRow(llm, uid) },
           draftLenderPercent = it.draftLenderPercent.takeIf { stillSettling },
           history =
