@@ -132,7 +132,7 @@ private fun DisputeStepper(stage: DisputeStage, modifier: Modifier = Modifier) {
 
 /** A rounded label. */
 @Composable
-private fun Pill(
+internal fun Pill(
     text: String,
     background: Color,
     content: Color,

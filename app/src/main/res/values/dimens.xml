@@ -21,6 +21,10 @@
     <dimen name="dispute_split_thumb_border">3dp</dimen>
     <dimen name="dispute_percent_extra_width">2dp</dimen>
     <dimen name="dispute_percent_underline">1dp</dimen>
+    <!-- The scale icon in its tinted square, on the LLM proposal card -->
+    <dimen name="dispute_llm_icon_box">36dp</dimen>
+    <dimen name="dispute_llm_icon_box_corner">10dp</dimen>
+    <dimen name="dispute_llm_icon_size">20dp</dimen>
     <!-- Exact meeting point with its Navigate button (Rental detail) -->
     <dimen name="navigable_address_pin_size">20dp</dimen>
     <dimen name="navigable_address_spacing">8dp</dimen>

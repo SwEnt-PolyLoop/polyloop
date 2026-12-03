@@ -583,7 +583,7 @@
     <string name="dispute_escalated_by_other">%1$s escalated the dispute.</string>
     <string name="dispute_escalated_automatically">The dispute moved on to the next stage.</string>
     <string name="dispute_escalate_title">Escalate the dispute?</string>
-    <string name="dispute_escalate_text">It will move on to the LLM proposal stage. This cannot be undone.</string>
+    <string name="dispute_escalate_text">It will move on to the LLM proposal stage. The condition photos of this rental will be sent to Google\'s Gemini to propose a split. This cannot be undone.</string>
     <string name="dispute_escalate_confirm">Escalate</string>
     <string name="dispute_retry">Retry</string>
     <string name="dispute_send">Send</string>
@@ -594,6 +594,25 @@
     <!-- Read by screen readers on the lender's and the borrower's percent fields -->
     <string name="dispute_lender_share_description">Lender\'s share in percent</string>
     <string name="dispute_borrower_share_description">Borrower\'s share in percent</string>
+    <!-- LLM proposal stage -->
+    <string name="dispute_llm_title">LLM proposal</string>
+    <string name="dispute_llm_lender_share">Lender %1$d%%</string>
+    <string name="dispute_llm_borrower_share">Borrower %1$d%%</string>
+    <string name="dispute_llm_ai_note">Proposed by an AI model, which can be wrong.</string>
+    <string name="dispute_llm_pending">Gemini is reading the photos…</string>
+    <string name="dispute_llm_failed">The AI could not propose a split.</string>
+    <string name="dispute_llm_no_retry">It cannot be asked again. Reject the proposal to take the dispute to court.</string>
+    <string name="dispute_llm_try_again">Try again</string>
+    <string name="dispute_llm_reject">Reject</string>
+    <string name="dispute_llm_answers">Answers</string>
+    <string name="dispute_llm_accepted">Accepted</string>
+    <string name="dispute_llm_waiting">Waiting</string>
+    <string name="dispute_llm_waiting_for_other">You accepted. Waiting for %1$s.</string>
+    <string name="dispute_llm_footnote">If either party rejects, the deposit stays frozen until a court ruling is uploaded.</string>
+    <string name="dispute_llm_reject_failed">Could not reject the proposal. Try again.</string>
+    <string name="dispute_llm_retry_failed">Could not ask the AI again. Try again.</string>
+    <string name="dispute_reject_title">Reject the LLM proposal?</string>
+    <string name="dispute_reject_text">The dispute goes to court and the deposit stays frozen. This cannot be undone.</string>
 
     <!-- Handover -->
     <string name="handover_error">Could not load this rental.</string>
