@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -24,10 +22,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
 import com.swent.polyloop.model.dispute.LlmProposalStatus
 import com.swent.polyloop.resources.C
@@ -282,7 +285,35 @@ private fun LlmError(error: DisputeActionError?) {
 internal fun otherName(uiState: DisputeUiState): String =
     uiState.otherPersonName.ifBlank { stringResource(R.string.dispute_unknown_person) }
 
-/** The Material "Balance" icon (a pair of scales) in a tinted square. */
+/**
+ * A pair of scales: the path data of Material's outlined "Balance" icon (Apache 2.0), drawn here so
+ * the app needs no extra icon library for one icon.
+ */
+private val ScaleVector: ImageVector by lazy {
+  ImageVector.Builder(
+          name = "Scale",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+      )
+      .addPath(
+          pathData =
+              addPathNodes(
+                  "M13,7.83c0.85,-0.3 1.53,-0.98 1.83,-1.83H18l-3,7c0,1.66 1.57,3 3.5,3s3.5,-1.34 " +
+                      "3.5,-3l-3,-7h2V4h-6.17C14.42,2.83 13.31,2 12,2S9.58,2.83 9.17,4L3,4v2h2" +
+                      "l-3,7c0,1.66 1.57,3 3.5,3S9,14.66 9,13L6,6h3.17c0.3,0.85 0.98,1.53 1.83,1.83" +
+                      "V19H2v2h20v-2h-9V7.83z" +
+                      "M20.37,13h-3.74l1.87,-4.36L20.37,13z" +
+                      "M7.37,13H3.63L5.5,8.64L7.37,13z" +
+                      "M12,6c-0.55,0 -1,-0.45 -1,-1c0,-0.55 0.45,-1 1,-1s1,0.45 1,1C13,5.55 12.55,6 12,6z"
+              ),
+          fill = SolidColor(Color.Black),
+      )
+      .build()
+}
+
+/** The scale icon in a tinted square. */
 @Composable
 private fun ScaleIcon() {
   Box(
@@ -296,7 +327,7 @@ private fun ScaleIcon() {
   ) {
     // Decorative: the card's title already says what it is.
     Icon(
-        imageVector = Icons.Outlined.Balance,
+        imageVector = ScaleVector,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(dimensionResource(R.dimen.dispute_llm_icon_size)),

@@ -153,8 +153,6 @@ dependencies {
   // Material Design 3
   implementation(libs.compose.material3)
   implementation(libs.compose.material.icons)
-  // Icons outside the core set, such as Balance on Dispute; R8 strips the unused ones
-  implementation(libs.compose.material.icons.extended)
   // Integration with activities
   implementation(libs.compose.activity)
   // Integration with ViewModels
