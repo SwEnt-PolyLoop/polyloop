@@ -6,9 +6,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,6 +93,15 @@ class RentalDetailLostTest {
         .onAllNodesWithTag(C.Tag.rental_detail_stage_reached, useUnmergedTree = true)
         .assertCountEquals(3)
     assertShown(C.Tag.rental_detail_stage_current, "Lost")
+    // Lost takes the place of Returned and Closed: a strip that kept the four labels must fail.
+    listOf("Returned", "Closed").forEach { label ->
+      composeTestRule
+          .onNode(
+              hasText(label) and hasAnyAncestor(hasTestTag(C.Tag.rental_detail_stage_strip)),
+              useUnmergedTree = true,
+          )
+          .assertDoesNotExist()
+    }
   }
 
   @Test
@@ -122,6 +135,11 @@ class RentalDetailLostTest {
 
     assertShown(C.Tag.rental_detail_dates, "1 – 8 Oct")
     assertShown(C.Tag.rental_detail_return, "8 Oct")
+    // "Return by", not "Return": the label is what changes for a lost rental.
+    composeTestRule
+        .onNodeWithText("Return by", useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
     assertShown(C.Tag.rental_detail_price, "120 PP · paid")
   }
 
