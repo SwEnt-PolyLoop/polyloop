@@ -24,7 +24,6 @@
     <dimen name="dispute_llm_icon_box">36dp</dimen>
     <dimen name="dispute_llm_icon_box_corner">10dp</dimen>
     <dimen name="dispute_llm_icon_size">20dp</dimen>
-    <dimen name="dispute_llm_icon_stroke">1.6dp</dimen>
     <!-- Exact meeting point with its Navigate button (Rental detail) -->
     <dimen name="navigable_address_pin_size">20dp</dimen>
     <dimen name="navigable_address_spacing">8dp</dimen>
