@@ -71,6 +71,17 @@ class RentalTest {
   }
 
   @Test
+  fun depositLeftTakesTheLateFeesFromTheDeposit() {
+    assertEquals(43, rental.copy(deposit = 60, lateFees = 17).depositLeft)
+    assertEquals(60, rental.copy(deposit = 60).depositLeft)
+  }
+
+  @Test
+  fun depositLeftNeverGoesBelowZero() {
+    assertEquals(0, rental.copy(deposit = 10, lateFees = 17).depositLeft)
+  }
+
+  @Test
   fun totalPriceCrossesMonthEnd() {
     assertEquals(
         12,

@@ -307,6 +307,14 @@ class DisputeScreenTest {
   }
 
   @Test
+  fun headerSaysWhenLateFeesWereDeductedFromTheDeposit() {
+    setContent(open.copy(deposit = 26, afterLateFees = true))
+
+    node(C.Tag.dispute_item_deposit)
+        .assertTextEquals(string(R.string.dispute_item_deposit_after_late_fees, "Bike pump", 26))
+  }
+
+  @Test
   fun courtStageShowsComingSoonWithoutCountdownOrEscalation() {
     setContent(open.copy(stage = DisputeStage.COURT))
 

@@ -111,6 +111,10 @@ enum class EscalationNotice {
  * the editor is closed. [isConfirmingEscalation] is true while the user is asked to confirm moving
  * the dispute on to the LLM proposal.
  *
+ * [deposit] is what is left of the rental's deposit after its late fees, never below 0: the amount
+ * a split shares out, as the server settles it. [afterLateFees] is true when late fees were taken
+ * from it, so the header says why it is below the deposit agreed.
+ *
  * [llmProposal] is the LLM proposal while the dispute is in [DisputeStage.LLM_PROPOSAL], with who
  * accepted it, and null at the other stages. [isConfirmingReject] is true while the user is asked
  * to confirm rejecting it, which sends the dispute to court.
@@ -127,6 +131,7 @@ data class DisputeUiState(
     val otherPersonName: String = "",
     val isLender: Boolean = false,
     val deposit: Int = 0,
+    val afterLateFees: Boolean = false,
     val stage: DisputeStage = DisputeStage.SETTLE,
     val history: List<ProposalRow> = emptyList(),
     val isSettled: Boolean = false,
@@ -490,7 +495,8 @@ class DisputeViewModel(
             itemTitle = rental.listingTitle,
             otherPersonName = rental.otherPersonName(uid),
             isLender = uid == rental.ownerId,
-            deposit = rental.deposit,
+            deposit = rental.depositLeft,
+            afterLateFees = rental.lateFees > 0,
         )
       }
       disputeRepository
