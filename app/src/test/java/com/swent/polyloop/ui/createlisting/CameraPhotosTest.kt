@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.createlisting
 
+import android.content.pm.PackageManager
 import android.util.Size
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -268,5 +269,37 @@ class CameraPhotosTest {
   fun aSinglePhotoCameraClosesByItselfAfterOnePhoto() {
     assertFalse(shouldCloseCamera(0, maxPhotos = 1))
     assertTrue(shouldCloseCamera(1, maxPhotos = 1))
+  }
+
+  @Test
+  fun theOtherCameraOfTheBackOneIsTheFrontOneAndBack() {
+    assertEquals(CameraLens.FRONT, CameraLens.BACK.other())
+    assertEquals(CameraLens.BACK, CameraLens.FRONT.other())
+  }
+
+  @Test
+  fun availableLensesFollowThePhonesCameraFeatures() {
+    val back = PackageManager.FEATURE_CAMERA
+    val front = PackageManager.FEATURE_CAMERA_FRONT
+
+    assertEquals(setOf(CameraLens.BACK, CameraLens.FRONT), availableLenses { true })
+    assertEquals(setOf(CameraLens.BACK), availableLenses { it == back })
+    assertEquals(setOf(CameraLens.FRONT), availableLenses { it == front })
+    assertEquals(emptySet<CameraLens>(), availableLenses { false })
+  }
+
+  @Test
+  fun theCameraOpensOnTheWantedLensWhenThePhoneHasItOrNoCamera() {
+    val both = setOf(CameraLens.BACK, CameraLens.FRONT)
+    assertEquals(CameraLens.FRONT, startLens(CameraLens.FRONT, both))
+    assertEquals(CameraLens.BACK, startLens(CameraLens.BACK, both))
+    assertEquals(CameraLens.FRONT, startLens(CameraLens.FRONT, setOf(CameraLens.FRONT)))
+    assertEquals(CameraLens.FRONT, startLens(CameraLens.FRONT, emptySet()))
+  }
+
+  @Test
+  fun theCameraOpensOnTheOtherLensWhenThePhoneLacksTheWantedOne() {
+    assertEquals(CameraLens.BACK, startLens(CameraLens.FRONT, setOf(CameraLens.BACK)))
+    assertEquals(CameraLens.FRONT, startLens(CameraLens.BACK, setOf(CameraLens.FRONT)))
   }
 }

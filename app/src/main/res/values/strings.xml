@@ -193,6 +193,8 @@
     <string name="create_listing_camera_shutter">Take photo</string>
     <string name="create_listing_camera_count">%1$d / %2$d</string>
     <string name="create_listing_camera_error">The camera is not available. Close it and try again.</string>
+    <string name="create_listing_camera_switch_to_front">Switch to the front camera</string>
+    <string name="create_listing_camera_switch_to_back">Switch to the back camera</string>
     <plurals name="create_listing_missing_photos">
         <item quantity="one">Add %d more photo to publish.</item>
         <item quantity="other">Add %d more photos to publish.</item>
