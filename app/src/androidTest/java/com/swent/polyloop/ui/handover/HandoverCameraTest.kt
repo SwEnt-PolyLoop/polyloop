@@ -3,6 +3,8 @@
 package com.swent.polyloop.ui.handover
 
 import android.Manifest
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,6 +24,8 @@ import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.createlisting.CameraLens
+import com.swent.polyloop.ui.createlisting.CameraLensKey
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,6 +82,15 @@ class HandoverCameraTest {
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_shutter).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_close).performClick()
     assertEquals(1, closes)
+  }
+
+  @Test
+  fun handoverOpensTheBackCamera() {
+    setContent(isCameraOpen = true)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_camera)
+        .assert(SemanticsMatcher.expectValue(CameraLensKey, CameraLens.BACK))
   }
 
   @Test

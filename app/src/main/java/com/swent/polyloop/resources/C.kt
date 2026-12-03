@@ -77,6 +77,7 @@ object C {
     const val create_listing_camera_count = "create_listing_camera_count"
     const val create_listing_camera_error = "create_listing_camera_error"
     const val create_listing_camera_flash = "create_listing_camera_flash"
+    const val create_listing_camera_switch = "create_listing_camera_switch"
     // Prefix: each photo is tagged create_listing_photo_ + its index
     const val create_listing_photo_ = "create_listing_photo_"
     // Prefix: each photo's remove button is tagged create_listing_remove_photo_ + its index
@@ -317,6 +318,7 @@ object C {
     const val rental_detail_overdue_bar = "rental_detail_overdue_bar"
     const val rental_detail_overdue_day = "rental_detail_overdue_day"
     const val rental_detail_overdue_lost_after = "rental_detail_overdue_lost_after"
+    const val rental_detail_lost_end = "rental_detail_lost_end"
 
     const val review_request_screen = "review_request_screen"
     const val review_request_loading = "review_request_loading"
@@ -381,6 +383,7 @@ object C {
     const val handover_code_picked_up = "handover_code_picked_up"
     const val handover_return_check = "handover_return_check"
     const val handover_return_scanned = "handover_return_scanned"
+    const val handover_return_subtitle = "handover_return_subtitle"
     const val handover_check_photos_loading = "handover_check_photos_loading"
     const val handover_before_photo = "handover_before_photo"
     const val handover_after_photo = "handover_after_photo"
@@ -390,7 +393,10 @@ object C {
     const val handover_flag_damage_button = "handover_flag_damage_button"
     const val handover_check_progress = "handover_check_progress"
     const val handover_check_error = "handover_check_error"
-    const val handover_check_sent = "handover_check_sent"
+    const val handover_slide = "handover_slide"
+    const val handover_slide_track = "handover_slide_track"
+    const val handover_slide_knob = "handover_slide_knob"
+    const val handover_slide_cancel = "handover_slide_cancel"
     const val handover_waiting_check = "handover_waiting_check"
 
     const val top_bar = "top_bar"
