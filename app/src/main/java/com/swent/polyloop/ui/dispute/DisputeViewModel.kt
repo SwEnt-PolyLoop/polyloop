@@ -10,6 +10,9 @@ import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeRepository
 import com.swent.polyloop.model.dispute.DisputeStage
+import com.swent.polyloop.model.dispute.LlmProposal
+import com.swent.polyloop.model.dispute.LlmProposalChangedException
+import com.swent.polyloop.model.dispute.LlmProposalStatus
 import com.swent.polyloop.model.dispute.ProposalChangedException
 import com.swent.polyloop.model.dispute.StageChangedException
 import com.swent.polyloop.model.rental.RentalRepository
@@ -37,6 +40,29 @@ data class ProposalRow(val byMe: Boolean, val lenderPercent: Int, val createdAt:
     get() = 100 - lenderPercent
 }
 
+/**
+ * The LLM proposal, ready to display.
+ *
+ * @property lenderPercent the percentage of the deposit proposed for the lender, set only when
+ *   [status] is [LlmProposalStatus.READY].
+ * @property reasoning why the LLM proposes that split; "" unless [status] is
+ *   [LlmProposalStatus.READY].
+ * @property canRetry true when it failed and the parties can ask the LLM again.
+ */
+data class LlmProposalRow(
+    val status: LlmProposalStatus,
+    val attempt: Int,
+    val lenderPercent: Int? = null,
+    val reasoning: String = "",
+    val acceptedByMe: Boolean = false,
+    val acceptedByOther: Boolean = false,
+    val canRetry: Boolean = false,
+) {
+  /** The percentage of the deposit proposed for the borrower, or null until it is ready. */
+  val borrowerPercent: Int?
+    get() = lenderPercent?.let { 100 - it }
+}
+
 /** What the user tried and could not do; the screen shows it next to the part concerned. */
 enum class DisputeActionError {
   /** The proposal could not be sent. */
@@ -47,6 +73,16 @@ enum class DisputeActionError {
   PROPOSAL_CHANGED,
   /** The dispute could not be moved on to the next stage. */
   ESCALATE,
+  /** The LLM proposal could not be accepted. */
+  LLM_ACCEPT,
+  /**
+   * The LLM proposal changed just before the user accepted or rejected it, so nothing was sent on.
+   */
+  LLM_PROPOSAL_CHANGED,
+  /** The LLM proposal could not be rejected. */
+  LLM_REJECT,
+  /** The LLM could not be asked again. */
+  LLM_RETRY,
 }
 
 /** How the dispute moved on to its current stage while the screen was open. */
@@ -75,6 +111,10 @@ enum class EscalationNotice {
  * the editor is closed. [isConfirmingEscalation] is true while the user is asked to confirm moving
  * the dispute on to the LLM proposal.
  *
+ * [llmProposal] is the LLM proposal while the dispute is in [DisputeStage.LLM_PROPOSAL], with who
+ * accepted it, and null at the other stages. [isConfirmingReject] is true while the user is asked
+ * to confirm rejecting it, which sends the dispute to court.
+ *
  * What the other person did while the screen is open, never what the user did or what was there
  * when the screen opened: [offerUpdated] is true when they sent a new proposal, until the user
  * opens the split editor or sends something, or the dispute leaves direct settlement;
@@ -98,6 +138,8 @@ data class DisputeUiState(
     val offerUpdated: Boolean = false,
     val acceptedByOther: Boolean = false,
     val escalationNotice: EscalationNotice? = null,
+    val llmProposal: LlmProposalRow? = null,
+    val isConfirmingReject: Boolean = false,
     val actionError: DisputeActionError? = null,
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
@@ -151,6 +193,46 @@ data class DisputeUiState(
   val canEscalate: Boolean
     get() = canPropose
 
+  /**
+   * What the lender would get from the deposit if the LLM proposal were applied, in PolyPoints, or
+   * null until it is ready. See [splitDeposit].
+   */
+  val llmLenderGets: Int?
+    get() = llmProposal?.lenderPercent?.let { splitDeposit(deposit, it, toLender = true) }
+
+  /** What the borrower would get back if the LLM proposal were applied; see [llmLenderGets]. */
+  val llmBorrowerGets: Int?
+    get() = llmProposal?.lenderPercent?.let { splitDeposit(deposit, it, toLender = false) }
+
+  /** True when the user can accept the LLM proposal: it is ready and they have not accepted it. */
+  val canAcceptLlm: Boolean
+    get() =
+        canAnswerLlm && llmProposal?.status == LlmProposalStatus.READY && !llmProposal.acceptedByMe
+
+  /**
+   * True when the user can reject the LLM proposal: ready (even once accepted) or failed, the way
+   * to court once no attempt is left.
+   */
+  val canRejectLlm: Boolean
+    get() = canAnswerLlm && llmProposal?.status != LlmProposalStatus.PENDING
+
+  /** True when the user can ask the LLM again: it failed and attempts are left. */
+  val canRetryLlm: Boolean
+    get() = canAnswerLlm && llmProposal?.canRetry == true
+
+  /**
+   * True when the user can answer the LLM proposal: loaded, online, not sending, unsettled, and in
+   * [DisputeStage.LLM_PROPOSAL] with a proposal.
+   */
+  private val canAnswerLlm: Boolean
+    get() =
+        isLoaded &&
+            isOnline &&
+            !isSending &&
+            !isSettled &&
+            stage == DisputeStage.LLM_PROPOSAL &&
+            llmProposal != null
+
   /** True once a dispute is shown: not while it first loads, nor when that load failed. */
   private val isLoaded: Boolean
     get() = !isLoading && !loadFailed
@@ -192,6 +274,9 @@ class DisputeViewModel(
 
   /** The last dispute shown, or null until one is loaded. */
   private var shown: Dispute? = null
+
+  /** The other participant of the rental, once it is read. */
+  private var otherUid: String? = null
 
   init {
     viewModelScope.launch {
@@ -287,15 +372,64 @@ class DisputeViewModel(
   }
 
   /**
+   * Accepts the LLM proposal on the attempt the user sees. Does nothing unless
+   * [DisputeUiState.canAcceptLlm].
+   */
+  fun acceptLlm() {
+    val seen = _uiState.value.llmProposal
+    if (!_uiState.value.canAcceptLlm || seen == null) return
+    send(DisputeActionError.LLM_ACCEPT) {
+      disputeRepository.acceptLlmProposal(rentalId, seen.attempt)
+    }
+  }
+
+  /**
+   * Asks the user to confirm rejecting the LLM proposal. Does nothing unless
+   * [DisputeUiState.canRejectLlm].
+   */
+  fun askReject() {
+    if (!_uiState.value.canRejectLlm) return
+    _uiState.update { it.copy(isConfirmingReject = true) }
+  }
+
+  /** Closes the confirmation without rejecting. */
+  fun dismissReject() = _uiState.update { it.copy(isConfirmingReject = false) }
+
+  /**
+   * Closes the confirmation and rejects the LLM proposal, which sends the dispute to court. Does
+   * nothing else unless the confirmation is still open (a new stage or LLM proposal closes it) and
+   * [DisputeUiState.canRejectLlm]. If a new attempt reached the server but not yet the screen,
+   * nothing changes and the error asks to check the new proposal, as for an acceptance.
+   */
+  fun reject() {
+    val confirmed = _uiState.value.isConfirmingReject
+    dismissReject()
+    if (!confirmed || !_uiState.value.canRejectLlm) return
+    send(DisputeActionError.LLM_REJECT) { disputeRepository.rejectLlmProposal(rentalId) }
+  }
+
+  /**
+   * Asks the LLM again after its proposal failed. Does nothing unless [DisputeUiState.canRetryLlm].
+   * If another attempt started meanwhile, no error is shown: that attempt is shown instead.
+   */
+  fun retryLlm() {
+    if (!_uiState.value.canRetryLlm) return
+    send(DisputeActionError.LLM_RETRY) { disputeRepository.retryLlmProposal(rentalId) }
+  }
+
+  /**
    * Runs [request], which the repository sends as the signed-in user, with
    * [DisputeUiState.isSending] set meanwhile so no second action starts. Nothing is sent when
    * nobody is signed in. The new dispute arrives through the observer; a failure (or nobody signed
    * in) sets [DisputeUiState.actionError] to [error], or to [DisputeActionError.PROPOSAL_CHANGED]
-   * when the proposal accepted was no longer the one on the table. An action refused because the
-   * dispute was settled or moved on meanwhile sets none: the new state shows instead. After either
-   * refusal, the dispute is loaded again if it could not be refreshed, so the new proposal or stage
-   * shows. If [closesEditor], the split editor closes whenever no error is set: on a success, and
-   * on a refusal because the dispute was settled or moved on, since the draft no longer applies.
+   * when the proposal accepted was no longer the one on the table, and to
+   * [DisputeActionError.LLM_PROPOSAL_CHANGED] when the LLM proposal accepted or rejected was on
+   * another attempt. An action refused because the dispute was settled or moved on meanwhile sets
+   * none, nor a retry refused because another attempt started: the new state shows instead. After
+   * either refusal, the dispute is loaded again if it could not be refreshed, so the new proposal
+   * or stage shows. If [closesEditor], the split editor closes whenever no error is set: on a
+   * success, and on a refusal because the dispute was settled or moved on, since the draft no
+   * longer applies.
    */
   private fun send(
       error: DisputeActionError,
@@ -309,6 +443,11 @@ class DisputeViewModel(
       val actionError =
           when {
             failure is ProposalChangedException -> DisputeActionError.PROPOSAL_CHANGED
+            failure is LlmProposalChangedException ->
+                // A retry that lost the race got what it asked for: a new attempt.
+                DisputeActionError.LLM_PROPOSAL_CHANGED.takeIf {
+                  error != DisputeActionError.LLM_RETRY
+                }
             failure is StageChangedException -> null
             uid == null || failure != null -> error
             else -> null
@@ -321,7 +460,10 @@ class DisputeViewModel(
             draftLenderPercent = if (closesEditor && nothingToShow) null else it.draftLenderPercent,
         )
       }
-      val changedMeanwhile = failure is ProposalChangedException || failure is StageChangedException
+      val changedMeanwhile =
+          failure is ProposalChangedException ||
+              failure is StageChangedException ||
+              failure is LlmProposalChangedException
       if (changedMeanwhile && _uiState.value.refreshFailed) observe()
     }
   }
@@ -342,6 +484,7 @@ class DisputeViewModel(
         fail()
         return@launch
       }
+      otherUid = if (uid == rental.ownerId) rental.borrowerId else rental.ownerId
       _uiState.update {
         it.copy(
             itemTitle = rental.listingTitle,
@@ -368,13 +511,27 @@ class DisputeViewModel(
             dispute.latestProposal?.authorId != uid
     val stageChanged = before != null && dispute.stage != before.stage
     val justSettled = before?.isSettled == false && dispute.isSettled
+    val llmChanged =
+        before != null &&
+            (dispute.llmProposal?.attempt != before.llmProposal?.attempt ||
+                dispute.llmProposal?.status != before.llmProposal?.status)
     _uiState.update {
       it.copy(
           offerUpdated = (it.offerUpdated || theirNewOffer) && stillSettling,
+          // Only an agreement in direct settlement accepts the user's proposal.
           acceptedByOther =
-              it.acceptedByOther || (justSettled && dispute.latestProposal?.authorId == uid),
-          // The failed action was for a stage or an offer that is gone, so retrying it is wrong.
-          actionError = it.actionError.takeUnless { stageChanged || justSettled },
+              it.acceptedByOther ||
+                  (justSettled &&
+                      dispute.stage == DisputeStage.SETTLE &&
+                      dispute.latestProposal?.authorId == uid),
+          // The failed action was for a stage, an offer or an LLM proposal that is gone, so
+          // retrying it is wrong; "check the new one" stays, as it is about the new proposal.
+          actionError =
+              it.actionError.takeUnless { error ->
+                stageChanged ||
+                    justSettled ||
+                    (llmChanged && error != DisputeActionError.LLM_PROPOSAL_CHANGED)
+              },
           escalationNotice =
               if (stageChanged) escalationNoticeFor(dispute, uid) else it.escalationNotice,
           stage = dispute.stage,
@@ -382,6 +539,14 @@ class DisputeViewModel(
           // another stage.
           isConfirmingEscalation =
               it.isConfirmingEscalation && !dispute.isSettled && dispute.stage == it.stage,
+          // A new LLM proposal ends it too: rejecting sends no attempt, so confirming would
+          // reject a proposal the user never saw.
+          isConfirmingReject =
+              it.isConfirmingReject &&
+                  !dispute.isSettled &&
+                  dispute.stage == it.stage &&
+                  !llmChanged,
+          llmProposal = dispute.llmProposal?.let { llm -> llmRow(llm, uid) },
           draftLenderPercent = it.draftLenderPercent.takeIf { stillSettling },
           history =
               dispute.proposals.reversed().map { p ->
@@ -396,6 +561,18 @@ class DisputeViewModel(
     }
     restartCountdown(dispute, stillSettling)
   }
+
+  /** [llm] as seen by [uid]. */
+  private fun llmRow(llm: LlmProposal, uid: String) =
+      LlmProposalRow(
+          status = llm.status,
+          attempt = llm.attempt,
+          lenderPercent = llm.lenderPercent,
+          reasoning = llm.reasoning.orEmpty(),
+          acceptedByMe = uid in llm.acceptedBy,
+          acceptedByOther = otherUid?.let { it in llm.acceptedBy } == true,
+          canRetry = llm.canRetry,
+      )
 
   /** Counts down to [dispute]'s automatic escalation while it is still settling and has a date. */
   private fun restartCountdown(dispute: Dispute, stillSettling: Boolean) {

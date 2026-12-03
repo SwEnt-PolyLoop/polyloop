@@ -9,6 +9,8 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
+import com.swent.polyloop.model.dispute.LlmProposal
+import com.swent.polyloop.model.dispute.LlmProposalStatus
 import com.swent.polyloop.model.dispute.Proposal
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
@@ -803,6 +805,309 @@ class DisputeViewModelTest {
     confirmEscalate(vm)
 
     assertNull(vm.uiState.value.escalationNotice)
+  }
+
+  // ---------- LLM proposal ----------
+
+  private val ready =
+      LlmProposal(
+          LlmProposalStatus.READY,
+          attempt = 1,
+          lenderPercent = 55,
+          reasoning = "A new scratch on the frame.",
+      )
+
+  /** The dispute after I escalated it, with [llm] as its LLM proposal. */
+  private fun atLlm(llm: LlmProposal?) =
+      open.copy(stage = DisputeStage.LLM_PROPOSAL, escalatedBy = "me", llmProposal = llm)
+
+  /** Asks [vm] to reject the LLM proposal and confirms it, as the user does on the screen. */
+  private fun confirmReject(vm: DisputeViewModel) {
+    vm.askReject()
+    vm.reject()
+  }
+
+  @Test
+  fun whileTheLlmPreparesItsProposalNothingCanBeAnswered() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.PENDING, attempt = 1)))
+
+    val state = viewModel().uiState.value
+
+    assertEquals(LlmProposalRow(LlmProposalStatus.PENDING, attempt = 1), state.llmProposal)
+    assertNull(state.llmLenderGets)
+    assertNull(state.llmBorrowerGets)
+    assertFalse(state.canAcceptLlm)
+    assertFalse(state.canRejectLlm)
+    assertFalse(state.canRetryLlm)
+  }
+
+  @Test
+  fun aReadyProposalShowsTheSplitTheReasoningAndWhatEachPartyGets() {
+    disputes = fakeDisputes(atLlm(ready))
+
+    val state = viewModel().uiState.value
+
+    val row = state.llmProposal
+    assertEquals(55, row?.lenderPercent)
+    assertEquals(45, row?.borrowerPercent)
+    assertEquals("A new scratch on the frame.", row?.reasoning)
+    // 45% of 60 PP is 27 PP for the borrower; the lender gets the rest.
+    assertEquals(33, state.llmLenderGets)
+    assertEquals(27, state.llmBorrowerGets)
+    assertTrue(state.canAcceptLlm)
+    assertTrue(state.canRejectLlm)
+    assertFalse(state.canRetryLlm)
+  }
+
+  @Test
+  fun theLlmProposalIsShownOnlyAtItsStage() {
+    assertNull(viewModel().uiState.value.llmProposal)
+  }
+
+  @Test
+  fun acceptingTheLlmProposalWaitsForTheOtherPerson() {
+    disputes = fakeDisputes(atLlm(ready))
+    val vm = viewModel()
+
+    vm.acceptLlm()
+
+    val state = vm.uiState.value
+    assertEquals(true, state.llmProposal?.acceptedByMe)
+    assertEquals(false, state.llmProposal?.acceptedByOther)
+    assertFalse(state.isSettled)
+    assertFalse(state.canAcceptLlm)
+    // Rejecting stays open until both accepted.
+    assertTrue(state.canRejectLlm)
+  }
+
+  @Test
+  fun theOtherPersonsAcceptanceIsShown() {
+    disputes = fakeDisputes(atLlm(ready))
+    val vm = viewModel()
+
+    asLender { acceptLlmProposal("pump", 1) }
+
+    val state = vm.uiState.value
+    assertEquals(true, state.llmProposal?.acceptedByOther)
+    assertEquals(false, state.llmProposal?.acceptedByMe)
+    assertTrue(state.canAcceptLlm)
+  }
+
+  @Test
+  fun acceptingAfterTheOtherPersonSettlesTheDispute() {
+    disputes = fakeDisputes(atLlm(ready.copy(acceptedBy = setOf("lender"))))
+    val vm = viewModel()
+
+    vm.acceptLlm()
+
+    val state = vm.uiState.value
+    assertTrue(state.isSettled)
+    assertFalse(state.canAcceptLlm)
+    assertFalse(state.canRejectLlm)
+    // "Accepted your proposal" is about direct settlement only.
+    assertFalse(state.acceptedByOther)
+  }
+
+  @Test
+  fun acceptOfAnLlmProposalThatChangedAcceptsNothingAndSaysSo() {
+    disputes = fakeDisputes(atLlm(ready))
+    val vm = viewModel()
+    // A new attempt reaches the server before the screen.
+    disputes.gate = CompletableDeferred()
+    vm.acceptLlm()
+    disputes.put(atLlm(ready.copy(attempt = 2, lenderPercent = 80)))
+    disputes.gate?.complete(Unit)
+
+    assertEquals(DisputeActionError.LLM_PROPOSAL_CHANGED, vm.uiState.value.actionError)
+    assertEquals(emptySet<String>(), disputes.disputes.single().llmProposal?.acceptedBy)
+
+    // "Check the new one" is about the new proposal, so it stays when that one changes.
+    disputes.put(atLlm(ready.copy(attempt = 3, lenderPercent = 60)))
+    assertEquals(DisputeActionError.LLM_PROPOSAL_CHANGED, vm.uiState.value.actionError)
+  }
+
+  @Test
+  fun rejectingAsksForAConfirmationThenSendsTheDisputeToCourt() {
+    disputes = fakeDisputes(atLlm(ready))
+    val vm = viewModel()
+
+    vm.askReject()
+    assertTrue(vm.uiState.value.isConfirmingReject)
+    vm.dismissReject()
+    assertFalse(vm.uiState.value.isConfirmingReject)
+    assertEquals(DisputeStage.LLM_PROPOSAL, vm.uiState.value.stage)
+
+    confirmReject(vm)
+
+    val state = vm.uiState.value
+    assertEquals(DisputeStage.COURT, state.stage)
+    assertNull(state.llmProposal)
+    assertNull(state.escalationNotice)
+    assertFalse(state.isConfirmingReject)
+  }
+
+  @Test
+  fun aRejectConfirmationLeftOpenAfterTheDisputeMovedOnRejectsNothing() {
+    disputes = fakeDisputes(atLlm(ready))
+    val vm = viewModel()
+    vm.askReject()
+
+    asLender { rejectLlmProposal("pump") }
+    vm.reject()
+
+    val state = vm.uiState.value
+    assertFalse(state.isConfirmingReject)
+    assertEquals(DisputeStage.COURT, state.stage)
+    assertEquals(EscalationNotice.BY_OTHER, state.escalationNotice)
+    assertEquals("lender", disputes.disputes.single().escalatedBy)
+  }
+
+  @Test
+  fun aRejectConfirmationLeftOpenAfterANewAttemptRejectsNothing() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val vm = viewModel()
+    vm.askReject()
+
+    // The other person tries again, and the new proposal is ready before the user confirms.
+    asLender { retryLlmProposal("pump") }
+    assertFalse(vm.uiState.value.isConfirmingReject)
+    disputes.put(atLlm(ready.copy(attempt = 2)))
+    vm.reject()
+
+    val state = vm.uiState.value
+    assertFalse(state.isConfirmingReject)
+    assertEquals(DisputeStage.LLM_PROPOSAL, state.stage)
+    assertEquals(2, state.llmProposal?.attempt)
+    assertNull(state.actionError)
+    assertEquals(DisputeStage.LLM_PROPOSAL, disputes.disputes.single().stage)
+  }
+
+  @Test
+  fun rejectOfAnLlmProposalThatChangedRejectsNothingAndSaysSo() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val vm = viewModel()
+    // The other person's retry reaches the server before the screen.
+    disputes.gate = CompletableDeferred()
+    confirmReject(vm)
+    disputes.put(atLlm(LlmProposal(LlmProposalStatus.PENDING, attempt = 2)))
+    disputes.gate?.complete(Unit)
+
+    val state = vm.uiState.value
+    assertEquals(DisputeActionError.LLM_PROPOSAL_CHANGED, state.actionError)
+    assertEquals(DisputeStage.LLM_PROPOSAL, state.stage)
+  }
+
+  @Test
+  fun aFailedProposalCanBeTriedAgainOrRejected() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val vm = viewModel()
+    assertTrue(vm.uiState.value.canRetryLlm)
+    assertTrue(vm.uiState.value.canRejectLlm)
+    assertFalse(vm.uiState.value.canAcceptLlm)
+
+    vm.retryLlm()
+
+    val state = vm.uiState.value
+    assertEquals(LlmProposalRow(LlmProposalStatus.PENDING, attempt = 2), state.llmProposal)
+    assertNull(state.actionError)
+  }
+
+  @Test
+  fun aFailedProposalWithNoAttemptLeftCanOnlyBeRejected() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 3)))
+    val vm = viewModel()
+
+    vm.retryLlm()
+
+    val state = vm.uiState.value
+    assertFalse(state.canRetryLlm)
+    assertTrue(state.canRejectLlm)
+    assertEquals(3, disputes.disputes.single().llmProposal?.attempt)
+  }
+
+  @Test
+  fun aMalformedProposalCanOnlyBeRejected() {
+    disputes =
+        fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1, isMalformed = true)))
+
+    val state = viewModel().uiState.value
+
+    assertEquals(false, state.llmProposal?.canRetry)
+    assertFalse(state.canRetryLlm)
+    assertFalse(state.canAcceptLlm)
+    assertTrue(state.canRejectLlm)
+  }
+
+  @Test
+  fun aRetrySentAsAnotherAttemptStartsShowsThatAttemptWithoutAnError() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val vm = viewModel()
+    disputes.gate = CompletableDeferred()
+
+    vm.retryLlm()
+    disputes.put(atLlm(LlmProposal(LlmProposalStatus.PENDING, attempt = 2)))
+    disputes.gate?.complete(Unit)
+
+    val state = vm.uiState.value
+    assertNull(state.actionError)
+    assertEquals(2, state.llmProposal?.attempt)
+    assertEquals(2, disputes.disputes.single().llmProposal?.attempt)
+  }
+
+  @Test
+  fun failedLlmActionsNameTheirAction() {
+    disputes = fakeDisputes(atLlm(ready))
+    val vm = viewModel()
+    disputes.failure = IOException("offline")
+
+    vm.acceptLlm()
+    assertEquals(DisputeActionError.LLM_ACCEPT, vm.uiState.value.actionError)
+
+    confirmReject(vm)
+    assertEquals(DisputeActionError.LLM_REJECT, vm.uiState.value.actionError)
+
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val failed = viewModel()
+    disputes.failure = IOException("offline")
+
+    failed.retryLlm()
+    assertEquals(DisputeActionError.LLM_RETRY, failed.uiState.value.actionError)
+  }
+
+  @Test
+  fun aNewAttemptClearsTheErrorOfAnLlmActionThatNoLongerApplies() {
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val vm = viewModel()
+    disputes.failure = IOException("offline")
+    vm.retryLlm()
+    disputes.failure = null
+
+    disputes.put(atLlm(LlmProposal(LlmProposalStatus.PENDING, attempt = 2)))
+
+    assertNull(vm.uiState.value.actionError)
+  }
+
+  @Test
+  fun llmActionsDoNothingOffline() {
+    connectivity.setOnline(false)
+    disputes = fakeDisputes(atLlm(ready))
+    val vm = viewModel()
+
+    vm.acceptLlm()
+    confirmReject(vm)
+
+    val state = vm.uiState.value
+    assertFalse(state.canAcceptLlm)
+    assertFalse(state.canRejectLlm)
+    assertFalse(state.isConfirmingReject)
+    assertEquals(atLlm(ready), disputes.disputes.single())
+
+    disputes = fakeDisputes(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 1)))
+    val failed = viewModel()
+    failed.retryLlm()
+
+    assertFalse(failed.uiState.value.canRetryLlm)
+    assertEquals(1, disputes.disputes.single().llmProposal?.attempt)
   }
 
   // ---------- factory ----------

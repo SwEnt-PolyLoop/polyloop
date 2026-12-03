@@ -254,7 +254,12 @@ private fun ProposalError(error: DisputeActionError?) {
         DisputeActionError.PROPOSE -> R.string.dispute_propose_failed
         DisputeActionError.ACCEPT -> R.string.dispute_accept_failed
         DisputeActionError.PROPOSAL_CHANGED -> R.string.dispute_proposal_changed
+        // Not about the split on the table: shown next to "Escalate now" or the LLM proposal.
         DisputeActionError.ESCALATE,
+        DisputeActionError.LLM_ACCEPT,
+        DisputeActionError.LLM_PROPOSAL_CHANGED,
+        DisputeActionError.LLM_REJECT,
+        DisputeActionError.LLM_RETRY,
         null -> return
       }
   ErrorText(stringResource(text), Modifier.testTag(C.Tag.dispute_proposal_error))
