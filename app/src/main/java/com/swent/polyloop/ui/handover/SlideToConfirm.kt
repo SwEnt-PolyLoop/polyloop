@@ -151,11 +151,12 @@ private fun SlideTrack(
               .onSizeChanged { trackWidth = it.width }
               .drawBehind {
                 val (left, right) = trailEdges(size.width)
-                // As tall as the text, so it covers every line. At rest, it is the knob itself.
+                // Inside the same padding as the knob (Figma 17a), and as tall as the text, so it
+                // covers every line. At rest, it is the knob itself.
                 drawRoundRect(
                     color = trailColor,
-                    topLeft = Offset(left, 0f),
-                    size = Size(right - left, size.height),
+                    topLeft = Offset(left, paddingPx),
+                    size = Size(right - left, size.height - paddingPx * 2),
                     cornerRadius = CornerRadius(knobCornerPx),
                 )
               },
@@ -219,7 +220,9 @@ private fun SlideText(detail: String, color: Color) {
           Modifier.fillMaxWidth()
               .padding(
                   start = dimensionResource(R.dimen.handover_slide_knob_size) + padding * 2,
+                  top = padding,
                   end = padding,
+                  bottom = padding,
               ),
   ) {
     Text(
