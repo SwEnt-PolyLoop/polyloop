@@ -183,7 +183,7 @@ class HandoverReturnConfirmTest {
         .onNodeWithTag(C.Tag.handover_item_fine_button)
         .performScrollTo()
         .assert(hasAnyDescendant(hasText(string(R.string.handover_slide_to_confirm))))
-        .assert(hasAnyDescendant(hasText(string(R.string.handover_item_fine_slide_detail))))
+        .assert(hasAnyDescendant(hasText(string(R.string.handover_item_fine_detail))))
     composeTestRule.onNodeWithTag(C.Tag.handover_slide_cancel).performClick()
     composeTestRule
         .onNodeWithTag(C.Tag.handover_flag_damage_button)
@@ -194,20 +194,6 @@ class HandoverReturnConfirmTest {
       assertEquals(1, disarms)
       assertEquals(listOf(ReturnCheck.DAMAGE_FLAGGED), armed)
       assertEquals(0, sends)
-    }
-  }
-
-  @Test
-  fun theSlideOfEachAnswerSaysWhatItsButtonSays() {
-    // The slide has its own copy of the button's text, on two lines: one must not change alone.
-    val texts =
-        mapOf(
-            R.string.handover_item_fine_detail to R.string.handover_item_fine_slide_detail,
-            R.string.handover_flag_damage_detail to R.string.handover_flag_damage_slide_detail,
-        )
-    for ((button, slide) in texts) {
-      val (first, second) = string(button).split(", ", limit = 2)
-      assertEquals("$first\n${second.replaceFirstChar { it.uppercase() }}", string(slide))
     }
   }
 

@@ -339,11 +339,7 @@ private fun CheckAnswer(
             modifier = modifier,
         ) {
           SlideToConfirm(
-              detail =
-                  stringResource(
-                      if (isFine) R.string.handover_item_fine_slide_detail
-                      else R.string.handover_flag_damage_slide_detail
-                  ),
+              detail = detail,
               confirmLabel = stringResource(R.string.handover_slide_confirm, title),
               knobContentColor = if (isFine) colors.primary else colors.onSecondary,
               onConfirm = onSend,
