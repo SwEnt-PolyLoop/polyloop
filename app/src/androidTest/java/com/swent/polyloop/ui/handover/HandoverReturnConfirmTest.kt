@@ -176,20 +176,6 @@ class HandoverReturnConfirmTest {
   }
 
   @Test
-  fun tappingAnAnswerArmsItWithoutSendingIt() {
-    setContent(check)
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.handover_flag_damage_button)
-        .performScrollTo()
-        .performClick()
-    composeTestRule.runOnIdle {
-      assertEquals(listOf(ReturnCheck.DAMAGE_FLAGGED), armed)
-      assertEquals(0, sends)
-    }
-  }
-
-  @Test
   fun anArmedAnswerShowsItsSlideWhileTheOtherCanStillBeTapped() {
     setContent(check.copy(armedCheck = ReturnCheck.ITEM_FINE))
 
@@ -207,6 +193,7 @@ class HandoverReturnConfirmTest {
     composeTestRule.runOnIdle {
       assertEquals(1, disarms)
       assertEquals(listOf(ReturnCheck.DAMAGE_FLAGGED), armed)
+      assertEquals(0, sends)
     }
   }
 

@@ -121,7 +121,8 @@ private fun SlideTrack(
 ) {
   val knobSize = dimensionResource(R.dimen.handover_slide_knob_size)
   val padding = dimensionResource(R.dimen.handover_slide_padding)
-  val knobPx = with(LocalDensity.current) { (knobSize + padding * 2).toPx() }
+  val density = LocalDensity.current
+  val knobPx = with(density) { (knobSize + padding * 2).toPx() }
   var trackWidth by remember { mutableIntStateOf(0) }
   val offset = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
@@ -135,9 +136,9 @@ private fun SlideTrack(
   }
   val trailColor = LocalContentColor.current
   val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-  val paddingPx = with(LocalDensity.current) { padding.toPx() }
+  val paddingPx = with(density) { padding.toPx() }
   val knobCorner = dimensionResource(R.dimen.handover_slide_knob_corner)
-  val knobCornerPx = with(LocalDensity.current) { knobCorner.toPx() }
+  val knobCornerPx = with(density) { knobCorner.toPx() }
   // The left and right edges of the trail, from the start of a track this wide to the knob.
   val trailEdges = { width: Float ->
     val end = offset.value + knobPx - paddingPx
@@ -186,7 +187,7 @@ private fun SlideTrack(
                 .draggable(
                     state = dragState,
                     orientation = Orientation.Horizontal,
-                    reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl,
+                    reverseDirection = isRtl,
                     onDragStarted = { offset.stop() },
                     onDragStopped = {
                       if (maxOffset > 0f && offset.value >= maxOffset) {
