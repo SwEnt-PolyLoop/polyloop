@@ -86,10 +86,10 @@ interface HandoverRepository {
   /**
    * Tells, as the signed-in lender, that the item of the returned rental [rentalId] came back fine:
    * the deposit, less any late fees, goes back to the borrower and the rental closes. Succeeds if
-   * the rental was already closed by this answer. Fails with an [IllegalArgumentException] if
+   * the rental was already closed by this answer. Fails with [RentalChangedException] if the rental
+   * is no longer Returned (e.g. damage was flagged first), with an [IllegalArgumentException] if
    * [rentalId] is invalid, with an [IllegalStateException] if nobody is signed in, or with the
-   * cause if the user is not the lender, the rental is no longer Returned (e.g. damage was flagged
-   * first), or it cannot be sent.
+   * cause if the user is not the lender or it cannot be sent.
    */
   suspend fun confirmReturnOk(rentalId: String): Result<Unit>
 }
@@ -97,7 +97,10 @@ interface HandoverRepository {
 /** Thrown when the scanned code is not the one of this rental and phase. */
 class WrongCodeException : IllegalArgumentException("This is not the code of this handover")
 
-/** Thrown when the rental can no longer take the scan, e.g. because it was cancelled meanwhile. */
+/**
+ * Thrown when the rental can no longer take the scan, e.g. because it was cancelled meanwhile, or
+ * the lender's answer to the return check, e.g. because the other answer was sent first.
+ */
 class RentalChangedException : IllegalStateException("The rental changed")
 
 /**

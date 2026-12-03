@@ -97,6 +97,12 @@ internal suspend fun callCloudFunction(
 }
 
 /**
+ * The `details.reason` of a Cloud Function's refusal when the rental is no longer in the status the
+ * request needs (see `RENTAL_CHANGED` in `rentalRules.ts`, functions/src).
+ */
+internal const val RENTAL_CHANGED = "RENTAL_CHANGED"
+
+/**
  * The `details.reason` of a Cloud Function's `failed-precondition` refusal, e.g. `WRONG_CODE`, or
  * null for any other error. The app reads the reason, never the message.
  */
