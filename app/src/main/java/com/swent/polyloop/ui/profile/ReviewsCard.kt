@@ -83,10 +83,10 @@ fun ReviewsCard(
       Text(
           text = stringResource(R.string.profile_reviews),
           style = MaterialTheme.typography.titleMedium.withFullLineHeight(),
-          // The first row starts 0.47 dp under the title's line in Figma; the other states have a
-          // text under it, with the usual 8 dp.
+          // The first row starts right under the title's line, as in Figma frame 25; the other
+          // states have a text under it, with the usual 8 dp.
           modifier =
-              Modifier.padding(bottom = if (showsRows) TITLE_TO_ROWS_GAP else 8.dp)
+              Modifier.padding(bottom = if (showsRows) 0.dp else 8.dp)
                   .testTag(C.Tag.profile_reviews_title),
       )
       when {
@@ -198,9 +198,6 @@ private fun TextStyle.withFullLineHeight(): TextStyle =
         lineHeightStyle =
             LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
     )
-
-/** The gap between the title's line and the first row, from Figma frame 25. */
-private val TITLE_TO_ROWS_GAP = 0.47.dp
 
 // The gap of the stars in Figma frame 25 (Profile), whose colours are StarGold and StarPale in the
 // theme; the size is the caller's: 13 dp in the rows of a review, 15 dp in the header.
