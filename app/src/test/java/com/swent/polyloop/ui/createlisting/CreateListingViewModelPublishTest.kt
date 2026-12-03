@@ -110,6 +110,53 @@ class CreateListingViewModelPublishTest {
   }
 
   @Test
+  fun priceEqualToTheItemValueIsPublished() {
+    fillForm()
+    viewModel.onPricePerDayChange("180")
+
+    viewModel.onPublish()
+
+    assertFalse(state.isPriceAboveItemValue)
+    assertNotNull(state.publishedListingId)
+  }
+
+  @Test
+  fun priceAboveTheItemValueIsNotPublished() {
+    fillForm()
+    viewModel.onPricePerDayChange("181")
+
+    viewModel.onPublish()
+
+    assertTrue(state.isPriceAboveItemValue)
+    assertNull(state.publishedListingId)
+    assertFalse(state.isPublishing)
+  }
+
+  @Test
+  fun raisingTheItemValueClearsThePriceErrorAndPublishes() {
+    fillForm()
+    viewModel.onPricePerDayChange("181")
+
+    viewModel.onItemValueChange("181")
+    viewModel.onPublish()
+
+    assertFalse(state.isPriceAboveItemValue)
+    assertNotNull(state.publishedListingId)
+  }
+
+  @Test
+  fun loweringThePriceClearsThePriceErrorAndPublishes() {
+    fillForm()
+    viewModel.onPricePerDayChange("181")
+
+    viewModel.onPricePerDayChange("15")
+    viewModel.onPublish()
+
+    assertFalse(state.isPriceAboveItemValue)
+    assertNotNull(state.publishedListingId)
+  }
+
+  @Test
   fun publishFailureKeepsThePhotosSoTheUserCanRetry() {
     fillForm()
     listingRepository.failure = IOException("No connection")
