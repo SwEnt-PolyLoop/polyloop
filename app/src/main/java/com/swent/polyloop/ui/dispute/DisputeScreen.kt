@@ -146,6 +146,9 @@ fun DisputeContent(
                 DisputeStage.LLM_PROPOSAL -> {
                   EscalationNoticeText(uiState)
                   LlmProposalCard(uiState)
+                  // Without the bottom bar (while the LLM works), its errors show here, so an
+                  // answer refused because a new attempt started is not silently lost.
+                  if (!showsLlmAnswers(uiState)) LlmError(uiState.actionError)
                   val llm = uiState.llmProposal
                   if (llm?.status == LlmProposalStatus.READY) {
                     LlmAnswersCard(llm, otherName(uiState))

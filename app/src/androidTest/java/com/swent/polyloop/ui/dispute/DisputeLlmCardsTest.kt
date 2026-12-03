@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.dispute
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -222,6 +224,20 @@ class DisputeLlmCardsTest {
     setContent(atLlm.copy(actionError = DisputeActionError.LLM_PROPOSAL_CHANGED))
 
     node(C.Tag.dispute_llm_error).assertTextEquals(string(R.string.dispute_proposal_changed))
+  }
+
+  @Test
+  fun aRejectRefusedWhileTheLlmWorksIsToldUnderTheCard() {
+    // The other person asked again just before my reject: the bar is gone, the error is not.
+    setContent(
+        atLlm.copy(
+            llmProposal = LlmProposalRow(LlmProposalStatus.PENDING, attempt = 2),
+            actionError = DisputeActionError.LLM_PROPOSAL_CHANGED,
+        )
+    )
+
+    node(C.Tag.dispute_llm_error).assertTextEquals(string(R.string.dispute_proposal_changed))
+    composeTestRule.onAllNodesWithTag(C.Tag.dispute_llm_reject).assertCountEquals(0)
   }
 
   @Test

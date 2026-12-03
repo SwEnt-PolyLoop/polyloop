@@ -263,7 +263,7 @@ internal fun LlmBottomBar(
 
 /** The error of a failed answer to the LLM proposal, if [error] is one. */
 @Composable
-private fun LlmError(error: DisputeActionError?) {
+internal fun LlmError(error: DisputeActionError?) {
   val text =
       when (error) {
         DisputeActionError.LLM_ACCEPT -> R.string.dispute_accept_failed
