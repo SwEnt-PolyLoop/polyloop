@@ -78,7 +78,10 @@
     <string name="profile_reviews_error">Could not load the reviews</string>
     <string name="profile_reviews_offline">Reviews are unavailable offline</string>
     <string name="profile_review_item_date">%1$s · %2$s</string>
-    <string name="profile_review_stars">%1$d out of 5 stars</string>
+    <plurals name="profile_review_stars">
+        <item quantity="one">%1$d out of 5 stars</item>
+        <item quantity="other">%1$d out of 5 stars</item>
+    </plurals>
     <string name="profile_listing_status_available">Available</string>
     <string name="profile_listing_status_booked">Booked</string>
     <string name="profile_listing_status_on_loan">On loan</string>

@@ -357,7 +357,15 @@ class ProfileScreenTest {
 
   private fun assertHeaderStars(filled: Int) =
       node(C.Tag.profile_rating_stars)
-          .assert(hasContentDescription(context.getString(R.string.profile_review_stars, filled)))
+          .assert(
+              hasContentDescription(
+                  context.resources.getQuantityString(
+                      R.plurals.profile_review_stars,
+                      filled,
+                      filled,
+                  )
+              )
+          )
 
   @Test
   fun anAverageOfFourPointEightFillsFiveStarsInTheHeader() {
@@ -456,7 +464,11 @@ class ProfileScreenTest {
     node(C.Tag.profile_review_name_ + "r1").assertTextEquals("Alice")
     detailOf("r1").assertTextEquals("Projector · 2 Oct")
     node(C.Tag.profile_review_stars_ + "r1")
-        .assert(hasContentDescription(context.getString(R.string.profile_review_stars, 4)))
+        .assert(
+            hasContentDescription(
+                context.resources.getQuantityString(R.plurals.profile_review_stars, 4, 4)
+            )
+        )
     composeTestRule
         .onNode(
             hasTestTag(C.Tag.profile_avatar) and

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -217,7 +218,7 @@ private val ROW_STAR_SIZE = 13.dp
  */
 @Composable
 internal fun Stars(stars: Int, starSize: Dp, modifier: Modifier = Modifier) {
-  val description = stringResource(R.string.profile_review_stars, stars)
+  val description = pluralStringResource(R.plurals.profile_review_stars, stars, stars)
   Row(
       horizontalArrangement = Arrangement.spacedBy(STAR_GAP),
       modifier = modifier.semantics { contentDescription = description },
