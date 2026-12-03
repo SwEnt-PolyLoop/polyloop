@@ -75,16 +75,12 @@ class FakeProfileRepository(
   val profiles: List<UserProfile>
     get() = stored.value.values.toList()
 
-  override suspend fun createProfileIfMissing(
-      uid: String,
-      email: String,
-      name: String,
-  ): Result<Unit> {
+  override suspend fun createProfileIfMissing(uid: String, name: String): Result<Unit> {
     gate?.await()
     failure?.let {
       return Result.failure(it)
     }
-    stored.update { if (uid in it) it else it + (uid to UserProfile(uid, name, email)) }
+    stored.update { if (uid in it) it else it + (uid to UserProfile(uid, name)) }
     return Result.success(Unit)
   }
 

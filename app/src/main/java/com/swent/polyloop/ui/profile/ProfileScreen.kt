@@ -94,15 +94,16 @@ fun ProfileContent(
           CircularProgressIndicator(
               modifier = Modifier.align(Alignment.Center).testTag(C.Tag.profile_loading)
           )
-      uiState.errorMsg != null -> ProfileError(errorMsg = uiState.errorMsg, onRetry = onRetry)
-      uiState.profileNotFound || profile == null ->
-          Text(
-              text = stringResource(R.string.profile_not_found),
-              style = MaterialTheme.typography.bodyLarge,
-              textAlign = TextAlign.Center,
-              modifier =
-                  Modifier.align(Alignment.Center).padding(16.dp).testTag(C.Tag.profile_not_found),
+      // On the own profile, both states keep "Sign out", so a user whose profile is missing or
+      // keeps failing to load is never stuck signed in.
+      uiState.errorMsg != null ->
+          ProfileError(
+              errorMsg = uiState.errorMsg,
+              onRetry = onRetry,
+              onSignOut = onSignOut.takeIf { uiState.isOwnProfile },
           )
+      uiState.profileNotFound || profile == null ->
+          ProfileNotFound(onSignOut = onSignOut.takeIf { uiState.isOwnProfile })
       else ->
           ProfileLoaded(
               profile = profile,
@@ -116,8 +117,9 @@ fun ProfileContent(
   }
 }
 
+/** The error with "Retry", then "Sign out" when [onSignOut] is given (own profile only). */
 @Composable
-private fun ProfileError(errorMsg: String, onRetry: () -> Unit) {
+private fun ProfileError(errorMsg: String, onRetry: () -> Unit, onSignOut: (() -> Unit)?) {
   Column(
       modifier = Modifier.fillMaxSize().padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -132,6 +134,36 @@ private fun ProfileError(errorMsg: String, onRetry: () -> Unit) {
     Button(onClick = onRetry, modifier = Modifier.testTag(C.Tag.profile_retry_button)) {
       Text(stringResource(R.string.profile_retry))
     }
+    onSignOut?.let { SignOutButton(onSignOut = it) }
+  }
+}
+
+/** "This profile doesn't exist.", then "Sign out" when [onSignOut] is given (own profile only). */
+@Composable
+private fun ProfileNotFound(onSignOut: (() -> Unit)?) {
+  Column(
+      modifier = Modifier.fillMaxSize().padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Text(
+        text = stringResource(R.string.profile_not_found),
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(C.Tag.profile_not_found),
+    )
+    onSignOut?.let { SignOutButton(onSignOut = it) }
+  }
+}
+
+@Composable
+private fun SignOutButton(onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+  OutlinedButton(
+      onClick = onSignOut,
+      shape = MaterialTheme.shapes.medium,
+      modifier = modifier.testTag(C.Tag.profile_sign_out_button),
+  ) {
+    Text(stringResource(R.string.profile_sign_out))
   }
 }
 
@@ -191,13 +223,7 @@ private fun ProfileActions(onEditProfile: () -> Unit, onSignOut: () -> Unit) {
     ) {
       Text(stringResource(R.string.profile_edit))
     }
-    OutlinedButton(
-        onClick = onSignOut,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.weight(1f).testTag(C.Tag.profile_sign_out_button),
-    ) {
-      Text(stringResource(R.string.profile_sign_out))
-    }
+    SignOutButton(onSignOut = onSignOut, modifier = Modifier.weight(1f))
   }
 }
 

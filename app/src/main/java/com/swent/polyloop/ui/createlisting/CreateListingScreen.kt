@@ -92,14 +92,14 @@ fun CreateListingScreen(
  *
  * Like the Sign-up / login screen, an empty required field shows its error only once
  * [CreateListingUiState.hasAttemptedPublish] is true, while a price or item value that is not a
- * whole number from 1 to Listing.MAX_AMOUNT, and dates in the wrong order or on the same day, show
- * theirs right away. While the date picker is open, its sheet is shown over the form, with [today]
- * as the current date. While the camera is open, [PolyLoopCamera] fills the whole screen in a
- * full-screen dialog, over the form, the Publish bar and the top bar; Back closes it.
- * [cameraPermissionGranted] is the answer to the last camera permission request, null if it was
- * never asked; a refusal shows how to allow the camera. [onCaptureFailed] receives the file of a
- * shot that failed, to delete it. [onMovePhoto] receives the index of a photo whose arrow was
- * tapped and its new index.
+ * whole number from 1 to Listing.MAX_AMOUNT, a price per day above the item value, and dates in the
+ * wrong order or on the same day, show theirs right away. While the date picker is open, its sheet
+ * is shown over the form, with [today] as the current date. While the camera is open,
+ * [PolyLoopCamera] fills the whole screen in a full-screen dialog, over the form, the Publish bar
+ * and the top bar; Back closes it. [cameraPermissionGranted] is the answer to the last camera
+ * permission request, null if it was never asked; a refusal shows how to allow the camera.
+ * [onCaptureFailed] receives the file of a shot that failed, to delete it. [onMovePhoto] receives
+ * the index of a photo whose arrow was tapped and its new index.
  */
 @Composable
 fun CreateListingContent(
@@ -227,14 +227,7 @@ fun CreateListingContent(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
           LabelledField(
               label = priceLabel,
-              errorRes =
-                  amountError(
-                      uiState.pricePerDay,
-                      uiState.isPricePerDayValid,
-                      attempted,
-                      R.string.create_listing_price_required,
-                      R.string.create_listing_amount_invalid,
-                  ),
+              errorRes = priceError(uiState),
               errorTag = C.Tag.create_listing_price_error,
               modifier = Modifier.weight(1f),
           ) { isError ->
@@ -391,6 +384,19 @@ private fun amountError(
       text.isNotEmpty() -> invalid
       else -> requiredError(isMissing = true, hasAttemptedPublish, required)
     }
+
+/** A price per day above the item value shows its error right away, like an invalid amount. */
+@StringRes
+private fun priceError(uiState: CreateListingUiState): Int? =
+    if (uiState.isPriceAboveItemValue) R.string.create_listing_price_above_item_value
+    else
+        amountError(
+            uiState.pricePerDay,
+            uiState.isPricePerDayValid,
+            uiState.hasAttemptedPublish,
+            R.string.create_listing_price_required,
+            R.string.create_listing_amount_invalid,
+        )
 
 /**
  * Dates in the wrong order or on the same day show their error right away, missing dates only after

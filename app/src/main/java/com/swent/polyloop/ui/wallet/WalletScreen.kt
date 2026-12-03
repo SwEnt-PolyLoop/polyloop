@@ -389,6 +389,7 @@ private val WalletTransactionType.labelRes: Int
       when (this) {
         WalletTransactionType.RECHARGE -> R.string.wallet_type_recharge
         WalletTransactionType.RENTAL_PAYMENT -> R.string.wallet_type_rental_payment
+        WalletTransactionType.RENTAL_PRICE_RELEASED -> R.string.wallet_type_rental_price_released
         WalletTransactionType.LATE_FEE -> R.string.wallet_type_late_fee
         WalletTransactionType.DEPOSIT_HELD -> R.string.wallet_type_deposit_held
         WalletTransactionType.DEPOSIT_RELEASED -> R.string.wallet_type_deposit_released

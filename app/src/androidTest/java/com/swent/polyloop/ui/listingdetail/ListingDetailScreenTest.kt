@@ -87,7 +87,6 @@ class ListingDetailScreenTest {
       UserProfile(
           uid = "owner",
           name = "Mara",
-          email = "mara@epfl.ch",
           averageRating = 4.6,
           reviewCount = 5,
       )
