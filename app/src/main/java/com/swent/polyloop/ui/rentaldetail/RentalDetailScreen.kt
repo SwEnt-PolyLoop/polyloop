@@ -640,7 +640,11 @@ private fun StatusCard(
                   null -> null
                 }
             status == RentalStatus.LOST ->
-                stringResource(R.string.rental_detail_lost_body, OVERDUE_GRACE_DAYS)
+                pluralStringResource(
+                    R.plurals.rental_detail_lost_body,
+                    OVERDUE_GRACE_DAYS,
+                    OVERDUE_GRACE_DAYS,
+                )
             offer != null && uiState.isOfferExpired ->
                 stringResource(R.string.rental_detail_offer_body_expired, offer.amount)
             offer != null -> offerBody(offer, uiState.isOfferMine, zone, locale)

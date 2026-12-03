@@ -496,7 +496,10 @@
     <!-- The headline of a lost rental, the same for both roles -->
     <string name="rental_detail_lost_headline">Counted as lost</string>
     <!-- The body of a lost rental, the same for both roles; the number is the late days allowed -->
-    <string name="rental_detail_lost_body">The item wasn\'t returned within %1$d days of the deadline. The deposit was paid.</string>
+    <plurals name="rental_detail_lost_body">
+        <item quantity="one">The item wasn\'t returned within %1$d day of the deadline. The deposit was paid.</item>
+        <item quantity="other">The item wasn\'t returned within %1$d days of the deadline. The deposit was paid.</item>
+    </plurals>
     <!-- The deposit of a lost rental, all of it paid to the lender, e.g. "60 PP · paid" -->
     <string name="rental_detail_deposit_paid">%1$d PP · paid</string>
     <!-- The headline of a closed rental, e.g. "Closed 9 Oct" -->
