@@ -224,13 +224,13 @@ private fun SlideText(detail: String, color: Color) {
   ) {
     Text(
         text = stringResource(R.string.handover_slide_to_confirm),
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
         color = color,
     )
     Text(
         text = detail,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodySmall,
         textAlign = TextAlign.Center,
         color = color,
     )

@@ -325,7 +325,7 @@ private fun CheckAnswer(
           if (uiState.canSendCheck || chosen) content else colors.outline,
       )
   // At least the same height in every state, so at the default font size the button does not
-  // resize when armed, sent or sending.
+  // resize when sent or sending, nor when armed while the slide's detail fits on one line.
   val modifier =
       Modifier.fillMaxWidth()
           .heightIn(min = dimensionResource(R.dimen.handover_check_button_height))
@@ -408,8 +408,6 @@ private fun CheckButtonContent(
     detail: String,
     sent: String,
 ) {
-  val padding =
-      Modifier.padding(vertical = dimensionResource(R.dimen.handover_check_button_padding))
   when (answer) {
     uiState.sendingCheck -> {
       val sending = stringResource(R.string.handover_check_sending)
@@ -424,22 +422,17 @@ private fun CheckButtonContent(
       )
     }
     uiState.checkSent ->
-        Text(
-            text = sent,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = padding,
-        )
+        Text(text = sent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     else ->
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = padding) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
               text = title,
-              style = MaterialTheme.typography.titleMedium,
+              style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
           )
           Text(
               text = detail,
-              style = MaterialTheme.typography.bodyMedium,
+              style = MaterialTheme.typography.bodySmall,
               textAlign = TextAlign.Center,
           )
         }

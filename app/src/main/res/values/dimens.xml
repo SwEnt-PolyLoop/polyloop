@@ -40,8 +40,8 @@
     <dimen name="handover_check_icon_size">40dp</dimen>
     <dimen name="handover_check_button_spacing">8dp</dimen>
     <dimen name="handover_check_button_padding">6dp</dimen>
-    <!-- The height of an unarmed button (title and one line), which the armed slide keeps -->
-    <dimen name="handover_check_button_height">72dp</dimen>
+    <!-- The height of an unarmed button (title and one line), which the armed slide keeps while its detail fits on one line -->
+    <dimen name="handover_check_button_height">60dp</dimen>
     <dimen name="handover_check_button_corner">12dp</dimen>
     <dimen name="handover_check_button_border">1dp</dimen>
     <dimen name="handover_check_spinner_size">24dp</dimen>
