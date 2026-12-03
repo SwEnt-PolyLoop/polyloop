@@ -153,6 +153,7 @@ class FakeDisputeRepositoryTest {
     val dispute = repository.current()
     assertEquals(DisputeStage.LLM_PROPOSAL, dispute.stage)
     assertEquals("lender", dispute.escalatedBy)
+    assertEquals(LlmProposal(LlmProposalStatus.PENDING, attempt = 1), dispute.llmProposal)
   }
 
   @Test
@@ -205,5 +206,187 @@ class FakeDisputeRepositoryTest {
     } catch (e: IOException) {
       assertEquals("offline", e.message)
     }
+  }
+
+  // ---------- LLM proposal ----------
+
+  private val ready = LlmProposal(LlmProposalStatus.READY, attempt = 2, lenderPercent = 55)
+
+  /** [open] moved on to the LLM proposal, with [llm] as its proposal. */
+  private fun atLlm(llm: LlmProposal? = ready) =
+      open.copy(stage = DisputeStage.LLM_PROPOSAL, escalatedBy = "lender", llmProposal = llm)
+
+  @Test
+  fun anAutomaticEscalationAlsoWaitsForTheFirstAttempt() = runTest {
+    val repository = repository(open.copy(escalatesAt = now.minusSeconds(1)))
+
+    repository.propose("rental", 40)
+
+    assertEquals(
+        LlmProposal(LlmProposalStatus.PENDING, attempt = 1),
+        repository.current().llmProposal,
+    )
+  }
+
+  @Test
+  fun acceptingTheLlmProposalOnceRecordsTheUserWithoutSettling() = runTest {
+    val repository = repository(atLlm())
+
+    assertTrue(repository.acceptLlmProposal("rental", 2).isSuccess)
+    assertTrue(repository.acceptLlmProposal("rental", 2).isSuccess)
+
+    val dispute = repository.current()
+    assertEquals(setOf("borrower"), dispute.llmProposal?.acceptedBy)
+    assertNull(dispute.agreedAt)
+  }
+
+  @Test
+  fun bothAcceptancesSettleTheDispute() = runTest {
+    val repository = repository(atLlm(ready.copy(acceptedBy = setOf("lender"))))
+
+    assertTrue(repository.acceptLlmProposal("rental", 2).isSuccess)
+
+    val dispute = repository.current()
+    assertEquals(setOf("lender", "borrower"), dispute.llmProposal?.acceptedBy)
+    assertEquals(now, dispute.agreedAt)
+  }
+
+  @Test
+  fun acceptingAnotherAttemptIsAnLlmProposalChange() = runTest {
+    val repository = repository(atLlm())
+
+    val result = repository.acceptLlmProposal("rental", 1)
+
+    assertTrue(result.exceptionOrNull() is LlmProposalChangedException)
+    assertEquals(atLlm(), repository.current())
+  }
+
+  @Test
+  fun anLlmProposalThatIsNotReadyCannotBeAccepted() = runTest {
+    listOf(
+            LlmProposal(LlmProposalStatus.PENDING, attempt = 2),
+            LlmProposal(LlmProposalStatus.FAILED, attempt = 2),
+            LlmProposal(LlmProposalStatus.FAILED, attempt = 2, isMalformed = true),
+        )
+        .forEach { llm ->
+          val repository = repository(atLlm(llm))
+
+          val result = repository.acceptLlmProposal("rental", 2)
+
+          assertTrue(result.isFailure)
+          assertTrue(result.exceptionOrNull() !is LlmProposalChangedException)
+          assertEquals(atLlm(llm), repository.current())
+        }
+  }
+
+  @Test
+  fun rejectingAReadyOrFailedProposalGoesToCourt() = runTest {
+    listOf(
+            ready.copy(acceptedBy = setOf("borrower")),
+            LlmProposal(LlmProposalStatus.FAILED, attempt = 3),
+            LlmProposal(LlmProposalStatus.FAILED, attempt = 1, isMalformed = true),
+        )
+        .forEach { llm ->
+          val repository = repository(atLlm(llm))
+
+          assertTrue(repository.rejectLlmProposal("rental").isSuccess)
+
+          val dispute = repository.current()
+          assertEquals(DisputeStage.COURT, dispute.stage)
+          assertEquals("borrower", dispute.escalatedBy)
+          assertNull(dispute.agreedAt)
+        }
+  }
+
+  @Test
+  fun rejectingAPendingProposalIsAnLlmProposalChange() = runTest {
+    val pending = atLlm(LlmProposal(LlmProposalStatus.PENDING, attempt = 2))
+    val repository = repository(pending)
+
+    val result = repository.rejectLlmProposal("rental")
+
+    assertTrue(result.exceptionOrNull() is LlmProposalChangedException)
+    assertEquals(pending, repository.current())
+  }
+
+  @Test
+  fun retryStartsTheNextAttemptOfAFailedProposal() = runTest {
+    val repository = repository(atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = 2)))
+
+    assertTrue(repository.retryLlmProposal("rental").isSuccess)
+
+    assertEquals(
+        LlmProposal(LlmProposalStatus.PENDING, attempt = 3),
+        repository.current().llmProposal,
+    )
+  }
+
+  @Test
+  fun retryingAPendingReadyOrMalformedProposalIsAnLlmProposalChange() = runTest {
+    listOf(
+            LlmProposal(LlmProposalStatus.PENDING, attempt = 2),
+            ready,
+            LlmProposal(LlmProposalStatus.FAILED, attempt = 1, isMalformed = true),
+        )
+        .forEach { llm ->
+          val repository = repository(atLlm(llm))
+
+          val result = repository.retryLlmProposal("rental")
+
+          assertTrue(result.exceptionOrNull() is LlmProposalChangedException)
+          assertEquals(atLlm(llm), repository.current())
+        }
+  }
+
+  @Test
+  fun retryFailsWithNoAttemptLeft() = runTest {
+    val failed = atLlm(LlmProposal(LlmProposalStatus.FAILED, attempt = MAX_LLM_ATTEMPTS))
+    val repository = repository(failed)
+
+    val result = repository.retryLlmProposal("rental")
+
+    assertTrue(result.isFailure)
+    assertTrue(result.exceptionOrNull() !is LlmProposalChangedException)
+    assertEquals(failed, repository.current())
+  }
+
+  @Test
+  fun answeringOutsideTheLlmStageOrOnceSettledIsAStageChange() = runTest {
+    listOf(open, atLlm().copy(stage = DisputeStage.COURT), atLlm().copy(agreedAt = now)).forEach {
+        dispute ->
+      val repository = repository(dispute)
+
+      listOf(
+              repository.acceptLlmProposal("rental", 2),
+              repository.rejectLlmProposal("rental"),
+              repository.retryLlmProposal("rental"),
+          )
+          .forEach { assertTrue(it.exceptionOrNull() is StageChangedException) }
+      assertEquals(dispute, repository.current())
+    }
+  }
+
+  @Test
+  fun answeringFailsWithoutAProposalOrWhenNobodyIsSignedIn() = runTest {
+    val repository = repository(atLlm(llm = null))
+    assertTrue(repository.acceptLlmProposal("rental", 1).isFailure)
+
+    uid = null
+    val signedOut = repository(atLlm())
+    assertTrue(signedOut.acceptLlmProposal("rental", 2).isFailure)
+    assertTrue(signedOut.rejectLlmProposal("rental").isFailure)
+    assertTrue(signedOut.retryLlmProposal("rental").isFailure)
+    assertEquals(atLlm(), signedOut.current())
+  }
+
+  @Test
+  fun failureMakesTheLlmAnswersFail() = runTest {
+    val error = IOException("offline")
+    val repository = repository(atLlm())
+    repository.failure = error
+
+    assertEquals(error, repository.acceptLlmProposal("rental", 2).exceptionOrNull())
+    assertEquals(error, repository.rejectLlmProposal("rental").exceptionOrNull())
+    assertEquals(error, repository.retryLlmProposal("rental").exceptionOrNull())
   }
 }

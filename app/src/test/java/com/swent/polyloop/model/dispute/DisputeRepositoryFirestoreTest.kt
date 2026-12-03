@@ -86,6 +86,24 @@ class DisputeRepositoryFirestoreTest {
   }
 
   /** Makes the next call refused with [code] and [details], as an HttpsError from a Function. */
+  @Test
+  fun acceptLlmProposalSendsTheAttemptTheUserSaw() = runTest {
+    assertTrue(repository.acceptLlmProposal("r1", 2).isSuccess)
+    assertCalled("acceptLlmProposal", mapOf("rentalId" to "r1", "attempt" to 2))
+  }
+
+  @Test
+  fun rejectLlmProposalSendsTheRentalId() = runTest {
+    assertTrue(repository.rejectLlmProposal("r1").isSuccess)
+    assertCalled("rejectLlmProposal", mapOf("rentalId" to "r1"))
+  }
+
+  @Test
+  fun retryLlmProposalSendsTheRentalId() = runTest {
+    assertTrue(repository.retryLlmProposal("r1").isSuccess)
+    assertCalled("retryLlmProposal", mapOf("rentalId" to "r1"))
+  }
+
   private fun refusedWith(
       details: Any?,
       code: FirebaseFunctionsException.Code = FirebaseFunctionsException.Code.FAILED_PRECONDITION,
@@ -107,6 +125,15 @@ class DisputeRepositoryFirestoreTest {
     assertTrue(repository.propose("r1", 40).exceptionOrNull() is StageChangedException)
     assertTrue(repository.accept("r1", 70).exceptionOrNull() is StageChangedException)
     assertTrue(repository.escalate("r1").exceptionOrNull() is StageChangedException)
+    assertTrue(repository.rejectLlmProposal("r1").exceptionOrNull() is StageChangedException)
+
+    refusedWith(mapOf("reason" to "LLM_PROPOSAL_CHANGED"))
+    listOf(
+            repository.acceptLlmProposal("r1", 1),
+            repository.rejectLlmProposal("r1"),
+            repository.retryLlmProposal("r1"),
+        )
+        .forEach { assertTrue(it.exceptionOrNull() is LlmProposalChangedException) }
   }
 
   @Test
@@ -127,6 +154,7 @@ class DisputeRepositoryFirestoreTest {
       every { callable.call(any()) } returns Tasks.forException(refusal)
       assertSame(refusal, repository.propose("r1", 40).exceptionOrNull())
       assertSame(refusal, repository.openDispute("r1").exceptionOrNull())
+      assertSame(refusal, repository.retryLlmProposal("r1").exceptionOrNull())
     }
   }
 

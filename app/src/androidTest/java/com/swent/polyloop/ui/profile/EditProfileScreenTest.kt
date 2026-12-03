@@ -66,10 +66,10 @@ class EditProfileScreenTest {
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-  private val john = UserProfile(uid = "me", name = "John", email = "john@epfl.ch")
+  private val john = UserProfile(uid = "me", name = "John")
   private val profiles = FakeProfileRepository(listOf(john))
   private val auth =
-      FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = john.email, name = "John"))
+      FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = "john@epfl.ch", name = "John"))
   private val connectivity = FakeConnectivityRepository()
   private val viewModel by lazy { EditProfileViewModel(profiles, auth, connectivity) }
 

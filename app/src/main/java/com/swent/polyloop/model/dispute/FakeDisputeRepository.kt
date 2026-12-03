@@ -15,19 +15,23 @@ import kotlinx.coroutines.flow.map
  * `main` so that unit tests, Compose tests and `@Preview`s can all share it.
  *
  * Holds the disputes in memory and plays the part of the Cloud Functions: accepting settles the
- * dispute, escalating moves it on from direct settlement to the LLM proposal, and opening one
- * starts it in direct settlement. Each call acts as the user [currentUid] gives at that moment
- * (tests usually read it from a `FakeAuthRepository`), and fails when it gives null. Like the
- * Functions, a call made once a dispute's [Dispute.escalatesAt] has passed moves it on as if by
- * itself, then fails with [StageChangedException]. Like `acceptSplit`, accepting checks that the
- * split is still the one on the table before checking its author, so a split the user replaced
- * meanwhile, even with their own, fails with [ProposalChangedException]. Unlike the Functions, it
- * does not check that the user is one of the rental's participants, nor the cap on the number of
- * proposals, and it opens a dispute without checking that the user is the lender or that the rental
- * is Returned, since it does not read rentals. When [failure] is set, every call fails with it; an
- * observer throws it when it subscribes or at the next change. When [gate] is set, the suspending
- * calls wait for it to complete, so tests can see a request in progress. [clock] gives the current
- * time, and the time of new proposals, agreements and escalations.
+ * dispute, escalating moves it on from direct settlement to the LLM proposal (waiting for its first
+ * attempt), and opening one starts it in direct settlement. The answers to the LLM proposal follow
+ * `llmProposalAnswers.ts`: accepting it settles the dispute once two different users accepted it
+ * (the fake does not read rentals, so it cannot tell who the participants are), rejecting it moves
+ * the dispute to court, and trying again starts the next attempt; the LLM itself is played by
+ * [put]. Each call acts as the user [currentUid] gives at that moment (tests usually read it from a
+ * `FakeAuthRepository`), and fails when it gives null. Like the Functions, a call made once a
+ * dispute's [Dispute.escalatesAt] has passed moves it on as if by itself, then fails with
+ * [StageChangedException]. Like `acceptSplit`, accepting checks that the split is still the one on
+ * the table before checking its author, so a split the user replaced meanwhile, even with their
+ * own, fails with [ProposalChangedException]. Unlike the Functions, it does not check that the user
+ * is one of the rental's participants, nor the cap on the number of proposals, and it opens a
+ * dispute without checking that the user is the lender or that the rental is Returned, since it
+ * does not read rentals. When [failure] is set, every call fails with it; an observer throws it
+ * when it subscribes or at the next change. When [gate] is set, the suspending calls wait for it to
+ * complete, so tests can see a request in progress. [clock] gives the current time, and the time of
+ * new proposals, agreements and escalations.
  */
 class FakeDisputeRepository(
     disputes: List<Dispute> = emptyList(),
@@ -79,8 +83,35 @@ class FakeDisputeRepository(
       }
 
   override suspend fun escalate(rentalId: String) =
-      change(rentalId) { dispute, uid ->
-        dispute.copy(stage = DisputeStage.LLM_PROPOSAL, escalatedBy = uid)
+      change(rentalId) { dispute, uid -> moveToLlmProposal(dispute, escalatedBy = uid) }
+
+  override suspend fun acceptLlmProposal(rentalId: String, attempt: Int) =
+      changeLlm(rentalId) { dispute, proposal, uid ->
+        if (proposal.attempt != attempt) throw LlmProposalChangedException()
+        check(proposal.status == LlmProposalStatus.READY && !proposal.isMalformed) {
+          "The LLM proposal is not ready"
+        }
+        val acceptedBy = proposal.acceptedBy + uid
+        dispute.copy(
+            llmProposal = proposal.copy(acceptedBy = acceptedBy),
+            agreedAt = if (acceptedBy.size >= 2) clock() else null,
+        )
+      }
+
+  override suspend fun rejectLlmProposal(rentalId: String) =
+      changeLlm(rentalId) { dispute, proposal, uid ->
+        if (proposal.status == LlmProposalStatus.PENDING) throw LlmProposalChangedException()
+        dispute.copy(stage = DisputeStage.COURT, escalatedBy = uid, llmProposal = null)
+      }
+
+  override suspend fun retryLlmProposal(rentalId: String) =
+      changeLlm(rentalId) { dispute, proposal, _ ->
+        // A malformed proposal is stored as ready, which the Cloud Function refuses to retry.
+        if (proposal.status != LlmProposalStatus.FAILED || proposal.isMalformed) {
+          throw LlmProposalChangedException()
+        }
+        check(proposal.canRetry) { "No attempt left" }
+        dispute.copy(llmProposal = LlmProposal(LlmProposalStatus.PENDING, proposal.attempt + 1))
       }
 
   /**
@@ -120,12 +151,43 @@ class FakeDisputeRepository(
       if (dispute.stage != DisputeStage.SETTLE || dispute.isSettled) throw StageChangedException()
       val deadline = dispute.escalatesAt
       if (deadline != null && clock() >= deadline) {
-        put(dispute.copy(stage = DisputeStage.LLM_PROPOSAL, escalatedBy = null))
+        put(moveToLlmProposal(dispute, escalatedBy = null))
         throw StageChangedException()
       }
       put(update(dispute, uid))
     }
   }
+
+  /**
+   * Applies [update], as the current user, to the dispute of [rentalId] and its LLM proposal while
+   * it is unsettled and in [DisputeStage.LLM_PROPOSAL], or fails like the Cloud Functions would.
+   */
+  private suspend fun changeLlm(
+      rentalId: String,
+      update: (Dispute, LlmProposal, uid: String) -> Dispute,
+  ): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    return runCatching {
+      val uid = checkNotNull(currentUid()) { "Nobody is signed in" }
+      val dispute = checkNotNull(stored.value[rentalId]) { "No dispute for rental $rentalId" }
+      if (dispute.stage != DisputeStage.LLM_PROPOSAL || dispute.isSettled) {
+        throw StageChangedException()
+      }
+      val proposal = checkNotNull(dispute.llmProposal) { "This dispute has no LLM proposal" }
+      put(update(dispute, proposal, uid))
+    }
+  }
+
+  /** [dispute] moved on to the LLM proposal by [escalatedBy], waiting for its first attempt. */
+  private fun moveToLlmProposal(dispute: Dispute, escalatedBy: String?) =
+      dispute.copy(
+          stage = DisputeStage.LLM_PROPOSAL,
+          escalatedBy = escalatedBy,
+          llmProposal = LlmProposal(LlmProposalStatus.PENDING, attempt = 1),
+      )
 
   private companion object {
     // Direct settlement escalates by itself after 30 days without agreement.

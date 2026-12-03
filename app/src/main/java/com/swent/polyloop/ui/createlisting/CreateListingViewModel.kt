@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * @property pricePerDay the price per day as typed; valid when it is a whole number of PP from 1 to
  *   [Listing.MAX_AMOUNT].
  * @property itemValue the item value as typed, shown as the suggested deposit; same rule as
- *   [pricePerDay].
+ *   [pricePerDay]. The price per day must not be above it.
  * @property photos the URIs of the photos taken, in the order shown and saved. The first one is the
  *   cover, shown on Browse, My rentals and the listing rows of Profile;
  *   [CreateListingViewModel.movePhoto] reorders them.
@@ -97,6 +97,14 @@ data class CreateListingUiState(
     get() = itemValue.isWholeNumberAboveZero()
 
   /**
+   * True when both amounts are valid and the price per day is above the item value, which
+   * [Listing.canPublish] refuses. False while either amount is missing or invalid: that field shows
+   * its own error then.
+   */
+  val isPriceAboveItemValue: Boolean
+    get() = isPricePerDayValid && isItemValueValid && pricePerDay.toInt() > itemValue.toInt()
+
+  /**
    * True when both dates are set and the window ends after it starts, so it spans at least 2 days.
    */
   val isAvailabilityValid: Boolean
@@ -112,6 +120,7 @@ data class CreateListingUiState(
             hasValidPhotoCount &&
             isPricePerDayValid &&
             isItemValueValid &&
+            !isPriceAboveItemValue &&
             isAvailabilityValid &&
             !isPickupAddressBlank &&
             !isDropOffAddressBlank

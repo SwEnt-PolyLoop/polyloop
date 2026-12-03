@@ -19,7 +19,7 @@ class ProfileDocumentTest {
         )
 
     assertEquals(
-        UserProfile("u1", "John", "john@epfl.ch", "https://example.com/john.jpg", 4.5, 2),
+        UserProfile("u1", "John", "https://example.com/john.jpg", 4.5, 2),
         profileFromDocument("u1", data),
     )
   }
@@ -38,7 +38,7 @@ class ProfileDocumentTest {
 
   @Test
   fun emptyDocumentReadsDefaults() {
-    assertEquals(UserProfile("u1", "", "", "", 0.0, 0), profileFromDocument("u1", emptyMap()))
+    assertEquals(UserProfile("u1", "", "", 0.0, 0), profileFromDocument("u1", emptyMap()))
   }
 
   @Test
@@ -60,6 +60,6 @@ class ProfileDocumentTest {
             "reviewCount" to "two",
         )
 
-    assertEquals(UserProfile("u1", "", "", "", 0.0, 0), profileFromDocument("u1", data))
+    assertEquals(UserProfile("u1", "", "", 0.0, 0), profileFromDocument("u1", data))
   }
 }
