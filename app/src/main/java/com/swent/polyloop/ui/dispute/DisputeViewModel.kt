@@ -111,6 +111,10 @@ enum class EscalationNotice {
  * the editor is closed. [isConfirmingEscalation] is true while the user is asked to confirm moving
  * the dispute on to the LLM proposal.
  *
+ * [deposit] is what is left of the rental's deposit after its late fees, never below 0: the amount
+ * a split shares out, as the server settles it. [afterLateFees] is true when late fees were taken
+ * from it, so the header says why it is below the deposit agreed.
+ *
  * [llmProposal] is the LLM proposal while the dispute is in [DisputeStage.LLM_PROPOSAL], with who
  * accepted it, and null at the other stages. [isConfirmingReject] is true while the user is asked
  * to confirm rejecting it, which sends the dispute to court.
@@ -127,6 +131,7 @@ data class DisputeUiState(
     val otherPersonName: String = "",
     val isLender: Boolean = false,
     val deposit: Int = 0,
+    val afterLateFees: Boolean = false,
     val stage: DisputeStage = DisputeStage.SETTLE,
     val history: List<ProposalRow> = emptyList(),
     val isSettled: Boolean = false,
@@ -490,7 +495,8 @@ class DisputeViewModel(
             itemTitle = rental.listingTitle,
             otherPersonName = rental.otherPersonName(uid),
             isLender = uid == rental.ownerId,
-            deposit = rental.deposit,
+            deposit = rental.depositLeft,
+            afterLateFees = rental.lateFees > 0,
         )
       }
       disputeRepository
@@ -505,35 +511,15 @@ class DisputeViewModel(
     val before = shown
     shown = dispute
     val stillSettling = !dispute.isSettled && dispute.stage == DisputeStage.SETTLE
-    val theirNewOffer =
-        before != null &&
-            dispute.proposals.size > before.proposals.size &&
-            dispute.latestProposal?.authorId != uid
-    val stageChanged = before != null && dispute.stage != before.stage
-    val justSettled = before?.isSettled == false && dispute.isSettled
-    val llmChanged =
-        before != null &&
-            (dispute.llmProposal?.attempt != before.llmProposal?.attempt ||
-                dispute.llmProposal?.status != before.llmProposal?.status)
+    val change = changeSince(before, dispute, uid)
+    val llmChanged = change.llmChanged
     _uiState.update {
       it.copy(
-          offerUpdated = (it.offerUpdated || theirNewOffer) && stillSettling,
-          // Only an agreement in direct settlement accepts the user's proposal.
-          acceptedByOther =
-              it.acceptedByOther ||
-                  (justSettled &&
-                      dispute.stage == DisputeStage.SETTLE &&
-                      dispute.latestProposal?.authorId == uid),
-          // The failed action was for a stage, an offer or an LLM proposal that is gone, so
-          // retrying it is wrong; "check the new one" stays, as it is about the new proposal.
-          actionError =
-              it.actionError.takeUnless { error ->
-                stageChanged ||
-                    justSettled ||
-                    (llmChanged && error != DisputeActionError.LLM_PROPOSAL_CHANGED)
-              },
+          offerUpdated = (it.offerUpdated || change.theirNewOffer) && stillSettling,
+          acceptedByOther = it.acceptedByOther || change.acceptsMyProposal,
+          actionError = it.actionError.takeUnless(change::outdates),
           escalationNotice =
-              if (stageChanged) escalationNoticeFor(dispute, uid) else it.escalationNotice,
+              if (change.stageChanged) escalationNoticeFor(dispute, uid) else it.escalationNotice,
           stage = dispute.stage,
           // An agreement or a new stage ends the editing and the confirmation, which was for
           // another stage.
@@ -560,6 +546,30 @@ class DisputeViewModel(
       )
     }
     restartCountdown(dispute, stillSettling)
+  }
+
+  /**
+   * What changed in [dispute] since [before], the dispute shown until now (null when the screen
+   * opens, where nothing counts as changed), as seen by [uid].
+   */
+  private fun changeSince(before: Dispute?, dispute: Dispute, uid: String): DisputeChange {
+    if (before == null) return DisputeChange()
+    val justSettled = !before.isSettled && dispute.isSettled
+    return DisputeChange(
+        theirNewOffer =
+            dispute.proposals.size > before.proposals.size &&
+                dispute.latestProposal?.authorId != uid,
+        stageChanged = dispute.stage != before.stage,
+        justSettled = justSettled,
+        // Only an agreement in direct settlement accepts the user's proposal.
+        acceptsMyProposal =
+            justSettled &&
+                dispute.stage == DisputeStage.SETTLE &&
+                dispute.latestProposal?.authorId == uid,
+        llmChanged =
+            dispute.llmProposal?.attempt != before.llmProposal?.attempt ||
+                dispute.llmProposal?.status != before.llmProposal?.status,
+    )
   }
 
   /** [llm] as seen by [uid]. */
@@ -642,6 +652,24 @@ class DisputeViewModel(
       )
           as T
     }
+  }
+
+  /** What changed in a dispute since the one shown before, as seen by the user. */
+  private data class DisputeChange(
+      val theirNewOffer: Boolean = false,
+      val stageChanged: Boolean = false,
+      val justSettled: Boolean = false,
+      val acceptsMyProposal: Boolean = false,
+      val llmChanged: Boolean = false,
+  ) {
+    /**
+     * Whether [error] was for a stage, an offer or an LLM proposal that is gone, so retrying its
+     * action is wrong; "check the new one" stays, as it is about the new proposal.
+     */
+    fun outdates(error: DisputeActionError?): Boolean =
+        stageChanged ||
+            justSettled ||
+            (llmChanged && error != DisputeActionError.LLM_PROPOSAL_CHANGED)
   }
 
   private companion object {

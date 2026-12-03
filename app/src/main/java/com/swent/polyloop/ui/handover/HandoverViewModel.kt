@@ -58,8 +58,34 @@ data class FailedPhoto(val uri: String, val phase: HandoverPhase)
 /** The lender's answer once the item is back: it came back fine, or it is damaged. */
 enum class ReturnCheck {
   ITEM_FINE,
-  DAMAGE_FLAGGED,
+  DAMAGE_FLAGGED;
+
+  /**
+   * The other answer, the only one that can have moved a Returned rental on when this one is
+   * refused. This holds while only `confirmReturnOk` and `openDispute` move a Returned rental on: a
+   * Function that would do it by itself (e.g. a deadline for the lender's check, not decided yet)
+   * must change how [CheckError.RENTAL_CHANGED] is shown.
+   */
+  val other: ReturnCheck
+    get() = if (this == ITEM_FINE) DAMAGE_FLAGGED else ITEM_FINE
 }
+
+/** Why the lender's answer to the return check was not sent. */
+enum class CheckError {
+  /**
+   * The answer could not be sent (e.g. the connection dropped, or a refusal the server does not
+   * name); sending the same answer again may work, and succeeds if the server had applied it.
+   */
+  NOT_SENT,
+  /**
+   * The rental moved on: the other answer was applied first (e.g. its reply was lost, or it was
+   * sent from another phone), so it counts as sent and no answer can be sent any more.
+   */
+  RENTAL_CHANGED,
+}
+
+/** The lender's [answer] that was not sent, and why. */
+data class FailedCheck(val answer: ReturnCheck, val error: CheckError)
 
 /**
  * State of the Handover screen for one rental, as seen by the signed-in user.
@@ -113,9 +139,12 @@ enum class ReturnCheck {
  * @property isPickedUp true once the rental is picked up (ACTIVE or later) while the screen shows
  *   its pickup, seen live on both phones: no more photos, no QR and no scan. A screen opened on a
  *   picked-up rental shows its return instead.
+ * @property armedCheck the lender's answer tapped and waiting to be confirmed by a slide, or null;
+ *   only one at a time, and none while it cannot be sent (see [canSendCheck]).
  * @property sendingCheck the lender's answer being sent, or null when none is.
- * @property checkFailed true when the lender's last answer could not be sent.
- * @property checkSent the lender's answer once it was sent, so it is never sent twice.
+ * @property failedCheck the lender's last answer that was not sent, kept until the next one is.
+ * @property checkSent the lender's answer the server applied, so none is sent twice: the one sent,
+ *   or the other one when the server refused it as the rental moved on.
  */
 data class HandoverUiState(
     val isLoading: Boolean = true,
@@ -150,8 +179,9 @@ data class HandoverUiState(
     val scanQueued: Boolean = false,
     val scanError: ScanError? = null,
     val isPickedUp: Boolean = false,
+    val armedCheck: ReturnCheck? = null,
     val sendingCheck: ReturnCheck? = null,
-    val checkFailed: Boolean = false,
+    val failedCheck: FailedCheck? = null,
     val checkSent: ReturnCheck? = null,
 ) {
   /** The file of [failedPhoto], or null when no upload failed. */
@@ -160,7 +190,7 @@ data class HandoverUiState(
 
   /** What is left of the deposit once the late fees are taken from it, never below 0. */
   val depositHeld: Int
-    get() = (deposit - lateFees).coerceAtLeast(0)
+    get() = Rental.depositLeft(deposit, lateFees)
 
   /**
    * True on the pickup day by the server's clock, never by the phone's, whose date the user can
@@ -250,11 +280,16 @@ data class HandoverUiState(
    * lender then sees the error and sends it again, which the server accepts as already done.
    */
   val isReturnCheck: Boolean
-    get() = isLender && (isReturned || sendingCheck != null || checkSent != null || checkFailed)
+    get() =
+        isLender && (isReturned || sendingCheck != null || checkSent != null || failedCheck != null)
 
-  /** True when the lender can answer: online, with no answer being sent or already sent. */
+  /** True when the lender can answer: online, with no answer being sent or already applied. */
   val canSendCheck: Boolean
     get() = isReturnCheck && !isOffline && sendingCheck == null && checkSent == null
+
+  /** [this] without its armed answer once that answer cannot be sent, e.g. offline. */
+  internal fun disarmedIfCannotSend(): HandoverUiState =
+      if (armedCheck != null && !canSendCheck) copy(armedCheck = null) else this
 }
 
 /**
@@ -309,7 +344,7 @@ class HandoverViewModel(
     viewModelScope.launch {
       var wasOnline: Boolean? = null
       connectivityRepository.isOnline.collect { online ->
-        _uiState.update { it.copy(isOffline = !online) }
+        _uiState.update { it.copy(isOffline = !online).disarmedIfCannotSend() }
         // Connecting loads again a rental that could not be read, and reads an unknown day,
         // which the note asks to connect for.
         if (online && wasOnline == false) {
@@ -528,25 +563,58 @@ class HandoverViewModel(
   /** Deletes the file the camera prepared for a shot that failed; it was never a photo. */
   fun onCaptureFailed(photoUri: String) = deletePhoto(photoUri)
 
-  /** Tells, as the lender, that the returned item is fine, which releases the deposit. */
-  fun confirmItemFine() =
-      sendCheck(ReturnCheck.ITEM_FINE) { handoverRepository.confirmReturnOk(rentalId) }
+  /**
+   * Arms the lender's [answer], to be confirmed by a slide, in place of the other one if that was
+   * armed. Ignored when no answer can be sent (see [HandoverUiState.canSendCheck]).
+   */
+  fun armCheck(answer: ReturnCheck) {
+    if (_uiState.value.canSendCheck) _uiState.update { it.copy(armedCheck = answer) }
+  }
 
-  /** Tells, as the lender, that the returned item is damaged, which opens a dispute. */
-  fun flagDamage() =
-      sendCheck(ReturnCheck.DAMAGE_FLAGGED) { disputeRepository.openDispute(rentalId) }
+  /** Disarms the armed answer, so nothing is sent; an error shown stays until the next send. */
+  fun disarmCheck() = _uiState.update { it.copy(armedCheck = null) }
 
-  /** Sends the lender's [answer] with [send], if it can be sent now (see `canSendCheck`). */
-  private fun sendCheck(answer: ReturnCheck, send: suspend () -> Result<Unit>) {
-    if (!_uiState.value.canSendCheck) return
-    _uiState.update { it.copy(sendingCheck = answer, checkFailed = false) }
+  /**
+   * Sends the armed answer: "Item is fine" releases the deposit, "Flag damage" opens a dispute.
+   * Ignored when none is armed; an armed answer can always be sent, as it is disarmed as soon as it
+   * cannot. An answer that could not be sent is armed again, so the lender only slides again. One
+   * refused because the rental moved on is not: only the other answer can have moved it on from
+   * Returned, so that one counts as sent, and the screen shows what it did to the deposit.
+   */
+  fun sendCheck() {
+    val answer = _uiState.value.armedCheck ?: return
+    _uiState.update { it.copy(armedCheck = null, sendingCheck = answer, failedCheck = null) }
     viewModelScope.launch {
-      val sent = send().isSuccess
+      val failure = send(answer).exceptionOrNull()
+      val error =
+          when (failure) {
+            null -> null
+            is RentalChangedException -> CheckError.RENTAL_CHANGED
+            else -> CheckError.NOT_SENT
+          }
       _uiState.update {
-        it.copy(sendingCheck = null, checkFailed = !sent, checkSent = answer.takeIf { sent })
+        it.copy(
+                armedCheck = answer.takeIf { error == CheckError.NOT_SENT },
+                sendingCheck = null,
+                failedCheck = error?.let { reason -> FailedCheck(answer, reason) },
+                checkSent =
+                    when (error) {
+                      null -> answer
+                      CheckError.RENTAL_CHANGED -> answer.other
+                      CheckError.NOT_SENT -> null
+                    },
+            )
+            .disarmedIfCannotSend()
       }
     }
   }
+
+  /** Sends the lender's [answer] to the server. */
+  private suspend fun send(answer: ReturnCheck): Result<Unit> =
+      when (answer) {
+        ReturnCheck.ITEM_FINE -> handoverRepository.confirmReturnOk(rentalId)
+        ReturnCheck.DAMAGE_FLAGGED -> disputeRepository.openDispute(rentalId)
+      }
 
   private fun upload(photoUri: String) {
     val phase = _uiState.value.phase ?: return
@@ -652,7 +720,7 @@ class HandoverViewModel(
               isPickedUp = pickedUp,
           )
       // The code and the scan belong to one phase.
-      if (phaseChanged) updated.withoutScan() else updated
+      (if (phaseChanged) updated.withoutScan() else updated).disarmedIfCannotSend()
     }
     dropStaleFailedPhoto()
     if (phaseChanged) {
@@ -672,10 +740,10 @@ class HandoverViewModel(
   }
 
   /**
-   * Shows [state], keeping what is read or followed apart: whether the phone is online, the
-   * server's day, the upload running or the photo waiting for a retry, a scan being sent, and the
-   * lender's answer being sent, failed or already sent, so a reload (a chat message re-emits the
-   * rental) does not lose them and the answer is never sent twice.
+   * Shows [state] (loading, an error or a missing rental), keeping what is read or followed apart:
+   * whether the phone is online, the server's day, the upload running or the photo waiting for a
+   * retry, a scan being sent, and the lender's answer being sent, failed or already applied, so the
+   * answer is never sent twice. No answer stays armed, since none can be sent without a rental.
    */
   private fun show(state: HandoverUiState) = _uiState.update {
     state.copy(
@@ -688,7 +756,7 @@ class HandoverViewModel(
         isCameraOpen = it.isCameraOpen,
         isSendingScan = it.isSendingScan,
         sendingCheck = it.sendingCheck,
-        checkFailed = it.checkFailed,
+        failedCheck = it.failedCheck,
         checkSent = it.checkSent,
     )
   }

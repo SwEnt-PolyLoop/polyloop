@@ -61,6 +61,10 @@ data class Rental(
    */
   fun otherPersonName(uid: String): String = if (uid == ownerId) borrowerName else ownerName
 
+  /** What is left of [deposit] once [lateFees] are taken from it, see [Companion.depositLeft]. */
+  val depositLeft: Int
+    get() = depositLeft(deposit, lateFees)
+
   /**
    * True if this is another pending request of the same listing that accepting [request] would
    * decline: its dates conflict with those of [request], buffer days included.
@@ -83,6 +87,13 @@ data class Rental(
       require(!endDate.isBefore(startDate)) { "endDate $endDate is before startDate $startDate" }
       return pricePerDay * (ChronoUnit.DAYS.between(startDate, endDate).toInt() + 1)
     }
+
+    /**
+     * What is left of [deposit] once [lateFees] are taken from it, never below 0: the amount still
+     * held, and the one a closing rental releases or splits, as `depositToSettle` in
+     * functions/src/wallet.ts settles it.
+     */
+    fun depositLeft(deposit: Int, lateFees: Int): Int = (deposit - lateFees).coerceAtLeast(0)
   }
 }
 

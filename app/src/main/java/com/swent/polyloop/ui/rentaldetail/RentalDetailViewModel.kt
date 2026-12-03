@@ -13,6 +13,7 @@ import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.rental.DepositOffer
+import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
@@ -192,7 +193,7 @@ data class RentalDetailUiState(
    * `depositToSettle` in functions/src/wallet.ts settles it.
    */
   val depositLeft: Int
-    get() = (deposit - lateFees).coerceAtLeast(0)
+    get() = Rental.depositLeft(deposit, lateFees)
 }
 
 /**
