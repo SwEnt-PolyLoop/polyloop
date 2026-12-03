@@ -352,7 +352,7 @@ class DisputeViewModel(
             itemTitle = rental.listingTitle,
             otherPersonName = rental.otherPersonName(uid),
             isLender = uid == rental.ownerId,
-            deposit = (rental.deposit - rental.lateFees).coerceAtLeast(0),
+            deposit = rental.depositLeft,
             afterLateFees = rental.lateFees > 0,
         )
       }

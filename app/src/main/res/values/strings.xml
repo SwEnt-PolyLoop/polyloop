@@ -513,6 +513,7 @@
     <string name="dispute_settled">Settled</string>
     <!-- The item, then the deposit, e.g. "Bike pump · deposit 60 PP" -->
     <string name="dispute_item_deposit">%1$s · deposit %2$d PP</string>
+    <!-- Used instead when the rental had late fees: the amount is the deposit left after them, e.g. "Bike pump · deposit 43 PP (late fees deducted)" -->
     <string name="dispute_item_deposit_after_late_fees">%1$s · deposit %2$d PP (late fees deducted)</string>
     <string name="dispute_step_settle">Settle</string>
     <string name="dispute_step_llm">LLM proposal</string>

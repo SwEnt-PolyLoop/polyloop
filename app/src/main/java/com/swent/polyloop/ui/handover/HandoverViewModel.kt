@@ -160,7 +160,7 @@ data class HandoverUiState(
 
   /** What is left of the deposit once the late fees are taken from it, never below 0. */
   val depositHeld: Int
-    get() = (deposit - lateFees).coerceAtLeast(0)
+    get() = Rental.depositLeft(deposit, lateFees)
 
   /**
    * True on the pickup day by the server's clock, never by the phone's, whose date the user can
