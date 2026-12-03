@@ -504,10 +504,11 @@ class RentalDetailViewModel(
    *
    * A failure of the live updates hides the offer rather than leaving it out of date. A rental
    * cancelled, returned or closed meanwhile shows as Cancelled, Returned or Closed, with its date,
-   * without a reload (a rental that turns Closed reads its dispute then), and a request declined
-   * meanwhile shows as Declined, with no offer, without a reload either; one that moves to a status
-   * the screen does not handle yet (e.g. Lost) shows the placeholder. The listing id never changes,
-   * so it is not copied from the live rental.
+   * without a reload (a rental that turns Closed reads its dispute then), an overdue rental that
+   * turns lost meanwhile shows as Lost, and a request declined meanwhile shows as Declined, with no
+   * offer, without a reload either; one that moves to a status the screen does not handle yet (e.g.
+   * Frozen) shows the placeholder. The listing id never changes, so it is not copied from the live
+   * rental.
    *
    * @param uid the signed-in user, used to tell whether the live offer is theirs.
    * @param readsServerToday true when the rental is accepted, active or overdue (see

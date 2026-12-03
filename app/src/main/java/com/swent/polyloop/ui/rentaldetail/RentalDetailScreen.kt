@@ -560,7 +560,7 @@ private fun StageStrip(status: RentalStatus?) {
  * an answer, the card says where it stands instead (Figma frame 13.10). Once accepted, it gives the
  * pickup day (Figma frame 13.01); once active, the return day (Figma frame 13.02-active). Once
  * overdue, how many days late it is, the day it was due and what each late day costs, then the
- * late-day bar ([OverdueProgress]), the same for both roles (Figma frame 13.03-overdue). Once
+ * late-day bar ([LateDayProgress]), the same for both roles (Figma frame 13.03-overdue). Once
  * returned, it gives the return day, then asks the lender to check the item against their pickup
  * photos (Figma frame 13.04b-returned-lender) and tells the borrower the item is being checked
  * (Figma frame 13.04-returned). Once disputed, it says that damage was flagged and the deposit
