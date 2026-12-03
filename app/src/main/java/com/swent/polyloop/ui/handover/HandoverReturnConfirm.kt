@@ -315,14 +315,15 @@ private fun CheckAnswer(
   val colors = MaterialTheme.colorScheme
   // "Item is fine" is filled, "Flag damage" outlined (Figma 17).
   val container = if (isFine) colors.primary else Color.Transparent
-  val content = if (isFine) colors.onPrimary else colors.secondary
+  val content = if (isFine) colors.onPrimary else colors.primary
   // The answer being sent or applied keeps its colours (Figma 17c), though it can no longer be
-  // tapped; the other one is greyed out.
+  // tapped; the other one is greyed out, with a grey border when outlined.
   val chosen = answer == uiState.sendingCheck || answer == uiState.checkSent
   val border =
-      if (uiState.canSendCheck || chosen)
-          BorderStroke(dimensionResource(R.dimen.handover_check_button_border), content)
-      else ButtonDefaults.outlinedButtonBorder(enabled = false)
+      BorderStroke(
+          dimensionResource(R.dimen.handover_check_button_border),
+          if (uiState.canSendCheck || chosen) content else colors.outline,
+      )
   // At least the same height in every state, so at the default font size the button does not
   // resize when armed, sent or sending.
   val modifier =
@@ -341,7 +342,7 @@ private fun CheckAnswer(
           SlideToConfirm(
               detail = detail,
               confirmLabel = stringResource(R.string.handover_slide_confirm, title),
-              knobContentColor = if (isFine) colors.primary else colors.onSecondary,
+              knobContentColor = if (isFine) colors.primary else colors.onPrimary,
               onConfirm = onSend,
               onCancel = onDisarm,
           )
