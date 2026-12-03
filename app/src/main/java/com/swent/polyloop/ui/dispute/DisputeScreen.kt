@@ -177,6 +177,7 @@ fun DisputeContent(
     }
   }
   if (uiState.isConfirmingEscalation) EscalateDialog(uiState, actions)
+  if (uiState.isConfirmingReject) RejectDialog(uiState, actions)
 }
 
 /**
@@ -226,6 +227,37 @@ private fun EscalationNoticeText(uiState: DisputeUiState) {
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.primary,
       modifier = Modifier.testTag(C.Tag.dispute_escalation_notice),
+  )
+}
+
+/**
+ * Asks to confirm rejecting the LLM proposal, which sends the dispute to court and keeps the
+ * deposit frozen.
+ */
+@Composable
+private fun RejectDialog(uiState: DisputeUiState, actions: DisputeActions) {
+  AlertDialog(
+      onDismissRequest = actions.onDismissReject,
+      title = { Text(stringResource(R.string.dispute_reject_title)) },
+      text = { Text(stringResource(R.string.dispute_reject_text)) },
+      confirmButton = {
+        TextButton(
+            onClick = actions.onReject,
+            enabled = uiState.canRejectLlm,
+            modifier = Modifier.testTag(C.Tag.dispute_reject_confirm),
+        ) {
+          Text(stringResource(R.string.dispute_llm_reject))
+        }
+      },
+      dismissButton = {
+        TextButton(
+            onClick = actions.onDismissReject,
+            modifier = Modifier.testTag(C.Tag.dispute_reject_dismiss),
+        ) {
+          Text(stringResource(R.string.dispute_cancel))
+        }
+      },
+      modifier = Modifier.testTag(C.Tag.dispute_reject_dialog),
   )
 }
 

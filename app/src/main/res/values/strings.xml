@@ -573,7 +573,7 @@
     <string name="dispute_escalated_by_other">%1$s escalated the dispute.</string>
     <string name="dispute_escalated_automatically">The dispute moved on to the next stage.</string>
     <string name="dispute_escalate_title">Escalate the dispute?</string>
-    <string name="dispute_escalate_text">It will move on to the LLM proposal stage. This cannot be undone.</string>
+    <string name="dispute_escalate_text">It will move on to the LLM proposal stage. The condition photos of this rental will be sent to Google\'s Gemini to propose a split. This cannot be undone.</string>
     <string name="dispute_escalate_confirm">Escalate</string>
     <string name="dispute_retry">Retry</string>
     <string name="dispute_send">Send</string>
