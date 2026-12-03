@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.Flow
 /**
  * User profiles, stored at `users/{uid}`.
  *
- * Reading never drops a profile because of missing fields: a missing name, email or photo reads as
- * "", and a missing rating as 0 (profiles created before the rating existed have none).
+ * Reading never drops a profile because of missing fields: a missing name or photo reads as "", and
+ * a missing rating as 0 (profiles created before the rating existed have none).
  */
 interface ProfileRepository {
 
@@ -22,7 +22,7 @@ interface ProfileRepository {
    *
    * @param name the name typed at sign-up (the Firebase Auth display name).
    */
-  suspend fun createProfileIfMissing(uid: String, email: String, name: String): Result<Unit>
+  suspend fun createProfileIfMissing(uid: String, name: String): Result<Unit>
 
   /**
    * The profile of [uid], read once, or null if that user has no profile. Fails with the cause if

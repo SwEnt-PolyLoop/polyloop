@@ -225,12 +225,12 @@ class FirestoreRulesTest {
   // ---------- users ----------
 
   @Test
-  fun userCreatesOnlyTheirOwnProfileWithTheirEmail() =
+  fun userCreatesOnlyTheirOwnProfile() =
       runBlocking<Unit> {
         val other = newAccount()
         val me = newAccount()
         val users = db.collection("users")
-        val profile = mapOf("name" to "Ben", "email" to me.email, "photoUrl" to "")
+        val profile = mapOf("name" to "Ben", "photoUrl" to "")
 
         assertDenied { users.document(other.uid).set(profile).await() }
         assertDenied { users.document(me.uid).set(profile + ("email" to other.email)).await() }
@@ -240,6 +240,16 @@ class FirestoreRulesTest {
         // Others may read it.
         signInAs(other)
         assertEquals("Ben", users.document(me.uid).get(Source.SERVER).await().getString("name"))
+      }
+
+  @Test
+  fun olderAppMayStillSendItsOwnEmailWithANewProfile() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        db.collection("users")
+            .document(me.uid)
+            .set(mapOf("name" to "Ben", "email" to me.email.uppercase(), "photoUrl" to ""))
+            .await()
       }
 
   @Test
@@ -553,6 +563,35 @@ class FirestoreRulesTest {
         assertDenied {
           ref.update("description", "d".repeat(Listing.MAX_DESCRIPTION_LENGTH + 1)).await()
         }
+      }
+
+  @Test
+  fun priceAboveTheItemValueIsRefusedOnCreateAndEdit() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val atTheValue = listing(owner.uid).copy(pricePerDay = 120, itemValue = 120)
+        val above = listing(owner.uid).copy(pricePerDay = 121, itemValue = 120)
+
+        assertDenied { listingRef(above.id).set(listingToDocument(above)).await() }
+        val ref = listingRef(atTheValue.id)
+        ref.set(listingToDocument(atTheValue)).await()
+        assertDenied { ref.update("pricePerDay", 121).await() }
+        assertDenied { ref.update("itemValue", 119).await() }
+        ref.update("pricePerDay", 119).await()
+      }
+
+  @Test
+  fun listingStoredWithAPriceAboveItsValueMustFixItBeforeAnyOtherEdit() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val stored = listing(owner.uid).copy(pricePerDay = 50, itemValue = 30)
+        FirebaseEmulator.createDocumentAsAdmin("listings/${stored.id}", listingToDocument(stored))
+        val ref = listingRef(stored.id)
+
+        assertEquals(50L, ref.get(Source.SERVER).await().get("pricePerDay"))
+        assertDenied { ref.update("title", "Bigger tent").await() }
+        ref.update("pricePerDay", 30).await()
+        ref.update("title", "Bigger tent").await()
       }
 
   @Test

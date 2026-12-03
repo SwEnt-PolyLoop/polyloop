@@ -17,6 +17,12 @@ internal object DisputeFields {
   const val ESCALATES_AT = "escalatesAt"
   const val ESCALATED_BY = "escalatedBy"
   const val AGREED_AT = "agreedAt"
+  const val LLM_PROPOSAL = "llmProposal"
+  const val LLM_STATUS = "status"
+  const val LLM_ATTEMPT = "attempt"
+  const val LLM_LENDER_PERCENT = "lenderPercent"
+  const val LLM_REASONING = "reasoning"
+  const val LLM_ACCEPTED_BY = "acceptedBy"
 }
 
 /**
@@ -25,19 +31,61 @@ internal object DisputeFields {
  * [IllegalStateException] (an unknown or missing `stage`, an `escalatesAt` that is not a date, or a
  * proposal without an author, a date or a whole `lenderPercent` from 0 to 100). As in the Cloud
  * Functions, missing `proposals` read as none, and a missing `escalatesAt` reads as null: the
- * dispute never moves on by itself. A missing `agreedAt` or `escalatedBy` reads as null.
+ * dispute never moves on by itself. A missing `agreedAt` or `escalatedBy` reads as null. The LLM
+ * proposal is read only in [DisputeStage.LLM_PROPOSAL] and never throws (see
+ * [llmProposalFromDocument]).
  */
 internal fun disputeFromDocument(rentalId: String, data: Map<String, Any?>): Dispute {
   val proposals = data[DisputeFields.PROPOSALS]?.let { it as? List<*> ?: malformed("proposals") }
+  val stage = enumOrNull<DisputeStage>(data[DisputeFields.STAGE]) ?: malformed("stage")
   return Dispute(
       rentalId = rentalId,
-      stage = enumOrNull<DisputeStage>(data[DisputeFields.STAGE]) ?: malformed("stage"),
+      stage = stage,
       proposals = proposals.orEmpty().map(::proposalFromDocument),
       escalatesAt =
           data[DisputeFields.ESCALATES_AT]?.let { instantOrNull(it) ?: malformed("escalatesAt") },
       agreedAt = instantOrNull(data[DisputeFields.AGREED_AT]),
       escalatedBy = data[DisputeFields.ESCALATED_BY] as? String,
+      llmProposal =
+          if (stage == DisputeStage.LLM_PROPOSAL)
+              llmProposalFromDocument(data[DisputeFields.LLM_PROPOSAL])
+          else null,
   )
+}
+
+/**
+ * The LLM proposal stored as [value] on a dispute in [DisputeStage.LLM_PROPOSAL]. It never throws:
+ * the dispute waits for the LLM ([LlmProposalStatus.PENDING]) when the map is missing or malformed,
+ * or when its status is unknown. A `READY` one without a whole `lenderPercent` from 0 to 100 reads
+ * as [LlmProposalStatus.FAILED] and [LlmProposal.isMalformed], so the parties can still reject it
+ * instead of waiting forever. A missing or invalid `attempt` reads as 1, `acceptedBy` keeps its
+ * strings only, and a missing `reasoning` reads as "". `model`, `photoIds` and `createdAt` are not
+ * read.
+ */
+internal fun llmProposalFromDocument(value: Any?): LlmProposal {
+  val fields = value as? Map<*, *> ?: return LlmProposal(LlmProposalStatus.PENDING, attempt = 1)
+  val attempt = intOrNull(fields[DisputeFields.LLM_ATTEMPT])?.takeIf { it >= 1 } ?: 1
+  val acceptedBy =
+      (fields[DisputeFields.LLM_ACCEPTED_BY] as? List<*>)
+          .orEmpty()
+          .filterIsInstance<String>()
+          .toSet()
+  val lenderPercent = intOrNull(fields[DisputeFields.LLM_LENDER_PERCENT])?.takeIf { it in 0..100 }
+  val status = enumOrNull<LlmProposalStatus>(fields[DisputeFields.LLM_STATUS])
+  return when {
+    status == LlmProposalStatus.READY && lenderPercent != null ->
+        LlmProposal(
+            status = LlmProposalStatus.READY,
+            attempt = attempt,
+            lenderPercent = lenderPercent,
+            reasoning = fields[DisputeFields.LLM_REASONING] as? String ?: "",
+            acceptedBy = acceptedBy,
+        )
+    status == LlmProposalStatus.READY ->
+        LlmProposal(LlmProposalStatus.FAILED, attempt, isMalformed = true)
+    status == LlmProposalStatus.FAILED -> LlmProposal(LlmProposalStatus.FAILED, attempt)
+    else -> LlmProposal(LlmProposalStatus.PENDING, attempt)
+  }
 }
 
 /** One entry of `proposals`; throws an [IllegalStateException] if it breaks the schema. */

@@ -40,4 +40,18 @@ class DisputeTest {
   fun proposalBelowZeroPercentIsRejected() {
     Proposal("lender", -1, at)
   }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun llmProposalAboveAHundredPercentIsRejected() {
+    LlmProposal(LlmProposalStatus.READY, attempt = 1, lenderPercent = 101)
+  }
+
+  @Test
+  fun onlyAFailedLlmProposalWithAttemptsLeftCanBeRetried() {
+    assertTrue(LlmProposal(LlmProposalStatus.FAILED, attempt = MAX_LLM_ATTEMPTS - 1).canRetry)
+    assertFalse(LlmProposal(LlmProposalStatus.FAILED, attempt = MAX_LLM_ATTEMPTS).canRetry)
+    assertFalse(LlmProposal(LlmProposalStatus.FAILED, attempt = 1, isMalformed = true).canRetry)
+    assertFalse(LlmProposal(LlmProposalStatus.PENDING, attempt = 1).canRetry)
+    assertFalse(LlmProposal(LlmProposalStatus.READY, attempt = 1, lenderPercent = 50).canRetry)
+  }
 }

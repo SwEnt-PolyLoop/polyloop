@@ -9,7 +9,6 @@ package com.swent.polyloop.model.profile
 internal object ProfileFields {
   const val COLLECTION = "users"
   const val NAME = "name"
-  const val EMAIL = "email"
   const val PHOTO_URL = "photoUrl"
   const val AVERAGE_RATING = "averageRating"
   const val REVIEW_COUNT = "reviewCount"
@@ -24,7 +23,6 @@ internal fun profileFromDocument(uid: String, data: Map<String, Any?>): UserProf
     UserProfile(
         uid = uid,
         name = data[ProfileFields.NAME] as? String ?: "",
-        email = data[ProfileFields.EMAIL] as? String ?: "",
         photoUrl = data[ProfileFields.PHOTO_URL] as? String ?: "",
         // Firestore returns whole numbers as Long and others as Double, so accept any number.
         averageRating = (data[ProfileFields.AVERAGE_RATING] as? Number)?.toDouble() ?: 0.0,

@@ -98,8 +98,11 @@ service cloud.firestore {
       allow create: if isUser(uid)
           && request.resource.data.keys().hasOnly(['name', 'email', 'photoUrl'])
           && request.resource.data.name is string
-          && request.resource.data.email is string
-          && request.resource.data.email.lower() == request.auth.token.email.lower()
+          // The app no longer stores the email (#623), as every profile is public. Older app
+          // versions still send it, so it is accepted when it is the user's own.
+          && (!('email' in request.resource.data)
+              || (request.resource.data.email is string
+                  && request.resource.data.email.lower() == request.auth.token.email.lower()))
           && request.resource.data.get('photoUrl', '') is string
           && isOwnPhotoUrl(uid, request.resource.data.get('photoUrl', ''));
 
@@ -166,6 +169,7 @@ service cloud.firestore {
             && listing.itemValue is int
             && listing.itemValue >= 1
             && listing.itemValue <= 99999
+            && listing.pricePerDay <= listing.itemValue
             && isDate(listing.availableFrom)
             && isDate(listing.availableTo)
             && listing.availableFrom < listing.availableTo

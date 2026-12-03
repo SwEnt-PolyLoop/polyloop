@@ -81,7 +81,6 @@ class RentalDetailViewModelTest {
       UserProfile(
           uid = "owner",
           name = "Mara Rossi",
-          email = "mara@epfl.ch",
           averageRating = 4.5,
           reviewCount = 12,
       )
@@ -89,7 +88,6 @@ class RentalDetailViewModelTest {
       UserProfile(
           uid = "borrower",
           name = "Loca Meier",
-          email = "loca@epfl.ch",
           averageRating = 3.0,
           reviewCount = 2,
       )
