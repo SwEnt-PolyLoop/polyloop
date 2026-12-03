@@ -303,6 +303,7 @@ object C {
     const val rental_detail_overdue_bar = "rental_detail_overdue_bar"
     const val rental_detail_overdue_day = "rental_detail_overdue_day"
     const val rental_detail_overdue_lost_after = "rental_detail_overdue_lost_after"
+    const val rental_detail_lost_end = "rental_detail_lost_end"
 
     const val review_request_screen = "review_request_screen"
     const val review_request_loading = "review_request_loading"
