@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -31,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -43,6 +43,8 @@ import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.ProfileAvatar
 import com.swent.polyloop.ui.components.formatDay
+import com.swent.polyloop.ui.theme.StarGold
+import com.swent.polyloop.ui.theme.StarPale
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -200,11 +202,9 @@ private fun TextStyle.withFullLineHeight(): TextStyle =
 /** The gap between the title's line and the first row, from Figma frame 25. */
 private val TITLE_TO_ROWS_GAP = 0.47.dp
 
-// The gap and colours of the stars in Figma frame 25 (Profile); the size is the caller's: 13 dp in
-// the rows of a review, 15 dp in the header.
+// The gap of the stars in Figma frame 25 (Profile), whose colours are StarGold and StarPale in the
+// theme; the size is the caller's: 13 dp in the rows of a review, 15 dp in the header.
 private val STAR_GAP = 2.dp
-private val STAR_FILLED = Color(0xFFE8A317)
-private val STAR_EMPTY = Color(0xFFDAD7CE)
 
 /** The size of the stars of a review row. */
 private val ROW_STAR_SIZE = 13.dp
@@ -224,11 +224,16 @@ internal fun Stars(stars: Int, starSize: Dp, modifier: Modifier = Modifier) {
       modifier = modifier.semantics { contentDescription = description },
   ) {
     repeat(5) { index ->
+      val filled = index < stars
       Icon(
           Icons.Default.Star,
           contentDescription = null,
-          tint = if (index < stars) STAR_FILLED else STAR_EMPTY,
-          modifier = Modifier.size(starSize).clearAndSetSemantics {},
+          tint = if (filled) StarGold else StarPale,
+          // Tagged for tests only: the row keeps its single "n out of 5 stars" description.
+          modifier =
+              Modifier.size(starSize).clearAndSetSemantics {
+                testTag = if (filled) C.Tag.profile_star_filled else C.Tag.profile_star_empty
+              },
       )
     }
   }

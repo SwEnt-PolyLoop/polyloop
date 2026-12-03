@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -120,11 +121,14 @@ class ProfileScreenTest {
   private var retryListingsClicks = 0
   private var retryReviewsClicks = 0
 
-  private fun setContent(state: ProfileUiState) {
+  private fun setContent(state: ProfileUiState) = setContent { state }
+
+  /** Shows [state], read again whenever a state it reads changes. */
+  private fun setContent(state: () -> ProfileUiState) {
     composeTestRule.setContent {
       PolyLoopTheme {
         ProfileContent(
-            uiState = state,
+            uiState = state(),
             onListingClick = { openedListing = it },
             onEditProfile = { editClicks++ },
             onSignOut = { signOutClicks++ },
@@ -394,6 +398,38 @@ class ProfileScreenTest {
     headerStars(4.4, base = janesProfile)
 
     assertHeaderStars(filled = 4)
+  }
+
+  /** Checks that [filled] stars are drawn filled and the others empty, under [starsTag]. */
+  private fun assertDrawnStars(starsTag: String, filled: Int) {
+    for ((tag, count) in
+        listOf(C.Tag.profile_star_filled to filled, C.Tag.profile_star_empty to 5 - filled)) {
+      composeTestRule
+          .onAllNodes(
+              hasTestTag(tag) and hasAnyAncestor(hasTestTag(starsTag)),
+              useUnmergedTree = true,
+          )
+          .assertCountEquals(count)
+    }
+  }
+
+  @Test
+  fun theHeaderAndAReviewRowDrawAsManyFilledStarsAsTheRating() {
+    var stars by mutableStateOf(0)
+    setContent {
+      ownProfile.copy(
+          profile = john.copy(averageRating = stars.toDouble(), reviewCount = 12),
+          reviews = listOf(review("r1", stars = stars)),
+      )
+    }
+
+    for (rating in 0..5) {
+      stars = rating
+      composeTestRule.waitForIdle()
+
+      assertDrawnStars(C.Tag.profile_rating_stars, filled = rating)
+      assertDrawnStars(C.Tag.profile_review_stars_ + "r1", filled = rating)
+    }
   }
 
   @Test
