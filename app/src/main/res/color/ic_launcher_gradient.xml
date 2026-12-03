@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made with Claude. -->
+<!-- The logo's gradient, shared by its paths. Its coordinates are the icon's viewport (108 x 108). -->
+<gradient xmlns:android="http://schemas.android.com/apk/res/android"
+    android:type="linear"
+    android:startX="54"
+    android:startY="37.97"
+    android:endX="54"
+    android:endY="65.12"
+    android:startColor="#FF18191B"
+    android:endColor="#FFE00202" />

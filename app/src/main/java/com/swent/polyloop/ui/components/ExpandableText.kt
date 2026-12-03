@@ -42,29 +42,28 @@ fun ExpandableText(
     collapsedLines: Int = COLLAPSED_TEXT_LINES,
     toggleTag: String = "",
 ) {
-  // null while the text fits (no button), false while it is cut, true once expanded. Measured
-  // again on each collapsed layout, so a text that fits after a rotation loses its button.
-  var isExpanded by rememberSaveable(text) { mutableStateOf<Boolean?>(null) }
+  // Whether the collapsed text is cut (the button shows). Measured again on each collapsed layout,
+  // so a text that fits after a rotation loses its button.
+  var isCut by rememberSaveable(text) { mutableStateOf(false) }
+  var isExpanded by rememberSaveable(text) { mutableStateOf(false) }
   Column {
     Text(
         text = text,
         style = style,
-        maxLines = if (isExpanded == true) Int.MAX_VALUE else collapsedLines,
+        maxLines = if (isExpanded) Int.MAX_VALUE else collapsedLines,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { layout ->
-          if (isExpanded != true) isExpanded = if (layout.hasVisualOverflow) false else null
-        },
+        onTextLayout = { layout -> if (!isExpanded) isCut = layout.hasVisualOverflow },
         modifier = modifier,
     )
-    isExpanded?.let { expanded ->
+    if (isCut) {
       TextButton(
-          onClick = { isExpanded = !expanded },
+          onClick = { isExpanded = !isExpanded },
           contentPadding = PaddingValues(),
           modifier = Modifier.testTag(toggleTag),
       ) {
         Text(
             stringResource(
-                if (expanded) R.string.expandable_text_see_less
+                if (isExpanded) R.string.expandable_text_see_less
                 else R.string.expandable_text_see_more
             )
         )
