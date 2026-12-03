@@ -77,6 +77,7 @@ object C {
     const val create_listing_camera_count = "create_listing_camera_count"
     const val create_listing_camera_error = "create_listing_camera_error"
     const val create_listing_camera_flash = "create_listing_camera_flash"
+    const val create_listing_camera_switch = "create_listing_camera_switch"
     // Prefix: each photo is tagged create_listing_photo_ + its index
     const val create_listing_photo_ = "create_listing_photo_"
     // Prefix: each photo's remove button is tagged create_listing_remove_photo_ + its index
@@ -302,6 +303,7 @@ object C {
     const val rental_detail_overdue_bar = "rental_detail_overdue_bar"
     const val rental_detail_overdue_day = "rental_detail_overdue_day"
     const val rental_detail_overdue_lost_after = "rental_detail_overdue_lost_after"
+    const val rental_detail_lost_end = "rental_detail_lost_end"
 
     const val review_request_screen = "review_request_screen"
     const val review_request_loading = "review_request_loading"

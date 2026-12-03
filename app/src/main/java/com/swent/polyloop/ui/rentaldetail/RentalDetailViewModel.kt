@@ -53,8 +53,8 @@ enum class ClosedBy {
  * State of the Rental detail screen for one rental, with raw values the screen formats itself.
  * [errorMsg] is non-null when the rental could not be read; it is blank when the failure carried no
  * message, and the screen then shows a generic text. [notFound] is true when there is no such
- * rental. [isSupported] is false for a status the screen does not handle yet (anything but
- * Requested, Accepted, Active, Overdue, Returned, Disputed, Cancelled, Declined and Closed): only
+ * rental. [isSupported] is false for a status the screen does not handle yet (any but Requested,
+ * Accepted, Active, Overdue, Returned, Disputed, Cancelled, Declined, Closed, Lost): only
  * [itemTitle] is then set, for the placeholder. [isLender] is true when the signed-in user owns the
  * item. [sentAt] is when the request was sent, [endDate] the return day and [rentalPrice] the total
  * price in PolyPoints. [suggestedDeposit] is the listing's item value in PolyPoints, or null when
@@ -212,7 +212,7 @@ data class OtherPerson(
 
 /**
  * Shows one rental as seen by the signed-in user. Requested, Accepted, Active, Overdue, Returned,
- * Disputed, Cancelled, Declined and Closed are handled so far. The rental is read once, then
+ * Disputed, Cancelled, Declined, Closed and Lost are handled so far. The rental is read once, then
  * followed, so that the offer, an acceptance and a decline show without a reload. It follows the
  * network status from [connectivityRepository], so the screen knows when to replace the map. For an
  * accepted, active or overdue rental, it reads today from [serverClock], so that Start Pickup,
@@ -505,10 +505,11 @@ class RentalDetailViewModel(
    *
    * A failure of the live updates hides the offer rather than leaving it out of date. A rental
    * cancelled, returned or closed meanwhile shows as Cancelled, Returned or Closed, with its date,
-   * without a reload (a rental that turns Closed reads its dispute then), and a request declined
-   * meanwhile shows as Declined, with no offer, without a reload either; one that moves to a status
-   * the screen does not handle yet (e.g. Lost) shows the placeholder. The listing id never changes,
-   * so it is not copied from the live rental.
+   * without a reload (a rental that turns Closed reads its dispute then), an overdue rental that
+   * turns lost meanwhile shows as Lost, and a request declined meanwhile shows as Declined, with no
+   * offer, without a reload either; one that moves to a status the screen does not handle yet (e.g.
+   * Frozen) shows the placeholder. The listing id never changes, so it is not copied from the live
+   * rental.
    *
    * @param uid the signed-in user, used to tell whether the live offer is theirs.
    * @param readsServerToday true when the rental is accepted, active or overdue (see
@@ -590,6 +591,7 @@ class RentalDetailViewModel(
             RentalStatus.CANCELLED,
             RentalStatus.DECLINED,
             RentalStatus.CLOSED,
+            RentalStatus.LOST,
         )
 
     /**
@@ -599,10 +601,11 @@ class RentalDetailViewModel(
      * not use it: the rental is past its last day by definition, so it never waits for a day. A
      * request has no deadline, so it needs no day, and nothing on a cancelled or a declined rental
      * goes by a day: it has no button and no cancel row. Nor on a returned one: "Check the item"
-     * opens at any time, and there is no cancel row. Nor on a closed one: nothing is left to do. A
-     * rental that turns Returned or Closed while the screen is open keeps the day it had, which
-     * nothing reads any more. A request never reads the day, so one declined while the screen is
-     * open reads none either.
+     * opens at any time, and there is no cancel row. Nor on a closed one: nothing is left to do.
+     * Nor on a lost one: it has no button, and its late-day bar is full whatever the day is. A
+     * rental that turns Returned, Closed or Lost while the screen is open keeps the day it had,
+     * which nothing reads any more. A request never reads the day, so one declined while the screen
+     * is open reads none either.
      */
     fun needsServerToday(status: RentalStatus?): Boolean =
         status == RentalStatus.ACCEPTED ||

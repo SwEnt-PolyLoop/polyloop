@@ -111,6 +111,14 @@ class ListingTest {
       )
 
   @Test
+  fun priceEqualToTheItemValueCanBePublished() =
+      assertTrue(valid.copy(pricePerDay = 30, itemValue = 30).canPublish(addresses))
+
+  @Test
+  fun priceAboveTheItemValueCannotBePublished() =
+      assertFalse(valid.copy(pricePerDay = 31, itemValue = 30).canPublish(addresses))
+
+  @Test
   fun amountAboveMaxCannotBePublished() {
     assertFalse(valid.copy(pricePerDay = Listing.MAX_AMOUNT + 1).canPublish(addresses))
     assertFalse(valid.copy(itemValue = Listing.MAX_AMOUNT + 1).canPublish(addresses))

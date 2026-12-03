@@ -169,6 +169,7 @@ service cloud.firestore {
             && listing.itemValue is int
             && listing.itemValue >= 1
             && listing.itemValue <= 99999
+            && listing.pricePerDay <= listing.itemValue
             && isDate(listing.availableFrom)
             && isDate(listing.availableTo)
             && listing.availableFrom < listing.availableTo

@@ -192,7 +192,7 @@ class RentalDetailViewModelOfferTest {
   fun aRentalThatMovesToAStatusNotBuiltShowsThePlaceholder() = runTest {
     val vm = viewModel()
 
-    rentals.setStatus("r1", RentalStatus.LOST)
+    rentals.setStatus("r1", RentalStatus.FROZEN)
 
     assertFalse(vm.uiState.value.isSupported)
     assertEquals("Camping tent", vm.uiState.value.itemTitle)

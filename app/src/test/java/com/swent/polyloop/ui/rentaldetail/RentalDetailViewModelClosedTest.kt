@@ -293,7 +293,7 @@ class RentalDetailViewModelClosedTest {
 
   @Test
   fun theDisputeIsNeverReadForAStatusNotBuiltYet() {
-    val state = viewModel(returned.copy(status = RentalStatus.LOST)).uiState.value
+    val state = viewModel(returned.copy(status = RentalStatus.FROZEN)).uiState.value
 
     assertFalse(state.isSupported)
     assertEquals(0, disputes.observeCalls)
