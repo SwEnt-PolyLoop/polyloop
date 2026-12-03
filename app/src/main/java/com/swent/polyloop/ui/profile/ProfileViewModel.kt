@@ -284,20 +284,32 @@ class ProfileViewModel(
     if (isOwnProfile && !reviewsRead && phoneOnline == false) showOwnReviewsOffline(true)
     loadingReviews = viewModelScope.launch {
       // A child of this job, so a restart (retry, or the connection coming back) starts a new wait.
-      launch {
+      val unreachableWait = launch {
+        // Set when the error comes from this wait, not from a failed read.
+        var timedOut = false
         // Counts only while online, and starts again each time the phone comes back online.
         connectivityRepository.isOnline.collectLatest { online ->
-          if (!online) return@collectLatest
+          if (!online) {
+            // Like the Wallet: offline, the card says so instead of "the server can't be reached".
+            if (timedOut) {
+              timedOut = false
+              _uiState.update { it.copy(reviewsError = false, reviewsOffline = !reviewsRead) }
+            }
+            return@collectLatest
+          }
           delay(UNREACHABLE_AFTER_MS)
-          _uiState.update {
-            // Ignored once a list arrived or an error is shown.
-            if (it.reviewsLoading) it.copy(reviewsLoading = false, reviewsError = true) else it
+          // Ignored once a list arrived or an error is shown.
+          if (_uiState.value.reviewsLoading) {
+            timedOut = true
+            _uiState.update { it.copy(reviewsLoading = false, reviewsError = true) }
           }
         }
       }
       profileRepository
           .observeReviews(uid, fromServer = !isOwnProfile)
           .catch {
+            // A failed read keeps its error, offline too, until a retry starts a new wait.
+            unreachableWait.cancel()
             _uiState.update {
               it.copy(reviewsLoading = false, reviewsError = true, reviewsOffline = false)
             }

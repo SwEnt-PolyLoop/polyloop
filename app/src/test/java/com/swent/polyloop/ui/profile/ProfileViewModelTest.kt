@@ -25,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
@@ -1159,6 +1160,42 @@ class ProfileViewModelTest {
 
     assertFalse(vm.uiState.value.reviewsError)
     assertEquals(listOf(newReview), vm.uiState.value.reviews)
+  }
+
+  @Test
+  fun ownProfileGoingOfflineAfterTheTimeoutShowsTheOfflineLine() = runTest {
+    val vm = viewModelWith(silentReviews())
+    advanceTimeBy(unreachableAfterMs)
+    runCurrent()
+    assertTrue(vm.uiState.value.reviewsError)
+
+    connectivity.setOnline(false)
+    runCurrent()
+
+    assertTrue(vm.uiState.value.reviewsOffline)
+    assertFalse(vm.uiState.value.reviewsError)
+  }
+
+  @Test
+  fun ownProfileReadFailingAfterTheTimeoutKeepsTheErrorOffline() = runTest {
+    val vm =
+        viewModelWith(
+            profilesReading { _, _ ->
+              flow {
+                delay(unreachableAfterMs + 1000)
+                throw IllegalStateException("boom")
+              }
+            }
+        )
+    advanceTimeBy(unreachableAfterMs + 1000)
+    runCurrent()
+    assertTrue(vm.uiState.value.reviewsError)
+
+    connectivity.setOnline(false)
+    runCurrent()
+
+    assertTrue(vm.uiState.value.reviewsError)
+    assertFalse(vm.uiState.value.reviewsOffline)
   }
 
   @Test
