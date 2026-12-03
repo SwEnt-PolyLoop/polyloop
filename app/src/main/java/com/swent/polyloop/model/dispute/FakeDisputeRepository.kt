@@ -125,7 +125,7 @@ class FakeDisputeRepository(
       return Result.failure(it)
     }
     return runCatching {
-      checkNotNull(currentUid()) { "Nobody is signed in" }
+      checkNotNull(currentUid()) { NOT_SIGNED_IN }
       if (stored.value[rentalId] == null) {
         put(Dispute(rentalId, DisputeStage.SETTLE, emptyList(), clock().plus(SETTLE_DAYS)))
       }
@@ -146,7 +146,7 @@ class FakeDisputeRepository(
       return Result.failure(it)
     }
     return runCatching {
-      val uid = checkNotNull(currentUid()) { "Nobody is signed in" }
+      val uid = checkNotNull(currentUid()) { NOT_SIGNED_IN }
       val dispute = checkNotNull(stored.value[rentalId]) { "No dispute for rental $rentalId" }
       if (dispute.stage != DisputeStage.SETTLE || dispute.isSettled) throw StageChangedException()
       val deadline = dispute.escalatesAt
@@ -171,7 +171,7 @@ class FakeDisputeRepository(
       return Result.failure(it)
     }
     return runCatching {
-      val uid = checkNotNull(currentUid()) { "Nobody is signed in" }
+      val uid = checkNotNull(currentUid()) { NOT_SIGNED_IN }
       val dispute = checkNotNull(stored.value[rentalId]) { "No dispute for rental $rentalId" }
       if (dispute.stage != DisputeStage.LLM_PROPOSAL || dispute.isSettled) {
         throw StageChangedException()
@@ -192,5 +192,6 @@ class FakeDisputeRepository(
   private companion object {
     // Direct settlement escalates by itself after 30 days without agreement.
     val SETTLE_DAYS: Duration = Duration.ofDays(30)
+    const val NOT_SIGNED_IN = "Nobody is signed in"
   }
 }
