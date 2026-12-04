@@ -3,17 +3,18 @@
 import { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { RETURNABLE_STATUSES } from "./handover";
+import { forfeitRowId, isLostAt, writeLost } from "./lostItem";
 import { writeWithSystemMessage } from "./negotiation";
 import { SweepCounts, runSweep } from "./sweep";
 import {
+  MAX_LATE_DAYS,
   Parties,
   RequestError,
-  dayNumber,
   isDateString,
   listingTitleOf,
   requireParties,
 } from "./rentalRules";
-import { zurichDay } from "./serverToday";
+import { zurichDaysAfter } from "./serverToday";
 import {
   LATE_FEE,
   Wallet,
@@ -28,15 +29,12 @@ import {
 /**
  * Late returns (see "Late returns" in docs/ARCHITECTURE.md): once a rental's `endDate` has passed,
  * the nightly job `chargeLateFees` marks it OVERDUE and takes one fee per late day from the held
- * deposit, paid to the lender. The read and write steps are exported so that the job that marks
- * an item lost can chain them in its own transaction.
+ * deposit, paid to the lender. From late day 4 on, the same transaction then marks the item lost
+ * and pays the rest of the deposit to the lender (lostItem.ts).
  */
 
 /** The PolyPoints added to the price per day for each late day. */
 export const LATE_FEE_EXTRA = 2;
-
-/** The late days that cost a fee: day 1 is the day after `endDate`. */
-export const MAX_LATE_DAYS = 3;
 
 /**
  * The id of the lender's history row of the fee of late [day], which makes the fee idempotent.
@@ -58,8 +56,7 @@ export function lateFeeRowId(rentalId: string, day: number): string {
  * @returns the late days, from 0 to [MAX_LATE_DAYS].
  */
 export function lateDaysAt(endDate: string, now: Date): number {
-  const late = dayNumber(zurichDay(now)) - dayNumber(endDate);
-  return Math.min(MAX_LATE_DAYS, Math.max(0, late));
+  return Math.min(MAX_LATE_DAYS, Math.max(0, zurichDaysAfter(endDate, now)));
 }
 
 /**
@@ -77,7 +74,7 @@ export function feeOf(pricePerDay: number, left: number): number {
 const OVERDUE = "OVERDUE";
 
 /** What the late-fee job reads of one rental, inside its transaction (see [readLateFees]). */
-export interface LateFeeState {
+interface LateFeeState {
   /** `ACTIVE` or `OVERDUE`. */
   status: string;
   endDate: string;
@@ -108,7 +105,7 @@ export interface LateFeeState {
  * @throws RequestError `internal` when the rental's `endDate`, `pricePerDay`, borrower or lender is
  *   missing or invalid: its data is broken.
  */
-export async function readLateFees(
+async function readLateFees(
   tx: Transaction,
   db: Firestore,
   rentalRef: DocumentReference,
@@ -148,13 +145,15 @@ export async function readLateFees(
 }
 
 /** What [writeLateFees] leaves, for a caller that writes more in the same transaction. */
-export interface LateFeeResult {
+interface LateFeeResult {
   /** Whether anything was written. */
   changed: boolean;
   borrower: Wallet;
   lender: Wallet;
   /** The fees taken so far, those of this run included. */
   lateFees: number;
+  /** The deposit not taken yet, after the fees of this run; 0 or more. */
+  left: number;
 }
 
 /** One late day charged by [writeLateFees]. */
@@ -180,11 +179,11 @@ export const OVERDUE_MESSAGE = "Return date passed · the rental is now overdue"
  * @param rentalRef the late rental.
  * @param state what [readLateFees] read in the same transaction.
  * @param now the current time.
- * @returns whether anything was written, and the wallets and late fees after it.
+ * @returns whether anything was written, and the wallets, late fees and deposit left after it.
  * @throws RequestError `internal` when the borrower's `heldAsDeposits` is below the fees: the data
  *   is broken, and nothing is written, OVERDUE included.
  */
-export function writeLateFees(
+function writeLateFees(
   tx: Transaction,
   db: Firestore,
   rentalRef: DocumentReference,
@@ -221,7 +220,7 @@ export function writeLateFees(
   messages.forEach(({ id, text }, index) =>
     writeWithSystemMessage(tx, rentalRef, text, index === 0 ? fields : {}, null, id),
   );
-  return { changed: messages.length > 0, borrower, lender, lateFees };
+  return { changed: messages.length > 0, borrower, lender, lateFees, left: state.left - total };
 }
 
 /**
@@ -263,14 +262,15 @@ function writeFees(
 }
 
 /**
- * Charges the late fees of one rental at [now], in one transaction for all the days due, so a
- * catch-up of missed days is all or nothing.
+ * Charges the late fees of one rental at [now], in one transaction for all the days due, then,
+ * from late day 4 on, marks its item lost and pays the rest of the deposit to the lender
+ * (`writeLost`) in the same transaction, so a catch-up of missed days is all or nothing.
  *
  * @param rentalRef the rental to check.
  * @param now the current time.
  * @returns true if something was written, false if there was nothing to do.
  * @throws RequestError `internal` when the rental's data or the borrower's held deposits are
- *   broken; nothing is written then.
+ *   broken; nothing is written then, LOST included.
  */
 export async function chargeRentalLateFees(
   rentalRef: DocumentReference,
@@ -279,15 +279,30 @@ export async function chargeRentalLateFees(
   const db = rentalRef.firestore;
   return db.runTransaction(async (tx) => {
     const state = await readLateFees(tx, db, rentalRef);
-    return state ? writeLateFees(tx, db, rentalRef, state, now).changed : false;
+    if (!state) return false;
+    const lost = isLostAt(state.endDate, now);
+    const forfeited =
+      lost && (await hasTransaction(tx, db, state.parties.lenderId, forfeitRowId(rentalRef.id)));
+    const result = writeLateFees(tx, db, rentalRef, state, now);
+    if (!lost) return result.changed;
+    writeLost(tx, db, rentalRef, {
+      parties: state.parties,
+      itemTitle: state.itemTitle,
+      held: state.held,
+      forfeited,
+      rest: result.left,
+      borrower: result.borrower,
+      lender: result.lender,
+    });
+    return true;
   });
 }
 
 /**
- * Charges the late fees of every rental still ACTIVE or OVERDUE past its `endDate` at [now]. One
- * failure is logged and does not stop the others. The query is on `status` alone, so it needs no
- * composite index; the date is checked here, and a rental whose `endDate` is broken is kept so
- * that it counts as failed.
+ * Charges the late fees of every rental still ACTIVE or OVERDUE past its `endDate` at [now], and
+ * marks lost those from late day 4 on (see [chargeRentalLateFees]). One failure is logged and does
+ * not stop the others. The query is on `status` alone, so it needs no composite index; the date is
+ * checked here, and a rental whose `endDate` is broken is kept so that it counts as failed.
  *
  * @param db the Firestore database.
  * @param now the current time, passed so that tests can set it.

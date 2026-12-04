@@ -35,7 +35,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The Overdue state of Rental detail, and the late day it reads from the server's date. */
+/**
+ * The Overdue state of Rental detail, and the late day it reads from the server's date; then the
+ * Lost state that ends the late days, which reads no date.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RentalDetailViewModelOverdueTest {
 
@@ -67,10 +70,13 @@ class RentalDetailViewModelOverdueTest {
 
   private val overdue = active.copy(status = RentalStatus.OVERDUE, lateFees = 17)
 
+  /** After the three late days: each took the price per day + 2 PP from the deposit. */
+  private val lost = overdue.copy(status = RentalStatus.LOST, lateFees = 51)
+
   private val profiles =
       listOf(
-          UserProfile("owner", "Mara Rossi", "m@epfl.ch", averageRating = 4.6, reviewCount = 5),
-          UserProfile("borrower", "Loca Meier", "l@epfl.ch", averageRating = 3.0, reviewCount = 2),
+          UserProfile("owner", "Mara Rossi", averageRating = 4.6, reviewCount = 5),
+          UserProfile("borrower", "Loca Meier", averageRating = 3.0, reviewCount = 2),
       )
 
   private lateinit var rentals: FakeRentalRepository
@@ -327,5 +333,76 @@ class RentalDetailViewModelOverdueTest {
     assertEquals(RentalStatus.ACTIVE, state.status)
     assertNull(state.daysLate)
     assertNull(state.overdueDay)
+  }
+
+  /** Asserts what both roles see of [lost], apart from the other person. */
+  private fun assertLost(state: RentalDetailUiState) {
+    assertTrue(state.isSupported)
+    assertFalse(state.isLoading)
+    assertNull(state.errorMsg)
+    assertEquals(RentalStatus.LOST, state.status)
+    assertEquals("Ski helmet", state.itemTitle)
+    assertEquals(LocalDate.of(2026, 10, 1), state.startDate)
+    assertEquals(lastDay, state.endDate)
+    assertEquals(120, state.rentalPrice)
+    assertEquals(60, state.deposit)
+  }
+
+  @Test
+  fun aLostRentalIsSupportedForTheBorrower() {
+    val state = viewModel(lost).uiState.value
+
+    assertLost(state)
+    assertFalse(state.isLender)
+    assertEquals(
+        OtherPerson(uid = "owner", name = "Mara Rossi", averageRating = 4.6, reviewCount = 5),
+        state.otherPerson,
+    )
+  }
+
+  @Test
+  fun aLostRentalIsSupportedForTheLender() {
+    val state = viewModel(lost, uid = "owner").uiState.value
+
+    assertLost(state)
+    assertTrue(state.isLender)
+    assertEquals(
+        OtherPerson(uid = "borrower", name = "Loca Meier", averageRating = 3.0, reviewCount = 2),
+        state.otherPerson,
+    )
+  }
+
+  @Test
+  fun aLostRentalNeverReadsTheServersDayAndCannotBeCancelled() {
+    val vm = viewModel(lost, serverDayAt = lastDay.plusDays(4))
+
+    vm.onScreenResumed()
+
+    val state = vm.uiState.value
+    assertEquals(0, rentals.serverNowCalls)
+    assertNull(state.serverToday)
+    assertFalse(state.isReadingServerToday)
+    assertNull(state.overdueDay)
+    assertFalse(state.canCancel)
+  }
+
+  @Test
+  fun anOverdueRentalTurningLostWhileTheScreenIsOpenShowsItAsLost() {
+    // The live rental is driven by hand, so it can move from Overdue to Lost.
+    val live = MutableStateFlow<Rental?>(overdue)
+    val vm =
+        viewModel(overdue) { fake ->
+          object : RentalRepository by fake {
+            override fun observeRental(id: String): Flow<Rental?> = live
+          }
+        }
+    assertEquals(1, rentals.serverNowCalls)
+
+    live.value = lost
+
+    val state = vm.uiState.value
+    assertLost(state)
+    assertEquals(51, state.lateFees)
+    assertEquals(1, rentals.serverNowCalls)
   }
 }

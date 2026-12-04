@@ -297,13 +297,22 @@ class DisputeScreenTest {
   }
 
   @Test
-  fun llmStageShowsComingSoonWithoutCountdownOrEscalation() {
+  fun llmStageShowsTheLlmProposalWithoutCountdownOrEscalation() {
     setContent(open.copy(stage = DisputeStage.LLM_PROPOSAL))
 
-    node(C.Tag.dispute_coming_soon).assertIsDisplayed()
+    node(C.Tag.dispute_llm_card).assertIsDisplayed()
+    node(C.Tag.dispute_coming_soon).assertDoesNotExist()
     node(C.Tag.dispute_proposal_card).assertDoesNotExist()
     node(C.Tag.dispute_escalation).assertDoesNotExist()
     node(C.Tag.dispute_escalate_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun headerSaysWhenLateFeesWereDeductedFromTheDeposit() {
+    setContent(open.copy(deposit = 26, afterLateFees = true))
+
+    node(C.Tag.dispute_item_deposit)
+        .assertTextEquals(string(R.string.dispute_item_deposit_after_late_fees, "Bike pump", 26))
   }
 
   @Test
@@ -392,7 +401,7 @@ class DisputeScreenTest {
   }
 
   @Test
-  fun theirEscalationIsToldUnderComingSoon() {
+  fun theirEscalationIsToldOnTheNextStage() {
     setContent(
         open.copy(
             stage = DisputeStage.LLM_PROPOSAL,
@@ -405,7 +414,7 @@ class DisputeScreenTest {
   }
 
   @Test
-  fun anAutomaticEscalationIsToldUnderComingSoon() {
+  fun anAutomaticEscalationIsToldOnTheNextStage() {
     setContent(
         open.copy(
             stage = DisputeStage.LLM_PROPOSAL,
@@ -545,7 +554,7 @@ class DisputeScreenTest {
     confirmEscalation()
 
     node(C.Tag.dispute_escalate_error).assertDoesNotExist()
-    node(C.Tag.dispute_coming_soon).assertIsDisplayed()
+    node(C.Tag.dispute_llm_card).assertIsDisplayed()
     node(C.Tag.dispute_escalation_notice).assertDoesNotExist()
   }
 }

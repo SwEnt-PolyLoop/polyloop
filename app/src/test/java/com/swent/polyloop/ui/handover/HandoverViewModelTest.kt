@@ -17,6 +17,7 @@ import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.handover.HandoverRepository
 import com.swent.polyloop.model.handover.PhotoSync
+import com.swent.polyloop.model.handover.QueuedScan
 import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.handover.ScanRefusedException
 import com.swent.polyloop.model.rental.FakeRentalRepository
@@ -42,6 +43,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -1177,10 +1179,10 @@ class HandoverViewModelTest {
     val vm = lenderCheck()
     assertTrue(vm.uiState.value.canSendCheck)
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.sendingCheck)
     assertFalse(vm.uiState.value.canSendCheck)
-    vm.flagDamage() // ignored while the first answer is sent
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED) // ignored while the first answer is sent
     assertEquals(emptyList<Any>(), disputeRepository.disputes)
 
     gate.complete(Unit)
@@ -1198,7 +1200,7 @@ class HandoverViewModelTest {
     handoverRepository.gate = gate
     val vm = viewModel(rentals = live)
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     live.live.value = rental.copy(status = RentalStatus.CLOSED) // before the answer's result
     assertTrue(vm.uiState.value.isReturnCheck)
     assertEquals(3, vm.uiState.value.pickupPhotos.size)
@@ -1216,7 +1218,7 @@ class HandoverViewModelTest {
     handoverRepository.gate = gate
     val vm = viewModel(rentals = live)
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     live.error.value = RuntimeException("listener broke")
     assertTrue(vm.uiState.value.loadFailed)
     assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.sendingCheck)
@@ -1224,7 +1226,7 @@ class HandoverViewModelTest {
     live.error.value = null
     vm.retry()
     assertFalse(vm.uiState.value.canSendCheck)
-    vm.flagDamage() // the first answer is still being sent
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED) // the first answer is still being sent
     assertEquals(emptyList<Any>(), disputeRepository.disputes)
 
     gate.complete(Unit)
@@ -1251,14 +1253,14 @@ class HandoverViewModelTest {
     val vm = lenderCheck()
     disputeRepository.failure = RuntimeException("down")
 
-    vm.flagDamage()
-    assertTrue(vm.uiState.value.checkFailed)
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertNull(vm.uiState.value.checkSent)
     assertTrue(vm.uiState.value.canSendCheck)
 
     disputeRepository.failure = null
-    vm.flagDamage()
-    assertFalse(vm.uiState.value.checkFailed)
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
+    assertNull(vm.uiState.value.failedCheck)
     assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.checkSent)
     assertEquals(DisputeStage.SETTLE, disputeRepository.disputes.single().stage)
   }
@@ -1270,9 +1272,9 @@ class HandoverViewModelTest {
     val vm = viewModel(rentals = live)
     disputeRepository.failure = RuntimeException("down")
 
-    vm.flagDamage()
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
     live.live.value = rental.copy(status = RentalStatus.RETURNED, lastMessage = "Any news?")
-    assertTrue(vm.uiState.value.checkFailed)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertTrue(vm.uiState.value.canSendCheck)
   }
 
@@ -1285,15 +1287,15 @@ class HandoverViewModelTest {
     val gate = CompletableDeferred<Unit>()
     handoverRepository.gate = gate
 
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     live.live.value = rental.copy(status = RentalStatus.CLOSED) // the server closed it
     gate.complete(Unit)
-    assertTrue(vm.uiState.value.checkFailed)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertTrue(vm.uiState.value.isReturnCheck)
     assertTrue(vm.uiState.value.canSendCheck)
 
     handoverRepository.confirmFailure = null
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.checkSent)
     assertTrue(vm.uiState.value.isReturnCheck)
   }
@@ -1305,32 +1307,143 @@ class HandoverViewModelTest {
     val vm = viewModel(rentals = live)
     disputeRepository.failure = RuntimeException("reply lost")
 
-    vm.flagDamage() // fails before the new status arrives, unlike Item is fine above
+    // Fails before the new status arrives, unlike Item is fine above.
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
     live.live.value = rental.copy(status = RentalStatus.DISPUTED) // the server opened it
-    assertTrue(vm.uiState.value.checkFailed)
+    assertNotNull(vm.uiState.value.failedCheck)
     assertTrue(vm.uiState.value.isReturnCheck)
     assertTrue(vm.uiState.value.canSendCheck)
 
     disputeRepository.failure = null
-    vm.flagDamage()
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED)
     assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.checkSent)
   }
 
   @Test
   fun noAnswerIsSentOfflineByTheBorrowerOrTwice() {
     useStatus(RentalStatus.RETURNED)
-    viewModel().confirmItemFine() // the borrower
+    viewModel().answer(ReturnCheck.ITEM_FINE) // the borrower
 
     val vm = lenderCheck()
     connectivity.setOnline(false)
-    vm.confirmItemFine()
+    vm.answer(ReturnCheck.ITEM_FINE)
     assertEquals(emptyList<String>(), handoverRepository.confirmedReturns)
 
     connectivity.setOnline(true)
-    vm.confirmItemFine()
-    vm.flagDamage() // already answered
+    vm.answer(ReturnCheck.ITEM_FINE)
+    vm.answer(ReturnCheck.DAMAGE_FLAGGED) // already answered
     assertEquals(listOf(rental.id), handoverRepository.confirmedReturns)
     assertEquals(emptyList<Any>(), disputeRepository.disputes)
+  }
+
+  /** Arms [answer] then slides it, as the lender does on the check. */
+  private fun HandoverViewModel.answer(answer: ReturnCheck) {
+    armCheck(answer)
+    sendCheck()
+  }
+
+  @Test
+  fun anArmedAnswerIsNotSentAndTappingTheOtherArmsItInstead() {
+    val vm = lenderCheck()
+
+    vm.armCheck(ReturnCheck.ITEM_FINE)
+    assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.armedCheck)
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
+    assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.armedCheck)
+    vm.disarmCheck()
+    vm.sendCheck() // nothing armed any more
+    assertNull(vm.uiState.value.armedCheck)
+    assertEquals(emptyList<String>(), handoverRepository.confirmedReturns)
+    assertEquals(emptyList<Any>(), disputeRepository.disputes)
+  }
+
+  @Test
+  fun anAnswerNotSentIsArmedAgainAndKeepsItsErrorUntilTheNextSend() {
+    val vm = lenderCheck()
+    handoverRepository.confirmFailure = IOException("connection dropped")
+
+    vm.answer(ReturnCheck.ITEM_FINE)
+    val failed = FailedCheck(ReturnCheck.ITEM_FINE, CheckError.NOT_SENT)
+    assertEquals(failed, vm.uiState.value.failedCheck)
+    assertEquals(ReturnCheck.ITEM_FINE, vm.uiState.value.armedCheck)
+    vm.disarmCheck()
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
+    assertEquals(failed, vm.uiState.value.failedCheck)
+
+    vm.sendCheck()
+    assertNull(vm.uiState.value.failedCheck)
+    assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.checkSent)
+  }
+
+  @Test
+  fun anAnswerRefusedAsTheRentalChangedCountsTheOtherAsSentAndLetsNoAnswerGo() {
+    for (answer in ReturnCheck.entries) {
+      val vm = lenderCheck()
+      handoverRepository.confirmFailure = RentalChangedException()
+      disputeRepository.failure = RentalChangedException()
+
+      vm.answer(answer)
+      val state = vm.uiState.value
+      assertEquals(FailedCheck(answer, CheckError.RENTAL_CHANGED), state.failedCheck)
+      // Only the other answer can have moved the rental on from Returned.
+      assertEquals(answer.other, state.checkSent)
+      assertNull(state.armedCheck)
+      assertTrue(state.isReturnCheck)
+      assertFalse(state.canSendCheck)
+      vm.armCheck(ReturnCheck.ITEM_FINE)
+      assertNull(vm.uiState.value.armedCheck)
+    }
+  }
+
+  @Test
+  fun theArmedAnswerIsDisarmedOfflineAndStaysDisarmedOnceOnline() {
+    val vm = lenderCheck()
+    vm.armCheck(ReturnCheck.ITEM_FINE)
+
+    connectivity.setOnline(false)
+    assertNull(vm.uiState.value.armedCheck)
+    vm.armCheck(ReturnCheck.ITEM_FINE)
+    assertNull(vm.uiState.value.armedCheck)
+    connectivity.setOnline(true)
+    assertNull(vm.uiState.value.armedCheck)
+  }
+
+  @Test
+  fun anAnswerNotSentIsNotArmedAgainOnceOffline() {
+    val vm = lenderCheck()
+    handoverRepository.confirmFailure = IOException("connection dropped")
+    val gate = CompletableDeferred<Unit>()
+    handoverRepository.gate = gate
+
+    vm.answer(ReturnCheck.ITEM_FINE)
+    connectivity.setOnline(false)
+    gate.complete(Unit)
+    assertNull(vm.uiState.value.armedCheck)
+    assertEquals(CheckError.NOT_SENT, vm.uiState.value.failedCheck?.error)
+  }
+
+  @Test
+  fun theArmedAnswerIsDisarmedWhenTheRentalMovesOnElsewhere() {
+    val live = LiveRental(rental.copy(status = RentalStatus.RETURNED), rentalRepository)
+    signInAsLender()
+    val vm = viewModel(rentals = live)
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
+
+    live.live.value = rental.copy(status = RentalStatus.CLOSED) // answered on another phone
+    assertNull(vm.uiState.value.armedCheck)
+    assertFalse(vm.uiState.value.isReturnCheck)
+  }
+
+  @Test
+  fun theArmedAnswerStaysArmedWhenTheRentalIsShownAgain() {
+    val returned = rental.copy(status = RentalStatus.RETURNED)
+    val live = LiveRental(returned, rentalRepository)
+    signInAsLender()
+    val vm = viewModel(rentals = live)
+    vm.armCheck(ReturnCheck.DAMAGE_FLAGGED)
+
+    live.live.value = returned.copy(lastMessage = "See you") // a chat message re-emits the rental
+    assertEquals(ReturnCheck.DAMAGE_FLAGGED, vm.uiState.value.armedCheck)
   }
 
   // ---------- factory ----------
@@ -1406,18 +1519,15 @@ class HandoverViewModelTest {
   }
 
   @Test
-  fun offlineTheCodeStaysShownButTheScanIsDisabled() {
+  fun offlineTheCodeStaysShownAndTheScanStaysEnabled() {
     handoverRepository.photos = photos(3) + photos(3, takenBy = "owner")
     val borrowerVm = viewModel()
     signInLender()
     val lenderVm = viewModel()
 
     connectivity.setOnline(false)
-    assertFalse(borrowerVm.uiState.value.canScan)
-    assertTrue(lenderVm.uiState.value.canShowCode)
-
-    connectivity.setOnline(true)
     assertTrue(borrowerVm.uiState.value.canScan)
+    assertTrue(lenderVm.uiState.value.canShowCode)
   }
 
   @Test
@@ -1609,9 +1719,10 @@ class HandoverViewModelTest {
         rentalId: String,
         phase: HandoverPhase,
         code: String,
+        scannedAt: Instant?,
     ): Result<Unit> {
       scanPhases += phase
-      return base.confirmScan(rentalId, phase, code)
+      return base.confirmScan(rentalId, phase, code, scannedAt)
     }
   }
 
@@ -1757,6 +1868,18 @@ class HandoverViewModelTest {
   }
 
   @Test
+  fun offlineOnlyThePickupCanBeScanned() {
+    val pickup = readyToScan().uiState.value.copy(isOffline = true)
+    assertTrue(pickup.canScan)
+
+    // At return the lender scans, from the return day on; offline the scan is not queued.
+    val atReturn =
+        pickup.copy(phase = HandoverPhase.RETURN, isLender = true, returnDate = pickup.serverToday)
+    assertFalse(atReturn.canScan)
+    assertTrue(atReturn.copy(isOffline = false).canScan)
+  }
+
+  @Test
   fun theRightCodeIsSentAndConfirmed() {
     val vm = readyToScan()
     vm.onCodeScanned("secret-code")
@@ -1898,17 +2021,55 @@ class HandoverViewModelTest {
   }
 
   @Test
+  fun offlineARightCodeIsQueuedWithTheServersTimeAndEndsTheScan() {
+    val vm = readyToScan()
+    connectivity.setOnline(false)
+    val asked = rentalRepository.serverNowCalls
+    elapsed += 60_000L
+    vm.onCodeScanned("secret-code")
+
+    val state = vm.uiState.value
+    // The server's time a minute after the day was read, from the saved pair: no server call.
+    assertEquals(noonOn(pickupDay).plusSeconds(60), handoverRepository.queuedScan?.scannedAt)
+    assertEquals(asked, rentalRepository.serverNowCalls)
+    assertTrue(handoverRepository.scannedCodes.isEmpty()) // the queue sends it, not the screen
+    assertTrue(state.scanQueued)
+    assertNull(state.scanError)
+    assertFalse(state.canScan)
+    assertFalse(state.canAddPhoto) // the user is done, as after a confirmed scan
+
+    // Sent by the queue: nothing waits any more, and the rental moves on by itself.
+    handoverRepository.queuedScan = null
+    assertFalse(vm.uiState.value.scanQueued)
+  }
+
+  @Test
+  fun offlineAScanThatCannotBeQueuedCanBeScannedAgain() {
+    val vm = readyToScan()
+    connectivity.setOnline(false)
+    handoverRepository.currentUid = null // the queue refuses it
+    vm.onCodeScanned("secret-code")
+
+    assertEquals(ScanError.NOT_SENT, vm.uiState.value.scanError)
+    assertTrue(vm.uiState.value.canScan)
+  }
+
+  @Test
+  fun aQueuedScanTheServerRefusedIsReportedWhenHandoverOpens() {
+    handoverRepository.queuedScan = QueuedScan(noonOn(pickupDay), ScanRefusedException())
+    val vm = readyToScan() // the cause may be fixed, so it can be scanned again
+
+    assertEquals(ScanError.REFUSED, vm.uiState.value.scanError)
+    assertFalse(vm.uiState.value.scanQueued)
+  }
+
+  @Test
   fun aScanIsIgnoredWhenScanCannotBePressed() {
     handoverRepository.photos = photos(2)
     viewModel().onCodeScanned("secret-code") // 2 photos only
     signInLender()
     handoverRepository.photos = photos(3, takenBy = "owner")
     viewModel().onCodeScanned("secret-code") // the lender shows, never scans
-    authRepository.signedInUser = borrower
-    handoverRepository.currentUid = "borrower"
-    handoverRepository.photos = photos(3)
-    connectivity.setOnline(false)
-    viewModel().onCodeScanned("secret-code") // offline
 
     assertTrue(handoverRepository.scannedCodes.isEmpty())
   }

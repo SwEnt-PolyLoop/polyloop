@@ -48,7 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview as ComposePreview
@@ -81,6 +83,10 @@ import kotlinx.coroutines.withContext
  * camera closes after the flash of its photo, so the caller must not close it in [onPhotoTaken]. A
  * camera or capture error shows a short message, without a flash, and keeps the camera open.
  *
+ * It opens on [initialLens], or on the other camera when the phone lacks that one. When the phone
+ * has both a back and a front camera, a switch button turns from one to the other; the choice lasts
+ * until the camera closes, and keeps the photos taken and the count.
+ *
  * When the camera opens, photo files older than a day are deleted in the background, except the
  * ones in [keepPhotos], the photos the caller's form still holds (`file:` URIs).
  *
@@ -97,6 +103,7 @@ import kotlinx.coroutines.withContext
  *   photo files made when the camera opens never deletes them.
  * @param onCaptureFailed called with the `file:` URI prepared for a shot that then failed, so the
  *   caller deletes the leftover file; the camera itself deletes nothing.
+ * @param initialLens the camera it opens on: the back one, or the front one for a profile photo.
  */
 @Composable
 fun PolyLoopCamera(
@@ -107,8 +114,10 @@ fun PolyLoopCamera(
     modifier: Modifier = Modifier,
     maxPhotos: Int = Listing.MAX_PHOTOS,
     keepPhotos: List<String> = emptyList(),
+    initialLens: CameraLens = CameraLens.BACK,
 ) {
   val context = LocalContext.current
+  val lenses = remember { availableLenses(context.packageManager::hasSystemFeature) }
   val imageCapture = remember {
     ImageCapture.Builder()
         .setResolutionSelector(photoResolutionSelector())
@@ -123,8 +132,10 @@ fun PolyLoopCamera(
       maxPhotos = maxPhotos,
       keepPhotos = keepPhotos,
       onCaptureFailed = onCaptureFailed,
-      preview = { onBindError, previewModifier ->
-        CameraPreview(imageCapture, onBindError, previewModifier)
+      initialLens = startLens(initialLens, lenses),
+      canSwitchCamera = lenses.containsAll(CameraLens.entries),
+      preview = { lens, onBindError, previewModifier ->
+        CameraPreview(imageCapture, lens, onBindError, previewModifier)
       },
       capture = { file, onSaved, onError ->
         capturePhoto(context, imageCapture, file, onSaved, onError)
@@ -134,14 +145,15 @@ fun PolyLoopCamera(
 
 /**
  * The state and shutter flow of [PolyLoopCamera], without CameraX: [preview] shows the live image
- * and calls its `onBindError` when the camera cannot start, and [capture] saves a shot into the
- * given file then calls `onSaved` or `onError`. Tests pass fakes for both.
+ * of the given camera and calls its `onBindError` when that camera cannot start, and [capture]
+ * saves a shot into the given file then calls `onSaved` or `onError`. Tests pass fakes for both.
  *
  * @param photoCount how many photos the caller's form holds, shown as the count and used to close
  *   the camera at [maxPhotos].
  * @param onPhotoTaken called with the `file:` URI of each photo saved.
  * @param onClose called when the camera should close.
- * @param preview shows the live image; it calls `onBindError` when the camera cannot start.
+ * @param preview shows the live image of the given camera; it calls `onBindError` when that camera
+ *   cannot start.
  * @param capture saves a shot into the given file, then calls `onSaved` or `onError`.
  * @param modifier the modifier of the camera.
  * @param maxPhotos how many photos fit: 10 for a listing, 1 for a profile photo.
@@ -149,6 +161,9 @@ fun PolyLoopCamera(
  *   photo files made when the camera opens never deletes them.
  * @param onCaptureFailed called with the `file:` URI prepared for a shot that then failed, so the
  *   caller deletes the leftover file; the camera itself deletes nothing.
+ * @param initialLens the camera shown when it opens.
+ * @param canSwitchCamera whether the phone has both cameras, which shows the switch button. A
+ *   switch clears the error, so a camera that cannot start does not hide the other one.
  * @param fileDispatcher where the files are listed, created and deleted, so the main thread never
  *   touches the disk. Production uses [Dispatchers.IO]; tests pass [Dispatchers.Main] so the
  *   Compose test rule waits for the file work.
@@ -161,12 +176,14 @@ internal fun PolyLoopCameraContent(
     photoCount: Int,
     onPhotoTaken: (uri: String) -> Unit,
     onClose: () -> Unit,
-    preview: @Composable (onBindError: () -> Unit, modifier: Modifier) -> Unit,
+    preview: @Composable (lens: CameraLens, onBindError: () -> Unit, modifier: Modifier) -> Unit,
     capture: (file: File, onSaved: () -> Unit, onError: () -> Unit) -> Unit,
     onCaptureFailed: (uri: String) -> Unit,
     modifier: Modifier = Modifier,
     maxPhotos: Int = Listing.MAX_PHOTOS,
     keepPhotos: List<String> = emptyList(),
+    initialLens: CameraLens = CameraLens.BACK,
+    canSwitchCamera: Boolean = false,
     fileDispatcher: CoroutineDispatcher = Dispatchers.IO,
     animationsEnabled: Boolean = ValueAnimator.areAnimatorsEnabled(),
 ) {
@@ -176,6 +193,8 @@ internal fun PolyLoopCameraContent(
   // right after the first already sees it and is ignored.
   var capturing by remember { mutableStateOf(false) }
   var hasError by remember { mutableStateOf(false) }
+  // Not saved: each opening starts on initialLens again.
+  var lens by remember { mutableStateOf(initialLens) }
   // While the flash shows, no shot starts and the camera does not close, so the last shot is seen.
   var flashing by remember { mutableStateOf(false) }
   // The flash's white, fading from FLASH_ALPHA to 0.
@@ -201,7 +220,7 @@ internal fun PolyLoopCameraContent(
   }
 
   Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-    preview({ hasError = true }, Modifier.fillMaxSize())
+    preview(lens, { hasError = true }, Modifier.fillMaxSize())
     // Over the preview, under the controls, which stay visible.
     if (flashing) {
       Box(
@@ -259,6 +278,14 @@ internal fun PolyLoopCameraContent(
           }
         },
         onClose = onClose,
+        lens = lens,
+        onSwitchCamera =
+            if (canSwitchCamera) {
+              {
+                lens = lens.other()
+                hasError = false
+              }
+            } else null,
     )
   }
 }
@@ -266,9 +293,12 @@ internal fun PolyLoopCameraContent(
 /**
  * The controls over the camera: a close button and the count "[photoCount] / [maxPhotos]" on top
  * (hidden when [maxPhotos] is 1), the [errorMessage] if any in the middle, and the shutter at the
- * bottom, disabled when [canTakePhoto] is false. The count grows briefly each time it goes up,
- * unless [animationsEnabled] is false. Everything stays inside the safe area, clear of the status
- * and navigation bars.
+ * bottom, disabled when [canTakePhoto] is false. Right of the shutter and level with it, the switch
+ * button calls [onSwitchCamera]; it is left out when [onSwitchCamera] is null and disabled with the
+ * shutter, so a shot is never taken while the camera changes. The count grows briefly each time it
+ * goes up, unless [animationsEnabled] is false. Everything stays inside the safe area, clear of the
+ * status and navigation bars. [lens], the camera shown, names the switch button and is exposed to
+ * tests as [CameraLensKey].
  */
 @Composable
 internal fun CameraOverlay(
@@ -280,10 +310,19 @@ internal fun CameraOverlay(
     modifier: Modifier = Modifier,
     maxPhotos: Int = Listing.MAX_PHOTOS,
     animationsEnabled: Boolean = true,
+    lens: CameraLens = CameraLens.BACK,
+    onSwitchCamera: (() -> Unit)? = null,
 ) {
   val shutterLabel = stringResource(R.string.create_listing_camera_shutter)
   val countScale by rememberCountScale(photoCount, animationsEnabled)
-  Box(modifier = modifier.fillMaxSize().testTag(C.Tag.create_listing_camera).systemBarsPadding()) {
+  Box(
+      modifier =
+          modifier
+              .fillMaxSize()
+              .testTag(C.Tag.create_listing_camera)
+              .semantics { this[CameraLensKey] = lens }
+              .systemBarsPadding()
+  ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp).align(Alignment.TopStart),
         verticalAlignment = Alignment.CenterVertically,
@@ -336,8 +375,39 @@ internal fun CameraOverlay(
                 .testTag(C.Tag.create_listing_camera_shutter)
                 .semantics { contentDescription = shutterLabel },
     ) {}
+    if (onSwitchCamera != null) {
+      Surface(
+          onClick = onSwitchCamera,
+          enabled = canTakePhoto,
+          shape = CircleShape,
+          color = Color.Black.copy(alpha = SWITCH_BACKGROUND_ALPHA),
+          contentColor = if (canTakePhoto) Color.White else Color.Gray,
+          modifier =
+              // Level with the shutter's centre: 32 dp + (72 dp - 48 dp) / 2 from the bottom.
+              Modifier.align(Alignment.BottomEnd)
+                  .padding(end = 32.dp, bottom = 44.dp)
+                  .size(48.dp)
+                  .testTag(C.Tag.create_listing_camera_switch),
+      ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_camera_switch),
+            contentDescription =
+                stringResource(
+                    if (lens == CameraLens.BACK) R.string.create_listing_camera_switch_to_front
+                    else R.string.create_listing_camera_switch_to_back
+                ),
+            modifier = Modifier.padding(12.dp),
+        )
+      }
+    }
   }
 }
+
+/** The opacity of the switch button's black circle, so it shows over a light preview too. */
+private const val SWITCH_BACKGROUND_ALPHA = 0.4f
+
+/** The camera the in-app camera shows, on its root node, so tests can tell which one opened. */
+internal val CameraLensKey = SemanticsPropertyKey<CameraLens>("CameraLens")
 
 /**
  * The scale of the count: 1, except right after [photoCount] goes up, when it grows to
@@ -363,13 +433,14 @@ private fun rememberCountScale(photoCount: Int, animationsEnabled: Boolean): Sta
 }
 
 /**
- * The live camera preview, with [imageCapture] bound to the back camera for the life of the
- * composition. [onBindError] is called when the camera cannot start. CameraX only, so it is kept
- * small: every decision is made in CameraPhotos.kt.
+ * The live camera preview, with [imageCapture] bound to [lens] for the life of the composition, and
+ * bound again to the new camera when [lens] changes. [onBindError] is called when the camera cannot
+ * start. CameraX only, so it is kept small: every decision is made in CameraPhotos.kt.
  */
 @Composable
 private fun CameraPreview(
     imageCapture: ImageCapture,
+    lens: CameraLens,
     onBindError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -378,7 +449,7 @@ private fun CameraPreview(
   val previewView = remember { PreviewView(context) }
   var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
   DisposableEffect(Unit) { onDispose { cameraProvider?.unbindAll() } }
-  LaunchedEffect(previewView) {
+  LaunchedEffect(previewView, lens) {
     try {
       val provider = ProcessCameraProvider.awaitInstance(context)
       val preview =
@@ -386,7 +457,8 @@ private fun CameraPreview(
       provider.unbindAll()
       provider.bindToLifecycle(
           lifecycleOwner,
-          CameraSelector.DEFAULT_BACK_CAMERA,
+          if (lens == CameraLens.FRONT) CameraSelector.DEFAULT_FRONT_CAMERA
+          else CameraSelector.DEFAULT_BACK_CAMERA,
           preview,
           imageCapture,
       )

@@ -94,7 +94,7 @@ class ProfileRepositoryFirestoreTest {
   private val unavailable =
       FirebaseFirestoreException("offline", FirebaseFirestoreException.Code.UNAVAILABLE)
 
-  private val john = UserProfile(uid = "uid123", name = "John", email = "john@epfl.ch")
+  private val john = UserProfile(uid = "uid123", name = "John")
 
   private fun snapshotWith(data: Map<String, Any?>?): DocumentSnapshot {
     val snapshot = mockk<DocumentSnapshot>()
@@ -108,13 +108,13 @@ class ProfileRepositoryFirestoreTest {
   fun createsProfileWithOnlyAppOwnedFieldsWhenMissing() = runTest {
     profileExists(false)
 
-    val result = repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+    val result = repository.createProfileIfMissing("uid123", "John")
 
     assertEquals(Result.success(Unit), result)
     // Merged, so the fields Cloud Functions write (e.g. the rating) are kept.
     verify {
       document.set(
-          mapOf("name" to "John", "email" to "john@epfl.ch", "photoUrl" to ""),
+          mapOf("name" to "John", "photoUrl" to ""),
           SetOptions.merge(),
       )
     }
@@ -124,7 +124,7 @@ class ProfileRepositoryFirestoreTest {
   fun doesNotWriteWhenProfileAlreadyExists() = runTest {
     profileExists(true)
 
-    val result = repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+    val result = repository.createProfileIfMissing("uid123", "John")
 
     assertEquals(Result.success(Unit), result)
     verify(exactly = 0) { document.set(any(), any()) }
@@ -134,7 +134,7 @@ class ProfileRepositoryFirestoreTest {
   fun failsWithCauseWhenProfileCannotBeRead() = runTest {
     every { document.get() } returns Tasks.forException(unavailable)
 
-    val result = repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+    val result = repository.createProfileIfMissing("uid123", "John")
 
     assertSame(unavailable, result.exceptionOrNull())
   }
@@ -144,7 +144,7 @@ class ProfileRepositoryFirestoreTest {
     profileExists(false)
     every { document.set(any(), any()) } returns Tasks.forException(unavailable)
 
-    val result = repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+    val result = repository.createProfileIfMissing("uid123", "John")
 
     assertSame(unavailable, result.exceptionOrNull())
   }
@@ -155,7 +155,7 @@ class ProfileRepositoryFirestoreTest {
     // Like a write saved on the phone whose confirmation never comes (connection dropped).
     every { document.set(any(), any()) } returns TaskCompletionSource<Void>().task
 
-    val result = repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+    val result = repository.createProfileIfMissing("uid123", "John")
 
     assertTrue(result.exceptionOrNull() is TimeoutException)
   }
@@ -164,7 +164,7 @@ class ProfileRepositoryFirestoreTest {
   fun taskCancelledByFirebaseIsReportedAsFailure() = runTest {
     every { document.get() } returns Tasks.forCanceled()
 
-    val result = repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+    val result = repository.createProfileIfMissing("uid123", "John")
 
     assertTrue(result.exceptionOrNull() is CancellationException)
   }
@@ -177,7 +177,7 @@ class ProfileRepositoryFirestoreTest {
 
     val caller =
         launch(start = CoroutineStart.UNDISPATCHED) {
-          result = repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+          result = repository.createProfileIfMissing("uid123", "John")
         }
     caller.cancel()
     caller.join()
@@ -192,7 +192,7 @@ class ProfileRepositoryFirestoreTest {
     every { document.get() } throws bug
 
     val thrown = runCatching {
-      repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+      repository.createProfileIfMissing("uid123", "John")
     }
         .exceptionOrNull()
 
@@ -201,8 +201,8 @@ class ProfileRepositoryFirestoreTest {
 
   @Test
   fun createProfileIfMissingFailsForAnInvalidIdWithoutCallingFirestore() = runTest {
-    val blank = repository.createProfileIfMissing("", "john@epfl.ch", "John")
-    val withSlash = repository.createProfileIfMissing("users/uid123", "john@epfl.ch", "John")
+    val blank = repository.createProfileIfMissing("", "John")
+    val withSlash = repository.createProfileIfMissing("users/uid123", "John")
 
     assertTrue(blank.exceptionOrNull() is IllegalArgumentException)
     assertTrue(withSlash.exceptionOrNull() is IllegalArgumentException)
@@ -433,7 +433,7 @@ class ProfileRepositoryFirestoreTest {
     profileExists(true)
     every { document.update(any<Map<String, Any>>()) } returns Tasks.forResult(null)
 
-    repository.createProfileIfMissing("uid123", "john@epfl.ch", "John")
+    repository.createProfileIfMissing("uid123", "John")
     repository.updateProfile("uid123", "John", "")
 
     assertEquals(0, storageAccesses)

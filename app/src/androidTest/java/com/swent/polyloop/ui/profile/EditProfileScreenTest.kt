@@ -8,26 +8,41 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertAll
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.swent.polyloop.R
+import com.swent.polyloop.model.auth.AuthError
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.createlisting.CameraLens
+import com.swent.polyloop.ui.createlisting.CameraLensKey
 import com.swent.polyloop.ui.createlisting.staleFile
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.io.File
@@ -55,11 +70,12 @@ class EditProfileScreenTest {
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-  private val john = UserProfile(uid = "me", name = "John", email = "john@epfl.ch")
+  private val john = UserProfile(uid = "me", name = "John")
   private val profiles = FakeProfileRepository(listOf(john))
   private val auth =
-      FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = john.email, name = "John"))
-  private val viewModel by lazy { EditProfileViewModel(profiles, auth) }
+      FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = "john@epfl.ch", name = "John"))
+  private val connectivity = FakeConnectivityRepository()
+  private val viewModel by lazy { EditProfileViewModel(profiles, auth, connectivity) }
 
   private var savedCalls = 0
   private var takePhotoClicks = 0
@@ -120,11 +136,14 @@ class EditProfileScreenTest {
   // ---------- loading ----------
 
   @Test
-  fun loadingShowsASpinner() {
+  fun loadingShowsASpinnerInTheMiddle() {
     showContent(EditProfileUiState())
 
     node(C.Tag.edit_profile_loading).assertIsDisplayed()
     node(C.Tag.edit_profile_name_field).assertDoesNotExist()
+    val screen = node(C.Tag.edit_profile_screen).fetchSemanticsNode().boundsInRoot
+    val spinner = node(C.Tag.edit_profile_loading).fetchSemanticsNode().boundsInRoot
+    assertEquals(screen.center.x, spinner.center.x, 1f)
   }
 
   @Test
@@ -268,6 +287,17 @@ class EditProfileScreenTest {
   }
 
   @Test
+  fun theCameraOpensOnTheFrontCamera() {
+    showScreen()
+    composeTestRule.runOnIdle { viewModel.openCamera() }
+
+    // The test emulators have both cameras, or none on CI. Only a phone with a back camera and no
+    // front one would open on the back camera.
+    node(C.Tag.create_listing_camera)
+        .assert(SemanticsMatcher.expectValue(CameraLensKey, CameraLens.FRONT))
+  }
+
+  @Test
   fun theCloseButtonClosesTheCamera() {
     showScreen()
     composeTestRule.runOnIdle { viewModel.openCamera() }
@@ -317,5 +347,131 @@ class EditProfileScreenTest {
       held.delete()
       notHeld.delete()
     }
+  }
+
+  // ---------- change password ----------
+
+  /** The node, scrolled into view: the password form sits under "Save". */
+  private fun shown(tag: String) = node(tag).performScrollTo()
+
+  private fun type(tag: String, text: String) = shown(tag).performTextReplacement(text)
+
+  /**
+   * Opens the form on the real screen and types [new] twice, after the current password. Shows the
+   * screen first unless [screenShown].
+   */
+  private fun fillPasswordForm(
+      new: String = "NewSecret2!",
+      again: String = new,
+      screenShown: Boolean = false,
+  ) {
+    if (!screenShown) showScreen()
+    shown(C.Tag.edit_profile_change_password_button).performClick()
+    type(C.Tag.edit_profile_current_password_field, "OldSecret1!")
+    type(C.Tag.edit_profile_new_password_field, new)
+    type(C.Tag.edit_profile_password_confirmation_field, again)
+  }
+
+  @Test
+  fun aWeakOrMismatchedNewPasswordShowsWhyAndCannotBeSent() {
+    fillPasswordForm(new = "Newsecret", again = "Newsecret2")
+
+    // Both sit under their field, inside its semantics node.
+    composeTestRule
+        .onNodeWithTag(C.Tag.auth_password_rules_header, useUnmergedTree = true)
+        .assertExists()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_profile_password_mismatch, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.edit_profile_password_mismatch))
+    shown(C.Tag.edit_profile_password_send_button).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aValidChangeIsSentThenTheFormClosesAndSaysItWorked() {
+    fillPasswordForm()
+
+    shown(C.Tag.edit_profile_password_send_button).assertIsEnabled().performClick()
+
+    composeTestRule.runOnIdle {
+      assertTrue(auth.calls.contains("changePassword(OldSecret1!, NewSecret2!)"))
+    }
+    shown(C.Tag.edit_profile_password_changed)
+        .assertTextEquals(context.getString(R.string.edit_profile_password_changed))
+    node(C.Tag.edit_profile_current_password_field).assertDoesNotExist()
+    node(C.Tag.offline_banner).assertDoesNotExist()
+  }
+
+  @Test
+  fun backDoesNothingWhileThePasswordIsSent() {
+    val gate = CompletableDeferred<Unit>()
+    auth.gate = gate
+    fillPasswordForm()
+    try {
+      shown(C.Tag.edit_profile_password_send_button).performClick()
+      shown(C.Tag.edit_profile_password_sending).assertIsDisplayed()
+      node(C.Tag.edit_profile_password_cancel_button).assertIsNotEnabled()
+      composeTestRule
+          .onAllNodesWithContentDescription(context.getString(R.string.edit_profile_show_password))
+          .assertAll(isNotEnabled())
+
+      composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+
+      composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.password.isChanging) }
+    } finally {
+      gate.complete(Unit)
+    }
+  }
+
+  @Test
+  fun theEyeButtonShowsThenHidesAPassword() {
+    showContent(loaded.copy(password = PasswordChangeState(isOpen = true)))
+    val show = context.getString(R.string.edit_profile_show_password)
+    val hide = context.getString(R.string.edit_profile_hide_password)
+
+    composeTestRule.onAllNodesWithContentDescription(show)[0].performClick()
+    composeTestRule.onNodeWithContentDescription(hide).performClick()
+
+    composeTestRule.onAllNodesWithContentDescription(show).assertCountEquals(3)
+  }
+
+  @Test
+  fun aWrongCurrentPasswordAndAnyOtherErrorShowTheirOwnMessage() {
+    var form by
+        mutableStateOf(PasswordChangeState(isOpen = true, error = AuthError.WRONG_CREDENTIALS))
+    composeTestRule.setContent {
+      PolyLoopTheme {
+        EditProfileContent(
+            uiState = loaded.copy(password = form),
+            onNameChange = {},
+            onTakePhoto = {},
+            onPhotoTaken = {},
+            onCloseCamera = {},
+            onCaptureFailed = {},
+            onSave = {},
+            onRetry = {},
+            onSaved = {},
+        )
+      }
+    }
+    shown(C.Tag.edit_profile_password_error)
+        .assertTextEquals(context.getString(R.string.edit_profile_wrong_current_password))
+
+    form = form.copy(error = AuthError.NETWORK)
+
+    shown(C.Tag.edit_profile_password_error)
+        .assertTextEquals(context.getString(R.string.auth_error_network))
+  }
+
+  @Test
+  fun offlineTheBannerShowsAndAValidPasswordCannotBeSent() {
+    connectivity.setOnline(false)
+    showScreen()
+    // Checked before typing: in the test's window, unlike the app's, the keyboard pans the screen
+    // up and hides the top of it.
+    node(C.Tag.offline_banner).assertIsDisplayed()
+
+    fillPasswordForm(screenShown = true)
+
+    shown(C.Tag.edit_profile_password_send_button).assertIsNotEnabled()
   }
 }

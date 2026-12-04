@@ -61,7 +61,7 @@ class AppStartEndToEndTest {
           val uid = runBlocking { FirebaseEmulator.signUpVerified(email, PASSWORD) }
           FirebaseEmulator.createDocumentAsAdmin(
               "${ProfileFields.COLLECTION}/$uid",
-              profileFields(USER_NAME, email),
+              profileFields(USER_NAME),
           )
           Firebase.auth.signOut()
         }

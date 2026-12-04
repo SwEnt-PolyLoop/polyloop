@@ -117,8 +117,9 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
       onCloseCamera = viewModel::closeCamera,
       onCaptureFailed = viewModel::onCaptureFailed,
       onScan = { scanQrCode(context, viewModel::onCodeScanned, viewModel::onScannerFailed) },
-      onItemFine = viewModel::confirmItemFine,
-      onFlagDamage = viewModel::flagDamage,
+      onArmCheck = viewModel::armCheck,
+      onSendCheck = viewModel::sendCheck,
+      onDisarmCheck = viewModel::disarmCheck,
   )
 }
 
@@ -131,7 +132,8 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
  * [HandoverUiState.isCameraOpen], the in-app camera fills the screen for one photo, given to
  * [onPhotoTaken], or to [onCaptureFailed] if the shot fails, and [onCloseCamera] closes it;
  * [cameraPermissionGranted] false shows how to allow the camera. [onScan] is called when "Scan QR
- * code" is pressed. On the lender's check, [onItemFine] and [onFlagDamage] send their answer.
+ * code" is pressed. On the lender's check, tapping an answer gives it to [onArmCheck], sliding the
+ * armed one calls [onSendCheck], and its cancel button or Back calls [onDisarmCheck].
  */
 @Composable
 fun HandoverContent(
@@ -146,15 +148,20 @@ fun HandoverContent(
     onCloseCamera: () -> Unit = {},
     onCaptureFailed: (uri: String) -> Unit = {},
     onScan: () -> Unit = {},
-    onItemFine: () -> Unit = {},
-    onFlagDamage: () -> Unit = {},
+    onArmCheck: (ReturnCheck) -> Unit = {},
+    onSendCheck: () -> Unit = {},
+    onDisarmCheck: () -> Unit = {},
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
   // The photo shown full screen after a tap, by id; null when none is.
   var enlargedId by rememberSaveable { mutableStateOf<String?>(null) }
-  // Leaving would cancel the upload or the scan being sent and lose its result (the server may
-  // still confirm the pickup), so Back waits for it to end.
-  BackHandler(enabled = uiState.isUploading || uiState.isSendingScan) {}
+  // Leaving would cancel the upload, the scan or the lender's answer being sent and lose its result
+  // (the server may still apply it), so Back waits for it to end.
+  BackHandler(
+      enabled = uiState.isUploading || uiState.isSendingScan || uiState.sendingCheck != null
+  ) {}
+  // Back first disarms the lender's armed answer, so it is never a trap.
+  BackHandler(enabled = uiState.armedCheck != null, onBack = onDisarmCheck)
   Column(
       modifier =
           modifier
@@ -192,8 +199,9 @@ fun HandoverContent(
                 zone,
                 onPhotoClick = { enlargedId = it },
                 onRetryPhotos = onRetry,
-                onItemFine = onItemFine,
-                onFlagDamage = onFlagDamage,
+                onArmCheck = onArmCheck,
+                onSendCheck = onSendCheck,
+                onDisarmCheck = onDisarmCheck,
             )
         uiState.isReturned -> WaitingForCheckContent(uiState)
         uiState.phase == null ->
@@ -226,11 +234,13 @@ fun HandoverContent(
                 // it scans. Off the handover day, and at midnight while the new day is read (the
                 // return days have no end, so the cards come back once it is), neither card is
                 // shown, except for a scan sent before midnight, which keeps its card for its
-                // answer (the ViewModel clears older messages at midnight).
+                // answer (the ViewModel clears older messages at midnight), and a pickup scan
+                // still in the queue, which the server accepts until the end of the next day.
                 if (
                     (uiState.isHandoverDay && !uiState.isDayOver) ||
                         uiState.isSendingScan ||
                         uiState.scanConfirmed ||
+                        uiState.scanQueued ||
                         uiState.scanError != null
                 ) {
                   if (uiState.showsCode) ShowCodeCard(uiState, onRetry)
@@ -794,9 +804,9 @@ private fun PhotoViewer(photo: HandoverPhoto, zone: ZoneId, onClose: () -> Unit)
 /**
  * The deposit held since acceptance, pinned under the scrolling content, then its amount (Figma
  * frames 14 to 17). [isLender] picks the label: true for the lender ("Deposit held"), false for the
- * borrower ("Your deposit, held"), unless [released]: the lender's "Item is fine" was sent, which
- * released it to the borrower ("Deposit released"). The amount is [held], what is left once late
- * fees are taken from [deposit], which is also what goes back. A [deposit] of 0 shows "—": an
+ * borrower ("Your deposit, held"), unless [released]: the lender's "Item is fine" was applied,
+ * which released it to the borrower ("Deposit released"). The amount is [held], what is left once
+ * late fees are taken from [deposit], which is also what goes back. A [deposit] of 0 shows "—": an
  * accepted deposit is at least 1, so 0 means it is not known.
  */
 @Composable
