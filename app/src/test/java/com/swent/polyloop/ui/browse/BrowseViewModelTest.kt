@@ -728,6 +728,126 @@ class BrowseViewModelTest {
     assertTrue(vm.uiState.value.distancesMeters.isEmpty())
   }
 
+  // ---------- distance filter ----------
+
+  private fun BrowseViewModel.visibleIds() = uiState.value.visibleListings.map { it.id }
+
+  @Test
+  fun browseOpensOnAnyWithEveryListing() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 12_000.0), listing("nowhere"))
+
+    assertEquals(DistanceRadius.ANY, vm.uiState.value.radius)
+    assertTrue(vm.uiState.value.hasPosition)
+    assertEquals(listOf("near", "far", "nowhere"), vm.visibleIds())
+  }
+
+  @Test
+  fun eachRadiusKeepsOnlyTheListingsWithinIt() {
+    val vm =
+        distanceViewModel(
+            at("m800", 800.0),
+            at("km3", 3_000.0),
+            at("km7", 7_000.0),
+            at("km12", 12_000.0),
+        )
+
+    vm.setRadius(DistanceRadius.KM_1)
+    assertEquals(listOf("m800"), vm.visibleIds())
+    vm.setRadius(DistanceRadius.KM_5)
+    assertEquals(listOf("m800", "km3"), vm.visibleIds())
+    vm.setRadius(DistanceRadius.KM_10)
+    assertEquals(listOf("m800", "km3", "km7"), vm.visibleIds())
+    vm.setRadius(DistanceRadius.ANY)
+    assertEquals(listOf("m800", "km3", "km7", "km12"), vm.visibleIds())
+  }
+
+  @Test
+  fun aListingExactlyAtTheRadiusIsKept() {
+    val state =
+        BrowseUiState(
+            listings = listOf(listing("edge"), listing("beyond")),
+            distancesMeters = mapOf("edge" to 1_000.0, "beyond" to 1_000.1),
+            hasPosition = true,
+            radius = DistanceRadius.KM_1,
+        )
+
+    assertEquals(listOf("edge"), state.visibleListings.map { it.id })
+  }
+
+  @Test
+  fun aRadiusHidesTheListingsWithoutADistance() {
+    val vm = distanceViewModel(at("near", 350.0), listing("nowhere"))
+
+    vm.setRadius(DistanceRadius.KM_10)
+
+    assertEquals(listOf("near"), vm.visibleIds())
+  }
+
+  @Test
+  fun aRadiusCannotBePickedWithoutAPosition() {
+    val vm = distanceViewModel(at("near", 350.0), position = null)
+
+    vm.setRadius(DistanceRadius.KM_1)
+
+    assertFalse(vm.uiState.value.hasPosition)
+    assertEquals(DistanceRadius.ANY, vm.uiState.value.radius)
+    assertEquals(listOf("near"), vm.visibleIds())
+  }
+
+  @Test
+  fun losingThePositionResetsTheRadiusToAny() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 12_000.0))
+    vm.setRadius(DistanceRadius.KM_1)
+
+    locationRepository.position = null
+    vm.refreshLocation()
+
+    assertFalse(vm.uiState.value.hasPosition)
+    assertEquals(DistanceRadius.ANY, vm.uiState.value.radius)
+    assertEquals(listOf("near", "far"), vm.visibleIds())
+  }
+
+  @Test
+  fun theRadiusWorksWithTheSearchAndTheCategories() {
+    val nearTent =
+        at("nearTent", 350.0).copy(title = "Tent", category = ListingCategory.SPORTS_OUTDOOR)
+    val nearDrill =
+        at("nearDrill", 400.0).copy(title = "Drill", category = ListingCategory.TOOLS_DIY)
+    val farTent =
+        at("farTent", 8_000.0).copy(title = "Tent", category = ListingCategory.SPORTS_OUTDOOR)
+    val vm = distanceViewModel(nearTent, nearDrill, farTent)
+
+    vm.setRadius(DistanceRadius.KM_1)
+    vm.setQuery("tent")
+    assertEquals(listOf("nearTent"), vm.visibleIds())
+
+    vm.setQuery("")
+    vm.toggleCategory(ListingCategory.TOOLS_DIY)
+    assertEquals(listOf("nearDrill"), vm.visibleIds())
+  }
+
+  @Test
+  fun theMapShowsTheSameListingsAsTheList() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 8_000.0))
+
+    vm.setRadius(DistanceRadius.KM_1)
+
+    assertEquals(
+        listOf(BrowsePin(north(350.0), vm.uiState.value.visibleListings)),
+        vm.uiState.value.pins,
+    )
+  }
+
+  @Test
+  fun aRadiusThatHidesTheSelectedPinClearsTheSelection() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 8_000.0))
+    vm.selectPin(north(8_000.0))
+
+    vm.setRadius(DistanceRadius.KM_1)
+
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
   /** A [LocationRepository] whose every read waits for the test to answer it. */
   private class GatedLocationRepository : LocationRepository {
     val reads = mutableListOf<CompletableDeferred<MapPoint?>>()

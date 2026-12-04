@@ -8,6 +8,9 @@
     <string name="browse_search_hint">Search items</string>
     <string name="browse_clear_search">Clear search</string>
     <string name="browse_category_all">All</string>
+    <!-- Browse distance chips: the farthest a listing may be, e.g. "5 km", or no limit -->
+    <string name="browse_distance_km">%1$d km</string>
+    <string name="browse_distance_any">Any</string>
     <string name="browse_map">Map</string>
     <string name="browse_list">List</string>
     <string name="browse_map_description">Map of the listings</string>

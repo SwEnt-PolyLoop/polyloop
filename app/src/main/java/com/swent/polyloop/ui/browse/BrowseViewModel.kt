@@ -33,6 +33,19 @@ enum class BrowseView {
 }
 
 /**
+ * How far from the phone a listing may be to show on Browse.
+ *
+ * @property meters the farthest straight-line distance kept, inclusive, or null to keep every
+ *   listing, those without a distance included.
+ */
+enum class DistanceRadius(val meters: Int?) {
+  KM_1(1_000),
+  KM_5(5_000),
+  KM_10(10_000),
+  ANY(null),
+}
+
+/**
  * One pin on the Browse map, at [point], a listing's pickup point rounded by `blurPoint`
  * (`functions/src/blur.ts`) to a 0.01° grid, about 1.1 × 0.8 km around EPFL. That rounding gives
  * every listing in the same cell exactly the same point, so a pin holds all of them: [listings] is
@@ -50,6 +63,9 @@ data class BrowsePin(val point: MapPoint, val listings: List<Listing>)
  * [BrowseViewModel] only keeps it while a pin is at that point. [listings] are sorted by distance
  * from the phone, those without a distance last; [distancesMeters] maps the id of each listing that
  * has a distance to that distance in meters, and is empty while the position is unknown.
+ * [hasPosition] is true once the phone's position is known; only then can the user pick a [radius]
+ * other than [DistanceRadius.ANY], which hides the listings farther than it and those without a
+ * distance.
  */
 data class BrowseUiState(
     val isLoading: Boolean = false,
@@ -60,12 +76,26 @@ data class BrowseUiState(
     val view: BrowseView = BrowseView.LIST,
     val selectedPoint: MapPoint? = null,
     val distancesMeters: Map<String, Double> = emptyMap(),
+    val hasPosition: Boolean = false,
+    val radius: DistanceRadius = DistanceRadius.ANY,
 ) {
   // The values below are computed from the fields above, once per state: being declared in the
   // body, they are not part of equals or copy, and each copy computes its own on first use.
 
-  /** The listings passing [filter], best match first: the ones the screen shows. */
-  val visibleListings: List<Listing> by lazy { listings.search(filter) }
+  /**
+   * The listings within [radius] and passing [filter], best match first: the ones the screen shows,
+   * in the list and on the map.
+   */
+  val visibleListings: List<Listing> by lazy {
+    val maxMeters = radius.meters
+    val near =
+        if (maxMeters == null) listings
+        else
+            listings.filter { listing ->
+              distancesMeters[listing.id]?.let { it <= maxMeters } == true
+            }
+    near.search(filter)
+  }
 
   /**
    * The pins of the map: the [visibleListings] that have a pickup point, one pin per point, in the
@@ -173,6 +203,14 @@ class BrowseViewModel(
   /** Deselects every category, so listings of all categories are shown ("All"). */
   fun clearCategories() = updateFilter { it.copy(categories = emptySet()) }
 
+  /**
+   * Shows only the listings within [radius], dropping the selection if it hides the selected pin.
+   * Ignored while the position is unknown, as no listing has a distance then.
+   */
+  fun setRadius(radius: DistanceRadius) = _uiState.update {
+    if (it.hasPosition) it.copy(radius = radius).withoutStaleSelection() else it
+  }
+
   /** Shows the listings as pins on a map. The filter is kept. */
   fun showMap() = _uiState.update { it.copy(view = BrowseView.MAP) }
 
@@ -210,6 +248,8 @@ class BrowseViewModel(
    * This state with the [loaded] listings sorted by distance from the [position], and their
    * distances in meters. The sort is stable and the listings without a distance come last, so ties
    * keep the repository's order; `search` is stable too, so equal matches keep the distance order.
+   * Without a position the radius goes back to [DistanceRadius.ANY], since the screen hides it and
+   * it would otherwise hide every listing.
    */
   private fun BrowseUiState.withLoadedListings(): BrowseUiState {
     val here = position
@@ -224,6 +264,8 @@ class BrowseViewModel(
             listings = sorted.map { it.first },
             distancesMeters =
                 sorted.mapNotNull { (listing, meters) -> meters?.let { listing.id to it } }.toMap(),
+            hasPosition = here != null,
+            radius = if (here != null) radius else DistanceRadius.ANY,
         )
         .withoutStaleSelection()
   }
