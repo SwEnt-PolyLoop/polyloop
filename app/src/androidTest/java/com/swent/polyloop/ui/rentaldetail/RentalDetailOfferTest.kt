@@ -78,7 +78,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_offer_received,
-        "Deposit offer: 180 PP. Expires 22 Oct. Answer in the chat.",
+        "Deposit offer: 180 PP. Answer by 22 Oct in the chat.",
     )
   }
 
@@ -95,7 +95,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_offer_sent,
-        "Deposit offer: 180 PP. Expires 22 Oct. Waiting for the answer.",
+        "Deposit offer: 180 PP. Answer due by 22 Oct.",
     )
   }
 
@@ -105,7 +105,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_counter_received,
-        "Counteroffer: 120 PP. Expires 22 Oct. Answer in the chat.",
+        "Counteroffer: 120 PP. Answer by 22 Oct in the chat.",
     )
   }
 
@@ -115,7 +115,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_counter_sent,
-        "Counteroffer: 120 PP. Expires 22 Oct. Waiting for the answer.",
+        "Counteroffer: 120 PP. Answer due by 22 Oct.",
     )
   }
 

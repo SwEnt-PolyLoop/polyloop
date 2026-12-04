@@ -4,6 +4,8 @@ package com.swent.polyloop.ui.components
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -53,3 +55,16 @@ private fun <T> Flow<T>.nowAtExpiries(
  * True once an offer expiring at [expiresAt] can no longer be answered at [now], as on the server.
  */
 fun isOfferExpired(expiresAt: Instant, now: Instant): Boolean = !expiresAt.isAfter(now)
+
+/**
+ * The last day in [zone] on which an offer expiring at [expiresAt] can still be answered: the day
+ * of its last moment before it expires. An offer that expires at midnight in Zurich on 28 Nov gives
+ * 27 Nov in Zurich, and the day it still is elsewhere at that moment on a phone in another time
+ * zone.
+ *
+ * @param expiresAt when the offer expires, the first moment it can no longer be answered.
+ * @param zone the time zone the day is shown in, the phone's.
+ * @return the last day the offer can be answered.
+ */
+fun lastAnswerDay(expiresAt: Instant, zone: ZoneId): LocalDate =
+    expiresAt.minusNanos(1).atZone(zone).toLocalDate()

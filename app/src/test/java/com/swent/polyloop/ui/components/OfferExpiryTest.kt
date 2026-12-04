@@ -3,6 +3,9 @@
 package com.swent.polyloop.ui.components
 
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,5 +96,35 @@ class OfferExpiryTest {
     assertFalse(isOfferExpired(start, start.minusMillis(1)))
     assertTrue(isOfferExpired(start, start))
     assertTrue(isOfferExpired(start, start.plusMillis(1)))
+  }
+
+  // Midnight in Zurich at the start of 28 Nov (UTC+1 in winter), as `expireOffers` sets it.
+  private val midnightInZurich = Instant.parse("2026-11-27T23:00:00Z")
+  private val zurich = ZoneId.of("Europe/Zurich")
+
+  @Test
+  fun anOfferExpiringAtMidnightInZurichCanBeAnsweredUntilTheDayBefore() {
+    assertEquals(LocalDate.of(2026, 11, 27), lastAnswerDay(midnightInZurich, zurich))
+  }
+
+  @Test
+  fun anOfferExpiringInTheEveningCanBeAnsweredThatSameDay() {
+    val evening = Instant.parse("2026-11-27T19:30:00Z")
+
+    assertEquals(LocalDate.of(2026, 11, 27), lastAnswerDay(evening, ZoneOffset.UTC))
+    assertEquals(LocalDate.of(2026, 11, 27), lastAnswerDay(evening, zurich))
+  }
+
+  @Test
+  fun aPhoneInAnotherTimeZoneShowsTheDayItStillIsThereBeforeTheExpiry() {
+    // 22:59:59 on 27 Nov in London, but already 07:59:59 on 28 Nov in Tokyo.
+    assertEquals(
+        LocalDate.of(2026, 11, 27),
+        lastAnswerDay(midnightInZurich, ZoneId.of("Europe/London")),
+    )
+    assertEquals(
+        LocalDate.of(2026, 11, 28),
+        lastAnswerDay(midnightInZurich, ZoneId.of("Asia/Tokyo")),
+    )
   }
 }
