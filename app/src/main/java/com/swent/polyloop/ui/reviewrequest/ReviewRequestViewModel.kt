@@ -83,6 +83,13 @@ data class ReviewRequestUiState(
   val canDecline: Boolean
     get() = canAnswer && !isOffline && !isSubmitting && outcome == null
 
+  /**
+   * True when the deposit typed is not a whole number from 1 to `Listing.MAX_AMOUNT`; false on an
+   * empty field, which shows no error.
+   */
+  val isDepositInvalid: Boolean
+    get() = deposit.isNotEmpty() && !deposit.isWholeNumberAboveZero()
+
   /** True when "Send offer" can be pressed: a valid deposit and both addresses are filled in. */
   val canSendOffer: Boolean
     get() =

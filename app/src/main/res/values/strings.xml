@@ -374,9 +374,13 @@
     <string name="chat_offer_note_expires">Expires %1$s.</string>
     <string name="chat_offer_note_expired">This offer has expired and can no longer be answered.</string>
     <string name="offer_expired">Offer expired</string>
+    <!-- Under the deposit of an offer or a counteroffer. Keep 99,999 in sync with Listing.MAX_AMOUNT -->
+    <string name="offer_amount_invalid">Enter a whole number from 1 to 99,999 PP.</string>
     <!-- e.g. "Your offer was 180 PP. Expires 24 Oct." -->
     <string name="chat_offer_note_counter">Your offer was %1$d PP. Expires %2$s.</string>
     <string name="chat_offer_counter_hint">Their offer: %1$d PP. You can counter only once, and the lender can then only accept or decline.</string>
+    <!-- e.g. "This is more than your available balance (120 PP)." -->
+    <string name="chat_offer_counter_above_balance">This is more than your available balance (%1$,d PP).</string>
     <plurals name="chat_offer_overlapping">
         <item quantity="one">Accepting declines %1$d request with overlapping dates.</item>
         <item quantity="other">Accepting declines %1$d requests with overlapping dates.</item>

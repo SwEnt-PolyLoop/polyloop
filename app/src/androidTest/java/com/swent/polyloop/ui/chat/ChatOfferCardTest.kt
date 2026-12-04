@@ -221,6 +221,49 @@ class ChatOfferCardTest {
 
     node(C.Tag.chat_offer_counter_send).assertIsNotEnabled()
     node(C.Tag.chat_offer_counter_back).assertIsEnabled()
+    node(C.Tag.chat_offer_counter_error).assertDoesNotExist()
+  }
+
+  @Test
+  fun anAmountOutOfRangeSaysWhy() {
+    setCard(received, base.copy(offer = received, isCountering = true, counterDraft = "12.5"))
+
+    node(C.Tag.chat_offer_counter_error)
+        .assertTextEquals(context.getString(R.string.offer_amount_invalid))
+    node(C.Tag.chat_offer_counter_send).assertIsNotEnabled()
+  }
+
+  @Test
+  fun anAmountAboveTheBalanceSaysWhy() {
+    setCard(
+        received,
+        base.copy(
+            offer = received,
+            isCountering = true,
+            counterDraft = "1500",
+            availableBalance = 1200,
+        ),
+    )
+
+    node(C.Tag.chat_offer_counter_error)
+        .assertTextEquals(context.getString(R.string.chat_offer_counter_above_balance, 1200))
+    node(C.Tag.chat_offer_counter_send).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aValidAmountShowsNoError() {
+    setCard(
+        received,
+        base.copy(
+            offer = received,
+            isCountering = true,
+            counterDraft = "120",
+            availableBalance = 500,
+        ),
+    )
+
+    node(C.Tag.chat_offer_counter_error).assertDoesNotExist()
+    node(C.Tag.chat_offer_counter_send).assertIsEnabled()
   }
 
   @Test

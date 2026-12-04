@@ -8,6 +8,7 @@ import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.chat.Conversation
 import com.swent.polyloop.model.chat.FakeChatRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InMemoryServerClockStore
@@ -15,6 +16,8 @@ import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
+import com.swent.polyloop.model.wallet.FakeWalletRepository
+import com.swent.polyloop.model.wallet.Wallet
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -86,6 +89,9 @@ class ChatViewModelOfferTest {
   private lateinit var connectivity: FakeConnectivityRepository
   private lateinit var rentals: FakeRentalRepository
 
+  // Enough for any counteroffer, unless a test sets a smaller balance.
+  private var wallet = FakeWalletRepository(Wallet(available = Listing.MAX_AMOUNT))
+
   @Before
   fun setUp() {
     Dispatchers.setMain(dispatcher)
@@ -131,6 +137,7 @@ class ChatViewModelOfferTest {
           FakeAuthRepository(signedInUser = user),
           repository,
           connectivity,
+          wallet,
           serverClock(repository),
           clock,
       )
@@ -645,6 +652,69 @@ class ChatViewModelOfferTest {
   }
 
   @Test
+  fun aCounterThatIsNotAWholeNumberFrom1To99999SaysSo() {
+    val vm = viewModel().apply { startCounter() }
+
+    for (amount in listOf("0", "100000", "12.5", "-5", "abc")) {
+      vm.onCounterDraftChange(amount)
+      assertEquals("amount \"$amount\"", CounterError.NOT_IN_RANGE, vm.uiState.value.counterError)
+    }
+  }
+
+  @Test
+  fun anEmptyOrValidCounterShowsNoError() {
+    val vm = viewModel().apply { startCounter() }
+    assertNull(vm.uiState.value.counterError)
+
+    vm.onCounterDraftChange("120")
+    assertNull(vm.uiState.value.counterError)
+
+    vm.onCounterDraftChange("")
+    assertNull(vm.uiState.value.counterError)
+  }
+
+  @Test
+  fun aCounterAboveTheAvailableBalanceSaysSoAndCannotBeSent() {
+    wallet = FakeWalletRepository(Wallet(available = 100, heldForRentals = 50))
+    val vm = viewModel().apply { startCounter() }
+    assertEquals(100, vm.uiState.value.availableBalance)
+
+    vm.onCounterDraftChange("101")
+    assertEquals(CounterError.ABOVE_BALANCE, vm.uiState.value.counterError)
+    assertFalse(vm.uiState.value.canSendCounter)
+
+    // The whole available balance can be offered; the held amounts are not part of it.
+    vm.onCounterDraftChange("100")
+    assertNull(vm.uiState.value.counterError)
+    assertTrue(vm.uiState.value.canSendCounter)
+  }
+
+  @Test
+  fun theBalanceFollowsTheWallet() {
+    wallet = FakeWalletRepository(Wallet(available = 100))
+    val vm = viewModel().apply { startCounter() }
+    vm.onCounterDraftChange("150")
+    assertEquals(CounterError.ABOVE_BALANCE, vm.uiState.value.counterError)
+
+    wallet.emit(Wallet(available = 200), emptyList())
+
+    assertEquals(200, vm.uiState.value.availableBalance)
+    assertNull(vm.uiState.value.counterError)
+  }
+
+  @Test
+  fun anUnreadableWalletLeavesTheBalanceToTheServer() {
+    wallet = FakeWalletRepository(failure = IOException("offline"))
+    val vm = viewModel().apply { startCounter() }
+
+    vm.onCounterDraftChange("5000")
+
+    assertNull(vm.uiState.value.availableBalance)
+    assertNull(vm.uiState.value.counterError)
+    assertTrue(vm.uiState.value.canSendCounter)
+  }
+
+  @Test
   fun sendingTheCounterReplacesTheOfferAndClosesTheForm() = runTest {
     val vm = viewModel()
     vm.startCounter()
@@ -708,6 +778,7 @@ class ChatViewModelOfferTest {
           FakeAuthRepository(signedInUser = borrower),
           rentals,
           connectivity,
+          FakeWalletRepository(),
           serverClock(rentals),
       )
 

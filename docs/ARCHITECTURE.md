@@ -55,7 +55,7 @@ Each screen has its own ViewModel, which holds that screen's state and calls the
 | Edit profile | EditProfileViewModel | Profile (loads the profile, uploads the new photo, saves the name and the photo's URL); Auth (changes the password) |
 | Wallet | WalletViewModel | Wallet |
 | Chat list | ChatListViewModel | Chat (the item and the other person are copied on each rental, see "Firestore schema") |
-| Chat | ChatViewModel | Chat; Rental (link to Rental detail, the offer card and its answers); Profile (the other person); Listing (the item); `ServerClock` (today by the server's clock, for Start pickup, read only for an accepted rental, and again when the phone comes back online or the chat comes back on screen if it was unknown) |
+| Chat | ChatViewModel | Chat; Rental (link to Rental detail, the offer card and its answers); Profile (the other person); Listing (the item); Wallet (the available balance, which a counteroffer cannot exceed); `ServerClock` (today by the server's clock, for Start pickup, read only for an accepted rental, and again when the phone comes back online or the chat comes back on screen if it was unknown) |
 | Browse | BrowseViewModel | Listing; Location (the phone's position, for each listing's distance) |
 | Listing detail | ListingDetailViewModel | Listing (the item and its booked days); Rental (sending the request); Profile (the owner's name, photo and rating); Auth (the borrower sending the request); Wallet (the available balance the date picker compares the price to) |
 | Create / edit listing | CreateListingViewModel | Listing; Rental (editing locked while a rental is accepted or active); Auth (the owner publishing the listing) |
