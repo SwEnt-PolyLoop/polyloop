@@ -167,6 +167,29 @@ class ReviewRequestScreenTest {
   }
 
   @Test
+  fun aDepositOutOfRangeSaysWhy() {
+    setContent(complete.copy(deposit = "100000"))
+
+    node(C.Tag.review_request_deposit_error)
+        .assertTextEquals(context.getString(R.string.offer_amount_invalid))
+    node(C.Tag.review_request_send).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aValidDepositShowsNoError() {
+    setContent(complete)
+
+    node(C.Tag.review_request_deposit_error).assertDoesNotExist()
+  }
+
+  @Test
+  fun anEmptyDepositShowsNoError() {
+    setContent(complete.copy(deposit = ""))
+
+    node(C.Tag.review_request_deposit_error).assertDoesNotExist()
+  }
+
+  @Test
   fun bothButtonsCallTheirAction() {
     setContent(complete)
 

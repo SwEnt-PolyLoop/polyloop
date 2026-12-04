@@ -39,6 +39,7 @@ import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InMemoryServerClockStore
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
+import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.chatlist.formatMessageTime
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
@@ -462,6 +463,7 @@ class ChatScreenTest {
         auth,
         rentals,
         FakeConnectivityRepository(),
+        FakeWalletRepository(),
         ServerClock(rentals, InMemoryServerClockStore(), bootCount = { 0 }),
     )
   }
