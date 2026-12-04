@@ -52,6 +52,7 @@ import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.badgeColors
 import com.swent.polyloop.ui.components.formatDay
+import com.swent.polyloop.ui.components.lastAnswerDay
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
@@ -289,8 +290,7 @@ private fun OfferRequestCard(
 ) {
   val locale = LocalConfiguration.current.locales[0]
   val (from, to) = formatRangeEnds(row.startDate, row.returnDate, today = today)
-  val expiry =
-      formatDay(offer.expiresAt.atZone(ZoneId.systemDefault()).toLocalDate(), locale = locale)
+  val answerBy = formatDay(lastAnswerDay(offer.expiresAt, ZoneId.systemDefault()), locale = locale)
   val badge =
       when {
         row.isOfferExpired -> R.string.offer_expired
@@ -302,10 +302,10 @@ private fun OfferRequestCard(
   val line =
       when {
         row.isOfferExpired -> stringResource(R.string.my_rentals_offer_expired_line, offer.amount)
-        offer.isCounter -> stringResource(R.string.my_rentals_counter_line, offer.amount, expiry)
+        offer.isCounter -> stringResource(R.string.my_rentals_counter_line, offer.amount, answerBy)
         row.isOfferMine ->
             stringResource(R.string.my_rentals_offer_sent_line, row.totalPrice, offer.amount)
-        else -> stringResource(R.string.my_rentals_offer_received_line, offer.amount, expiry)
+        else -> stringResource(R.string.my_rentals_offer_received_line, offer.amount, answerBy)
       }
   val modifier = Modifier.fillMaxWidth().testTag(C.Tag.my_rentals_request_ + row.rentalId)
   val content: @Composable ColumnScope.() -> Unit = {

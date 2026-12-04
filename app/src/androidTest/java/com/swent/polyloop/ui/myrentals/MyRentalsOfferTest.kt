@@ -113,7 +113,7 @@ class MyRentalsOfferTest {
 
     inCard(C.Tag.my_rentals_row_status)
         .assertTextEquals(string(R.string.my_rentals_badge_offer_received))
-    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("180 PP deposit offered · expires 22 Oct")
+    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("180 PP deposit offered · answer by 22 Oct")
     inCard(C.Tag.my_rentals_row_person)
         .assertTextEquals(
             context.getString(
@@ -144,7 +144,7 @@ class MyRentalsOfferTest {
 
     inCard(C.Tag.my_rentals_row_status)
         .assertTextEquals(string(R.string.my_rentals_badge_counter_received))
-    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("120 PP counteroffer · expires 22 Oct")
+    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("120 PP counteroffer · answer by 22 Oct")
   }
 
   @Test
