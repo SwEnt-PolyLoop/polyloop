@@ -43,6 +43,8 @@ import com.swent.polyloop.ui.theme.PolyLoopTheme
  * reports the user's actions, the ViewModel decides what they do.
  *
  * "All" is selected when no category is selected, matching [ListingFilter.categories] being empty.
+ * The distance chips, with [radius] selected, show only when [showDistance] is true (the phone's
+ * position is known); a tap calls [onRadiusClick].
  */
 @Composable
 fun BrowseFilters(
@@ -51,6 +53,9 @@ fun BrowseFilters(
     onCategoryClick: (ListingCategory) -> Unit,
     onAllClick: () -> Unit,
     modifier: Modifier = Modifier,
+    radius: DistanceRadius = DistanceRadius.ANY,
+    showDistance: Boolean = false,
+    onRadiusClick: (DistanceRadius) -> Unit = {},
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     SearchField(filter.query, onQueryChange)
@@ -76,8 +81,32 @@ fun BrowseFilters(
         )
       }
     }
+
+    if (showDistance) {
+      LazyRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.testTag(C.Tag.browse_distance_chips),
+      ) {
+        items(DistanceRadius.entries) { option ->
+          FilterBubble(
+              label = distanceLabel(option),
+              selected = option == radius,
+              onClick = { onRadiusClick(option) },
+              testTag = C.Tag.browseDistanceChip(option),
+          )
+        }
+      }
+    }
   }
 }
+
+/** The chip's text: "1 km" to "10 km", or "Any". */
+@Composable
+private fun distanceLabel(radius: DistanceRadius): String =
+    radius.meters?.let { stringResource(R.string.browse_distance_km, it / METERS_PER_KM) }
+        ?: stringResource(R.string.browse_distance_any)
+
+private const val METERS_PER_KM = 1_000
 
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
@@ -174,6 +203,8 @@ private fun BrowseFiltersSelectedPreview() {
         onQueryChange = {},
         onCategoryClick = {},
         onAllClick = {},
+        radius = DistanceRadius.KM_1,
+        showDistance = true,
     )
   }
 }

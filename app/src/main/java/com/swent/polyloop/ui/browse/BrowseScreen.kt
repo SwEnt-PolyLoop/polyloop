@@ -108,6 +108,7 @@ fun BrowseScreen(
       onQueryChange = viewModel::setQuery,
       onCategoryClick = viewModel::toggleCategory,
       onAllClick = viewModel::clearCategories,
+      onRadiusClick = viewModel::setRadius,
       onOpenMyRentals = onOpenMyRentals,
       onShowMap = viewModel::showMap,
       onShowList = viewModel::showList,
@@ -117,11 +118,12 @@ fun BrowseScreen(
 }
 
 /**
- * Stateless Browse content: the header with the search bar, category chips and Map | List toggle,
- * then a loading indicator, an error with a Retry button, an empty state, or the listings passing
- * the filter as a list or on a map, depending on [uiState]. The toggle calls [onShowMap] and
- * [onShowList]. Offline, browsing needs a connection: the offline banner, the title and the offline
- * state replace the rest, so the map never shows offline.
+ * Stateless Browse content: the header with the search bar, category chips, distance chips (only
+ * once the position is known, calling [onRadiusClick]) and Map | List toggle, then a loading
+ * indicator, an error with a Retry button, an empty state, or the listings passing the filter as a
+ * list or on a map, depending on [uiState]. The toggle calls [onShowMap] and [onShowList]. Offline,
+ * browsing needs a connection: the offline banner, the title and the offline state replace the
+ * rest, so the map never shows offline.
  *
  * On the map, tapping a pin calls [onPinClick] with its point and tapping elsewhere calls
  * [onMapClick]; the listings of [BrowseUiState.selectedPin] show as cards under the map.
@@ -134,6 +136,7 @@ fun BrowseContent(
     onQueryChange: (String) -> Unit = {},
     onCategoryClick: (ListingCategory) -> Unit = {},
     onAllClick: () -> Unit = {},
+    onRadiusClick: (DistanceRadius) -> Unit = {},
     onOpenMyRentals: () -> Unit = {},
     onShowMap: () -> Unit = {},
     onShowList: () -> Unit = {},
@@ -163,6 +166,9 @@ fun BrowseContent(
             onQueryChange = onQueryChange,
             onCategoryClick = onCategoryClick,
             onAllClick = onAllClick,
+            radius = uiState.radius,
+            showDistance = uiState.hasPosition,
+            onRadiusClick = onRadiusClick,
         )
         BrowseViewToggle(view = uiState.view, onShowMap = onShowMap, onShowList = onShowList)
       }
