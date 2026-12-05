@@ -8,6 +8,11 @@
     <string name="browse_search_hint">Search items</string>
     <string name="browse_clear_search">Clear search</string>
     <string name="browse_category_all">All</string>
+    <!-- The Browse chip that opens the date picker, before any day is chosen -->
+    <string name="browse_dates">Dates</string>
+    <!-- The days chosen on Browse, e.g. "15 – 17 Oct" -->
+    <string name="browse_date_range">%1$s – %2$s</string>
+    <string name="browse_clear_dates">Clear dates</string>
     <string name="browse_map">Map</string>
     <string name="browse_list">List</string>
     <string name="browse_map_description">Map of the listings</string>

@@ -72,7 +72,10 @@ private const val UNAVAILABLE_ALPHA = 0.38f
 
 /** What the picker is used for, which decides its rules and its bottom part. */
 sealed interface DateRangePickerMode {
-  /** Create listing: the lender picks the availability window. */
+  /**
+   * Create listing: the lender picks the availability window. Browse: the borrower picks the days
+   * they need, to see only the listings free on them.
+   */
   data object Availability : DateRangePickerMode
 
   /**
@@ -151,7 +154,8 @@ internal fun DateRangePickerBody(
 ) {
   // Availability mode has no booked days, hence no buffer days either.
   val booked = if (mode is DateRangePickerMode.Request) disabledDates else emptySet()
-  // A request starts tomorrow at the earliest; a lender's window can start today.
+  // A request starts tomorrow at the earliest; a lender's window can start today (Browse passes a
+  // window starting tomorrow, so it still offers only the days a rental can start on).
   val firstDay = if (mode is DateRangePickerMode.Request) firstRequestDay(today) else today
   var selection by remember(booked, firstDay) { mutableStateOf(DateRangeSelection()) }
   DateRangePickerContent(

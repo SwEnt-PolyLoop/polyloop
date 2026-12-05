@@ -753,6 +753,241 @@ class BrowseViewModelTest {
     assertEquals(listOf("near", "far"), vm.ids())
   }
 
+  // ---------- dates ----------
+
+  private fun oct(day: Int) = LocalDate.of(2026, 10, day)
+
+  // Available from 6 to 20 Oct, like every listing of these tests, booked from 12 to 14 Oct.
+  private val bookedTent = tent.copy(bookedRanges = listOf(BookedRange(oct(12), oct(14))))
+
+  /** A ViewModel showing [ls], on a phone whose date [today] gives. */
+  private fun datesViewModel(vararg ls: Listing, today: () -> LocalDate = { oct(1) }) =
+      BrowseViewModel(
+          repository.also { it.listings = ls.toList() },
+          authRepository,
+          connectivity,
+          locationRepository,
+          today,
+      )
+
+  private fun BrowseViewModel.visibleIds() = uiState.value.visibleListings.map { it.id }
+
+  /** The ids of [ls] shown for the days [start] to [end], picked on 1 Oct. */
+  private fun visibleOn(start: LocalDate, end: LocalDate, vararg ls: Listing) =
+      datesViewModel(*ls).apply { setDates(start, end) }.visibleIds()
+
+  @Test
+  fun everyListingIsVisibleWithoutDates() {
+    val vm = datesViewModel(bookedTent, drill)
+
+    assertNull(vm.uiState.value.dates)
+    assertEquals(listOf("tent", "drill"), vm.visibleIds())
+  }
+
+  @Test
+  fun setDatesKeepsTheDaysAndClosesThePicker() {
+    val vm = datesViewModel(tent)
+    vm.openDatePicker()
+
+    vm.setDates(oct(8), oct(10))
+
+    assertEquals(BrowseDates(oct(8), oct(10), oct(1)), vm.uiState.value.dates)
+    assertFalse(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun daysInsideTheWindowShowTheListing() {
+    assertEquals(listOf("tent"), visibleOn(oct(6), oct(19), tent))
+    assertEquals(listOf("tent"), visibleOn(oct(10), oct(10), tent))
+  }
+
+  @Test
+  fun daysOutsideTheWindowHideTheListing() {
+    assertEquals(emptyList<String>(), visibleOn(oct(5), oct(8), tent))
+    assertEquals(emptyList<String>(), visibleOn(oct(18), oct(22), tent))
+    assertEquals(emptyList<String>(), visibleOn(oct(25), oct(27), tent))
+  }
+
+  @Test
+  fun theDayAfterTheLastOneMustBeInsideTheWindow() {
+    // As on Listing detail: a free day must follow the rental, so it cannot end on the window's
+    // last day.
+    assertEquals(emptyList<String>(), visibleOn(oct(15), oct(20), tent))
+  }
+
+  @Test
+  fun aBookedDayHidesTheListing() {
+    assertEquals(emptyList<String>(), visibleOn(oct(13), oct(13), bookedTent))
+    // Around the booking, from before it to after it.
+    assertEquals(emptyList<String>(), visibleOn(oct(7), oct(18), bookedTent))
+  }
+
+  @Test
+  fun aBufferDayHidesTheListing() {
+    // 11 and 15 Oct are the buffer days around the booking of 12 to 14 Oct.
+    assertEquals(emptyList<String>(), visibleOn(oct(9), oct(11), bookedTent))
+    assertEquals(emptyList<String>(), visibleOn(oct(15), oct(17), bookedTent))
+  }
+
+  @Test
+  fun daysNextToTheBufferDaysShowTheListing() {
+    assertEquals(listOf("tent"), visibleOn(oct(8), oct(10), bookedTent))
+    assertEquals(listOf("tent"), visibleOn(oct(16), oct(18), bookedTent))
+  }
+
+  @Test
+  fun theFirstDayMustComeAfterTheDayTheDatesArePicked() {
+    var today = oct(1)
+    val vm = datesViewModel(tent, today = { today })
+    today = oct(8)
+
+    // A rental starts tomorrow at the earliest, by the date read when the days are picked.
+    vm.setDates(oct(8), oct(10))
+    assertEquals(emptyList<String>(), vm.visibleIds())
+
+    vm.setDates(oct(9), oct(10))
+    assertEquals(listOf("tent"), vm.visibleIds())
+  }
+
+  @Test
+  fun clearDatesShowsEveryListingAgain() {
+    val vm = datesViewModel(bookedTent, drill)
+    vm.setDates(oct(12), oct(13))
+    assertEquals(listOf("drill"), vm.visibleIds())
+
+    vm.clearDates()
+
+    assertNull(vm.uiState.value.dates)
+    assertEquals(listOf("tent", "drill"), vm.visibleIds())
+  }
+
+  @Test
+  fun datesCombineWithTheSearchAndTheCategories() {
+    val lateProjector = projector.copy(availableFrom = oct(21), availableTo = oct(30))
+    val vm = datesViewModel(bookedTent, lateProjector, drill)
+
+    vm.setDates(oct(16), oct(18))
+    assertEquals(listOf("tent", "drill"), vm.visibleIds())
+
+    vm.toggleCategory(ListingCategory.TOOLS_DIY)
+    assertEquals(listOf("drill"), vm.visibleIds())
+
+    vm.clearCategories()
+    vm.setQuery("projector")
+    assertEquals(emptyList<String>(), vm.visibleIds())
+
+    vm.clearDates()
+    assertEquals(listOf("projector"), vm.visibleIds())
+  }
+
+  @Test
+  fun datesKeepTheDistanceOrder() {
+    locationRepository.position = phone
+    val vm =
+        datesViewModel(
+            at("far", 3300.0),
+            at("booked", 350.0).copy(bookedRanges = listOf(BookedRange(oct(9), oct(9)))),
+            at("near", 900.0),
+        )
+
+    vm.setDates(oct(8), oct(10))
+
+    assertEquals(listOf("near", "far"), vm.visibleIds())
+  }
+
+  @Test
+  fun pinsFollowTheDates() {
+    val vm = datesViewModel(tentHere.copy(bookedRanges = bookedTent.bookedRanges), drillThere)
+
+    vm.setDates(oct(12), oct(13))
+
+    assertEquals(listOf(BrowsePin(renens, listOf(drillThere))), vm.uiState.value.pins)
+  }
+
+  @Test
+  fun datesHidingTheSelectedPinDropTheSelection() {
+    val vm = datesViewModel(tentHere.copy(bookedRanges = bookedTent.bookedRanges), drillThere)
+    vm.selectPin(ecublens)
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+
+    vm.setDates(oct(12), oct(13))
+
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun datesKeepingTheSelectedPinKeepTheSelection() {
+    val vm = datesViewModel(tentHere, drillThere)
+    vm.selectPin(ecublens)
+
+    vm.setDates(oct(8), oct(10))
+
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun refreshTodayChecksTheDaysAgainstTheNewDate() {
+    var today = oct(1)
+    val vm = datesViewModel(tent, today = { today })
+    vm.setDates(oct(8), oct(10))
+    assertEquals(listOf("tent"), vm.visibleIds())
+
+    // Browse stayed open until 8 Oct, the first day: a request can no longer start on it.
+    today = oct(8)
+    vm.refreshToday()
+
+    assertEquals(BrowseDates(oct(8), oct(10), oct(8)), vm.uiState.value.dates)
+    assertEquals(emptyList<String>(), vm.visibleIds())
+  }
+
+  @Test
+  fun refreshTodayDropsThePinItHides() {
+    var today = oct(1)
+    val vm = datesViewModel(tentHere, drillThere, today = { today })
+    vm.setDates(oct(8), oct(10))
+    vm.selectPin(ecublens)
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+
+    today = oct(8)
+    vm.refreshToday()
+
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun refreshTodayWithoutDaysChangesNothing() {
+    val vm = datesViewModel(tent, today = { oct(8) })
+
+    vm.refreshToday()
+
+    assertNull(vm.uiState.value.dates)
+    assertEquals(listOf("tent"), vm.visibleIds())
+  }
+
+  @Test
+  fun dismissingThePickerKeepsTheDays() {
+    val vm = datesViewModel(tent)
+    vm.setDates(oct(8), oct(10))
+
+    vm.openDatePicker()
+    assertTrue(vm.uiState.value.isDatePickerOpen)
+
+    vm.dismissDatePicker()
+    assertFalse(vm.uiState.value.isDatePickerOpen)
+    assertEquals(BrowseDates(oct(8), oct(10), oct(1)), vm.uiState.value.dates)
+  }
+
+  @Test
+  fun refreshKeepsTheDatesAndAppliesThemToTheNewListings() {
+    val vm = datesViewModel(tent)
+    vm.setDates(oct(12), oct(13))
+    repository.listings = listOf(bookedTent, drill)
+
+    vm.refresh()
+
+    assertEquals(listOf("drill"), vm.visibleIds())
+  }
+
   @Test
   fun factoryCreatesBrowseViewModel() {
     val vm =
