@@ -123,6 +123,27 @@ class ListingRepositoryFirestoreEmulatorTest {
   }
 
   @Test
+  fun anEditKeepsUploadedPhotosAndUploadsNewOnesIntoAFreeSlot() {
+    runBlocking {
+      val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()
+      val before = repository.getListing(id).getOrThrow()!!
+      val newPhoto = photos(1).single().toString()
+      val moved = ListingAddresses("Avenue Piccard 3, Lausanne", "Route Cantonale 2, Ecublens")
+      // The first photo is removed, so its slot is free for the new one.
+      val photos = before.photoUrls.drop(1) + newPhoto
+
+      repository.updateListing(before.copy(title = "Bigger tent"), moved, photos).getOrThrow()
+
+      val after = repository.getListing(id).getOrThrow()!!
+      assertEquals("Bigger tent", after.title)
+      assertEquals(listing.status, after.status)
+      assertEquals(before.photoUrls.drop(1), after.photoUrls.take(2))
+      assertTrue(after.photoUrls[2], after.photoUrls[2].contains("listings%2F$id%2F0.jpg"))
+      assertEquals(moved, repository.getAddresses(id).getOrThrow())
+    }
+  }
+
+  @Test
   fun photosAreTaggedWithTheUidOfTheirUploader() {
     runBlocking {
       val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()

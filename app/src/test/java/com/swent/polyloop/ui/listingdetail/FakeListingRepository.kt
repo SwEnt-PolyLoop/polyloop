@@ -48,7 +48,8 @@ class FakeListingRepository(
         )
   }
 
-  // The addresses of each created listing, by listing id.
+  // The addresses of each listing, by listing id: those created or updated through the fake, and
+  // any a test puts here.
   val createdAddresses = mutableMapOf<String, ListingAddresses>()
 
   /** Stores the listing with the next "created-N" id and the photo URIs as its URLs. */
@@ -69,6 +70,46 @@ class FakeListingRepository(
     listings = listings + saved
     createdAddresses[saved.id] = addresses
     return Result.success(saved.id)
+  }
+
+  override suspend fun getAddresses(id: String): Result<ListingAddresses?> {
+    gate?.await()
+    return failure?.let { Result.failure(it) } ?: Result.success(createdAddresses[id])
+  }
+
+  // The photos passed to each updateListing call, oldest first.
+  val updatedPhotos = mutableListOf<List<String>>()
+
+  /**
+   * Replaces the stored listing with the same id by [listing] with [photos] as its URLs, keeping
+   * its owner, status and booked ranges, as the real repository does.
+   */
+  override suspend fun updateListing(
+      listing: Listing,
+      addresses: ListingAddresses,
+      photos: List<String>,
+  ): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    val stored =
+        listings.find { it.id == listing.id }
+            ?: return Result.failure(NoSuchElementException("No listing ${listing.id}"))
+    val saved =
+        listing.copy(
+            ownerId = stored.ownerId,
+            status = stored.status,
+            bookedRanges = stored.bookedRanges,
+            photoUrls = photos,
+        )
+    if (!saved.canPublish(addresses)) {
+      return Result.failure(IllegalArgumentException("This listing cannot be published"))
+    }
+    updatedPhotos += photos
+    listings = listings.map { if (it.id == saved.id) saved else it }
+    createdAddresses[saved.id] = addresses
+    return Result.success(Unit)
   }
 
   override suspend fun getListingsByOwner(

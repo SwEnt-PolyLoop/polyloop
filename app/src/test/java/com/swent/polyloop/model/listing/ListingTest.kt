@@ -167,4 +167,23 @@ class ListingTest {
     assertEquals(setOf(oct(1), oct(2), oct(3), oct(8)), bookedDays(ranges))
     assertEquals(emptySet<LocalDate>(), bookedDays(emptyList()))
   }
+
+  @Test
+  fun aListingIsLockedUntilTheLastDayOfItsLastBookingIncluded() {
+    fun oct(day: Int) = LocalDate.of(2026, 10, day)
+    val booked =
+        valid.copy(bookedRanges = listOf(BookedRange(oct(1), oct(3)), BookedRange(oct(8), oct(9))))
+
+    assertTrue(booked.isLockedOn(oct(4))) // between two bookings: the last one is still ahead
+    assertTrue(booked.isLockedOn(oct(9)))
+    assertFalse(booked.isLockedOn(oct(10)))
+    assertFalse(valid.isLockedOn(oct(1))) // no booking
+  }
+
+  @Test
+  fun onlyHttpUrlsAreUploadedPhotos() {
+    assertTrue(isUploadedPhoto("https://firebasestorage.googleapis.com/v0/b/x/o/a.jpg"))
+    assertTrue(isUploadedPhoto("http://10.0.2.2:9199/v0/b/x/o/a.jpg"))
+    assertFalse(isUploadedPhoto("file:///data/listing_photos/a.jpg"))
+  }
 }

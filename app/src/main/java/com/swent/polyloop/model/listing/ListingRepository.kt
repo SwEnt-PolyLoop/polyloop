@@ -43,6 +43,34 @@ interface ListingRepository {
   ): Result<String>
 
   /**
+   * The exact addresses of the listing with this [id], which only its owner can read. Null if it
+   * has none, or for a blank id or one containing "/". Fails with the cause if they cannot be read,
+   * e.g. for someone else's listing. Fails by default, for the test repositories that do not
+   * implement it.
+   */
+  suspend fun getAddresses(id: String): Result<ListingAddresses?> =
+      Result.failure(UnsupportedOperationException("getAddresses"))
+
+  /**
+   * Saves the owner's changes to the existing [listing], found by its id, and its exact
+   * [addresses]. [photos] are its photos in order: those already uploaded (see [isUploadedPhoto])
+   * keep their URL, and those still on the phone are uploaded first, each into a Storage slot that
+   * no kept photo uses. Only the fields the owner may change are written: never the owner, the
+   * status, the areas, the points or the booked ranges.
+   *
+   * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
+   * published (see [Listing.canPublish]). Fails with the cause if a photo cannot be uploaded or the
+   * listing cannot be saved, e.g. while it is locked (see [Listing.isLockedOn]); nothing is saved
+   * then, but photos already uploaded stay in Storage. Fails by default, for the test repositories
+   * that do not implement it.
+   */
+  suspend fun updateListing(
+      listing: Listing,
+      addresses: ListingAddresses,
+      photos: List<String>,
+  ): Result<Unit> = Result.failure(UnsupportedOperationException("updateListing"))
+
+  /**
    * The listings put up by [ownerId], whatever their status (their owner also sees drafts), in no
    * particular order. A document that cannot be mapped is skipped. Empty for a blank id. Fails with
    * the cause if they cannot be loaded.
