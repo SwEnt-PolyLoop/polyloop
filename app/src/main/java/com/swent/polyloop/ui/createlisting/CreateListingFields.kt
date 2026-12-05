@@ -234,7 +234,11 @@ internal fun AvailabilityField(
 
 /** The pinned bottom bar with the full-width "Publish" button, like Listing detail's RequestBar. */
 @Composable
-internal fun PublishBar(isPublishing: Boolean, onPublish: () -> Unit) {
+internal fun PublishBar(
+    isPublishing: Boolean,
+    onPublish: () -> Unit,
+    label: String = stringResource(R.string.create_listing_publish),
+) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
       HorizontalDivider()
@@ -257,7 +261,7 @@ internal fun PublishBar(isPublishing: Boolean, onPublish: () -> Unit) {
           )
           Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         }
-        Text(stringResource(R.string.create_listing_publish))
+        Text(label)
       }
     }
   }

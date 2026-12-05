@@ -215,6 +215,11 @@
     <string name="create_listing_publish">Publish</string>
     <string name="create_listing_publish_error">Could not publish the listing. Please try again.</string>
     <string name="create_listing_headline">New listing</string>
+    <string name="edit_listing_headline">Edit listing</string>
+    <string name="edit_listing_save">Save</string>
+    <string name="edit_listing_save_error">Could not save the listing. Please try again.</string>
+    <string name="edit_listing_load_error">Could not load the listing.</string>
+    <string name="edit_listing_retry">Retry</string>
     <string name="edit_listing_locked">You can\'t edit this listing while a rental of it is accepted or under way.</string>
     <string name="create_listing_category_label">Category</string>
     <string name="create_listing_category_required">Please choose a category.</string>
