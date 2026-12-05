@@ -515,27 +515,24 @@ class RentalDetailViewModel(
           _uiState.update { it.copy(offer = null, isOfferMine = false, liveUpdatesStopped = true) }
         }
         .collect { live ->
-          when {
-            live == null -> Unit
-            else ->
-                _uiState.update {
-                  it.copy(
-                      status = live.status,
-                      offer = live.offer,
-                      isOfferMine = live.offer?.authorId == uid,
-                      deposit = live.deposit,
-                      pickupAddress = live.pickupAddress,
-                      returnAddress = live.returnAddress,
-                      lateFees = live.lateFees,
-                      cancelledAt = live.cancelledAt,
-                      returnedAt = live.returnedAt,
-                      closedAt = live.closedAt,
-                  )
-                }
+          if (live == null) return@collect
+          _uiState.update {
+            it.copy(
+                status = live.status,
+                offer = live.offer,
+                isOfferMine = live.offer?.authorId == uid,
+                deposit = live.deposit,
+                pickupAddress = live.pickupAddress,
+                returnAddress = live.returnAddress,
+                lateFees = live.lateFees,
+                cancelledAt = live.cancelledAt,
+                returnedAt = live.returnedAt,
+                closedAt = live.closedAt,
+            )
           }
           // A returned rental the lender confirmed, or a disputed one whose dispute was settled,
           // while the screen is open: asked once, as a closed rental never changes again.
-          if (live?.status == RentalStatus.CLOSED && !closedByAsked) {
+          if (live.status == RentalStatus.CLOSED && !closedByAsked) {
             closedByAsked = true
             readClosedBy()
           }
@@ -544,7 +541,7 @@ class RentalDetailViewModel(
           // rental: from Accepted to Active, the day already read for Start Pickup serves Start
           // Return too, and from Active to Overdue it serves the late day (read again when the
           // screen comes back); reconnecting still reads it if it is unknown.
-          if (live != null && needsServerToday(live.status) && !serverTodayAsked) {
+          if (needsServerToday(live.status) && !serverTodayAsked) {
             serverTodayAsked = true
             readServerToday()
           }
