@@ -122,7 +122,7 @@ class BrowseScreenTest {
       hasLocationPermission: (Context) -> Boolean = ::hasCoarseLocationPermission,
       wrap: @Composable (@Composable () -> Unit) -> Unit = { it() },
       host: (@Composable () -> Unit) -> Unit = { composeTestRule.setContent(it) },
-      today: () -> LocalDate = LocalDate::now,
+      today: () -> LocalDate = { oct13 },
   ): BrowseViewModel {
     val repository =
         object : ListingRepository {
@@ -364,7 +364,13 @@ class BrowseScreenTest {
           ): Result<String> = error("Not used in this test")
         }
     val viewModel =
-        BrowseViewModel(repository, authRepository, connectivity, FakeLocationRepository())
+        BrowseViewModel(
+            repository,
+            authRepository,
+            connectivity,
+            FakeLocationRepository(),
+            today = { oct13 },
+        )
     composeTestRule.setContent { BrowseScreen(viewModel = viewModel) }
     waitForTag(C.Tag.browse_list)
 
@@ -405,7 +411,13 @@ class BrowseScreenTest {
           ): Result<String> = error("Not used in this test")
         }
     val viewModel =
-        BrowseViewModel(repository, authRepository, connectivity, FakeLocationRepository())
+        BrowseViewModel(
+            repository,
+            authRepository,
+            connectivity,
+            FakeLocationRepository(),
+            today = { oct13 },
+        )
     composeTestRule.setContent { BrowseScreen(viewModel = viewModel) }
     waitForTag(C.Tag.browse_list)
     connectivity.setOnline(false)
@@ -729,6 +741,27 @@ class BrowseScreenTest {
   }
 
   @Test
+  fun aListingThatEndsDisappearsAtMidnight() {
+    // The tent's last day is 15 Oct; Browse stays open from 13 to 14 Oct.
+    var day by mutableStateOf(oct13)
+    var clock = oct13
+    setContentWithViewModel(
+        listOf(listings[0].copy(availableTo = oct13.plusDays(2)), listings[1]),
+        wrap = { content -> CompositionLocalProvider(LocalToday provides day) { content() } },
+        today = { clock },
+    )
+    waitForTag(C.Tag.listing_card_ + "tent")
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertIsDisplayed()
+
+    clock = oct13.plusDays(1)
+    day = clock
+
+    // 15 Oct is now tomorrow: a rental would need 16 Oct inside the window.
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "projector").assertIsDisplayed()
+  }
+
+  @Test
   fun tappingCardCallsOnListingClickWithItsId() {
     var clickedId: String? = null
     setContent(onListingClick = { clickedId = it })
@@ -770,6 +803,7 @@ class BrowseScreenTest {
             authRepository,
             FakeConnectivityRepository(),
             FakeLocationRepository(),
+            today = { oct13 },
         )
     var clickedId: String? = null
     composeTestRule.setContent {
