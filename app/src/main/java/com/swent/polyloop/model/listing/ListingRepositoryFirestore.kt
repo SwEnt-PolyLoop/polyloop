@@ -3,6 +3,7 @@
 package com.swent.polyloop.model.listing
 
 import android.net.Uri
+import androidx.core.net.toUri
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
@@ -100,7 +101,7 @@ class ListingRepositoryFirestore(
       val slots = freePhotoSlots(listing.id, photos.filter(::isUploadedPhoto)).iterator()
       val photoUrls = photos.map { photo ->
         if (isUploadedPhoto(photo)) photo
-        else uploadPhoto(listing.id, slots.next(), Uri.parse(photo), listing.ownerId)
+        else uploadPhoto(listing.id, slots.next(), photo.toUri(), listing.ownerId)
       }
       db.batch()
           .update(
