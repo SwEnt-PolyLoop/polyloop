@@ -241,6 +241,7 @@ service cloud.firestore {
       function isChatPreview(rental) {
         return rental.lastMessage is string
             && rental.lastMessage.size() > 0
+            && rental.lastMessage.size() <= 1000
             && rental.lastMessageAt == request.time;
       }
 
@@ -267,6 +268,8 @@ service cloud.firestore {
             && request.resource.data.senderId == request.auth.uid
             && request.resource.data.text is string
             && request.resource.data.text.size() > 0
+            // At most 1,000 characters, as in the app (Message.MAX_TEXT_LENGTH, #670).
+            && request.resource.data.text.size() <= 1000
             && request.resource.data.sentAt == request.time
             && request.resource.data.type == 'USER';
       }
