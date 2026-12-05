@@ -417,6 +417,20 @@ class FirestoreRulesTest {
         profile.update(mapOf("name" to "Ben", "photoUrl" to ownPhotoUrl(me.uid))).await()
       }
 
+  @Test
+  fun aNameTheAppAcceptsIsNotRefusedBecauseOfItsBytes() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        val profile = db.collection("users").document(me.uid)
+
+        // 50 accented letters: 50 UTF-16 units, 100 bytes in UTF-8.
+        profile
+            .set(mapOf("name" to "é".repeat(UserProfile.MAX_NAME_LENGTH), "photoUrl" to ""))
+            .await()
+        // 25 emojis: 50 UTF-16 units, the most cutTo keeps.
+        profile.update("name", "😀".repeat(UserProfile.MAX_NAME_LENGTH / 2)).await()
+      }
+
   // ---------- reviews ----------
 
   /** A review of [revieweeId] by [authorId], written as an admin as submitReview writes it. */
