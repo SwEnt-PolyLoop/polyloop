@@ -6,6 +6,7 @@ import { openDispute } from "../src/dispute";
 import { confirmReturnOk } from "../src/handover";
 import { confirmReturnOk as confirmReturnOkCallable } from "../src/index";
 import { hasSeenLastMessage } from "../src/testing/readTimes";
+import { expectServerTimeSince } from "../src/testing/serverTime";
 import { People, asUser, fund, people, rental, rows, wallet } from "../src/testing/walletFixtures";
 
 // Firebase loads this ES module to verify tokens, which Jest cannot load; `run` skips that step.
@@ -64,11 +65,13 @@ describe("confirmReturnOk", () => {
     const who = people();
     const id = await heldRental(who, "RETURNED");
     await fund(who.lender, { available: 5, heldAsDeposits: 0, heldForRentals: 0 });
+    const before = Date.now();
 
     await confirmReturnOk(db, who.lender, id);
 
     const closed = await rentalData(id);
     expect(closed).toMatchObject({ status: "CLOSED", lastMessage: RELEASED });
+    expectServerTimeSince(closed?.closedAt, before);
     expect(await messages(id)).toEqual([RELEASED]);
     expect(hasSeenLastMessage(closed, who.lender)).toBe(true);
     expect(hasSeenLastMessage(closed, who.borrower)).toBe(false);
@@ -106,9 +109,13 @@ describe("confirmReturnOk", () => {
     const who = people();
     const id = await heldRental(who, "RETURNED");
     await confirmReturnOk(db, who.lender, id);
+    const firstClosedAt = (await rentalData(id))?.closedAt;
+    // Long enough for a second server timestamp to differ from the first.
+    await new Promise((resolve) => setTimeout(resolve, 20));
 
     await confirmReturnOk(db, who.lender, id);
 
+    expect((await rentalData(id))?.closedAt.isEqual(firstClosedAt)).toBe(true);
     expect(await messages(id)).toHaveLength(1);
     expect(await newRows(who, id)).toHaveLength(1);
     expect(await wallet(who.borrower)).toMatchObject({ available: 50, heldAsDeposits: 0 });
@@ -126,7 +133,9 @@ describe("confirmReturnOk", () => {
     await expect(confirmReturnOk(db, who.lender, randomUUID())).rejects.toMatchObject({
       code: "not-found",
     });
-    expect((await rentalData(id))?.status).toBe("RETURNED");
+    const refused = await rentalData(id);
+    expect(refused?.status).toBe("RETURNED");
+    expect(refused?.closedAt).toBeUndefined();
     expect(await messages(id)).toEqual([]);
     expect(await newRows(who, id)).toEqual([]);
   });
@@ -142,7 +151,10 @@ describe("confirmReturnOk", () => {
         code: "failed-precondition",
         details: { reason: "RENTAL_CHANGED" },
       });
-      expect((await rentalData(id))?.status).toBe(status);
+      const refused = await rentalData(id);
+      expect(refused?.status).toBe(status);
+      // Seeded without closedAt, even the CLOSED one: the refused call wrote nothing.
+      expect(refused?.closedAt).toBeUndefined();
       expect(await messages(id)).toEqual([]);
       expect(await newRows(who, id)).toEqual([]);
     }
@@ -184,12 +196,15 @@ describe("confirmReturnOk", () => {
     expect([fine.status, damage.status].sort()).toEqual(["fulfilled", "rejected"]);
     expect(loser).toMatchObject({ reason: { details: { reason: "RENTAL_CHANGED" } } });
     const dispute = await db.collection("disputes").doc(id).get();
+    const after = await rentalData(id);
     if (fine.status === "fulfilled") {
-      expect((await rentalData(id))?.status).toBe("CLOSED");
+      expect(after?.status).toBe("CLOSED");
+      expect(after?.closedAt).toBeDefined();
       expect(dispute.exists).toBe(false);
       expect(await wallet(who.borrower)).toMatchObject({ available: 50, heldAsDeposits: 0 });
     } else {
-      expect((await rentalData(id))?.status).toBe("DISPUTED");
+      expect(after?.status).toBe("DISPUTED");
+      expect(after?.closedAt).toBeUndefined();
       expect(dispute.exists).toBe(true);
       expect(await wallet(who.borrower)).toMatchObject({ available: 10, heldAsDeposits: 40 });
       expect(await newRows(who, id)).toEqual([]);
