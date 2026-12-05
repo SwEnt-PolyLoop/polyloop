@@ -19,10 +19,13 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.swent.polyloop.R
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingFilter
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.theme.PolyLoopTheme
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -32,9 +35,11 @@ import org.junit.runner.RunWith
  * UI tests of [BrowseFilters]: what it shows for a given filter and which callback each action
  * calls. What the actions do to the filter is tested in `BrowseViewModelTest`.
  *
- * Nodes are found by test tag, so the tests do not depend on the device language. The chip row is
- * lazy, so the tests scroll it to a chip before using it. Every category is checked for its chip;
- * the interactions use two categories, since every chip is built and handled the same way.
+ * Nodes are found by test tag, so the tests do not depend on the device language; only the dates
+ * shown on the dates chip are compared as written in English, as elsewhere in the app's tests. The
+ * category row is lazy, so the tests scroll it to a chip before using it. Every category is checked
+ * for its chip; the interactions use two categories, since every chip is built and handled the same
+ * way.
  */
 @RunWith(AndroidJUnit4::class)
 class BrowseFiltersTest {
@@ -50,6 +55,12 @@ class BrowseFiltersTest {
   private val clickedCategories = mutableListOf<ListingCategory>()
   private var allClicks = 0
 
+  /** The days drawn by [BrowseFilters], like [filter]. */
+  private var dates by mutableStateOf<BrowseDates?>(null)
+  private var datesClicks = 0
+  private var clearDatesClicks = 0
+  private val today = LocalDate.of(2026, 10, 13)
+
   private fun setFilters(initial: ListingFilter = ListingFilter()) {
     filter = initial
     composeTestRule.setContent {
@@ -59,6 +70,10 @@ class BrowseFiltersTest {
             onQueryChange = { queries.add(it) },
             onCategoryClick = { clickedCategories.add(it) },
             onAllClick = { allClicks++ },
+            dates = dates,
+            onDatesClick = { datesClicks++ },
+            onClearDates = { clearDatesClicks++ },
+            today = today,
         )
       }
     }
@@ -174,5 +189,68 @@ class BrowseFiltersTest {
 
     assertEquals(1, allClicks)
     assertEquals(emptyList<ListingCategory>(), clickedCategories)
+  }
+
+  // --- Dates chip ---
+
+  private fun oct(day: Int) = LocalDate.of(2026, 10, day)
+
+  private fun datesChip() = composeTestRule.onNodeWithTag(C.Tag.browse_dates_chip)
+
+  private fun clearDatesButton() = composeTestRule.onNodeWithTag(C.Tag.browse_clear_dates)
+
+  @Test
+  fun datesChipShowsDatesWithoutACrossBeforeAnyDayIsChosen() {
+    setFilters()
+
+    val label =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.browse_dates)
+    datesChip().assertTextEquals(label).assertIsNotSelected()
+    clearDatesButton().assertDoesNotExist()
+  }
+
+  @Test
+  fun datesChipShowsTheChosenDaysSelectedWithACross() {
+    setFilters()
+
+    dates = BrowseDates(oct(15), oct(17), today)
+
+    datesChip().assertTextEquals("15 – 17 Oct").assertIsSelected()
+    clearDatesButton().assertIsDisplayed()
+  }
+
+  @Test
+  fun datesChipShowsASingleDayOnceAndTheYearOnlyWhenItIsNotThisYears() {
+    setFilters()
+
+    dates = BrowseDates(oct(15), oct(15), today)
+    datesChip().assertTextEquals("15 Oct")
+
+    dates = BrowseDates(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 6), today)
+    datesChip().assertTextEquals("4 – 6 Jan 2027")
+
+    dates = BrowseDates(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 4), today)
+    datesChip().assertTextEquals("4 Jan 2027")
+  }
+
+  @Test
+  fun clickingTheDatesChipCallsOnDatesClick() {
+    setFilters()
+
+    datesChip().performClick()
+
+    assertEquals(1, datesClicks)
+    assertEquals(0, clearDatesClicks)
+  }
+
+  @Test
+  fun clickingTheCrossClearsTheDaysWithoutOpeningThePicker() {
+    dates = BrowseDates(oct(15), oct(17), today)
+    setFilters()
+
+    clearDatesButton().performClick()
+
+    assertEquals(1, clearDatesClicks)
+    assertEquals(0, datesClicks)
   }
 }

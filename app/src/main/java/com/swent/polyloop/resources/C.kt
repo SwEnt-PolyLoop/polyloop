@@ -22,6 +22,8 @@ object C {
     const val browse_title = "browse_title"
     const val browse_category_all = "browse_category_all"
     const val browse_clear_search = "browse_clear_search"
+    const val browse_dates_chip = "browse_dates_chip"
+    const val browse_clear_dates = "browse_clear_dates"
     const val browse_loading = "browse_loading"
     const val browse_error = "browse_error"
     const val browse_retry_button = "browse_retry_button"

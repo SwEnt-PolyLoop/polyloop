@@ -15,6 +15,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -49,6 +51,7 @@ import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.location.hasCoarseLocationPermission
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.LocalToday
 import java.time.LocalDate
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
@@ -94,6 +97,7 @@ class BrowseScreenTest {
           C.Tag.browse_search_bar,
           C.Tag.browse_category_chips,
           C.Tag.browse_category_all,
+          C.Tag.browse_dates_chip,
           C.Tag.browse_map_toggle,
           C.Tag.browse_list_toggle,
       )
@@ -115,6 +119,7 @@ class BrowseScreenTest {
       hasLocationPermission: (Context) -> Boolean = ::hasCoarseLocationPermission,
       wrap: @Composable (@Composable () -> Unit) -> Unit = { it() },
       host: (@Composable () -> Unit) -> Unit = { composeTestRule.setContent(it) },
+      today: () -> LocalDate = LocalDate::now,
   ): BrowseViewModel {
     val repository =
         object : ListingRepository {
@@ -142,6 +147,7 @@ class BrowseScreenTest {
             authRepository,
             FakeConnectivityRepository(online),
             locationRepository,
+            today,
         )
     host {
       wrap {
@@ -620,6 +626,65 @@ class BrowseScreenTest {
     composeTestRule.runOnIdle { viewModel.clearSelection() }
     composeTestRule.onNodeWithTag(C.Tag.browse_map).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.browse_pin_listings).assertDoesNotExist()
+  }
+
+  // ---------- dates ----------
+
+  private val oct13 = LocalDate.of(2026, 10, 13)
+
+  @Test
+  fun datePickerShowsWhileOpenWithTheDaysFromTomorrow() {
+    composeTestRule.setContent {
+      BrowseContent(
+          uiState = BrowseUiState(listings = listings, isDatePickerOpen = true),
+          onListingClick = {},
+          onRetry = {},
+          today = oct13,
+      )
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_sheet).assertIsDisplayed()
+    // A rental starts tomorrow at the earliest.
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(oct13)).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(oct13.plusDays(1))).assertIsEnabled()
+  }
+
+  @Test
+  fun datePickerIsHiddenWhileClosed() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_sheet).assertDoesNotExist()
+  }
+
+  @Test
+  fun pickingDaysShowsOnlyTheListingsFreeOnThemUntilTheyAreCleared() {
+    // The tent is booked on 17 Oct; the projector is free all month.
+    val booked =
+        listings[0].copy(
+            bookedRanges =
+                listOf(BookedRange(LocalDate.of(2026, 10, 17), LocalDate.of(2026, 10, 17)))
+        )
+    setContentWithViewModel(
+        listOf(booked, listings[1]),
+        wrap = { content -> CompositionLocalProvider(LocalToday provides oct13) { content() } },
+        today = { oct13 },
+    )
+    waitForTag(C.Tag.listing_card_ + "tent")
+
+    composeTestRule.onNodeWithTag(C.Tag.browse_dates_chip).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(LocalDate.of(2026, 10, 15))).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(LocalDate.of(2026, 10, 18))).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_confirm_button).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_sheet).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.browse_dates_chip).assertTextEquals("15 – 18 Oct")
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "projector").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(C.Tag.browse_clear_dates).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "projector").assertIsDisplayed()
   }
 
   @Test
