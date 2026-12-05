@@ -864,7 +864,8 @@ class FirestoreRulesTest {
         }
 
         signInAs(owner)
-        assertEquals(1, messages.get(Source.SERVER).await().size())
+        // The first message and the one of 1,000 characters.
+        assertEquals(2, messages.get(Source.SERVER).await().size())
 
         val stranger = newAccount()
         assertDenied { messages.get(Source.SERVER).await() }
