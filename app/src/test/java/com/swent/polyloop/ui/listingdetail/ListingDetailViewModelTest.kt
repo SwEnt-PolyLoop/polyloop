@@ -390,6 +390,13 @@ class ListingDetailViewModelTest {
   }
 
   @Test
+  fun aListingBookedUntilTodayIsLocked() {
+    repository.listings = listOf(listing.copy(bookedRanges = listOf(BookedRange(today, today))))
+
+    assertTrue(viewModel().uiState.value.isLocked)
+  }
+
+  @Test
   fun invalidRangeSendsNothing() {
     val vm = openPickerOn()
 

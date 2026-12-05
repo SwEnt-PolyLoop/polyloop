@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,11 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -44,7 +48,11 @@ import java.time.LocalDate
 
 private const val DESCRIPTION_MIN_LINES = 3
 
-/** The Create listing screen, showing the form held by [viewModel]. */
+/**
+ * The Create listing screen, showing the form held by [viewModel]: a new listing, or, when the
+ * ViewModel edits one, the Edit listing form. [onListingPublished] gets the listing's id once it is
+ * published or saved.
+ */
 @Composable
 fun CreateListingScreen(
     viewModel: CreateListingViewModel,
@@ -83,6 +91,7 @@ fun CreateListingScreen(
         viewModel.onPublishedHandled()
       },
       onMovePhoto = viewModel::movePhoto,
+      onRetry = viewModel::retry,
   )
 }
 
@@ -125,8 +134,13 @@ fun CreateListingContent(
     cameraPermissionGranted: Boolean? = null,
     onListingPublished: (listingId: String) -> Unit = {},
     onMovePhoto: (from: Int, to: Int) -> Unit = { _, _ -> },
+    onRetry: () -> Unit = {},
 ) {
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
+  if (uiState.isLoading || uiState.loadFailed) {
+    EditListingNotLoaded(loadFailed = uiState.loadFailed, onRetry = onRetry, modifier = modifier)
+    return
+  }
   val attempted = uiState.hasAttemptedPublish
   val addressPlaceholder = stringResource(R.string.create_listing_address_placeholder)
   val pp = stringResource(R.string.create_listing_pp_suffix)
@@ -150,10 +164,22 @@ fun CreateListingContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
-          text = stringResource(R.string.create_listing_headline),
+          text =
+              stringResource(
+                  if (uiState.isEditing) R.string.edit_listing_headline
+                  else R.string.create_listing_headline
+              ),
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.Bold,
       )
+      if (uiState.isLocked) {
+        Text(
+            text = stringResource(R.string.edit_listing_locked),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(C.Tag.edit_listing_locked),
+        )
+      }
       PhotosCard(
           photos = uiState.photos,
           canAddPhoto = uiState.canAddPhoto,
@@ -323,7 +349,11 @@ fun CreateListingContent(
     }
     if (uiState.publishFailed) {
       Text(
-          text = stringResource(R.string.create_listing_publish_error),
+          text =
+              stringResource(
+                  if (uiState.isEditing) R.string.edit_listing_save_error
+                  else R.string.create_listing_publish_error
+              ),
           color = MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodyMedium,
           modifier =
@@ -331,7 +361,16 @@ fun CreateListingContent(
                   .testTag(C.Tag.create_listing_publish_error),
       )
     }
-    PublishBar(isPublishing = uiState.isPublishing, onPublish = onPublish)
+    PublishBar(
+        isPublishing = uiState.isPublishing,
+        onPublish = onPublish,
+        label =
+            stringResource(
+                if (uiState.isEditing) R.string.edit_listing_save
+                else R.string.create_listing_publish
+            ),
+        enabled = !uiState.isLocked,
+    )
     if (uiState.isDatePickerOpen) {
       PolyLoopDateRangePicker(
           window = today..today.plusYears(1),
@@ -357,6 +396,38 @@ fun CreateListingContent(
             keepPhotos = uiState.photos,
             onCaptureFailed = onCaptureFailed,
         )
+      }
+    }
+  }
+}
+
+/**
+ * The Edit listing form before its listing is loaded: a spinner while it loads, or, if it could not
+ * be loaded, an error with "Retry".
+ */
+@Composable
+private fun EditListingNotLoaded(loadFailed: Boolean, onRetry: () -> Unit, modifier: Modifier) {
+  Column(
+      modifier =
+          modifier
+              .fillMaxSize()
+              .background(MaterialTheme.colorScheme.background)
+              .padding(16.dp)
+              .testTag(C.Tag.create_listing_screen),
+      verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    if (!loadFailed) {
+      CircularProgressIndicator(modifier = Modifier.testTag(C.Tag.edit_listing_loading))
+    } else {
+      Text(
+          text = stringResource(R.string.edit_listing_load_error),
+          style = MaterialTheme.typography.bodyLarge,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.testTag(C.Tag.edit_listing_load_error),
+      )
+      Button(onClick = onRetry, modifier = Modifier.testTag(C.Tag.edit_listing_retry_button)) {
+        Text(stringResource(R.string.edit_listing_retry))
       }
     }
   }

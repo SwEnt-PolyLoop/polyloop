@@ -11,10 +11,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -58,6 +60,7 @@ class CreateListingScreenTest {
       )
 
   private var publishClicks = 0
+  private var retryClicks = 0
 
   private fun photos(count: Int) = List(count) { "" }
 
@@ -81,6 +84,7 @@ class CreateListingScreenTest {
           onCloseCamera = {},
           onCaptureFailed = {},
           onPublish = { publishClicks++ },
+          onRetry = { retryClicks++ },
       )
     }
   }
@@ -137,6 +141,48 @@ class CreateListingScreenTest {
               R.string.create_listing_drop_off_required,
           ),
       )
+
+  // ---------- edit mode ----------
+
+  @Test
+  fun editModeShowsTheFilledFormWithSaveInsteadOfPublish() {
+    setContent(CreateListingUiState(isEditing = true, title = "Camping tent"))
+
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.edit_listing_headline))
+        .assertIsDisplayed()
+    node(C.Tag.create_listing_title_field).assertTextContains("Camping tent")
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_button)
+        .assertTextEquals(context.getString(R.string.edit_listing_save))
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_locked).assertDoesNotExist()
+  }
+
+  @Test
+  fun editModeShowsOnlyASpinnerWhileTheListingLoads() {
+    setContent(CreateListingUiState(isEditing = true, isLoading = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_loading).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun aListingThatCannotBeLoadedShowsAnErrorWithRetry() {
+    setContent(CreateListingUiState(isEditing = true, loadFailed = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_load_error).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_retry_button).performClick()
+
+    composeTestRule.runOnIdle { assertEquals(1, retryClicks) }
+  }
+
+  @Test
+  fun aLockedListingSaysWhyAndCannotBeSaved() {
+    setContent(CreateListingUiState(isEditing = true, isLocked = true))
+
+    assertErrorText(C.Tag.edit_listing_locked, R.string.edit_listing_locked)
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
+  }
 
   @Test
   fun textFieldsShowTheirValues() {

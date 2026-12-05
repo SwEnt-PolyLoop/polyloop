@@ -741,11 +741,38 @@ class ListingDetailScreenTest {
   }
 
   @Test
-  fun ownListingHasNoRequestButton() {
-    setContent(uiState = ListingDetailUiState(listing = listing, isOwnListing = true))
+  fun ownListingShowsEditInsteadOfRequestAndEditOpensIt() {
+    val edited = mutableListOf<String>()
+    composeTestRule.setContent {
+      ListingDetailContent(
+          uiState = ListingDetailUiState(listing = listing, isOwnListing = true),
+          onRequestDates = {},
+          onConfirmDates = { _, _ -> },
+          onDismissDatePicker = {},
+          onLenderClick = {},
+          onRetry = {},
+          today = today,
+          onEdit = { edited += it },
+      )
+    }
 
-    composeTestRule.onNodeWithTag(C.Tag.listing_detail_title).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.listing_detail_request_button).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_locked).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).assertIsEnabled().performClick()
+
+    composeTestRule.runOnIdle { assertEquals(listOf(listing.id), edited) }
+  }
+
+  @Test
+  fun aLockedOwnListingDisablesEditAndSaysWhy() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, isOwnListing = true, isLocked = true)
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_edit_locked)
+        .assertTextEquals(context.getString(R.string.edit_listing_locked))
   }
 
   @Test

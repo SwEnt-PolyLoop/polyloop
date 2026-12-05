@@ -42,7 +42,8 @@ import kotlinx.coroutines.launch
  * listing still shows, without the lender's details). [availableBalance] is the signed-in user's
  * spendable balance in whole PP (`Wallet.available`, held amounts excluded), or null until the
  * wallet has been read, or when it cannot be read or nobody is signed in; the screen then disables
- * "Request" instead of guessing. A missing wallet is a real balance of 0.
+ * "Request" instead of guessing. A missing wallet is a real balance of 0. [isLocked] is true when
+ * the listing is locked (see [Listing.isLockedOn]): its owner cannot edit it then.
  */
 data class ListingDetailUiState(
     val listing: Listing? = null,
@@ -61,6 +62,7 @@ data class ListingDetailUiState(
     val refusal: RequestRefusal? = null,
     val isOffline: Boolean = false,
     val availableBalance: Int? = null,
+    val isLocked: Boolean = false,
 )
 
 /** Why a request was refused, each shown with its own message in the date picker. */
@@ -140,6 +142,7 @@ class ListingDetailViewModel(
                   listingNotFound = published == null,
                   isOwnListing = uid != null && published?.ownerId == uid,
                   disabledDates = bookedDays(published?.bookedRanges.orEmpty()),
+                  isLocked = published?.isLockedOn(today()) == true,
               )
             }
           }
