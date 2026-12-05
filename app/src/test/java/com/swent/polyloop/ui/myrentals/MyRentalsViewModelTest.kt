@@ -419,6 +419,26 @@ class MyRentalsViewModelTest {
   }
 
   @Test
+  fun rowCarriesTheCloseDate() {
+    val closedAt = Instant.parse("2026-10-09T07:15:00Z")
+    rentals =
+        FakeRentalRepository(listOf(lent.copy(status = RentalStatus.CLOSED, closedAt = closedAt)))
+
+    val row = viewModel().uiState.value.lendingCurrent.single()
+
+    assertEquals(closedAt, row.closedAt)
+  }
+
+  @Test
+  fun rowWithoutCloseDateHasNone() {
+    rentals = FakeRentalRepository(listOf(lent.copy(status = RentalStatus.CLOSED)))
+
+    val row = viewModel().uiState.value.lendingCurrent.single()
+
+    assertNull(row.closedAt)
+  }
+
+  @Test
   fun signingOutThenRetryingClearsTheRows() {
     val vm = viewModel()
     assertEquals(1, vm.uiState.value.borrowing.size)

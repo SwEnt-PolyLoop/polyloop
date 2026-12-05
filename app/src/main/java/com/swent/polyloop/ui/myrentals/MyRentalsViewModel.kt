@@ -45,6 +45,8 @@ enum class RentalsTab {
  * @property isOfferMine true when the signed-in user wrote [offer] and waits for the answer.
  * @property isOfferExpired true once [offer] has expired by the phone's clock, even before the
  *   hourly `expireOffers` job removes it.
+ * @property closedAt when the rental closed; null when it is not closed or closed before the close
+ *   date was stored, and the card then shows the last day.
  */
 data class RentalRow(
     val rentalId: String,
@@ -59,6 +61,7 @@ data class RentalRow(
     val offer: DepositOffer? = null,
     val isOfferMine: Boolean = false,
     val isOfferExpired: Boolean = false,
+    val closedAt: Instant? = null,
 )
 
 /**
@@ -257,6 +260,7 @@ class MyRentalsViewModel(
             offer = offer,
             isOfferMine = offer?.authorId == uid,
             isOfferExpired = offer?.let { isOfferExpired(it.expiresAt, now) } ?: false,
+            closedAt = closedAt,
         )
   }
 }
