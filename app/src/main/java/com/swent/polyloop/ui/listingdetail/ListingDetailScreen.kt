@@ -73,14 +73,16 @@ private val PICKUP_AREA_HEIGHT = 120.dp
 private const val TITLE_COLLAPSED_LINES = 2
 
 /**
- * The Listing detail screen, showing the listing loaded by [viewModel]. Once a request is sent,
- * [onRequestSent] opens the new rental's chat. The app's top bar is drawn by the navigation
- * scaffold, not here.
+ * The Listing detail screen, showing the listing loaded by [viewModel]. The owner card calls
+ * [onLenderClick] with the owner's id, or [onOwnProfileClick] on the user's own listing. Once a
+ * request is sent, [onRequestSent] opens the new rental's chat. The app's top bar is drawn by the
+ * navigation scaffold, not here.
  */
 @Composable
 fun ListingDetailScreen(
     viewModel: ListingDetailViewModel,
     onLenderClick: (ownerId: String) -> Unit,
+    onOwnProfileClick: () -> Unit,
     onRequestSent: (rentalId: String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +93,7 @@ fun ListingDetailScreen(
       onDismissDatePicker = viewModel::dismissDatePicker,
       onLenderClick = onLenderClick,
       onRetry = viewModel::retry,
+      onOwnProfileClick = onOwnProfileClick,
       onDayPicked = viewModel::clearSendError,
       onRequestSent = { rentalId ->
         onRequestSent(rentalId)
@@ -104,7 +107,8 @@ fun ListingDetailScreen(
  * message or the loaded listing, depending on [uiState]. While the date picker is open, its sheet
  * is shown over the loaded listing, with [today] as the current date, and [onDayPicked] is called
  * on each tap on a day. When a request has been sent, the sheet closes and [onRequestSent] is
- * called with the new rental's id.
+ * called with the new rental's id. The owner card calls [onOwnProfileClick] instead of
+ * [onLenderClick] on the user's own listing.
  */
 @Composable
 fun ListingDetailContent(
@@ -116,6 +120,7 @@ fun ListingDetailContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalToday.current,
+    onOwnProfileClick: () -> Unit = {},
     onDayPicked: () -> Unit = {},
     onRequestSent: (rentalId: String) -> Unit = {},
 ) {
@@ -155,7 +160,9 @@ fun ListingDetailContent(
             showMap = !uiState.isOffline,
             today = today,
             onRequestDates = onRequestDates,
-            onLenderClick = { onLenderClick(listing.ownerId) },
+            onLenderClick = {
+              if (uiState.isOwnListing) onOwnProfileClick() else onLenderClick(listing.ownerId)
+            },
         )
         val balance = uiState.availableBalance
         if (balance != null && uiState.isDatePickerOpen && uiState.sentRentalId == null) {

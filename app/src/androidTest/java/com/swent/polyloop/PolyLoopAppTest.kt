@@ -302,6 +302,13 @@ class PolyLoopAppTest {
     waitForTag(C.Tag.browse_screen)
   }
 
+  /** Starts the app with the owner of [listing] already signed in, on Browse. */
+  private fun setAppSignedInAsOwner() {
+    currentUser = AuthUser(listing.ownerId, "owner@epfl.ch", "Owner")
+    setApp()
+    waitForTag(C.Tag.browse_screen)
+  }
+
   /** Fills the log-in form of the Sign-up / login screen and presses "Log in". */
   private fun logIn() {
     composeTestRule
@@ -1582,6 +1589,39 @@ class PolyLoopAppTest {
 
     assertEquals(ownersProfile, navController.currentBackStackEntry?.id)
     assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
+  }
+
+  @Test
+  fun lenderCardOnYourOwnListingGoesBackToYourProfile() {
+    setAppSignedInAsOwner()
+    openFromMenu(Screen.Profile)
+    waitForTag(C.Tag.profile_listing_ + listing.id)
+    val ownProfile = navController.currentBackStackEntry?.id
+
+    tapListingOnProfile()
+    waitForTag(C.Tag.listing_detail_lender_card)
+    tapLenderCard()
+    waitForTag(C.Tag.profile_listing_ + listing.id)
+
+    assertEquals(ownProfile, navController.currentBackStackEntry?.id)
+    // The round trip added nothing: only Browse is below, so Back does not show the profile twice.
+    assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
+  }
+
+  @Test
+  fun lenderCardOnYourOwnListingOpensYourProfileWhenItIsNotOpen() {
+    setAppSignedInAsOwner()
+    openListingDetail()
+    waitForTag(C.Tag.listing_detail_lender_card)
+
+    tapLenderCard()
+    waitForTag(C.Tag.profile_listing_ + listing.id)
+
+    assertCurrentScreen(Screen.Profile)
+    assertEquals(
+        Screen.ListingDetail.route,
+        navController.previousBackStackEntry?.destination?.route,
+    )
   }
 
   @Test
