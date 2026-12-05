@@ -281,7 +281,6 @@
     <string name="top_bar_menu">Menu</string>
     <string name="top_bar_profile">Profile</string>
     <string name="drawer_admin_badge">Admin</string>
-    <string name="drawer_footer">Screens tied to one listing or rental open from inside the app.</string>
 
     <!-- Authentication -->
     <!-- The wordmark is split so each half can have its own color. -->

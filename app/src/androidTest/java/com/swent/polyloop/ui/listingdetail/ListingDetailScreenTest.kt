@@ -287,7 +287,12 @@ class ListingDetailScreenTest {
             FakeWalletRepository(),
         )
     composeTestRule.setContent {
-      ListingDetailScreen(viewModel = viewModel, onLenderClick = {}, onRequestSent = {})
+      ListingDetailScreen(
+          viewModel = viewModel,
+          onLenderClick = {},
+          onOwnProfileClick = {},
+          onRequestSent = {},
+      )
     }
 
     waitForTag(C.Tag.listing_detail_lender_card)
@@ -367,7 +372,12 @@ class ListingDetailScreenTest {
             FakeWalletRepository(),
         )
     composeTestRule.setContent {
-      ListingDetailScreen(viewModel = viewModel, onLenderClick = {}, onRequestSent = {})
+      ListingDetailScreen(
+          viewModel = viewModel,
+          onLenderClick = {},
+          onOwnProfileClick = {},
+          onRequestSent = {},
+      )
     }
     waitForTag(C.Tag.listing_detail_pickup_area)
     assertPickupMapShown()
@@ -418,6 +428,28 @@ class ListingDetailScreenTest {
 
     assertEquals(1, lenderClicks)
     assertEquals(0, requestClicks)
+  }
+
+  @Test
+  fun clickingLenderCardOnOwnListingCallsOnOwnProfileClick() {
+    var ownProfileClicks = 0
+    composeTestRule.setContent {
+      ListingDetailContent(
+          uiState = ListingDetailUiState(listing = listing, isOwnListing = true),
+          onRequestDates = {},
+          onConfirmDates = { _, _ -> },
+          onDismissDatePicker = {},
+          onLenderClick = { lenderClicks++ },
+          onRetry = {},
+          today = today,
+          onOwnProfileClick = { ownProfileClicks++ },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_lender_card).performScrollTo().performClick()
+
+    assertEquals(1, ownProfileClicks)
+    assertEquals(0, lenderClicks)
   }
 
   @Test
@@ -727,6 +759,7 @@ class ListingDetailScreenTest {
       ListingDetailScreen(
           viewModel = viewModel,
           onLenderClick = { clickedOwnerId = it },
+          onOwnProfileClick = {},
           onRequestSent = {},
       )
     }
@@ -914,6 +947,7 @@ class ListingDetailScreenTest {
         ListingDetailScreen(
             viewModel = viewModel,
             onLenderClick = {},
+            onOwnProfileClick = {},
             onRequestSent = { sent += it },
         )
       }
