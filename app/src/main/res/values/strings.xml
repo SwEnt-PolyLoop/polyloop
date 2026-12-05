@@ -308,6 +308,7 @@
     <string name="auth_password_rule_lowercase">At least one lowercase letter</string>
     <string name="auth_password_rule_digit">At least one number</string>
     <string name="auth_password_rule_special">At least one special character</string>
+    <string name="auth_password_rule_special_accepted">Accepted: %1$s</string>
     <string name="auth_error_wrong_credentials">The email or password is incorrect.</string>
     <string name="auth_error_weak_password">Your password is too weak.</string>
     <string name="auth_error_password_too_long">Your password is too long.</string>
