@@ -113,7 +113,6 @@ class RentalDetailViewModelReturnedTest {
 
   /** Asserts what both roles see of [returned], apart from the other person. */
   private fun assertReturned(state: RentalDetailUiState) {
-    assertTrue(state.isSupported)
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(RentalStatus.RETURNED, state.status)
@@ -154,7 +153,6 @@ class RentalDetailViewModelReturnedTest {
   fun aReturnedRentalWithoutAReturnDateIsSupportedWithNoDate() {
     val state = viewModel(returned.copy(returnedAt = null)).uiState.value
 
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.RETURNED, state.status)
     assertNull(state.returnedAt)
   }
@@ -186,7 +184,6 @@ class RentalDetailViewModelReturnedTest {
     rentals.setStatus(active.id, RentalStatus.RETURNED, returnedAt = returnedAt)
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.RETURNED, state.status)
     assertEquals(returnedAt, state.returnedAt)
     vm.onScreenResumed()

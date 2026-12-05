@@ -141,7 +141,6 @@ class RentalDetailViewModelOverdueTest {
 
   /** Asserts what both roles see of [overdue], apart from the other person and the late day. */
   private fun assertOverdue(state: RentalDetailUiState) {
-    assertTrue(state.isSupported)
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(RentalStatus.OVERDUE, state.status)
@@ -275,7 +274,6 @@ class RentalDetailViewModelOverdueTest {
     live.value = overdue
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.OVERDUE, state.status)
     assertEquals(17, state.lateFees)
     assertEquals(1, state.overdueDay)
@@ -337,7 +335,6 @@ class RentalDetailViewModelOverdueTest {
 
   /** Asserts what both roles see of [lost], apart from the other person. */
   private fun assertLost(state: RentalDetailUiState) {
-    assertTrue(state.isSupported)
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(RentalStatus.LOST, state.status)

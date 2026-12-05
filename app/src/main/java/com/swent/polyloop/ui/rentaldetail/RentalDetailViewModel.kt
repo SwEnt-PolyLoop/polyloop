@@ -53,45 +53,41 @@ enum class ClosedBy {
  * State of the Rental detail screen for one rental, with raw values the screen formats itself.
  * [errorMsg] is non-null when the rental could not be read; it is blank when the failure carried no
  * message, and the screen then shows a generic text. [notFound] is true when there is no such
- * rental. [isSupported] is false for a status the screen does not handle yet (any but Requested,
- * Accepted, Active, Overdue, Returned, Disputed, Cancelled, Declined, Closed, Lost): only
- * [itemTitle] is then set, for the placeholder. [isLender] is true when the signed-in user owns the
- * item. [sentAt] is when the request was sent, [endDate] the return day and [rentalPrice] the total
- * price in PolyPoints. [suggestedDeposit] is the listing's item value in PolyPoints, or null when
- * the listing is missing or could not be read. [pickupArea] is the name copied on the rental, or
- * the listing's if the request was sent before the listing was geocoded. [pickupPoint] is the
- * listing's public point, or null when the listing is missing, could not be read or is not geocoded
- * yet. [otherPerson] is the borrower for the lender and the owner for the borrower. [isOffline] is
- * true while the phone has no connection; the screen then shows the pickup area of a request as a
- * placeholder instead of the map. [offer] is the deposit offer waiting for an answer, if any,
- * [isOfferMine] is true when the signed-in user wrote it, and [isOfferExpired] once it has expired
- * by the phone's clock, even before the hourly `expireOffers` job removes it. [deposit] is the
- * accepted amount in PolyPoints, and [pickupAddress] and [returnAddress] are the exact addresses,
- * set once the rental is accepted. [lateFees] is the total taken from the deposit for a late
- * return, in PolyPoints, and 0 when the return was never late. [cancelledAt] is when the rental was
- * cancelled, null when unknown (not cancelled, or cancelled before the field existed). [returnedAt]
- * is when the item was given back, null when unknown (not returned, or returned before the field
- * existed). [closedAt] is when the rental closed, null when unknown (not closed, or closed before
- * the field existed, which for now is every closed rental: no Cloud Function writes it yet).
- * [closedBy] is how a closed rental closed, from its dispute; null for any other status and while
- * it is unknown (the dispute not read yet, or its read failed). [serverToday] is today by the
- * server's clock, which Start Pickup, Start Return, the cancel window of an accepted rental and the
- * late day of an overdue one go by: read only for an accepted, active or overdue rental (never for
- * a returned, cancelled, declined or closed one), again each time the screen comes back (so a
- * screen left open across days does not keep an old day), and null until it is read or when it is
- * unknown (the server was not reached since the phone booted). [isReadingServerToday] is true while
- * it is being read with no day known yet, so the screen can tell a read still running from an
- * unknown date; a re-read of a known day leaves it false. [isCancelling] is true while a cancel is
- * being sent, and [cancelError] is non-null when the last one failed (blank when the failure
- * carried no message, like [errorMsg]). [liveUpdatesStopped] is true once following the rental
- * failed, until the next load: the offer is then hidden because it may be out of date, so a missing
- * offer no longer means there is none.
+ * rental. [isLender] is true when the signed-in user owns the item. [sentAt] is when the request
+ * was sent, [endDate] the return day and [rentalPrice] the total price in PolyPoints.
+ * [suggestedDeposit] is the listing's item value in PolyPoints, or null when the listing is missing
+ * or could not be read. [pickupArea] is the name copied on the rental, or the listing's if the
+ * request was sent before the listing was geocoded. [pickupPoint] is the listing's public point, or
+ * null when the listing is missing, could not be read or is not geocoded yet. [otherPerson] is the
+ * borrower for the lender and the owner for the borrower. [isOffline] is true while the phone has
+ * no connection; the screen then shows the pickup area of a request as a placeholder instead of the
+ * map. [offer] is the deposit offer waiting for an answer, if any, [isOfferMine] is true when the
+ * signed-in user wrote it, and [isOfferExpired] once it has expired by the phone's clock, even
+ * before the hourly `expireOffers` job removes it. [deposit] is the accepted amount in PolyPoints,
+ * and [pickupAddress] and [returnAddress] are the exact addresses, set once the rental is accepted.
+ * [lateFees] is the total taken from the deposit for a late return, in PolyPoints, and 0 when the
+ * return was never late. [cancelledAt] is when the rental was cancelled, null when unknown (not
+ * cancelled, or cancelled before the field existed). [returnedAt] is when the item was given back,
+ * null when unknown (not returned, or returned before the field existed). [closedAt] is when the
+ * rental closed, null when unknown (not closed, or closed before the field existed, which for now
+ * is every closed rental: no Cloud Function writes it yet). [closedBy] is how a closed rental
+ * closed, from its dispute; null for any other status and while it is unknown (the dispute not read
+ * yet, or its read failed). [serverToday] is today by the server's clock, which Start Pickup, Start
+ * Return, the cancel window of an accepted rental and the late day of an overdue one go by: read
+ * only for an accepted, active or overdue rental (never for a returned, cancelled, declined or
+ * closed one), again each time the screen comes back (so a screen left open across days does not
+ * keep an old day), and null until it is read or when it is unknown (the server was not reached
+ * since the phone booted). [isReadingServerToday] is true while it is being read with no day known
+ * yet, so the screen can tell a read still running from an unknown date; a re-read of a known day
+ * leaves it false. [isCancelling] is true while a cancel is being sent, and [cancelError] is
+ * non-null when the last one failed (blank when the failure carried no message, like [errorMsg]).
+ * [liveUpdatesStopped] is true once following the rental failed, until the next load: the offer is
+ * then hidden because it may be out of date, so a missing offer no longer means there is none.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
     val errorMsg: String? = null,
     val notFound: Boolean = false,
-    val isSupported: Boolean = true,
     val isLender: Boolean = false,
     val itemTitle: String = "",
     val status: RentalStatus? = null,
@@ -422,20 +418,6 @@ class RentalDetailViewModel(
         _uiState.update { it.copy(isLoading = false, notFound = true) }
         return@launch
       }
-      if (rental.status !in SUPPORTED_STATUSES) {
-        // Only these statuses are built so far: the screen shows a placeholder with the title until
-        // the
-        // other statuses are, so everything else stays at its default and neither the listing, the
-        // other person's profile nor the dispute is read.
-        _uiState.update {
-          RentalDetailUiState(
-              isSupported = false,
-              itemTitle = rental.listingTitle,
-              isOffline = it.isOffline,
-          )
-        }
-        return@launch
-      }
       val uid = authRepository.getCurrentUser()?.uid.orEmpty()
       val isLender = uid == rental.ownerId
       val otherUid = if (isLender) rental.borrowerId else rental.ownerId
@@ -507,8 +489,7 @@ class RentalDetailViewModel(
    * cancelled, returned or closed meanwhile shows as Cancelled, Returned or Closed, with its date,
    * without a reload (a rental that turns Closed reads its dispute then), an overdue rental that
    * turns lost meanwhile shows as Lost, and a request declined meanwhile shows as Declined, with no
-   * offer, without a reload either; one that moves to a status the screen does not handle yet (e.g.
-   * Frozen) shows the placeholder. The listing id never changes, so it is not copied from the live
+   * offer, without a reload either. The listing id never changes, so it is not copied from the live
    * rental.
    *
    * @param uid the signed-in user, used to tell whether the live offer is theirs.
@@ -536,14 +517,6 @@ class RentalDetailViewModel(
         .collect { live ->
           when {
             live == null -> Unit
-            live.status !in SUPPORTED_STATUSES ->
-                _uiState.update {
-                  RentalDetailUiState(
-                      isSupported = false,
-                      itemTitle = live.listingTitle,
-                      isOffline = it.isOffline,
-                  )
-                }
             else ->
                 _uiState.update {
                   it.copy(
@@ -579,21 +552,6 @@ class RentalDetailViewModel(
   }
 
   private companion object {
-    /** The statuses the screen shows in full; every other one shows the placeholder. */
-    val SUPPORTED_STATUSES =
-        setOf(
-            RentalStatus.REQUESTED,
-            RentalStatus.ACCEPTED,
-            RentalStatus.ACTIVE,
-            RentalStatus.OVERDUE,
-            RentalStatus.RETURNED,
-            RentalStatus.DISPUTED,
-            RentalStatus.CANCELLED,
-            RentalStatus.DECLINED,
-            RentalStatus.CLOSED,
-            RentalStatus.LOST,
-        )
-
     /**
      * Whether [status] shows something that goes by the server's day: Start Pickup and the cancel
      * window (Accepted), Start Return (Active), or the late day, "Day n of 3" (Overdue), read from
