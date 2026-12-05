@@ -79,7 +79,7 @@ Each rental has exactly one 1:1 conversation between its lender and borrower. Vi
 - A push notification for each new message.
 - Offline: the chat list and the most recent messages stay readable from cache; the send button is disabled.
 - The chat stays open during a dispute, so both people can keep talking while they settle it.
-- Messages typed by users are text only.
+- Messages typed by users are text only, at most 1,000 characters: typing or pasting stops there.
 
 ## Browse
 

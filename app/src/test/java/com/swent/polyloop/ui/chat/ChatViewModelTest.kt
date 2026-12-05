@@ -237,6 +237,15 @@ class ChatViewModelTest {
   }
 
   @Test
+  fun aDraftStopsAtTheLongestMessage() {
+    val vm = viewModel()
+
+    vm.onDraftChange("a".repeat(Message.MAX_TEXT_LENGTH + 50))
+
+    assertEquals("a".repeat(Message.MAX_TEXT_LENGTH), vm.uiState.value.draft)
+  }
+
+  @Test
   fun sendingClearsTheDraftAndShowsTheMessage() {
     val vm = viewModel()
     vm.onDraftChange("See you at 5?")
