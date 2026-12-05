@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -39,6 +41,8 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.createlisting.CameraLens
+import com.swent.polyloop.ui.createlisting.CameraLensKey
 import com.swent.polyloop.ui.createlisting.staleFile
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.io.File
@@ -66,10 +70,10 @@ class EditProfileScreenTest {
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-  private val john = UserProfile(uid = "me", name = "John", email = "john@epfl.ch")
+  private val john = UserProfile(uid = "me", name = "John")
   private val profiles = FakeProfileRepository(listOf(john))
   private val auth =
-      FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = john.email, name = "John"))
+      FakeAuthRepository(signedInUser = AuthUser(uid = "me", email = "john@epfl.ch", name = "John"))
   private val connectivity = FakeConnectivityRepository()
   private val viewModel by lazy { EditProfileViewModel(profiles, auth, connectivity) }
 
@@ -280,6 +284,17 @@ class EditProfileScreenTest {
     node(C.Tag.create_listing_camera).assertIsDisplayed()
     node(C.Tag.create_listing_camera_shutter).assertIsEnabled()
     node(C.Tag.create_listing_camera_count).assertDoesNotExist()
+  }
+
+  @Test
+  fun theCameraOpensOnTheFrontCamera() {
+    showScreen()
+    composeTestRule.runOnIdle { viewModel.openCamera() }
+
+    // The test emulators have both cameras, or none on CI. Only a phone with a back camera and no
+    // front one would open on the back camera.
+    node(C.Tag.create_listing_camera)
+        .assert(SemanticsMatcher.expectValue(CameraLensKey, CameraLens.FRONT))
   }
 
   @Test

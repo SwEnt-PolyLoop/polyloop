@@ -12,14 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -40,7 +36,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swent.polyloop.R
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.ProfileAvatar
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+/** The size of the stars of the rating in the header. */
+private val HEADER_STAR_SIZE = 15.dp
 
 /**
  * The Profile screen, for the signed-in user's own profile or someone else's.
@@ -67,10 +70,16 @@ fun ProfileScreen(
       onSignOut = viewModel::signOut,
       onRetry = viewModel::retry,
       onRetryListings = viewModel::refreshListings,
+      onRetryReviews = viewModel::retryReviews,
   )
 }
 
-/** The Profile screen for a given [uiState], without a ViewModel (used by tests and previews). */
+/**
+ * The Profile screen for a given [uiState], without a ViewModel (used by tests and previews).
+ *
+ * @param today the date the year of a review is compared to, and [zone] the zone its day is worked
+ *   out in; tests and previews pass fixed ones.
+ */
 @Composable
 fun ProfileContent(
     uiState: ProfileUiState,
@@ -79,7 +88,10 @@ fun ProfileContent(
     onSignOut: () -> Unit,
     onRetry: () -> Unit,
     onRetryListings: () -> Unit,
+    onRetryReviews: () -> Unit,
     modifier: Modifier = Modifier,
+    today: LocalDate = LocalToday.current,
+    zone: ZoneId = ZoneId.systemDefault(),
 ) {
   Box(
       modifier =
@@ -94,15 +106,16 @@ fun ProfileContent(
           CircularProgressIndicator(
               modifier = Modifier.align(Alignment.Center).testTag(C.Tag.profile_loading)
           )
-      uiState.errorMsg != null -> ProfileError(errorMsg = uiState.errorMsg, onRetry = onRetry)
-      uiState.profileNotFound || profile == null ->
-          Text(
-              text = stringResource(R.string.profile_not_found),
-              style = MaterialTheme.typography.bodyLarge,
-              textAlign = TextAlign.Center,
-              modifier =
-                  Modifier.align(Alignment.Center).padding(16.dp).testTag(C.Tag.profile_not_found),
+      // On the own profile, both states keep "Sign out", so a user whose profile is missing or
+      // keeps failing to load is never stuck signed in.
+      uiState.errorMsg != null ->
+          ProfileError(
+              errorMsg = uiState.errorMsg,
+              onRetry = onRetry,
+              onSignOut = onSignOut.takeIf { uiState.isOwnProfile },
           )
+      uiState.profileNotFound || profile == null ->
+          ProfileNotFound(onSignOut = onSignOut.takeIf { uiState.isOwnProfile })
       else ->
           ProfileLoaded(
               profile = profile,
@@ -111,13 +124,17 @@ fun ProfileContent(
               onEditProfile = onEditProfile,
               onSignOut = onSignOut,
               onRetryListings = onRetryListings,
+              onRetryReviews = onRetryReviews,
+              today = today,
+              zone = zone,
           )
     }
   }
 }
 
+/** The error with "Retry", then "Sign out" when [onSignOut] is given (own profile only). */
 @Composable
-private fun ProfileError(errorMsg: String, onRetry: () -> Unit) {
+private fun ProfileError(errorMsg: String, onRetry: () -> Unit, onSignOut: (() -> Unit)?) {
   Column(
       modifier = Modifier.fillMaxSize().padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -132,12 +149,43 @@ private fun ProfileError(errorMsg: String, onRetry: () -> Unit) {
     Button(onClick = onRetry, modifier = Modifier.testTag(C.Tag.profile_retry_button)) {
       Text(stringResource(R.string.profile_retry))
     }
+    onSignOut?.let { SignOutButton(onSignOut = it) }
+  }
+}
+
+/** "This profile doesn't exist.", then "Sign out" when [onSignOut] is given (own profile only). */
+@Composable
+private fun ProfileNotFound(onSignOut: (() -> Unit)?) {
+  Column(
+      modifier = Modifier.fillMaxSize().padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Text(
+        text = stringResource(R.string.profile_not_found),
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(C.Tag.profile_not_found),
+    )
+    onSignOut?.let { SignOutButton(onSignOut = it) }
+  }
+}
+
+@Composable
+private fun SignOutButton(onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+  OutlinedButton(
+      onClick = onSignOut,
+      shape = MaterialTheme.shapes.medium,
+      modifier = modifier.testTag(C.Tag.profile_sign_out_button),
+  ) {
+    Text(stringResource(R.string.profile_sign_out))
   }
 }
 
 /**
  * The header of [profile], then, on the own profile only, "Edit profile" and "Sign out" side by
- * side, then the listings card ("My listings" on the own profile, "Listings" on someone else's).
+ * side, then the listings card ("My listings" on the own profile, "Listings" on someone else's),
+ * then the reviews card.
  */
 @Composable
 private fun ProfileLoaded(
@@ -147,6 +195,9 @@ private fun ProfileLoaded(
     onEditProfile: () -> Unit,
     onSignOut: () -> Unit,
     onRetryListings: () -> Unit,
+    onRetryReviews: () -> Unit,
+    today: LocalDate,
+    zone: ZoneId,
 ) {
   LazyColumn(
       modifier = Modifier.fillMaxSize(),
@@ -171,6 +222,17 @@ private fun ProfileLoaded(
           modifier = Modifier.padding(top = 12.dp),
       )
     }
+    item {
+      ReviewsCard(
+          reviews = uiState.reviews,
+          isLoading = uiState.reviewsLoading,
+          hasError = uiState.reviewsError,
+          isOffline = uiState.reviewsOffline,
+          onRetry = onRetryReviews,
+          today = today,
+          zone = zone,
+      )
+    }
   }
 }
 
@@ -191,17 +253,15 @@ private fun ProfileActions(onEditProfile: () -> Unit, onSignOut: () -> Unit) {
     ) {
       Text(stringResource(R.string.profile_edit))
     }
-    OutlinedButton(
-        onClick = onSignOut,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.weight(1f).testTag(C.Tag.profile_sign_out_button),
-    ) {
-      Text(stringResource(R.string.profile_sign_out))
-    }
+    SignOutButton(onSignOut = onSignOut, modifier = Modifier.weight(1f))
   }
 }
 
-/** Avatar (the photo, or the initial), name, and rating with the number of reviews. */
+/**
+ * Avatar (the photo, or the initial), name, and rating: five stars filled to the average rounded to
+ * the nearest whole star, then the average and the number of reviews; without a review, only the
+ * "No reviews yet" text.
+ */
 @Composable
 private fun ProfileHeader(profile: UserProfile) {
   Column(
@@ -219,13 +279,12 @@ private fun ProfileHeader(profile: UserProfile) {
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (profile.reviewCount > 0) {
-        Icon(
-            Icons.Default.Star,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
-            modifier = Modifier.size(16.dp),
+        Stars(
+            stars = profile.averageRating.roundToInt().coerceIn(0, 5),
+            starSize = HEADER_STAR_SIZE,
+            modifier = Modifier.testTag(C.Tag.profile_rating_stars),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(8.dp))
       }
       Text(
           text =

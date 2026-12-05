@@ -74,6 +74,14 @@
     <string name="profile_other_listings_stale">Could not refresh the listings. These are the last ones loaded.</string>
     <string name="profile_other_listings_stale_empty">Could not refresh the listings.</string>
     <string name="profile_other_listings_offline">Listings are unavailable offline</string>
+    <string name="profile_reviews">Reviews</string>
+    <string name="profile_reviews_error">Could not load the reviews</string>
+    <string name="profile_reviews_offline">Reviews are unavailable offline</string>
+    <string name="profile_review_item_date">%1$s · %2$s</string>
+    <plurals name="profile_review_stars">
+        <item quantity="one">%1$d out of 5 stars</item>
+        <item quantity="other">%1$d out of 5 stars</item>
+    </plurals>
     <string name="profile_listing_status_available">Available</string>
     <string name="profile_listing_status_booked">Booked</string>
     <string name="profile_listing_status_on_loan">On loan</string>
@@ -161,6 +169,7 @@
     <string name="wallet_row_title">%1$s · %2$s</string>
     <string name="wallet_type_recharge">Recharge</string>
     <string name="wallet_type_rental_payment">Rental payment</string>
+    <string name="wallet_type_rental_price_released">Rental price returned</string>
     <string name="wallet_type_late_fee">Late fee received</string>
     <string name="wallet_type_deposit_held">Deposit held</string>
     <string name="wallet_type_deposit_released">Deposit released</string>
@@ -192,6 +201,8 @@
     <string name="create_listing_camera_shutter">Take photo</string>
     <string name="create_listing_camera_count">%1$d / %2$d</string>
     <string name="create_listing_camera_error">The camera is not available. Close it and try again.</string>
+    <string name="create_listing_camera_switch_to_front">Switch to the front camera</string>
+    <string name="create_listing_camera_switch_to_back">Switch to the back camera</string>
     <plurals name="create_listing_missing_photos">
         <item quantity="one">Add %d more photo to publish.</item>
         <item quantity="other">Add %d more photos to publish.</item>
@@ -213,6 +224,7 @@
     <string name="create_listing_price_required">Please enter a price per day.</string>
     <!-- Keep 99,999 in sync with Listing.MAX_AMOUNT -->
     <string name="create_listing_amount_invalid">Please enter a whole number from 1 to 99,999.</string>
+    <string name="create_listing_price_above_item_value">The price per day can\'t be more than the item\'s value.</string>
     <string name="create_listing_item_value_label">Item value</string>
     <string name="create_listing_item_value_required">Please enter the item value.</string>
     <string name="create_listing_pp_suffix">PP</string>
@@ -492,6 +504,15 @@
     <!-- Under the late-day bar of an overdue rental, e.g. "Lost after day 3" -->
     <string name="rental_detail_overdue_lost_after">Lost after day %1$d</string>
     <string name="rental_detail_late_fees_so_far_label">Late fees so far</string>
+    <!-- The headline of a lost rental, the same for both roles -->
+    <string name="rental_detail_lost_headline">Counted as lost</string>
+    <!-- The body of a lost rental, the same for both roles; the number is the late days allowed -->
+    <plurals name="rental_detail_lost_body">
+        <item quantity="one">The item wasn\'t returned within %1$d day of the deadline. The deposit was paid.</item>
+        <item quantity="other">The item wasn\'t returned within %1$d days of the deadline. The deposit was paid.</item>
+    </plurals>
+    <!-- The deposit of a lost rental, all of it paid to the lender, e.g. "60 PP · paid" -->
+    <string name="rental_detail_deposit_paid">%1$d PP · paid</string>
     <!-- The headline of a closed rental, e.g. "Closed 9 Oct" -->
     <string name="rental_detail_closed_headline">Closed %1$s</string>
     <!-- The headline of a closed rental whose close date is not known -->
@@ -510,6 +531,8 @@
     <string name="rental_detail_review_unknown_borrower">the borrower</string>
     <!-- Under the review prompt's title, e.g. "Ski helmet · rental closed" -->
     <string name="rental_detail_review_closed">%1$s · rental closed</string>
+    <!-- Under the review prompt's title on a lost rental, e.g. "Ski helmet · item lost" -->
+    <string name="rental_detail_review_lost">%1$s · item lost</string>
     <!-- Read out by screen readers for each star of the review prompt, e.g. "3 stars" -->
     <plurals name="rental_detail_review_star">
         <item quantity="one">%d star</item>
@@ -518,7 +541,7 @@
     <string name="rental_detail_review_later">Later</string>
     <string name="rental_detail_review_submit">Submit</string>
     <string name="rental_detail_review_error">Could not send your rating. Try again.</string>
-    <!-- In the status card of a closed rental after "Later", e.g. "Rate Mara" -->
+    <!-- In the status card of a closed or lost rental after "Later", e.g. "Rate Mara" -->
     <string name="rental_detail_review_rate">Rate %1$s</string>
     <!-- The deposit of a rental closed by a dispute agreement, e.g. "43 PP · split" -->
     <string name="rental_detail_deposit_split">%1$d PP · split</string>
@@ -532,6 +555,8 @@
     <string name="dispute_settled">Settled</string>
     <!-- The item, then the deposit, e.g. "Bike pump · deposit 60 PP" -->
     <string name="dispute_item_deposit">%1$s · deposit %2$d PP</string>
+    <!-- Used instead when the rental had late fees: the amount is the deposit left after them, e.g. "Bike pump · deposit 43 PP (late fees deducted)" -->
+    <string name="dispute_item_deposit_after_late_fees">%1$s · deposit %2$d PP (late fees deducted)</string>
     <string name="dispute_step_settle">Settle</string>
     <string name="dispute_step_llm">LLM proposal</string>
     <string name="dispute_step_court">Court</string>
@@ -580,7 +605,7 @@
     <string name="dispute_escalated_by_other">%1$s escalated the dispute.</string>
     <string name="dispute_escalated_automatically">The dispute moved on to the next stage.</string>
     <string name="dispute_escalate_title">Escalate the dispute?</string>
-    <string name="dispute_escalate_text">It will move on to the LLM proposal stage. This cannot be undone.</string>
+    <string name="dispute_escalate_text">It will move on to the LLM proposal stage. The condition photos of this rental will be sent to Google\'s Gemini to propose a split. This cannot be undone.</string>
     <string name="dispute_escalate_confirm">Escalate</string>
     <string name="dispute_retry">Retry</string>
     <string name="dispute_send">Send</string>
@@ -591,6 +616,25 @@
     <!-- Read by screen readers on the lender's and the borrower's percent fields -->
     <string name="dispute_lender_share_description">Lender\'s share in percent</string>
     <string name="dispute_borrower_share_description">Borrower\'s share in percent</string>
+    <!-- LLM proposal stage -->
+    <string name="dispute_llm_title">LLM proposal</string>
+    <string name="dispute_llm_lender_share">Lender %1$d%%</string>
+    <string name="dispute_llm_borrower_share">Borrower %1$d%%</string>
+    <string name="dispute_llm_ai_note">Proposed by an AI model, which can be wrong.</string>
+    <string name="dispute_llm_pending">Gemini is reading the photos…</string>
+    <string name="dispute_llm_failed">The AI could not propose a split.</string>
+    <string name="dispute_llm_no_retry">It cannot be asked again. Reject the proposal to take the dispute to court.</string>
+    <string name="dispute_llm_try_again">Try again</string>
+    <string name="dispute_llm_reject">Reject</string>
+    <string name="dispute_llm_answers">Answers</string>
+    <string name="dispute_llm_accepted">Accepted</string>
+    <string name="dispute_llm_waiting">Waiting</string>
+    <string name="dispute_llm_waiting_for_other">You accepted. Waiting for %1$s.</string>
+    <string name="dispute_llm_footnote">If either party rejects, the deposit stays frozen until a court ruling is uploaded.</string>
+    <string name="dispute_llm_reject_failed">Could not reject the proposal. Try again.</string>
+    <string name="dispute_llm_retry_failed">Could not ask the AI again. Try again.</string>
+    <string name="dispute_reject_title">Reject the LLM proposal?</string>
+    <string name="dispute_reject_text">The dispute goes to court and the deposit stays frozen. This cannot be undone.</string>
 
     <!-- Handover -->
     <string name="handover_error">Could not load this rental.</string>
@@ -702,9 +746,11 @@
     <!-- Once the borrower has scanned, e.g. "Picked up by Mara · the rental has started" -->
     <string name="handover_code_picked_up">Picked up by %1$s · the rental has started</string>
     <string name="handover_code_picked_up_no_name">Picked up · the rental has started</string>
-    <!-- The lender's check of the returned item (Figma 17b) -->
+    <!-- The lender's check of the returned item (Figma 17, 17a–17c) -->
     <string name="handover_return_scanned">Return scanned</string>
     <string name="handover_deposit_stays_held">The deposit stays held until you decide.</string>
+    <!-- Once "Flag damage" was sent -->
+    <string name="handover_deposit_held_until_settled">The deposit stays held until the dispute is settled.</string>
     <!-- Once "Item is fine" was sent, e.g. "The deposit was released to Mara." -->
     <string name="handover_deposit_released_to">The deposit was released to %1$s.</string>
     <string name="handover_deposit_released_to_no_name">The deposit was released to the borrower.</string>
@@ -717,7 +763,14 @@
     <string name="handover_flag_damage_detail">Opens a dispute, deposit stays held</string>
     <string name="handover_check_sending">Sending your answer</string>
     <string name="handover_check_failed">Could not send your answer. Try again.</string>
-    <string name="handover_check_sent">Your answer was sent.</string>
+    <string name="handover_check_rental_changed">This rental has already moved on, so this answer can no longer be sent.</string>
+    <!-- In the "Flag damage" button once it was sent -->
+    <string name="handover_dispute_opened">Dispute opened</string>
+    <!-- The armed answer, confirmed by dragging its knob to the end (Figma 17a, 17b) -->
+    <string name="handover_slide_to_confirm">Slide to confirm</string>
+    <!-- What a double tap on the armed answer does, read by screen readers, e.g. "Confirm Item is fine" -->
+    <string name="handover_slide_confirm">Confirm %1$s</string>
+    <string name="handover_slide_cancel">Cancel</string>
     <!-- The borrower once the return is scanned, while the lender checks the item -->
     <string name="handover_waiting_check">The return was scanned. %1$s now checks the item against the pickup photos.</string>
     <string name="handover_waiting_check_no_name">The return was scanned. The lender now checks the item against the pickup photos.</string>

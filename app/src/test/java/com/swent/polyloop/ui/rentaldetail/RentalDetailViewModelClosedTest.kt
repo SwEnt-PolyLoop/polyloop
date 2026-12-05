@@ -231,8 +231,20 @@ class RentalDetailViewModelClosedTest {
   }
 
   @Test
+  fun theDisputeIsNeverReadForARentalThatTurnsLostWhileTheScreenIsOpen() {
+    // A lost rental reads its review like a closed one, but not its dispute: it never closed.
+    val vm = viewModel(returned.copy(status = RentalStatus.OVERDUE, returnedAt = null))
+
+    rentals.setStatus(returned.id, RentalStatus.LOST)
+
+    assertEquals(RentalStatus.LOST, vm.uiState.value.status)
+    assertEquals(0, disputes.observeCalls)
+    assertNull(vm.uiState.value.closedBy)
+  }
+
+  @Test
   fun theDisputeIsNeverReadForAStatusNotBuiltYet() {
-    val state = viewModel(returned.copy(status = RentalStatus.LOST)).uiState.value
+    val state = viewModel(returned.copy(status = RentalStatus.FROZEN)).uiState.value
 
     assertFalse(state.isSupported)
     assertEquals(0, disputes.observeCalls)

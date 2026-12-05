@@ -32,12 +32,13 @@ import com.swent.polyloop.ui.components.formatDay
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** A white card with a bold [title] and its [content] under it. */
+/** A white card with a bold [title], after [leading], and its [content] under it. */
 @Composable
-private fun DisputeCard(
+internal fun DisputeCard(
     title: String,
     modifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -46,7 +47,12 @@ private fun DisputeCard(
         modifier = Modifier.padding(dimensionResource(R.dimen.dispute_card_padding)),
         verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.dispute_card_spacing)),
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement =
+              Arrangement.spacedBy(dimensionResource(R.dimen.dispute_card_spacing)),
+      ) {
+        leading?.invoke()
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -254,7 +260,12 @@ private fun ProposalError(error: DisputeActionError?) {
         DisputeActionError.PROPOSE -> R.string.dispute_propose_failed
         DisputeActionError.ACCEPT -> R.string.dispute_accept_failed
         DisputeActionError.PROPOSAL_CHANGED -> R.string.dispute_proposal_changed
+        // Not about the split on the table: shown next to "Escalate now" or the LLM proposal.
         DisputeActionError.ESCALATE,
+        DisputeActionError.LLM_ACCEPT,
+        DisputeActionError.LLM_PROPOSAL_CHANGED,
+        DisputeActionError.LLM_REJECT,
+        DisputeActionError.LLM_RETRY,
         null -> return
       }
   ErrorText(stringResource(text), Modifier.testTag(C.Tag.dispute_proposal_error))

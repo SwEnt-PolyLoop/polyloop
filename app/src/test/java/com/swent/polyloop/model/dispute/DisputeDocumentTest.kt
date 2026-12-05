@@ -5,7 +5,10 @@ package com.swent.polyloop.model.dispute
 import com.google.firebase.Timestamp
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DisputeDocumentTest {
@@ -15,6 +18,23 @@ class DisputeDocumentTest {
   private fun proposal(lenderPercent: Any? = 70L): Map<String, Any?> =
       mapOf("authorId" to "lender", "lenderPercent" to lenderPercent, "createdAt" to Timestamp(at))
 
+  /** A ready LLM proposal as the Cloud Functions store it, with [changes] applied. */
+  private fun llm(vararg changes: Pair<String, Any?>): Map<String, Any?> =
+      mapOf(
+          "status" to "READY",
+          "attempt" to 2L,
+          "lenderPercent" to 55L,
+          "reasoning" to "A new scratch on the frame.",
+          "model" to "gemini",
+          "photoIds" to listOf("p1"),
+          "createdAt" to Timestamp(at),
+          "acceptedBy" to listOf("lender"),
+      ) + changes
+
+  /** The LLM proposal read from a dispute in LLM_PROPOSAL that stores [value]. */
+  private fun llmRead(value: Any?): LlmProposal? =
+      disputeFromDocument("r1", stored(DisputeFields.LLM_PROPOSAL to value)).llmProposal
+
   /** A dispute as the Cloud Functions store it, with [changes] applied (null removes a field). */
   private fun stored(vararg changes: Pair<String, Any?>): Map<String, Any?> =
       (mapOf(
@@ -23,6 +43,7 @@ class DisputeDocumentTest {
               DisputeFields.ESCALATES_AT to Timestamp(at),
               DisputeFields.ESCALATED_BY to "borrower",
               DisputeFields.AGREED_AT to Timestamp(at),
+              DisputeFields.LLM_PROPOSAL to llm(),
           ) + changes)
           .filterValues { it != null }
 
@@ -36,6 +57,14 @@ class DisputeDocumentTest {
             escalatesAt = at,
             agreedAt = at,
             escalatedBy = "borrower",
+            llmProposal =
+                LlmProposal(
+                    status = LlmProposalStatus.READY,
+                    attempt = 2,
+                    lenderPercent = 55,
+                    reasoning = "A new scratch on the frame.",
+                    acceptedBy = setOf("lender"),
+                ),
         ),
         disputeFromDocument("r1", stored()),
     )
@@ -51,10 +80,20 @@ class DisputeDocumentTest {
                 DisputeFields.ESCALATES_AT to null,
                 DisputeFields.AGREED_AT to null,
                 DisputeFields.ESCALATED_BY to null,
+                DisputeFields.LLM_PROPOSAL to null,
             ),
         )
 
-    assertEquals(Dispute("r1", DisputeStage.LLM_PROPOSAL, emptyList(), null), dispute)
+    assertEquals(
+        Dispute(
+            "r1",
+            DisputeStage.LLM_PROPOSAL,
+            emptyList(),
+            null,
+            llmProposal = LlmProposal(LlmProposalStatus.PENDING, attempt = 1),
+        ),
+        dispute,
+    )
   }
 
   @Test
@@ -75,5 +114,64 @@ class DisputeDocumentTest {
     broken.forEach { data ->
       assertThrows(IllegalStateException::class.java) { disputeFromDocument("r1", data) }
     }
+  }
+
+  @Test
+  fun theLlmProposalIsReadOnlyInTheLlmProposalStage() {
+    listOf("SETTLE", "COURT").forEach { stage ->
+      assertNull(disputeFromDocument("r1", stored(DisputeFields.STAGE to stage)).llmProposal)
+    }
+  }
+
+  @Test
+  fun aMissingOrMalformedLlmProposalWaitsForTheLlm() {
+    listOf(null, "READY", listOf("READY"), llm("status" to "THINKING"), llm("status" to null))
+        .forEach { value -> assertEquals(LlmProposalStatus.PENDING, llmRead(value)?.status) }
+  }
+
+  @Test
+  fun aPendingProposalKeepsItsAttemptOnly() {
+    assertEquals(
+        LlmProposal(LlmProposalStatus.PENDING, attempt = 2),
+        llmRead(llm("status" to "PENDING")),
+    )
+  }
+
+  @Test
+  fun aFailedProposalCanBeRetriedWhileAttemptsAreLeft() {
+    val failed = llmRead(llm("status" to "FAILED"))
+
+    assertEquals(LlmProposal(LlmProposalStatus.FAILED, attempt = 2), failed)
+    assertTrue(failed!!.canRetry)
+    assertFalse(llmRead(llm("status" to "FAILED", "attempt" to 3L))!!.canRetry)
+  }
+
+  @Test
+  fun aReadyProposalWithoutAValidSplitReadsAsMalformedAndFailed() {
+    listOf(null, 101L, -1L, 55.5, "55").forEach { lenderPercent ->
+      val read = llmRead(llm("lenderPercent" to lenderPercent))
+
+      assertEquals(
+          LlmProposal(LlmProposalStatus.FAILED, attempt = 2, isMalformed = true),
+          read,
+      )
+      assertFalse(read!!.canRetry)
+    }
+  }
+
+  @Test
+  fun aMissingOrInvalidAttemptReadsAsTheFirst() {
+    listOf(null, 0L, -2L, "2", 2.5).forEach { attempt ->
+      assertEquals(1, llmRead(llm("attempt" to attempt))?.attempt)
+    }
+  }
+
+  @Test
+  fun acceptedByKeepsItsStringsOnlyAndAMissingReasoningIsEmpty() {
+    val read = llmRead(llm("acceptedBy" to listOf("lender", 3L, null), "reasoning" to null))
+
+    assertEquals(setOf("lender"), read?.acceptedBy)
+    assertEquals("", read?.reasoning)
+    assertEquals(emptySet<String>(), llmRead(llm("acceptedBy" to "lender"))?.acceptedBy)
   }
 }

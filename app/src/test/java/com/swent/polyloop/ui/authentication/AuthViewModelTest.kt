@@ -11,6 +11,7 @@ import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.model.profile.FakeProfileRepository
+import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -992,13 +993,13 @@ class AuthViewModelTest {
 
     viewModel.submit()
 
-    assertEquals(listOf(UserProfile("uid1", "John", "john@epfl.ch")), profileRepository.profiles)
+    assertEquals(listOf(UserProfile("uid1", "John")), profileRepository.profiles)
     assertTrue(state.isSignedIn)
   }
 
   @Test
   fun logInKeepsAnExistingProfile() {
-    val existing = UserProfile("uid1", "Johnny", "john@epfl.ch", averageRating = 4.5)
+    val existing = UserProfile("uid1", "Johnny", averageRating = 4.5)
     profileRepository = FakeProfileRepository(listOf(existing))
     viewModel = AuthViewModel(repository, profileRepository)
     fillLogIn()
@@ -1016,7 +1017,7 @@ class AuthViewModelTest {
 
     viewModel.confirmVerified()
 
-    assertEquals(listOf(UserProfile("uid1", "John", "john@epfl.ch")), profileRepository.profiles)
+    assertEquals(listOf(UserProfile("uid1", "John")), profileRepository.profiles)
     assertTrue(state.isSignedIn)
   }
 
@@ -1033,7 +1034,7 @@ class AuthViewModelTest {
   @Test
   fun logInWithoutNameButWithAProfileSignsInWithoutTheNameStep() {
     // The name typed on the name step is only saved in the profile, never in the account.
-    val existing = UserProfile("uid1", "Ben", "john@epfl.ch")
+    val existing = UserProfile("uid1", "Ben")
     profileRepository = FakeProfileRepository(listOf(existing))
     viewModel = AuthViewModel(repository, profileRepository)
 
@@ -1079,7 +1080,7 @@ class AuthViewModelTest {
     viewModel.submitName()
 
     assertEquals(
-        listOf(UserProfile("uid1", "Jane Doe", "john@epfl.ch")),
+        listOf(UserProfile("uid1", "Jane Doe")),
         profileRepository.profiles,
     )
     assertTrue(state.isSignedIn)
@@ -1228,5 +1229,124 @@ class AuthViewModelTest {
     assertThrows(IllegalArgumentException::class.java) {
       AuthViewModel.Factory(repository, profileRepository).create(Other::class.java)
     }
+  }
+
+  // ---------- profile check at start ----------
+
+  /** Opens the screen with [user] already signed in, as when the app starts. */
+  private fun startSignedIn(user: AuthUser, profiles: List<UserProfile> = emptyList()) {
+    repository.signedInUser = user
+    profileRepository = FakeProfileRepository(profiles)
+    viewModel = AuthViewModel(repository, profileRepository)
+  }
+
+  private val ben = AuthUser(uid = "ben", email = "ben@epfl.ch", name = "Ben")
+
+  @Test
+  fun aUserSignedInWithAProfileGoesOnAtStart() {
+    startSignedIn(ben, listOf(UserProfile("ben", "Ben")))
+
+    assertTrue(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun aUserSignedInWithANameButNoProfileGetsItCreatedAtStart() {
+    startSignedIn(ben)
+
+    assertEquals(listOf(UserProfile("ben", "Ben")), profileRepository.profiles)
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aUserSignedInWithoutNameOrProfileIsAskedTheNameAtStartThenLetIn() {
+    startSignedIn(ben.copy(name = ""))
+    assertTrue(state.isAskingName)
+    assertFalse(state.isSignedIn)
+
+    viewModel.onNameChange("Benjamin")
+    viewModel.submitName()
+
+    assertEquals(
+        listOf(UserProfile("ben", "Benjamin")),
+        profileRepository.profiles,
+    )
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aProfileThatCannotBeReadAtStartLetsTheUserInWithoutSigningOut() {
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(failure = IllegalStateException("offline"))
+    viewModel = AuthViewModel(repository, profileRepository)
+
+    assertTrue(state.isSignedIn)
+    assertFalse("signOut()" in repository.calls)
+  }
+
+  @Test
+  fun onlyTheSpinnerShowsWhileTheProfileIsReadAtStart() {
+    val gate = CompletableDeferred<Unit>()
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(listOf(UserProfile("ben", "Ben")))
+    profileRepository.gate = gate
+    viewModel = AuthViewModel(repository, profileRepository)
+    assertTrue(state.isCheckingProfile)
+    assertFalse(state.isSignedIn)
+
+    gate.complete(Unit)
+
+    assertFalse(state.isCheckingProfile)
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun aProfileThatCannotBeCreatedAtStartSignsTheUserOut() {
+    repository.signedInUser = ben
+    val failingCreate =
+        object : ProfileRepository by FakeProfileRepository() {
+          override suspend fun createProfileIfMissing(uid: String, name: String) =
+              Result.failure<Unit>(IllegalStateException("server error"))
+        }
+    viewModel = AuthViewModel(repository, failingCreate)
+
+    assertTrue("signOut()" in repository.calls)
+    assertEquals(AuthError.PROFILE_NOT_CREATED, state.error)
+    assertFalse(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun aProfileReadThatThrowsAtStartLetsTheUserInAndStopsTheSpinner() {
+    repository.signedInUser = ben
+    val throwingRead =
+        object : ProfileRepository by FakeProfileRepository() {
+          override suspend fun getProfile(uid: String): Result<UserProfile?> =
+              throw IllegalStateException("unexpected")
+        }
+    viewModel = AuthViewModel(repository, throwingRead)
+
+    assertTrue(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun aProfileReadThatNeverAnswersAtStartLetsTheUserInAfterTheTimeout() {
+    repository.signedInUser = ben
+    profileRepository = FakeProfileRepository(gate = CompletableDeferred())
+    viewModel = AuthViewModel(repository, profileRepository)
+
+    scheduler.advanceTimeBy(AuthViewModel.PROFILE_CHECK_TIMEOUT_MS - 1)
+    assertTrue(state.isCheckingProfile)
+    scheduler.advanceTimeBy(2)
+
+    assertTrue(state.isSignedIn)
+    assertFalse(state.isCheckingProfile)
+  }
+
+  @Test
+  fun nobodySignedInChecksNoProfileAtStart() {
+    assertFalse(state.isCheckingProfile)
+    assertFalse(state.isSignedIn)
   }
 }

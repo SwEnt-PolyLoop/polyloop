@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.model.dispute
 
+import com.swent.polyloop.model.handover.RentalChangedException
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -53,15 +54,53 @@ interface DisputeRepository {
   /**
    * Opens a dispute, as the signed-in lender, on the returned rental [rentalId] whose item came
    * back damaged; the deposit stays held. Succeeds without a change if the rental has a dispute
-   * already, whatever its status by now. Fails if nobody is signed in, the user is not the lender,
-   * the rental is no longer Returned (e.g. "Item is fine" was sent first; a plain failure, with no
-   * dedicated exception), or it cannot be sent.
+   * already, whatever its status by now. Fails with [RentalChangedException] if the rental is no
+   * longer Returned (e.g. "Item is fine" was sent first). Also fails, with the cause, if nobody is
+   * signed in, the user is not the lender, or it cannot be sent.
    */
   suspend fun openDispute(rentalId: String): Result<Unit>
+
+  /**
+   * Accepts, as the signed-in user, the LLM proposal of the dispute. [attempt] is the one the user
+   * saw: if the proposal is on another attempt (a new one started meanwhile), nothing is accepted
+   * and the call fails with [LlmProposalChangedException]. Once both participants accepted it, the
+   * dispute is settled on its split; accepting it again before that changes nothing. Fails with
+   * [StageChangedException] if the dispute is settled or no longer in [DisputeStage.LLM_PROPOSAL].
+   * Also fails if nobody is signed in, the user does not take part in the rental, the dispute does
+   * not exist, its proposal is not [LlmProposalStatus.READY], or it cannot be sent.
+   */
+  suspend fun acceptLlmProposal(rentalId: String, attempt: Int): Result<Unit>
+
+  /**
+   * Rejects, as the signed-in user, the LLM proposal of the dispute, which moves it to
+   * [DisputeStage.COURT] with the user as [Dispute.escalatedBy]; the deposit stays held. A ready
+   * proposal can be rejected even after an acceptance, and a failed one too (the way out once no
+   * attempt is left). Fails with [LlmProposalChangedException] if the proposal is
+   * [LlmProposalStatus.PENDING] (a new attempt started meanwhile), and with [StageChangedException]
+   * like [acceptLlmProposal]. Also fails if nobody is signed in, the user does not take part in the
+   * rental, the dispute does not exist, or it cannot be sent.
+   */
+  suspend fun rejectLlmProposal(rentalId: String): Result<Unit>
+
+  /**
+   * Asks the LLM again, as the signed-in user, after its proposal failed: the proposal becomes
+   * [LlmProposalStatus.PENDING] on the next attempt. Fails with [LlmProposalChangedException] if
+   * the proposal is pending or ready (another attempt started meanwhile, maybe the user's own whose
+   * answer was lost), and with [StageChangedException] like [acceptLlmProposal]. Also fails if
+   * nobody is signed in, the user does not take part in the rental, the dispute does not exist, no
+   * attempt is left ([MAX_LLM_ATTEMPTS]), or it cannot be sent.
+   */
+  suspend fun retryLlmProposal(rentalId: String): Result<Unit>
 }
 
 /** Thrown when the user accepts a proposal that is no longer the one on the table. */
 class ProposalChangedException : IllegalStateException("The proposal on the table changed")
+
+/**
+ * Thrown when the user answers an LLM proposal that is no longer the one they saw: another attempt
+ * started, or the proposal is still being prepared.
+ */
+class LlmProposalChangedException : IllegalStateException("The LLM proposal changed")
 
 /**
  * Thrown when the user acts on a dispute that is settled or no longer in direct settlement, e.g.

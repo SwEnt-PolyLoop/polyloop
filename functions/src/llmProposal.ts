@@ -15,6 +15,7 @@ import {
 import { writeWithSystemMessage } from "./negotiation";
 import { listingTitleOf } from "./rentalRules";
 import { AdvisorRequest, PermanentAdvisorError, SplitAdvisor } from "./splitAdvisor";
+import { depositToSettle } from "./wallet";
 
 /** Firestore names, as in "Firestore schema" in docs/ARCHITECTURE.md. */
 const DISPUTES = "disputes";
@@ -161,7 +162,7 @@ async function gatherEvidence(db: Firestore, rentalId: string): Promise<Evidence
     itemTitle: listingTitleOf(rental),
     itemDescription: typeof listing?.description === "string" ? listing.description : "",
     itemValue: typeof listing?.itemValue === "number" ? listing.itemValue : null,
-    deposit: typeof rental.deposit === "number" ? rental.deposit : 0,
+    deposit: depositToSettle(rental),
     startDate: typeof rental.startDate === "string" ? rental.startDate : "",
     endDate: typeof rental.endDate === "string" ? rental.endDate : "",
   };

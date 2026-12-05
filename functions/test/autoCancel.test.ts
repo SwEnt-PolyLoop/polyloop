@@ -163,7 +163,7 @@ async function expectMoneyBack({ who, ref }: Accepted) {
     expect.arrayContaining([
       expect.objectContaining({
         id: `rental_price_released_${ref.id}`,
-        type: "RENTAL_PAYMENT",
+        type: "RENTAL_PRICE_RELEASED",
         amount: 15,
       }),
       expect.objectContaining({

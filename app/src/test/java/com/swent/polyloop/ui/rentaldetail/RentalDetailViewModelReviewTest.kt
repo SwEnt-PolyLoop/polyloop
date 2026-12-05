@@ -25,13 +25,19 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The review prompt of Rental detail: shown on a closed rental the user has not rated yet, read
- * only for a closed rental, and sent, closed with "Later" or opened again with "Rate [name]". The
- * rental and the people are in [ClosedRentalFixtures].
+ * The review prompt of Rental detail: shown on a closed or lost rental the user has not rated yet,
+ * read only for a closed or lost rental, and sent, closed with "Later" or opened again with "Rate
+ * [name]". The rental and the people are in [ClosedRentalFixtures].
  */
 class RentalDetailViewModelReviewTest {
 
   @get:Rule val mainDispatcher = MainDispatcherRule()
+
+  /** The rental of [ClosedRentalFixtures] while its item is late: never returned. */
+  private val overdue = returned.copy(status = RentalStatus.OVERDUE, returnedAt = null)
+
+  /** The same rental once the late-fee job marked its item lost. */
+  private val lost = overdue.copy(status = RentalStatus.LOST)
 
   /** The borrower's review of the owner for [rentalId]. */
   private fun borrowersReview(rentalId: String = "r1") =
@@ -231,7 +237,7 @@ class RentalDetailViewModelReviewTest {
   }
 
   @Test
-  fun theReviewIsNeverReadForARentalThatIsNotClosed() {
+  fun theReviewIsNeverReadForARentalThatIsNeitherClosedNorLost() {
     val state = viewModel(returned).uiState.value
 
     assertNull(state.reviewPrompt)
@@ -246,6 +252,54 @@ class RentalDetailViewModelReviewTest {
 
     assertEquals(ReviewPrompt(), vm.uiState.value.reviewPrompt)
     assertEquals(1, profileRepository.getReviewCalls)
+  }
+
+  @Test
+  fun theBorrowerOfALostRentalWhoHasNotRatedTheLenderIsPrompted() {
+    val state = viewModel(lost).uiState.value
+
+    assertEquals(RentalStatus.LOST, state.status)
+    assertEquals(ReviewPrompt(), state.reviewPrompt)
+    assertEquals(1, profileRepository.getReviewCalls)
+  }
+
+  @Test
+  fun theLenderOfALostRentalWhoHasNotRatedTheBorrowerIsPrompted() {
+    val state = viewModel(lost, uid = "owner").uiState.value
+
+    assertEquals(ReviewPrompt(), state.reviewPrompt)
+  }
+
+  @Test
+  fun aLenderWhoAlreadyRatedTheBorrowerOfALostRentalIsNotPrompted() {
+    fakeProfiles.setReviews("borrower", listOf(lendersReview))
+
+    val state = viewModel(lost, uid = "owner").uiState.value
+
+    assertNull(state.reviewPrompt)
+  }
+
+  @Test
+  fun anOverdueRentalLostWhileTheScreenIsOpenPromptsOnce() {
+    val vm = viewModel(overdue, uid = "owner")
+    assertEquals(0, profileRepository.getReviewCalls)
+
+    rentals.setStatus(overdue.id, RentalStatus.LOST)
+
+    assertEquals(RentalStatus.LOST, vm.uiState.value.status)
+    assertEquals(ReviewPrompt(), vm.uiState.value.reviewPrompt)
+    assertEquals(1, profileRepository.getReviewCalls)
+  }
+
+  @Test
+  fun aReviewOfALostRentalIsSent() {
+    val vm = viewModel(lost)
+    vm.selectReviewStars(1)
+
+    vm.submitReview()
+
+    assertEquals(listOf("r1" to 1), fakeProfiles.submittedReviews)
+    assertNull(vm.uiState.value.reviewPrompt)
   }
 
   @Test

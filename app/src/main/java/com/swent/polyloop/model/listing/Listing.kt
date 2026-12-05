@@ -35,6 +35,8 @@ data class Listing(
           photoUrls.size in MIN_PHOTOS..MAX_PHOTOS &&
           pricePerDay in 1..MAX_AMOUNT &&
           itemValue in 1..MAX_AMOUNT &&
+          // A day must not cost more than the item: renting would be worse than buying.
+          pricePerDay <= itemValue &&
           availableFrom.isBefore(availableTo) &&
           addresses.pickup.isNotBlank() &&
           addresses.dropOff.isNotBlank()

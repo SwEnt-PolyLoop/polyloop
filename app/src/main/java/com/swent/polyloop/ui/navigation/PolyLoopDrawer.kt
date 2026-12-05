@@ -239,7 +239,6 @@ private fun PolyLoopDrawerContentPreview() {
           UserProfile(
               uid = "me",
               name = "Yacine",
-              email = "yacine@epfl.ch",
               averageRating = 4.8,
               reviewCount = 12,
           ),

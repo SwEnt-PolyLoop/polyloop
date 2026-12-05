@@ -236,7 +236,7 @@ abstract class EndToEndTestBase {
     // The profile the first verified log-in would have created; deleted with the account.
     FirebaseEmulator.createDocumentAsAdmin(
         "${ProfileFields.COLLECTION}/$uid",
-        profileFields(USER_NAME, email),
+        profileFields(USER_NAME),
     )
     return uid
   }
@@ -246,7 +246,7 @@ abstract class EndToEndTestBase {
     val path = "${ProfileFields.COLLECTION}/$uid"
     FirebaseEmulator.createDocumentAsAdmin(
         path,
-        profileFields(name, "$uid@epfl.ch", rating, reviews),
+        profileFields(name, rating, reviews),
     )
     seededDocs += path
   }
@@ -629,10 +629,9 @@ abstract class EndToEndTestBase {
     }
 
     /** The fields of a profile, as the app saves it. */
-    fun profileFields(name: String, email: String, rating: Double = 0.0, reviews: Int = 0) =
+    fun profileFields(name: String, rating: Double = 0.0, reviews: Int = 0) =
         mapOf(
             ProfileFields.NAME to name,
-            ProfileFields.EMAIL to email,
             ProfileFields.PHOTO_URL to "",
             ProfileFields.AVERAGE_RATING to rating,
             ProfileFields.REVIEW_COUNT to reviews,

@@ -22,7 +22,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class FakeProfileRepositoryTest {
 
-  private val john = UserProfile(uid = "u1", name = "John", email = "john@epfl.ch")
+  private val john = UserProfile(uid = "u1", name = "John")
   private val failure = IllegalStateException("offline")
 
   // ---------- getProfile ----------
@@ -47,7 +47,7 @@ class FakeProfileRepositoryTest {
   fun createProfileIfMissingStoresANewProfile() = runTest {
     val repository = FakeProfileRepository()
 
-    val result = repository.createProfileIfMissing("u1", "john@epfl.ch", "John")
+    val result = repository.createProfileIfMissing("u1", "John")
 
     assertEquals(Result.success(Unit), result)
     assertEquals(listOf(john), repository.profiles)
@@ -58,7 +58,7 @@ class FakeProfileRepositoryTest {
     val rated = john.copy(averageRating = 4.5, reviewCount = 2)
     val repository = FakeProfileRepository(listOf(rated))
 
-    repository.createProfileIfMissing("u1", "john@epfl.ch", "Johnny")
+    repository.createProfileIfMissing("u1", "Johnny")
 
     assertEquals(listOf(rated), repository.profiles)
   }
@@ -112,14 +112,14 @@ class FakeProfileRepositoryTest {
       repository.observeProfile("u1").toList(emitted)
     }
 
-    repository.createProfileIfMissing("u1", "john@epfl.ch", "John")
+    repository.createProfileIfMissing("u1", "John")
 
     assertEquals(listOf(null, john), emitted)
   }
 
   @Test
   fun observeProfileIgnoresChangesToOtherProfiles() = runTest {
-    val jane = UserProfile(uid = "u2", name = "Jane", email = "jane@epfl.ch")
+    val jane = UserProfile(uid = "u2", name = "Jane")
     val repository = FakeProfileRepository(listOf(john, jane))
     val emitted = mutableListOf<UserProfile?>()
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -138,7 +138,7 @@ class FakeProfileRepositoryTest {
     val repository = FakeProfileRepository(listOf(john), failure = failure)
 
     assertSame(failure, repository.getProfile("u1").exceptionOrNull())
-    assertSame(failure, repository.createProfileIfMissing("u2", "a@epfl.ch", "A").exceptionOrNull())
+    assertSame(failure, repository.createProfileIfMissing("u2", "A").exceptionOrNull())
     assertSame(failure, repository.updateProfile("u1", "John", "").exceptionOrNull())
     assertSame(failure, runCatching { repository.observeProfile("u1").first() }.exceptionOrNull())
     assertEquals(listOf(john), repository.profiles)

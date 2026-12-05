@@ -27,7 +27,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The review prompt of a closed rental on Rental detail (Figma frames 13.12 and 13.12c). */
+/**
+ * The review prompt of a closed or lost rental on Rental detail (Figma frames 13.12, 13.12b and
+ * 13.12c).
+ */
 @RunWith(AndroidJUnit4::class)
 class RentalDetailReviewPromptTest {
 
@@ -51,6 +54,10 @@ class RentalDetailReviewPromptTest {
 
   /** [prompted] with no name for the other person, nor any profile. */
   private val noName = prompted.copy(otherPerson = OtherPerson("lea", "", null, null))
+
+  /** [prompted] on the same rental once its item was lost instead of returned. */
+  private val lost =
+      prompted.copy(status = RentalStatus.LOST, lateFees = 51, closedAt = null, closedBy = null)
 
   private val clicks = mutableListOf<String>()
 
@@ -97,6 +104,36 @@ class RentalDetailReviewPromptTest {
     setContent(prompted.copy(isLender = true))
 
     node(C.Tag.rental_detail_review_title).assertTextEquals("How was lending to Léa?")
+  }
+
+  @Test
+  fun onALostRentalTheBorrowerIsAskedWithItemLost() {
+    setContent(lost)
+
+    node(C.Tag.rental_detail_review_dialog).assertIsDisplayed()
+    node(C.Tag.rental_detail_review_title).assertTextEquals("How was renting from Léa?")
+    node(C.Tag.rental_detail_review_item).assertTextEquals("Ski helmet · item lost")
+  }
+
+  @Test
+  fun onALostRentalTheLenderIsAskedWithItemLost() {
+    setContent(lost.copy(isLender = true))
+
+    node(C.Tag.rental_detail_review_title).assertTextEquals("How was lending to Léa?")
+    node(C.Tag.rental_detail_review_item).assertTextEquals("Ski helmet · item lost")
+  }
+
+  @Test
+  fun afterLaterOnALostRentalTheStatusCardOffersToRateUnderTheLateDayBar() {
+    setContent(lost.copy(reviewPrompt = ReviewPrompt(isOpen = false)))
+
+    node(C.Tag.rental_detail_review_dialog).assertDoesNotExist()
+    node(C.Tag.rental_detail_lost_end).assertIsDisplayed()
+    button(C.Tag.rental_detail_review_rate_button)
+        .performScrollTo()
+        .assertTextEquals("Rate Léa")
+        .performClick()
+    assertEquals(listOf("rate"), clicks)
   }
 
   @Test

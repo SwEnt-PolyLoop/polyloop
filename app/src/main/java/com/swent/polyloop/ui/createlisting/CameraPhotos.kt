@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.createlisting
 
+import android.content.pm.PackageManager
 import android.util.Size
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -166,3 +167,38 @@ internal fun canTakePhoto(
 /** True when no more photo fits, so the camera closes by itself once the last flash is over. */
 internal fun shouldCloseCamera(photoCount: Int, maxPhotos: Int = Listing.MAX_PHOTOS): Boolean =
     photoCount >= maxPhotos
+
+/** Which of the phone's cameras the in-app camera shoots with. */
+enum class CameraLens {
+  /** The camera facing away from the screen: listing and condition photos. */
+  BACK,
+
+  /** The camera facing the user, for selfies: the profile photo. */
+  FRONT;
+
+  /** The other camera, the one the switch button turns to. */
+  fun other(): CameraLens = if (this == BACK) FRONT else BACK
+}
+
+/**
+ * The cameras the phone has, from the features it declares: [PackageManager.FEATURE_CAMERA] is a
+ * camera facing away from the screen, [PackageManager.FEATURE_CAMERA_FRONT] one facing the user.
+ *
+ * @param hasFeature whether the phone declares a feature, such as
+ *   [PackageManager.hasSystemFeature].
+ */
+internal fun availableLenses(hasFeature: (String) -> Boolean): Set<CameraLens> = buildSet {
+  if (hasFeature(PackageManager.FEATURE_CAMERA)) add(CameraLens.BACK)
+  if (hasFeature(PackageManager.FEATURE_CAMERA_FRONT)) add(CameraLens.FRONT)
+}
+
+/**
+ * The camera to open on: [wanted], unless the phone lacks it and has the other one. A phone with
+ * only a back camera thus still takes a profile photo. With no camera at all, [wanted], which then
+ * fails to start and shows the camera's error.
+ *
+ * @param wanted the camera the caller opens on.
+ * @param lenses the cameras the phone has, from [availableLenses].
+ */
+internal fun startLens(wanted: CameraLens, lenses: Set<CameraLens>): CameraLens =
+    if (wanted !in lenses && wanted.other() in lenses) wanted.other() else wanted

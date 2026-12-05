@@ -4,7 +4,11 @@ package com.swent.polyloop.ui.createlisting
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -32,12 +36,15 @@ class CameraOverlayTest {
 
   private var shutterClicks = 0
   private var closeClicks = 0
+  private var switchClicks = 0
+  private var liveLens by mutableStateOf(CameraLens.BACK)
 
   private fun setContent(
       photoCount: Int = 0,
       canTakePhoto: Boolean = true,
       errorMessage: String? = null,
       maxPhotos: Int = Listing.MAX_PHOTOS,
+      canSwitchCamera: Boolean = false,
   ) {
     composeTestRule.setContent {
       CameraOverlay(
@@ -47,6 +54,8 @@ class CameraOverlayTest {
           errorMessage = errorMessage,
           onShutter = { shutterClicks++ },
           onClose = { closeClicks++ },
+          lens = liveLens,
+          onSwitchCamera = if (canSwitchCamera) ({ switchClicks++ }) else null,
       )
     }
   }
@@ -127,6 +136,52 @@ class CameraOverlayTest {
     setContent()
 
     node(C.Tag.create_listing_camera_error).assertDoesNotExist()
+  }
+
+  @Test
+  fun switchButtonIsHiddenWhenThePhoneHasOneCamera() {
+    setContent(canSwitchCamera = false)
+
+    node(C.Tag.create_listing_camera_switch).assertDoesNotExist()
+  }
+
+  @Test
+  fun switchButtonIsShownWithBothCamerasAndCallsOnSwitchCamera() {
+    setContent(canSwitchCamera = true)
+
+    node(C.Tag.create_listing_camera_switch).assertIsDisplayed().assertIsEnabled().performClick()
+
+    assertEquals(1, switchClicks)
+  }
+
+  @Test
+  fun switchButtonNamesTheCameraItTurnsTo() {
+    setContent(canSwitchCamera = true)
+
+    node(C.Tag.create_listing_camera_switch)
+        .assertContentDescriptionEquals(
+            context.getString(R.string.create_listing_camera_switch_to_front)
+        )
+    node(C.Tag.create_listing_camera)
+        .assert(SemanticsMatcher.expectValue(CameraLensKey, CameraLens.BACK))
+
+    composeTestRule.runOnIdle { liveLens = CameraLens.FRONT }
+
+    node(C.Tag.create_listing_camera_switch)
+        .assertContentDescriptionEquals(
+            context.getString(R.string.create_listing_camera_switch_to_back)
+        )
+    node(C.Tag.create_listing_camera)
+        .assert(SemanticsMatcher.expectValue(CameraLensKey, CameraLens.FRONT))
+  }
+
+  @Test
+  fun switchButtonIsDisabledWhenAPhotoCannotBeTaken() {
+    setContent(canTakePhoto = false, canSwitchCamera = true)
+
+    node(C.Tag.create_listing_camera_switch).assertIsNotEnabled().performClick()
+
+    assertEquals(0, switchClicks)
   }
 
   private var liveCount by mutableIntStateOf(3)

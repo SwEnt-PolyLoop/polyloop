@@ -17,6 +17,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.HttpsCallableReference
 import com.google.firebase.functions.HttpsCallableResult
+import com.swent.polyloop.model.handover.RentalChangedException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -86,6 +87,24 @@ class DisputeRepositoryFirestoreTest {
   }
 
   /** Makes the next call refused with [code] and [details], as an HttpsError from a Function. */
+  @Test
+  fun acceptLlmProposalSendsTheAttemptTheUserSaw() = runTest {
+    assertTrue(repository.acceptLlmProposal("r1", 2).isSuccess)
+    assertCalled("acceptLlmProposal", mapOf("rentalId" to "r1", "attempt" to 2))
+  }
+
+  @Test
+  fun rejectLlmProposalSendsTheRentalId() = runTest {
+    assertTrue(repository.rejectLlmProposal("r1").isSuccess)
+    assertCalled("rejectLlmProposal", mapOf("rentalId" to "r1"))
+  }
+
+  @Test
+  fun retryLlmProposalSendsTheRentalId() = runTest {
+    assertTrue(repository.retryLlmProposal("r1").isSuccess)
+    assertCalled("retryLlmProposal", mapOf("rentalId" to "r1"))
+  }
+
   private fun refusedWith(
       details: Any?,
       code: FirebaseFunctionsException.Code = FirebaseFunctionsException.Code.FAILED_PRECONDITION,
@@ -107,6 +126,23 @@ class DisputeRepositoryFirestoreTest {
     assertTrue(repository.propose("r1", 40).exceptionOrNull() is StageChangedException)
     assertTrue(repository.accept("r1", 70).exceptionOrNull() is StageChangedException)
     assertTrue(repository.escalate("r1").exceptionOrNull() is StageChangedException)
+    assertTrue(repository.rejectLlmProposal("r1").exceptionOrNull() is StageChangedException)
+
+    refusedWith(mapOf("reason" to "LLM_PROPOSAL_CHANGED"))
+    listOf(
+            repository.acceptLlmProposal("r1", 1),
+            repository.rejectLlmProposal("r1"),
+            repository.retryLlmProposal("r1"),
+        )
+        .forEach { assertTrue(it.exceptionOrNull() is LlmProposalChangedException) }
+  }
+
+  @Test
+  fun openDisputeOnARentalThatChangedIsARentalChangedException() = runTest {
+    // E.g. "Item is fine" was sent first.
+    refusedWith(mapOf("reason" to "RENTAL_CHANGED"))
+
+    assertTrue(repository.openDispute("r1").exceptionOrNull() is RentalChangedException)
   }
 
   @Test
@@ -115,8 +151,7 @@ class DisputeRepositoryFirestoreTest {
         listOf(
             refusedWith(details = null),
             refusedWith(mapOf("reason" to "SOMETHING_ELSE")),
-            // A rental no longer Returned (openDispute) is a plain failure, read by no screen.
-            refusedWith(mapOf("reason" to "RENTAL_CHANGED")),
+            refusedWith(null, code = FirebaseFunctionsException.Code.UNAVAILABLE),
             refusedWith(
                 mapOf("reason" to "STAGE_CHANGED"),
                 code = FirebaseFunctionsException.Code.PERMISSION_DENIED,
@@ -127,6 +162,7 @@ class DisputeRepositoryFirestoreTest {
       every { callable.call(any()) } returns Tasks.forException(refusal)
       assertSame(refusal, repository.propose("r1", 40).exceptionOrNull())
       assertSame(refusal, repository.openDispute("r1").exceptionOrNull())
+      assertSame(refusal, repository.retryLlmProposal("r1").exceptionOrNull())
     }
   }
 

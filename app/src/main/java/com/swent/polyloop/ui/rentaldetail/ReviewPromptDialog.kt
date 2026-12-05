@@ -38,17 +38,18 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.profile.REVIEW_STARS
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.ProfileAvatar
-import com.swent.polyloop.ui.theme.StarEmpty
 import com.swent.polyloop.ui.theme.StarGold
+import com.swent.polyloop.ui.theme.StarPale
 
 /**
- * The prompt to rate the other person of a closed rental (Figma frame 13.12): their initial, "How
- * was renting from [Lender]?" for the borrower or "How was lending to [Borrower]?" for the lender,
- * the item's [itemTitle] with "rental closed", 5 stars, "Later" and "Submit". A blank [name] reads
- * as "the lender" or "the borrower". A star calls [onStarClick] with its number. "Submit" calls
- * [onSubmit] and is enabled only when [canSubmit]. While [ReviewPrompt.isSending], it shows a
- * spinner, every button and star is disabled, and Back or a tap outside does nothing; otherwise
- * "Later", Back and a tap outside call [onLater]. A failed send shows an error above the buttons.
+ * The prompt to rate the other person of a closed or lost rental (Figma frames 13.12 and 13.12b):
+ * their initial, "How was renting from [Lender]?" for the borrower or "How was lending to
+ * [Borrower]?" for the lender, the item's [itemTitle] with "rental closed", or "item lost" when
+ * [isLost], 5 stars, "Later" and "Submit". A blank [name] reads as "the lender" or "the borrower".
+ * A star calls [onStarClick] with its number. "Submit" calls [onSubmit] and is enabled only when
+ * [canSubmit]. While [ReviewPrompt.isSending], it shows a spinner, every button and star is
+ * disabled, and Back or a tap outside does nothing; otherwise "Later", Back and a tap outside call
+ * [onLater]. A failed send shows an error above the buttons.
  */
 @Composable
 internal fun ReviewPromptDialog(
@@ -56,6 +57,7 @@ internal fun ReviewPromptDialog(
     isLender: Boolean,
     name: String,
     itemTitle: String,
+    isLost: Boolean,
     canSubmit: Boolean,
     onStarClick: (stars: Int) -> Unit,
     onSubmit: () -> Unit,
@@ -97,7 +99,12 @@ internal fun ReviewPromptDialog(
             modifier = Modifier.testTag(C.Tag.rental_detail_review_title),
         )
         Text(
-            text = stringResource(R.string.rental_detail_review_closed, itemTitle),
+            text =
+                stringResource(
+                    if (isLost) R.string.rental_detail_review_lost
+                    else R.string.rental_detail_review_closed,
+                    itemTitle,
+                ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -169,7 +176,7 @@ private fun StarRow(stars: Int, enabled: Boolean, onStarClick: (Int) -> Unit) {
             Icons.Default.Star,
             contentDescription =
                 pluralStringResource(R.plurals.rental_detail_review_star, star, star),
-            tint = if (isChosen) StarGold else StarEmpty,
+            tint = if (isChosen) StarGold else StarPale,
             modifier = Modifier.size(34.dp),
         )
       }

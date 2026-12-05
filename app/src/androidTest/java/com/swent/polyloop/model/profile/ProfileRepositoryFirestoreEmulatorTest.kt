@@ -81,11 +81,11 @@ class ProfileRepositoryFirestoreEmulatorTest {
   @Test
   fun getProfileReadsAProfileCreatedOnSignIn() {
     runBlocking {
-      repository.createProfileIfMissing(uid, email, "John").getOrThrow()
+      repository.createProfileIfMissing(uid, "John").getOrThrow()
 
       val profile = repository.getProfile(uid).getOrThrow()
 
-      assertEquals(UserProfile(uid = uid, name = "John", email = email), profile)
+      assertEquals(UserProfile(uid = uid, name = "John"), profile)
     }
   }
 
@@ -101,7 +101,7 @@ class ProfileRepositoryFirestoreEmulatorTest {
 
       val profile = repository.getProfile(uid).getOrThrow()
 
-      assertEquals(UserProfile(uid, "Vida", "", "https://example.com/vida.jpg", 0.0, 0), profile)
+      assertEquals(UserProfile(uid, "Vida", "https://example.com/vida.jpg", 0.0, 0), profile)
     }
   }
 
@@ -121,7 +121,7 @@ class ProfileRepositoryFirestoreEmulatorTest {
       repository.updateProfile(uid, "Johnny", photoUrl).getOrThrow()
 
       assertEquals(
-          UserProfile(uid, "Johnny", email, photoUrl, 4.5, 2),
+          UserProfile(uid, "Johnny", photoUrl, 4.5, 2),
           repository.getProfile(uid).getOrThrow(),
       )
     }
