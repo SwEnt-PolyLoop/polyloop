@@ -160,6 +160,25 @@ describe("confirmReturnOk", () => {
     }
   });
 
+  it("refuses with internal when the held deposits are below the deposit, and writes nothing", async () => {
+    const who = people();
+    const id = await heldRental(who, "RETURNED");
+    await fund(who.borrower, { available: 10, heldAsDeposits: 30, heldForRentals: 0 });
+
+    await expect(confirmReturnOk(db, who.lender, id)).rejects.toMatchObject({ code: "internal" });
+
+    const refused = await rentalData(id);
+    expect(refused?.status).toBe("RETURNED");
+    expect(refused?.closedAt).toBeUndefined();
+    expect(await messages(id)).toEqual([]);
+    expect(await newRows(who, id)).toEqual([]);
+    expect(await wallet(who.borrower)).toEqual({
+      available: 10,
+      heldAsDeposits: 30,
+      heldForRentals: 0,
+    });
+  });
+
   it("closes a rental with a deposit of 0 without moving any PolyPoints", async () => {
     const who = people();
     const id = await heldRental(who, "RETURNED", { deposit: 0 });
