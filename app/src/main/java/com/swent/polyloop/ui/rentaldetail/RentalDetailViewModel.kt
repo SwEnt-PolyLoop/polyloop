@@ -72,8 +72,7 @@ enum class ClosedBy {
  * cancelled, null when unknown (not cancelled, or cancelled before the field existed). [returnedAt]
  * is when the item was given back, null when unknown (not returned, or returned before the field
  * existed). [closedAt] is when the rental closed, null when unknown (not closed, or closed before
- * the field existed, which for now is every closed rental: no Cloud Function writes it yet).
- * [closedBy] is how a closed rental closed, from its dispute; null for any other status and while
+ * the field existed). [closedBy] is how a closed rental closed, from its dispute; null for any other status and while
  * it is unknown (the dispute not read yet, or its read failed). [serverToday] is today by the
  * server's clock, which Start Pickup, Start Return, the cancel window of an accepted rental and the
  * late day of an overdue one go by: read only for an accepted, active or overdue rental (never for

@@ -17,8 +17,7 @@ import java.time.temporal.ChronoUnit
  *
  * Only Cloud Functions write [cancelledAt], [returnedAt] and [closedAt]. A rental cancelled,
  * returned or closed before its field existed has none, so it is null then, and Rental detail shows
- * "Cancelled", "Returned" or "Closed" with no date. No Cloud Function writes [closedAt] yet, so for
- * now every closed rental shows "Closed" with no date.
+ * "Cancelled", "Returned" or "Closed" with no date.
  */
 data class Rental(
     val id: String,
