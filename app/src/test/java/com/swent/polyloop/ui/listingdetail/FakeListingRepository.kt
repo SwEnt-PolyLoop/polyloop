@@ -129,6 +129,21 @@ class FakeListingRepository(
     return Result.success(Unit)
   }
 
+  // The ids passed to deleteListing, oldest first.
+  val deletedIds = mutableListOf<String>()
+
+  /** Removes the listing with this [id], if any, as the deleteListing Cloud Function does. */
+  override suspend fun deleteListing(id: String): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    deletedIds += id
+    listings = listings.filterNot { it.id == id }
+    createdAddresses.remove(id)
+    return Result.success(Unit)
+  }
+
   override suspend fun getListingsByOwner(
       ownerId: String,
       fromServer: Boolean,

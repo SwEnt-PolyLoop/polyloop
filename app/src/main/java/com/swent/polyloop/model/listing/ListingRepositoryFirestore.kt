@@ -9,9 +9,12 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.model.RepositoryProvider
+import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
+import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.confirmWrite
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.withFirebaseErrors
@@ -21,11 +24,16 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * [ListingRepository] backed by the Firestore [ListingFields.COLLECTION] collection, with the
- * photos in Cloud Storage under listings/{listingId}/.
+ * photos in Cloud Storage under listings/{listingId}/. Deleting goes through the `deleteListing`
+ * Cloud Function, in [FUNCTIONS_REGION]: [functions] gives its client, a provider so that Firebase
+ * is only touched when it is called.
  */
 class ListingRepositoryFirestore(
     private val db: FirebaseFirestore = Firebase.firestore,
     storageProvider: () -> FirebaseStorage = { RepositoryProvider.storage },
+    private val functions: () -> FirebaseFunctions = {
+      FirebaseFunctions.getInstance(FUNCTIONS_REGION)
+    },
 ) : ListingRepository {
 
   // Lazy, so creating the repository does not touch Storage; only createListing's uploads do.
@@ -146,6 +154,12 @@ class ListingRepositoryFirestore(
           .collection(ListingAddressFields.COLLECTION)
           .document(ListingAddressFields.DOCUMENT)
 
+  override suspend fun deleteListing(id: String): Result<Unit> {
+    if (!isValidDocumentId(id))
+        return Result.failure(IllegalArgumentException("Invalid listing id"))
+    return callCloudFunction(functions(), DELETE_LISTING, mapOf("listingId" to id))
+  }
+
   override suspend fun getListingsByOwner(
       ownerId: String,
       fromServer: Boolean,
@@ -182,6 +196,9 @@ class ListingRepositoryFirestore(
   }
 
   internal companion object {
+    // The Cloud Function that deletes a listing and declines its waiting requests.
+    const val DELETE_LISTING = "deleteListing"
+
     // The Storage folder of listing photos, listings/{listingId}/ (see ARCHITECTURE.md).
     const val PHOTOS_FOLDER = "listings"
 
