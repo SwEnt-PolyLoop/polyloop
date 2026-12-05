@@ -49,6 +49,7 @@
     <string name="listing_detail_pickup_caption">Pickup area · exact address after acceptance</string>
     <string name="pickup_map_description">Map of the pickup area</string>
     <string name="listing_detail_request_dates">Request dates</string>
+    <string name="listing_detail_edit">Edit</string>
     <string name="listing_detail_error_fallback">Could not load the listing</string>
     <string name="listing_detail_retry">Retry</string>
     <string name="listing_detail_not_found">This listing is no longer available.</string>
@@ -214,6 +215,7 @@
     <string name="create_listing_publish">Publish</string>
     <string name="create_listing_publish_error">Could not publish the listing. Please try again.</string>
     <string name="create_listing_headline">New listing</string>
+    <string name="edit_listing_locked">You can\'t edit this listing while a rental of it is accepted or under way.</string>
     <string name="create_listing_category_label">Category</string>
     <string name="create_listing_category_required">Please choose a category.</string>
     <string name="create_listing_description_label">Description</string>

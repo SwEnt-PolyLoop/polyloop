@@ -63,6 +63,8 @@ object C {
     const val listing_detail_pickup_area = "listing_detail_pickup_area"
     const val listing_detail_pickup_caption = "listing_detail_pickup_caption"
     const val listing_detail_request_button = "listing_detail_request_button"
+    const val listing_detail_edit_button = "listing_detail_edit_button"
+    const val listing_detail_edit_locked = "listing_detail_edit_locked"
     const val listing_detail_loading = "listing_detail_loading"
     const val listing_detail_error = "listing_detail_error"
     const val listing_detail_retry_button = "listing_detail_retry_button"

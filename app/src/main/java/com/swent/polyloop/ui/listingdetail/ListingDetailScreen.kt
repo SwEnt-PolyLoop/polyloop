@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -74,14 +76,15 @@ private const val TITLE_COLLAPSED_LINES = 2
 
 /**
  * The Listing detail screen, showing the listing loaded by [viewModel]. Once a request is sent,
- * [onRequestSent] opens the new rental's chat. The app's top bar is drawn by the navigation
- * scaffold, not here.
+ * [onRequestSent] opens the new rental's chat. On the user's own listing, [onEdit] opens its Edit
+ * listing form. The app's top bar is drawn by the navigation scaffold, not here.
  */
 @Composable
 fun ListingDetailScreen(
     viewModel: ListingDetailViewModel,
     onLenderClick: (ownerId: String) -> Unit,
     onRequestSent: (rentalId: String) -> Unit,
+    onEdit: (listingId: String) -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   ListingDetailContent(
@@ -96,6 +99,7 @@ fun ListingDetailScreen(
         onRequestSent(rentalId)
         viewModel.onRequestSentHandled()
       },
+      onEdit = onEdit,
   )
 }
 
@@ -104,7 +108,7 @@ fun ListingDetailScreen(
  * message or the loaded listing, depending on [uiState]. While the date picker is open, its sheet
  * is shown over the loaded listing, with [today] as the current date, and [onDayPicked] is called
  * on each tap on a day. When a request has been sent, the sheet closes and [onRequestSent] is
- * called with the new rental's id.
+ * called with the new rental's id. On the user's own listing, "Edit" calls [onEdit] with its id.
  */
 @Composable
 fun ListingDetailContent(
@@ -118,6 +122,7 @@ fun ListingDetailContent(
     today: LocalDate = LocalToday.current,
     onDayPicked: () -> Unit = {},
     onRequestSent: (rentalId: String) -> Unit = {},
+    onEdit: (listingId: String) -> Unit = {},
 ) {
   LaunchedEffect(uiState.sentRentalId) { uiState.sentRentalId?.let(onRequestSent) }
   val listing = uiState.listing
@@ -150,11 +155,13 @@ fun ListingDetailContent(
         ListingDetailLoaded(
             listing = listing,
             owner = uiState.owner,
-            showRequestButton = !uiState.isOwnListing,
+            isOwnListing = uiState.isOwnListing,
             requestEnabled = uiState.availableBalance != null,
+            isLocked = uiState.isLocked,
             showMap = !uiState.isOffline,
             today = today,
             onRequestDates = onRequestDates,
+            onEdit = { onEdit(listing.id) },
             onLenderClick = { onLenderClick(listing.ownerId) },
         )
         val balance = uiState.availableBalance
@@ -210,21 +217,24 @@ private fun ListingDetailError(errorMsg: String, onRetry: () -> Unit) {
 
 /**
  * The loaded listing for a borrower: photos, title, price, description, the lender, the suggested
- * deposit and availability, the pickup area, and a pinned "Request dates" button unless
- * [showRequestButton] is false (the user's own listing). The button is disabled unless
- * [requestEnabled], i.e. while the user's balance is not known. The pickup area is a map only if
- * [showMap] is true (the phone is online) and the listing has a pickup point; see [PickupArea].
- * [today] decides whether the availability window's year is written.
+ * deposit and availability, the pickup area, and a pinned "Request dates" button, or "Edit" on the
+ * user's own listing ([isOwnListing]). "Request dates" is disabled unless [requestEnabled], i.e.
+ * while the user's balance is not known; "Edit" is disabled, with the reason under it, while the
+ * listing [isLocked]. The pickup area is a map only if [showMap] is true (the phone is online) and
+ * the listing has a pickup point; see [PickupArea]. [today] decides whether the availability
+ * window's year is written.
  */
 @Composable
 private fun ListingDetailLoaded(
     listing: Listing,
     owner: UserProfile?,
-    showRequestButton: Boolean,
+    isOwnListing: Boolean,
     requestEnabled: Boolean,
+    isLocked: Boolean,
     showMap: Boolean,
     today: LocalDate,
     onRequestDates: () -> Unit,
+    onEdit: () -> Unit,
     onLenderClick: () -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
@@ -257,7 +267,24 @@ private fun ListingDetailLoaded(
       InfoCard(listing = listing, today = today)
       PickupArea(area = listing.pickupArea, point = listing.pickupPoint, showMap = showMap)
     }
-    if (showRequestButton) RequestBar(enabled = requestEnabled, onRequestDates = onRequestDates)
+    if (isOwnListing) {
+      ActionBar(
+          label = stringResource(R.string.listing_detail_edit),
+          icon = Icons.Default.Edit,
+          enabled = !isLocked,
+          tag = C.Tag.listing_detail_edit_button,
+          onClick = onEdit,
+          note = if (isLocked) stringResource(R.string.edit_listing_locked) else null,
+      )
+    } else {
+      ActionBar(
+          label = stringResource(R.string.listing_detail_request_dates),
+          icon = Icons.Default.Add,
+          enabled = requestEnabled,
+          tag = C.Tag.listing_detail_request_button,
+          onClick = onRequestDates,
+      )
+    }
   }
 }
 
@@ -437,29 +464,41 @@ private fun PickupArea(area: String, point: MapPoint?, showMap: Boolean) {
   }
 }
 
-/** The pinned bottom bar with the full-width "Request dates" button. */
+/**
+ * The pinned bottom bar with one full-width button ("Request dates", or "Edit" on the own listing),
+ * and [note] above it when there is one, such as why the button is disabled.
+ */
 @Composable
-private fun RequestBar(enabled: Boolean, onRequestDates: () -> Unit) {
+private fun ActionBar(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+    note: String? = null,
+) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
       HorizontalDivider()
+      note?.let {
+        Text(
+            text = it,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier =
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                    .testTag(C.Tag.listing_detail_edit_locked),
+        )
+      }
       Button(
-          onClick = onRequestDates,
+          onClick = onClick,
           enabled = enabled,
           shape = MaterialTheme.shapes.medium,
-          modifier =
-              Modifier.fillMaxWidth()
-                  .padding(16.dp)
-                  .height(48.dp)
-                  .testTag(C.Tag.listing_detail_request_button),
+          modifier = Modifier.fillMaxWidth().padding(16.dp).height(48.dp).testTag(tag),
       ) {
-        Icon(
-            Icons.Default.Add,
-            contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.IconSize),
-        )
+        Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(R.string.listing_detail_request_dates))
+        Text(label)
       }
     }
   }
