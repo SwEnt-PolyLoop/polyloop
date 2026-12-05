@@ -734,7 +734,6 @@ class PolyLoopAppTest {
           .isNotEmpty()
     }
     assertCurrentScreen(Screen.RentalDetail)
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
   }
 
   @Test
@@ -1001,7 +1000,6 @@ class PolyLoopAppTest {
     composeTestRule
         .onNodeWithTag(C.Tag.rental_detail_status_body, useUnmergedTree = true)
         .assertTextEquals(context.getString(R.string.rental_detail_cancelled_body_no_deposit))
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
     assertEquals(
         RentalStatus.CANCELLED,
         runBlocking { rentals.getRental(rental.id).getOrThrow()?.status },
@@ -1015,7 +1013,6 @@ class PolyLoopAppTest {
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_no).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_sheet).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
     assertEquals(
         RentalStatus.REQUESTED,
         runBlocking { rentals.getRental(rental.id).getOrThrow()?.status },
@@ -1160,7 +1157,6 @@ class PolyLoopAppTest {
 
     // The body shows once the dispute is read, after the rest of the screen.
     waitForTag(C.Tag.rental_detail_status_body)
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.rental_detail_status_body, useUnmergedTree = true)
         .assertTextEquals(body)

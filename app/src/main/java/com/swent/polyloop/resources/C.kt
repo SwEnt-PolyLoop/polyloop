@@ -276,7 +276,6 @@ object C {
 
     const val rental_detail_screen = "rental_detail_screen"
     const val rental_detail_title = "rental_detail_title"
-    const val rental_detail_unsupported = "rental_detail_unsupported"
     const val rental_detail_stage_strip = "rental_detail_stage_strip"
     const val rental_detail_status = "rental_detail_status"
     const val rental_detail_status_headline = "rental_detail_status_headline"

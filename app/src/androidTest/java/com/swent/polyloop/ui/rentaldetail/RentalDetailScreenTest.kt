@@ -164,29 +164,6 @@ class RentalDetailScreenTest {
   }
 
   @Test
-  fun unsupportedStatusShowsTheTitleAndTextOnly() {
-    setContent(RentalDetailUiState(isSupported = false, itemTitle = "Ski helmet, size M"))
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_title)
-        .assertIsDisplayed()
-        .assertTextEquals("Ski helmet, size M")
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_unsupported)
-        .assertIsDisplayed()
-        .assertTextEquals(context.getString(R.string.rental_detail_unsupported))
-    assertAbsent(C.Tag.rental_detail_loading)
-    assertAbsent(C.Tag.rental_detail_error)
-    assertAbsent(C.Tag.rental_detail_not_found)
-    assertAbsent(C.Tag.rental_detail_stage_strip)
-    assertAbsent(C.Tag.rental_detail_status)
-    assertAbsent(C.Tag.rental_detail_price)
-    assertAbsent(C.Tag.rental_detail_person_card)
-    assertAbsent(C.Tag.rental_detail_map)
-    assertAbsent(C.Tag.rental_detail_cancel_button)
-  }
-
-  @Test
   fun requestedShowsTheTitle() {
     setContent()
 
@@ -194,7 +171,6 @@ class RentalDetailScreenTest {
         .onNodeWithTag(C.Tag.rental_detail_title)
         .assertIsDisplayed()
         .assertTextEquals("Ski helmet, size M")
-    assertAbsent(C.Tag.rental_detail_unsupported)
   }
 
   @Test

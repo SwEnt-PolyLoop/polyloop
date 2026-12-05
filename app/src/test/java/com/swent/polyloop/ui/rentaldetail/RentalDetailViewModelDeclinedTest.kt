@@ -124,7 +124,6 @@ class RentalDetailViewModelDeclinedTest {
 
   /** Asserts what both roles see of [declined], apart from the other person. */
   private fun assertDeclined(state: RentalDetailUiState) {
-    assertTrue(state.isSupported)
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(RentalStatus.DECLINED, state.status)
@@ -141,7 +140,6 @@ class RentalDetailViewModelDeclinedTest {
   /** Asserts that a request declined while the screen is open shows as Declined, as is. */
   private fun assertDeclinedLive(vm: RentalDetailViewModel) {
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.DECLINED, state.status)
     assertNull(state.offer)
     assertFalse(state.isOfferMine)
@@ -149,7 +147,7 @@ class RentalDetailViewModelDeclinedTest {
   }
 
   @Test
-  fun aDeclinedRentalIsSupportedForTheBorrower() {
+  fun aDeclinedRentalShowsForTheBorrower() {
     val state = viewModel(declined).uiState.value
 
     assertDeclined(state)
@@ -161,7 +159,7 @@ class RentalDetailViewModelDeclinedTest {
   }
 
   @Test
-  fun aDeclinedRentalIsSupportedForTheLender() {
+  fun aDeclinedRentalShowsForTheLender() {
     val state = viewModel(declined, uid = "owner").uiState.value
 
     assertDeclined(state)

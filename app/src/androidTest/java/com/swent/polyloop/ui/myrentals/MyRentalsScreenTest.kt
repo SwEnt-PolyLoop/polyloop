@@ -415,7 +415,7 @@ class MyRentalsScreenTest {
   fun problemCurrentCardShowsOnlyTheArea() {
     val setState = setMutableContent()
 
-    listOf(RentalStatus.DISPUTED, RentalStatus.FROZEN, RentalStatus.LOST).forEach { status ->
+    listOf(RentalStatus.DISPUTED, RentalStatus.LOST).forEach { status ->
       setState(lending(current = listOf(row("drill", status = status, location = "EPFL"))))
       inRow("drill", C.Tag.my_rentals_row_line).assertTextEquals("EPFL")
     }

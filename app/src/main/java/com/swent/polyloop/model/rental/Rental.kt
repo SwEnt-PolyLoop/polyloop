@@ -126,5 +126,4 @@ enum class RentalStatus {
   OVERDUE,
   LOST,
   DISPUTED,
-  FROZEN,
 }
