@@ -1,16 +1,20 @@
 // Made with Claude
 package com.swent.polyloop.ui.browse
 
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -249,6 +254,21 @@ class BrowseFiltersTest {
     setFilters()
 
     clearDatesButton().performClick()
+
+    assertEquals(1, clearDatesClicks)
+    assertEquals(0, datesClicks)
+  }
+
+  @Test
+  fun aTapNextToTheCrossIconStillClearsTheDays() {
+    dates = BrowseDates(oct(15), oct(17), today)
+    setFilters()
+
+    // The icon is 18 dp; the cross takes taps in a square as tall as the chip around it.
+    clearDatesButton()
+        .assertWidthIsAtLeast(FilterChipDefaults.Height)
+        .assertHeightIsAtLeast(FilterChipDefaults.Height)
+        .performTouchInput { click(centerRight) }
 
     assertEquals(1, clearDatesClicks)
     assertEquals(0, datesClicks)

@@ -11,6 +11,9 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -654,6 +657,22 @@ class BrowseScreenTest {
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.date_picker_sheet).assertDoesNotExist()
+  }
+
+  @Test
+  fun datePickerIsHiddenOfflineEvenWhileOpen() {
+    var uiState by mutableStateOf(BrowseUiState(listings = listings, isDatePickerOpen = true))
+    composeTestRule.setContent {
+      BrowseContent(uiState = uiState, onListingClick = {}, onRetry = {}, today = oct13)
+    }
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_sheet).assertIsDisplayed()
+
+    uiState = uiState.copy(isOffline = true)
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_sheet).assertDoesNotExist()
+
+    // Back online, it shows again, as the ViewModel kept it open.
+    uiState = uiState.copy(isOffline = false)
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_sheet).assertIsDisplayed()
   }
 
   @Test

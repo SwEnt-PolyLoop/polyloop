@@ -908,9 +908,50 @@ class BrowseViewModelTest {
   fun datesHidingTheSelectedPinDropTheSelection() {
     val vm = datesViewModel(tentHere.copy(bookedRanges = bookedTent.bookedRanges), drillThere)
     vm.selectPin(ecublens)
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
 
     vm.setDates(oct(12), oct(13))
 
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun datesKeepingTheSelectedPinKeepTheSelection() {
+    val vm = datesViewModel(tentHere, drillThere)
+    vm.selectPin(ecublens)
+
+    vm.setDates(oct(8), oct(10))
+
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun aReloadReadsTodayAgain() {
+    var today = oct(1)
+    val vm = datesViewModel(tent, today = { today })
+    vm.setDates(oct(8), oct(10))
+    assertEquals(listOf("tent"), vm.visibleIds())
+
+    // Browse stayed open until 8 Oct, the first day: a request can no longer start on it.
+    today = oct(8)
+    vm.refresh()
+
+    assertEquals(BrowseDates(oct(8), oct(10), oct(8)), vm.uiState.value.dates)
+    assertEquals(emptyList<String>(), vm.visibleIds())
+  }
+
+  @Test
+  fun comingBackOnScreenReadsTodayAgainAndDropsAHiddenPin() {
+    var today = oct(1)
+    val vm = datesViewModel(tentHere, drillThere, today = { today })
+    vm.setDates(oct(8), oct(10))
+    vm.selectPin(ecublens)
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+
+    today = oct(8)
+    vm.refreshLocation()
+
+    assertEquals(emptyList<String>(), vm.visibleIds())
     assertNull(vm.uiState.value.selectedPoint)
   }
 

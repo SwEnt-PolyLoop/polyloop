@@ -3,6 +3,7 @@ package com.swent.polyloop.ui.browse
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -123,14 +125,21 @@ private fun DatesChip(
       trailingIcon =
           dates?.let {
             {
-              Icon(
-                  Icons.Default.Close,
-                  contentDescription = stringResource(R.string.browse_clear_dates),
+              // The cross takes taps in a square as tall as the chip, not only on its 18 dp icon: a
+              // near miss would otherwise land on the chip and open the picker.
+              Box(
+                  contentAlignment = Alignment.Center,
                   modifier =
-                      iconModifier
+                      Modifier.size(FilterChipDefaults.Height)
                           .clickable(role = Role.Button, onClick = onClear)
                           .testTag(C.Tag.browse_clear_dates),
-              )
+              ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = stringResource(R.string.browse_clear_dates),
+                    modifier = iconModifier,
+                )
+              }
             }
           },
       shape = CircleShape,

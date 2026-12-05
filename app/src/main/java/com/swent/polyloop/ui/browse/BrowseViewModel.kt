@@ -45,7 +45,7 @@ data class BrowsePin(val point: MapPoint, val listings: List<Listing>)
 
 /**
  * The days the borrower needs on Browse, from [start] to [end], both included, checked against
- * [today], the phone's date when they were picked.
+ * [today], the phone's date when they were picked or last read again.
  */
 data class BrowseDates(val start: LocalDate, val end: LocalDate, val today: LocalDate) {
   /**
@@ -131,7 +131,8 @@ data class BrowseUiState(
  * Browsing needs a connection: the listings are loaded each time the phone is online, at start and
  * again whenever the connection comes back, and nothing is loaded while it is offline.
  *
- * [today] gives the phone's date, read when the borrower picks their days.
+ * [today] gives the phone's date, read when the borrower picks their days, and again after each
+ * load and each time Browse comes back on screen ([refreshLocation]).
  */
 class BrowseViewModel(
     private val listingRepository: ListingRepository,
@@ -176,9 +177,11 @@ class BrowseViewModel(
   /**
    * Reads the phone's position again and sorts the listings by it if it changed, e.g. after the
    * user answered the location permission or when Browse comes back on screen. A position that
-   * cannot be read (null) means no distances.
+   * cannot be read (null) means no distances. Today's date is read again too, as the day may have
+   * changed since the days were picked.
    */
   fun refreshLocation() {
+    _uiState.update { it.copy(dates = it.dates?.copy(today = today())).withoutStaleSelection() }
     locationJob?.cancel()
     locationJob = viewModelScope.launch {
       val read = locationRepository.currentPosition()

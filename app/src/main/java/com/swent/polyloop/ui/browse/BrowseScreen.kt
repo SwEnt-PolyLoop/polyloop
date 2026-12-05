@@ -136,9 +136,9 @@ fun BrowseScreen(
  * [onMapClick]; the listings of [BrowseUiState.selectedPin] show as cards under the map.
  *
  * The dates chip calls [onDatesClick] and its cross [onClearDates]. While
- * [BrowseUiState.isDatePickerOpen], the date picker offers the days from the day after [today] to a
- * year from [today]; it calls [onDatesPicked] with the days chosen, or [onDismissDatePicker] when
- * closed without them.
+ * [BrowseUiState.isDatePickerOpen] and online, the date picker offers the days from the day after
+ * [today] to a year from [today]; it calls [onDatesPicked] with the days chosen, or
+ * [onDismissDatePicker] when closed without them.
  */
 @Composable
 fun BrowseContent(
@@ -247,7 +247,9 @@ fun BrowseContent(
           }
     }
   }
-  if (uiState.isDatePickerOpen) {
+  // Hidden offline, like the dates chip; it stays open in the ViewModel, so it comes back with the
+  // connection.
+  if (uiState.isDatePickerOpen && !uiState.isOffline) {
     // No booked day: any day from tomorrow, the first one a rental can start, to a year from today,
     // the end of the longest window Create listing offers.
     PolyLoopDateRangePicker(
