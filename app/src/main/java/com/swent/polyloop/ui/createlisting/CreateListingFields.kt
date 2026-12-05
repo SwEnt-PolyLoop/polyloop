@@ -238,13 +238,14 @@ internal fun PublishBar(
     isPublishing: Boolean,
     onPublish: () -> Unit,
     label: String = stringResource(R.string.create_listing_publish),
+    enabled: Boolean = true,
 ) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
       HorizontalDivider()
       Button(
           onClick = onPublish,
-          enabled = !isPublishing,
+          enabled = enabled && !isPublishing,
           shape = MaterialTheme.shapes.medium,
           modifier =
               Modifier.fillMaxWidth()

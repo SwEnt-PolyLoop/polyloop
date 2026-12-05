@@ -172,6 +172,14 @@ fun CreateListingContent(
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.Bold,
       )
+      if (uiState.isLocked) {
+        Text(
+            text = stringResource(R.string.edit_listing_locked),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(C.Tag.edit_listing_locked),
+        )
+      }
       PhotosCard(
           photos = uiState.photos,
           canAddPhoto = uiState.canAddPhoto,
@@ -361,6 +369,7 @@ fun CreateListingContent(
                 if (uiState.isEditing) R.string.edit_listing_save
                 else R.string.create_listing_publish
             ),
+        enabled = !uiState.isLocked,
     )
     if (uiState.isDatePickerOpen) {
       PolyLoopDateRangePicker(

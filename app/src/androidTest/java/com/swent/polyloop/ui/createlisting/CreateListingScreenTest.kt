@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -153,6 +154,7 @@ class CreateListingScreenTest {
     node(C.Tag.create_listing_title_field).assertTextContains("Camping tent")
     node(C.Tag.create_listing_publish_button)
         .assertTextEquals(context.getString(R.string.edit_listing_save))
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_locked).assertDoesNotExist()
   }
 
   @Test
@@ -171,6 +173,14 @@ class CreateListingScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.edit_listing_retry_button).performClick()
 
     composeTestRule.runOnIdle { assertEquals(1, retryClicks) }
+  }
+
+  @Test
+  fun aLockedListingSaysWhyAndCannotBeSaved() {
+    setContent(CreateListingUiState(isEditing = true, isLocked = true))
+
+    assertErrorText(C.Tag.edit_listing_locked, R.string.edit_listing_locked)
+    node(C.Tag.create_listing_publish_button).assertIsNotEnabled()
   }
 
   @Test

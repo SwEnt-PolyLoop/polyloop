@@ -100,6 +100,7 @@ object C {
     const val edit_listing_loading = "edit_listing_loading"
     const val edit_listing_load_error = "edit_listing_load_error"
     const val edit_listing_retry_button = "edit_listing_retry_button"
+    const val edit_listing_locked = "edit_listing_locked"
     const val create_listing_publishing = "create_listing_publishing"
     const val create_listing_publish_error = "create_listing_publish_error"
     const val create_listing_screen = "create_listing_screen"
