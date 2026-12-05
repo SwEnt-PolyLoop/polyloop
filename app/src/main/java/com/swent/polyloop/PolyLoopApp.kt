@@ -312,10 +312,29 @@ private fun PolyLoopScaffold(
               }
             },
             onRequestSent = { id -> navController.navigate(Screen.Chat.createRoute(id)) },
+            onEdit = { id -> navController.navigate(Screen.EditListing.createRoute(id)) },
         )
       }
       composable(Screen.EditListing.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->
-        DummyScreen(Screen.EditListing.createRoute(entry.stringArg(Screen.ARG_LISTING_ID)))
+        val editListingViewModel: CreateListingViewModel =
+            viewModel(
+                factory =
+                    CreateListingViewModel.Factory(
+                        listingRepository = RepositoryProvider.listingRepository,
+                        authRepository = RepositoryProvider.authRepository,
+                        listingId = entry.stringArg(Screen.ARG_LISTING_ID),
+                    )
+            )
+        CreateListingScreen(
+            viewModel = editListingViewModel,
+            onListingPublished = { id ->
+              // Replaces the form and the Listing detail it came from with a new one, which reads
+              // the listing again, so Back skips the form and the old detail.
+              navController.navigate(Screen.ListingDetail.createRoute(id)) {
+                popUpTo(Screen.ListingDetail.route) { inclusive = true }
+              }
+            },
+        )
       }
       composable(Screen.RentalDetail.route, stringArgument(Screen.ARG_RENTAL_ID)) { entry ->
         val rentalId = entry.stringArg(Screen.ARG_RENTAL_ID)
