@@ -335,6 +335,37 @@ class ListingRepositoryFirestoreTest {
     verify(exactly = 0) { db.batch() }
   }
 
+  // ---------- updateListing ----------
+
+  @Test
+  fun aNewPhotoTakesASlotNoKeptPhotoUses() {
+    val kept =
+        listOf(
+            "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl1%2F0.jpg?alt=media&token=t",
+            "http://10.0.2.2:9199/v0/b/b/o/listings%2Fl1%2F2.jpg?alt=media&token=t",
+            // Another listing's slot, and a photo from the older folder: neither takes a slot here.
+            "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl2%2F1.jpg?alt=media",
+            "https://firebasestorage.googleapis.com/v0/b/b/o/listing_images%2Fold.jpg?alt=media",
+        )
+
+    assertEquals(
+        listOf(1, 3, 4, 5, 6, 7, 8, 9),
+        ListingRepositoryFirestore.freePhotoSlots("l1", kept),
+    )
+  }
+
+  @Test
+  fun updateListingRejectsInvalidListingWithoutCallingFirebase() = runTest {
+    val addresses = ListingAddresses(pickup = "Ecublens", dropOff = "Ecublens")
+
+    val tooFewPhotos = repository.updateListing(expectedListing("l1"), addresses, photoUrls.take(2))
+    val noId = repository.updateListing(expectedListing(""), addresses, photoUrls)
+
+    assertTrue(tooFewPhotos.exceptionOrNull() is IllegalArgumentException)
+    assertTrue(noId.exceptionOrNull() is IllegalArgumentException)
+    verify(exactly = 0) { db.batch() }
+  }
+
   // ---------- getListingsByOwner ----------
 
   private val ownerQuery = mockk<Query>()

@@ -70,17 +70,55 @@ class ListingRepositoryFirestore(
       val saved = listing.copy(id = listingRef.id, photoUrls = photoUrls)
       db.batch()
           .set(listingRef, listingToDocument(saved))
-          .set(
-              listingRef
-                  .collection(ListingAddressFields.COLLECTION)
-                  .document(ListingAddressFields.DOCUMENT),
-              addressesToDocument(addresses),
-          )
+          .set(addressesDocument(listingRef.id), addressesToDocument(addresses))
           .commit()
           .await()
       Result.success(listingRef.id)
     }
   }
+
+  override suspend fun getAddresses(id: String): Result<ListingAddresses?> {
+    if (!isValidDocumentId(id)) return Result.success(null)
+    return withFirebaseErrors {
+      val doc = addressesDocument(id).get().await()
+      Result.success(doc.data?.let(::addressesFromDocument))
+    }
+  }
+
+  override suspend fun updateListing(
+      listing: Listing,
+      addresses: ListingAddresses,
+      photos: List<String>,
+  ): Result<Unit> {
+    if (!isValidDocumentId(listing.id)) {
+      return Result.failure(IllegalArgumentException("Invalid listing id"))
+    }
+    if (!listing.copy(photoUrls = photos).canPublish(addresses)) {
+      return Result.failure(IllegalArgumentException("This listing cannot be published"))
+    }
+    return withFirebaseErrors {
+      val slots = freePhotoSlots(listing.id, photos.filter(::isUploadedPhoto)).iterator()
+      val photoUrls = photos.map { photo ->
+        if (isUploadedPhoto(photo)) photo
+        else uploadPhoto(listing.id, slots.next(), Uri.parse(photo), listing.ownerId)
+      }
+      db.batch()
+          .update(
+              db.collection(ListingFields.COLLECTION).document(listing.id),
+              editableFields(listing.copy(photoUrls = photoUrls)),
+          )
+          .set(addressesDocument(listing.id), addressesToDocument(addresses))
+          .commit()
+          .await()
+      Result.success(Unit)
+    }
+  }
+
+  private fun addressesDocument(listingId: String) =
+      db.collection(ListingFields.COLLECTION)
+          .document(listingId)
+          .collection(ListingAddressFields.COLLECTION)
+          .document(ListingAddressFields.DOCUMENT)
 
   override suspend fun getListingsByOwner(
       ownerId: String,
@@ -117,9 +155,22 @@ class ListingRepositoryFirestore(
     return ref.downloadUrl.await().toString()
   }
 
-  private companion object {
+  internal companion object {
     // The Storage folder of listing photos, listings/{listingId}/ (see ARCHITECTURE.md).
     const val PHOTOS_FOLDER = "listings"
+
+    /**
+     * The slots, from 0 to [Listing.MAX_PHOTOS] - 1, that none of [keptUrls] uses in the folder of
+     * [listingId], in order: a new photo is uploaded into one, so it never replaces a kept one. A
+     * download URL holds its path encoded (`/o/listings%2F{listingId}%2F{n}.jpg`); a photo from
+     * elsewhere, such as the older `listing_images/` folder, uses no slot.
+     */
+    fun freePhotoSlots(listingId: String, keptUrls: List<String>): List<Int> {
+      val slot = Regex("/o/$PHOTOS_FOLDER%2F${Regex.escape(listingId)}%2F(\\d+)\\.jpg")
+      val used = keptUrls.mapNotNull { url -> slot.find(url)?.groupValues?.get(1)?.toInt() }
+      return (0 until Listing.MAX_PHOTOS).filterNot { it in used }
+    }
+
     const val PHOTO_CONTENT_TYPE = "image/jpeg"
 
     // The custom metadata holding the uid of the user who uploaded a photo (see storage.rules).
