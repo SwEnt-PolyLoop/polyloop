@@ -29,10 +29,10 @@ interface StoredLlmProposal {
 
 /**
  * Accepts the LLM proposal of the dispute of [input.rentalId] for the caller, in one transaction.
- * The caller is added to `llmProposal.acceptedBy`, with no chat message. Once both participants
- * are in it, the dispute is settled on the proposal's split as `acceptSplit` settles it:
- * `agreedAt`, the rental CLOSED with `closedAt`, the shares in the chat and the held deposit split
- * between the two wallets (see `settle` in dispute.ts). Accepting again before the dispute is settled changes
+ * The caller is added to `llmProposal.acceptedBy`, with no chat message. Once both participants are
+ * in it, the dispute is settled on the proposal's split as `acceptSplit` settles it: `agreedAt`,
+ * the rental CLOSED with `closedAt`, the shares in the chat and the held deposit split between the
+ * two wallets (see `settle` in dispute.ts). Accepting again before the dispute is settled changes
  * nothing and succeeds; once it is settled, it is refused with `STAGE_CHANGED`, as `acceptSplit`
  * is.
  *
