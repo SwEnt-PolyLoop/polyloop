@@ -138,7 +138,7 @@ class RentalDetailViewModelDisputedTest {
   }
 
   @Test
-  fun aLiveChangeFromAcceptedToDisputedKeepsTheScreenSupported() {
+  fun aLiveChangeFromAcceptedToDisputedShowsTheDisputedRental() {
     val accepted = disputed.copy(status = RentalStatus.ACCEPTED, lateFees = 0)
     val rentals = LiveRentalRepository(accepted)
     val vm = viewModel("borrower", rentals)

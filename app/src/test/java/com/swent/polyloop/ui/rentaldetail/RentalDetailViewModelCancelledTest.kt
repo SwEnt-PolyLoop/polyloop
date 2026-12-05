@@ -133,7 +133,7 @@ class RentalDetailViewModelCancelledTest {
   }
 
   @Test
-  fun aCancelledRentalIsSupportedForTheBorrower() {
+  fun aCancelledRentalShowsForTheBorrower() {
     val state = viewModel(cancelled).uiState.value
 
     assertCancelled(state)
@@ -145,7 +145,7 @@ class RentalDetailViewModelCancelledTest {
   }
 
   @Test
-  fun aCancelledRentalIsSupportedForTheLender() {
+  fun aCancelledRentalShowsForTheLender() {
     val state = viewModel(cancelled, uid = "owner").uiState.value
 
     assertCancelled(state)
@@ -168,7 +168,7 @@ class RentalDetailViewModelCancelledTest {
   }
 
   @Test
-  fun aCancelledRentalWithoutACancelDateIsSupportedWithNoDate() {
+  fun aCancelledRentalWithoutACancelDateShowsNoDate() {
     val state = viewModel(cancelled.copy(cancelledAt = null)).uiState.value
 
     assertEquals(RentalStatus.CANCELLED, state.status)

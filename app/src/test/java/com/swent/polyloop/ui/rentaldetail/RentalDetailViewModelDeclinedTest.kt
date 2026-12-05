@@ -147,7 +147,7 @@ class RentalDetailViewModelDeclinedTest {
   }
 
   @Test
-  fun aDeclinedRentalIsSupportedForTheBorrower() {
+  fun aDeclinedRentalShowsForTheBorrower() {
     val state = viewModel(declined).uiState.value
 
     assertDeclined(state)
@@ -159,7 +159,7 @@ class RentalDetailViewModelDeclinedTest {
   }
 
   @Test
-  fun aDeclinedRentalIsSupportedForTheLender() {
+  fun aDeclinedRentalShowsForTheLender() {
     val state = viewModel(declined, uid = "owner").uiState.value
 
     assertDeclined(state)

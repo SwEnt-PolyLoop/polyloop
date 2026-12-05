@@ -126,7 +126,7 @@ class RentalDetailViewModelReturnedTest {
   }
 
   @Test
-  fun aReturnedRentalIsSupportedForTheBorrower() {
+  fun aReturnedRentalShowsForTheBorrower() {
     val state = viewModel(returned).uiState.value
 
     assertReturned(state)
@@ -138,7 +138,7 @@ class RentalDetailViewModelReturnedTest {
   }
 
   @Test
-  fun aReturnedRentalIsSupportedForTheLender() {
+  fun aReturnedRentalShowsForTheLender() {
     val state = viewModel(returned, uid = "owner").uiState.value
 
     assertReturned(state)
@@ -150,7 +150,7 @@ class RentalDetailViewModelReturnedTest {
   }
 
   @Test
-  fun aReturnedRentalWithoutAReturnDateIsSupportedWithNoDate() {
+  fun aReturnedRentalWithoutAReturnDateShowsNoDate() {
     val state = viewModel(returned.copy(returnedAt = null)).uiState.value
 
     assertEquals(RentalStatus.RETURNED, state.status)

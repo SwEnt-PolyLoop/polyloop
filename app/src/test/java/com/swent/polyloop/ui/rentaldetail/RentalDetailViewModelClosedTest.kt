@@ -163,7 +163,7 @@ class RentalDetailViewModelClosedTest {
   }
 
   @Test
-  fun aClosedRentalWithNoDisputeIsSupportedForTheBorrowerAsReturnOk() {
+  fun aClosedRentalWithNoDisputeShowsForTheBorrowerAsReturnOk() {
     val state = viewModel(closed).uiState.value
 
     assertClosed(state)
@@ -176,7 +176,7 @@ class RentalDetailViewModelClosedTest {
   }
 
   @Test
-  fun aClosedRentalWithNoDisputeIsSupportedForTheLenderAsReturnOk() {
+  fun aClosedRentalWithNoDisputeShowsForTheLenderAsReturnOk() {
     val state = viewModel(closed, uid = "owner").uiState.value
 
     assertClosed(state)
@@ -189,7 +189,7 @@ class RentalDetailViewModelClosedTest {
   }
 
   @Test
-  fun aClosedRentalWithoutACloseDateIsSupportedWithNoDate() {
+  fun aClosedRentalWithoutACloseDateShowsNoDate() {
     val state = viewModel(closed.copy(closedAt = null)).uiState.value
 
     assertEquals(RentalStatus.CLOSED, state.status)

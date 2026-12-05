@@ -144,7 +144,7 @@ class RentalDetailViewModelActiveTest {
   }
 
   @Test
-  fun anActiveRentalIsSupportedForTheBorrower() {
+  fun anActiveRentalShowsForTheBorrower() {
     val state = viewModel(active).uiState.value
 
     assertActive(state)
@@ -156,7 +156,7 @@ class RentalDetailViewModelActiveTest {
   }
 
   @Test
-  fun anActiveRentalIsSupportedForTheLender() {
+  fun anActiveRentalShowsForTheLender() {
     val state = viewModel(active, uid = "owner").uiState.value
 
     assertActive(state)
