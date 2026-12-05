@@ -41,6 +41,14 @@ data class Listing(
           addresses.pickup.isNotBlank() &&
           addresses.dropOff.isNotBlank()
 
+  /**
+   * True while an accepted rental of it ends [today] or later: the Security Rules then refuse any
+   * change to it (`isLocked` in firestore.rules). Like them, it reads only the last booked range,
+   * as the Cloud Functions keep [bookedRanges] sorted by start.
+   */
+  fun isLockedOn(today: LocalDate): Boolean =
+      bookedRanges.lastOrNull()?.let { it.end >= today } == true
+
   companion object {
     const val MIN_PHOTOS = 3
     const val MAX_PHOTOS = 10
@@ -109,6 +117,13 @@ fun conflictsWithBuffer(a: BookedRange, b: BookedRange): Boolean {
   val blockedByB = stayB + bufferDays(stayB)
   return bookedDays(listOf(a)).any { it in blockedByB }
 }
+
+/**
+ * True if [photo] is the URL of a photo already uploaded to Storage, false if it is a photo still
+ * on the phone (a `file:` URI from the in-app camera), which is uploaded when the listing is saved.
+ */
+fun isUploadedPhoto(photo: String): Boolean =
+    photo.startsWith("https://") || photo.startsWith("http://")
 
 /** Exact addresses, kept out of the public listing document. */
 data class ListingAddresses(val pickup: String, val dropOff: String)
