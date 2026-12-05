@@ -152,7 +152,8 @@ class CreateListingScreenTest {
         .onNodeWithText(context.getString(R.string.edit_listing_headline))
         .assertIsDisplayed()
     node(C.Tag.create_listing_title_field).assertTextContains("Camping tent")
-    node(C.Tag.create_listing_publish_button)
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_button)
         .assertTextEquals(context.getString(R.string.edit_listing_save))
     composeTestRule.onNodeWithTag(C.Tag.edit_listing_locked).assertDoesNotExist()
   }
@@ -180,7 +181,7 @@ class CreateListingScreenTest {
     setContent(CreateListingUiState(isEditing = true, isLocked = true))
 
     assertErrorText(C.Tag.edit_listing_locked, R.string.edit_listing_locked)
-    node(C.Tag.create_listing_publish_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
   }
 
   @Test
