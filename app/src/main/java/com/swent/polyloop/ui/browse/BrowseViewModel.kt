@@ -131,8 +131,8 @@ data class BrowseUiState(
  * Browsing needs a connection: the listings are loaded each time the phone is online, at start and
  * again whenever the connection comes back, and nothing is loaded while it is offline.
  *
- * [today] gives the phone's date, read when the borrower picks their days, and again after each
- * load and each time Browse comes back on screen ([refreshLocation]).
+ * [today] gives the phone's date, read when the borrower picks their days and again by
+ * [refreshToday].
  */
 class BrowseViewModel(
     private val listingRepository: ListingRepository,
@@ -177,11 +177,9 @@ class BrowseViewModel(
   /**
    * Reads the phone's position again and sorts the listings by it if it changed, e.g. after the
    * user answered the location permission or when Browse comes back on screen. A position that
-   * cannot be read (null) means no distances. Today's date is read again too, as the day may have
-   * changed since the days were picked.
+   * cannot be read (null) means no distances.
    */
   fun refreshLocation() {
-    _uiState.update { it.copy(dates = it.dates?.copy(today = today())).withoutStaleSelection() }
     locationJob?.cancel()
     locationJob = viewModelScope.launch {
       val read = locationRepository.currentPosition()
@@ -230,6 +228,15 @@ class BrowseViewModel(
 
   /** Shows the listings of every day again. */
   fun clearDates() = _uiState.update { it.copy(dates = null) }
+
+  /**
+   * Reads today's date again and checks the days against it, e.g. once the day changed while Browse
+   * was open or hidden, dropping the selection if it hides the selected pin. Without days, nothing
+   * changes.
+   */
+  fun refreshToday() = _uiState.update {
+    it.copy(dates = it.dates?.copy(today = today())).withoutStaleSelection()
+  }
 
   /** Shows the listings as pins on a map. The filter and the days are kept. */
   fun showMap() = _uiState.update { it.copy(view = BrowseView.MAP) }

@@ -707,6 +707,28 @@ class BrowseScreenTest {
   }
 
   @Test
+  fun aNewDayChecksThePickedDaysAgainstIt() {
+    // Browse stays open from 13 to 14 Oct, the first day picked.
+    var day by mutableStateOf(oct13)
+    var clock = oct13
+    val viewModel =
+        setContentWithViewModel(
+            listings,
+            wrap = { content -> CompositionLocalProvider(LocalToday provides day) { content() } },
+            today = { clock },
+        )
+    waitForTag(C.Tag.listing_card_ + "tent")
+    composeTestRule.runOnIdle { viewModel.setDates(oct13.plusDays(1), oct13.plusDays(3)) }
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertIsDisplayed()
+
+    clock = oct13.plusDays(1)
+    day = clock
+
+    // A request can no longer start on 14 Oct, now today.
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertDoesNotExist()
+  }
+
+  @Test
   fun tappingCardCallsOnListingClickWithItsId() {
     var clickedId: String? = null
     setContent(onListingClick = { clickedId = it })

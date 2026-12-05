@@ -926,7 +926,7 @@ class BrowseViewModelTest {
   }
 
   @Test
-  fun aReloadReadsTodayAgain() {
+  fun refreshTodayChecksTheDaysAgainstTheNewDate() {
     var today = oct(1)
     val vm = datesViewModel(tent, today = { today })
     vm.setDates(oct(8), oct(10))
@@ -934,14 +934,14 @@ class BrowseViewModelTest {
 
     // Browse stayed open until 8 Oct, the first day: a request can no longer start on it.
     today = oct(8)
-    vm.refresh()
+    vm.refreshToday()
 
     assertEquals(BrowseDates(oct(8), oct(10), oct(8)), vm.uiState.value.dates)
     assertEquals(emptyList<String>(), vm.visibleIds())
   }
 
   @Test
-  fun comingBackOnScreenReadsTodayAgainAndDropsAHiddenPin() {
+  fun refreshTodayDropsThePinItHides() {
     var today = oct(1)
     val vm = datesViewModel(tentHere, drillThere, today = { today })
     vm.setDates(oct(8), oct(10))
@@ -949,10 +949,19 @@ class BrowseViewModelTest {
     assertEquals(ecublens, vm.uiState.value.selectedPoint)
 
     today = oct(8)
-    vm.refreshLocation()
+    vm.refreshToday()
 
-    assertEquals(emptyList<String>(), vm.visibleIds())
     assertNull(vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun refreshTodayWithoutDaysChangesNothing() {
+    val vm = datesViewModel(tent, today = { oct(8) })
+
+    vm.refreshToday()
+
+    assertNull(vm.uiState.value.dates)
+    assertEquals(listOf("tent"), vm.visibleIds())
   }
 
   @Test
