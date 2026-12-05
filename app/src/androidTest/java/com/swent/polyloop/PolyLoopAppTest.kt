@@ -107,7 +107,8 @@ class PolyLoopAppTest {
           pricePerDay = 15,
           itemValue = 180,
           availableFrom = LocalDate.of(2026, 10, 6),
-          availableTo = LocalDate.of(2026, 10, 20),
+          // Far ahead: Browse hides listings that ended, by the phone's real date.
+          availableTo = LocalDate.of(2099, 12, 31),
           status = ListingStatus.PUBLISHED,
           pickupArea = "Ecublens",
       )
