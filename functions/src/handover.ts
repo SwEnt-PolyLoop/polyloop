@@ -37,7 +37,7 @@ export const WRONG_CODE = "WRONG_CODE";
  * The statuses a rental reaches only once its item is back: a return scan on one of them was
  * already confirmed, so it succeeds and changes nothing.
  */
-export const ALREADY_RETURNED_STATUSES = ["RETURNED", "CLOSED", "DISPUTED", "FROZEN"];
+export const ALREADY_RETURNED_STATUSES = ["RETURNED", "CLOSED", "DISPUTED"];
 
 /** The statuses in which the item can be given back: out, late or not. */
 export const RETURNABLE_STATUSES = ["ACTIVE", "OVERDUE"];

@@ -117,29 +117,28 @@ fun RentalDetailScreen(
 
 /**
  * Stateless Rental detail content: a loading indicator, an error with a Retry button, a not-found
- * message, a placeholder for a status not built yet, or the Requested, Accepted, Active, Overdue,
- * Returned, Disputed, Cancelled, Declined, Closed or Lost rental, depending on [uiState]. An
- * Accepted rental has "Start Pickup" ([onStartPickupClick]) pinned at the bottom, an Active one
- * "Start Return" ([onStartReturnClick]) and a Disputed one "View Dispute" ([onViewDisputeClick]); a
- * request with no offer has "Review request" ([onReviewRequestClick]) for its lender. An Overdue
- * rental looks like an Active one, with its late day in the status card and its late fees in the
- * details, and has no cancel row; its "Start Return" is always enabled. A Returned rental has its
- * stage strip, status, details, the person card and, for the lender only, "Check the item"
- * ([onCheckItemClick]), with no meeting point or cancel row. A Cancelled or Declined rental has
- * only its status, its details and the person card: no stage strip, meeting point, cancel row or
- * bottom button. A Closed rental has its stage strip, status, details and the person card, the same
- * for both roles, with no meeting point, cancel row or bottom button. A Lost rental has its stage
- * strip, status, details and the person card, the same for both roles, with no meeting point,
- * cancel row or bottom button either. A Requested or Accepted rental has a cancel row (see
- * [CancelRow]) whose button opens a confirm sheet; "Yes" there calls [onCancelClick]. [today] and
- * [zone] decide how dates are written (e.g. whether the year is shown, and the day of a cancel,
- * return or close date); tests pass fixed values so their expected texts do not depend on the day
- * they run. [today] is the phone's date, so it is only used to write dates: Start Pickup, Start
- * Return and the cancel window of an accepted rental go by [RentalDetailUiState.serverToday]
- * instead, and stay grey while [RentalDetailUiState.isReadingServerToday], and so does the late day
- * of an overdue rental. A request has no cancel window. [locale] decides the language of the month
- * and weekday names; tests pass a fixed one so their expected dates do not depend on the device's
- * language.
+ * message, or the Requested, Accepted, Active, Overdue, Returned, Disputed, Cancelled, Declined,
+ * Closed or Lost rental, depending on [uiState]. An Accepted rental has "Start Pickup"
+ * ([onStartPickupClick]) pinned at the bottom, an Active one "Start Return" ([onStartReturnClick])
+ * and a Disputed one "View Dispute" ([onViewDisputeClick]); a request with no offer has "Review
+ * request" ([onReviewRequestClick]) for its lender. An Overdue rental looks like an Active one,
+ * with its late day in the status card and its late fees in the details, and has no cancel row; its
+ * "Start Return" is always enabled. A Returned rental has its stage strip, status, details, the
+ * person card and, for the lender only, "Check the item" ([onCheckItemClick]), with no meeting
+ * point or cancel row. A Cancelled or Declined rental has only its status, its details and the
+ * person card: no stage strip, meeting point, cancel row or bottom button. A Closed rental has its
+ * stage strip, status, details and the person card, the same for both roles, with no meeting point,
+ * cancel row or bottom button. A Lost rental has its stage strip, status, details and the person
+ * card, the same for both roles, with no meeting point, cancel row or bottom button either. A
+ * Requested or Accepted rental has a cancel row (see [CancelRow]) whose button opens a confirm
+ * sheet; "Yes" there calls [onCancelClick]. [today] and [zone] decide how dates are written (e.g.
+ * whether the year is shown, and the day of a cancel, return or close date); tests pass fixed
+ * values so their expected texts do not depend on the day they run. [today] is the phone's date, so
+ * it is only used to write dates: Start Pickup, Start Return and the cancel window of an accepted
+ * rental go by [RentalDetailUiState.serverToday] instead, and stay grey while
+ * [RentalDetailUiState.isReadingServerToday], and so does the late day of an overdue rental. A
+ * request has no cancel window. [locale] decides the language of the month and weekday names; tests
+ * pass a fixed one so their expected dates do not depend on the device's language.
  */
 @Composable
 fun RentalDetailContent(
@@ -171,9 +170,8 @@ fun RentalDetailContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.rental_detail_screen)
   ) {
-    // The checks go from the most general to the most specific: while loading, nothing else in the
-    // state is meaningful yet; an error or a missing rental leaves no rental to show; and only a
-    // rental that exists can be one whose status is not built yet.
+    // Loading first, as nothing else in the state is meaningful yet; then an error or a missing
+    // rental, which leave no rental to show.
     when {
       uiState.isLoading ->
           Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -181,19 +179,6 @@ fun RentalDetailContent(
           }
       uiState.errorMsg != null -> RentalDetailError(errorMsg = uiState.errorMsg, onRetry = onRetry)
       uiState.notFound -> RentalNotFound()
-      !uiState.isSupported ->
-          Column(
-              modifier = Modifier.fillMaxSize().padding(16.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            RentalTitle(title = uiState.itemTitle)
-            Text(
-                text = stringResource(R.string.rental_detail_unsupported),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag(C.Tag.rental_detail_unsupported),
-            )
-          }
       else -> {
         Column(
             modifier =
