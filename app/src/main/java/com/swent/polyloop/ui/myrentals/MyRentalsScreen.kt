@@ -450,8 +450,8 @@ private fun RentalRow.personLine(tab: RentalsTab): String =
  * What comes next for a rental, on both tabs: the dates while requested, "Pickup 22 Oct · area"
  * once accepted, "Return by 9 Oct · area" while active or overdue, the drop-off area alone while
  * disputed, frozen or lost, "Closed 2 Oct" once closed (the close date in [zone], or the last day
- * for rentals closed before it was stored), and null when returned, declined or cancelled.
- * "· area" is left out when the area is blank, and the line is null when nothing is left.
+ * for rentals closed before it was stored), and null when returned, declined or cancelled. "· area"
+ * is left out when the area is blank, and the line is null when nothing is left.
  */
 @Composable
 private fun RentalRow.currentLine(today: LocalDate, zone: ZoneId): String? {
