@@ -17,6 +17,7 @@ import com.swent.polyloop.model.rental.InsufficientFundsException
 import com.swent.polyloop.model.rental.ListingUnavailableException
 import com.swent.polyloop.model.rental.RentalDatesUnavailableException
 import com.swent.polyloop.model.rental.RentalRepository
+import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.wallet.WalletRepository
 import com.swent.polyloop.ui.components.isRequestable
 import java.time.LocalDate
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -44,7 +47,13 @@ import kotlinx.coroutines.launch
  * [availableBalance] is the signed-in user's spendable balance in whole PP (`Wallet.available`,
  * held amounts excluded), or null until the wallet has been read, or when it cannot be read or
  * nobody is signed in; the screen then disables "Request" instead of guessing. A missing wallet is
- * a real balance of 0.
+ * a real balance of 0. [isBooked] is true while an accepted rental of the listing ends today or
+ * later: `deleteListing` refuses to delete it then.
+ *
+ * Deleting the own listing: [isDeleteConfirmOpen] while its confirm sheet shows, with
+ * [pendingRequestCount], the requests waiting on the listing that deleting declines, null until
+ * they are read or when they cannot be. [isDeleting] while it is sent, [deleteFailed] when it
+ * failed (the sheet stays open), and [isDeleted] once it is done, for the screen to go back.
  */
 data class ListingDetailUiState(
     val listing: Listing? = null,
@@ -63,7 +72,17 @@ data class ListingDetailUiState(
     val refusal: RequestRefusal? = null,
     val isOffline: Boolean = false,
     val availableBalance: Int? = null,
-)
+    val isBooked: Boolean = false,
+    val isDeleteConfirmOpen: Boolean = false,
+    val pendingRequestCount: Int? = null,
+    val isDeleting: Boolean = false,
+    val deleteFailed: Boolean = false,
+    val isDeleted: Boolean = false,
+) {
+  /** True when "Delete" works: on the user's own loaded listing, not booked, and online. */
+  val canDelete: Boolean
+    get() = listing != null && isOwnListing && !isBooked && !isOffline
+}
 
 /** Why a request was refused, each shown with its own message in the date picker. */
 enum class RequestRefusal {
@@ -145,6 +164,7 @@ class ListingDetailViewModel(
                   listingNotFound = published == null,
                   isOwnListing = uid != null && published?.ownerId == uid,
                   disabledDates = bookedDays(published?.bookedRanges.orEmpty()),
+                  isBooked = published?.bookedRanges.orEmpty().any { it.end >= today() },
               )
             }
           }
@@ -305,6 +325,58 @@ class ListingDetailViewModel(
   /** Clears the selected dates. */
   fun clearDates() {
     _uiState.update { it.copy(startDate = null, endDate = null) }
+  }
+
+  /**
+   * Opens the confirm sheet of "Delete", then counts the requests waiting on the listing, which
+   * deleting declines (see [ListingDetailUiState.pendingRequestCount]). Ignored unless
+   * [ListingDetailUiState.canDelete].
+   */
+  fun openDeleteConfirm() {
+    if (!_uiState.value.canDelete) return
+    _uiState.update {
+      it.copy(isDeleteConfirmOpen = true, pendingRequestCount = null, deleteFailed = false)
+    }
+    val uid = authRepository.getCurrentUser()?.uid ?: return
+    viewModelScope.launch {
+      val count =
+          rentalRepository
+              .observeRentalsAsLender(uid)
+              .map { rentals ->
+                rentals.count { it.listingId == listingId && it.status == RentalStatus.REQUESTED }
+              }
+              .catch<Int?> { emit(null) }
+              .first()
+      _uiState.update { it.copy(pendingRequestCount = count) }
+    }
+  }
+
+  /** Closes the confirm sheet of "Delete" and its error. Ignored while the delete is sent. */
+  fun dismissDeleteConfirm() {
+    if (_uiState.value.isDeleting) return
+    _uiState.update { it.copy(isDeleteConfirmOpen = false, deleteFailed = false) }
+  }
+
+  /**
+   * Deletes the listing, which declines the requests waiting on it (see
+   * [ListingRepository.deleteListing]). On success [ListingDetailUiState.isDeleted] is set; on
+   * failure the sheet stays open with [ListingDetailUiState.deleteFailed]. Ignored unless the sheet
+   * is open and [ListingDetailUiState.canDelete], or while it is already sent.
+   */
+  fun deleteListing() {
+    val state = _uiState.value
+    if (state.isDeleting || !state.isDeleteConfirmOpen || !state.canDelete) return
+    _uiState.update { it.copy(isDeleting = true, deleteFailed = false) }
+    viewModelScope.launch {
+      listingRepository
+          .deleteListing(listingId)
+          .onSuccess {
+            _uiState.update {
+              it.copy(isDeleting = false, isDeleteConfirmOpen = false, isDeleted = true)
+            }
+          }
+          .onFailure { _uiState.update { it.copy(isDeleting = false, deleteFailed = true) } }
+    }
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */

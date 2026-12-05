@@ -15,10 +15,12 @@ import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InsufficientFundsException
 import com.swent.polyloop.model.rental.ListingUnavailableException
+import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalDatesUnavailableException
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.model.wallet.Wallet
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -791,5 +793,110 @@ class ListingDetailViewModelTest {
     vm.retry()
 
     assertEquals(489, vm.uiState.value.availableBalance)
+  }
+
+  /** A rental of [listingId] lent by "me", in [status]. */
+  private fun myRental(id: String, listingId: String, status: RentalStatus) =
+      Rental(
+          id = id,
+          listingId = listingId,
+          listingTitle = listing.title,
+          ownerId = me.uid,
+          ownerName = me.name,
+          borrowerId = "borrower",
+          borrowerName = "Bo",
+          startDate = oct6,
+          endDate = oct8,
+          status = status,
+          pricePerDay = 15,
+          totalPrice = 45,
+          pickupArea = "",
+          dropOffArea = "",
+          createdAt = Instant.EPOCH,
+      )
+
+  /** A view model on the listing owned by "me", with [bookedRanges]. */
+  private fun myListing(bookedRanges: List<BookedRange> = emptyList()): ListingDetailViewModel {
+    repository.listings = listOf(listing.copy(ownerId = me.uid, bookedRanges = bookedRanges))
+    return viewModel()
+  }
+
+  @Test
+  fun deleteConfirmCountsOnlyTheRequestsWaitingOnThisListing() {
+    rentalRepository =
+        FakeRentalRepository(
+            listOf(
+                myRental("r1", listing.id, RentalStatus.REQUESTED),
+                myRental("r2", listing.id, RentalStatus.REQUESTED),
+                myRental("r3", listing.id, RentalStatus.CLOSED),
+                myRental("r4", "otherListing", RentalStatus.REQUESTED),
+            )
+        )
+    val vm = myListing()
+
+    vm.openDeleteConfirm()
+
+    assertTrue(vm.uiState.value.isDeleteConfirmOpen)
+    assertEquals(2, vm.uiState.value.pendingRequestCount)
+  }
+
+  @Test
+  fun deleteConfirmLeavesTheCountUnknownWhenTheRentalsCannotBeRead() {
+    rentalRepository = FakeRentalRepository(failure = IllegalStateException("offline"))
+    val vm = myListing()
+
+    vm.openDeleteConfirm()
+
+    assertTrue(vm.uiState.value.isDeleteConfirmOpen)
+    assertNull(vm.uiState.value.pendingRequestCount)
+  }
+
+  @Test
+  fun deleteConfirmDoesNotOpenOnSomeoneElsesLockedOrOfflineListing() {
+    // Online, so someone else's and the locked listing are each refused for their own reason.
+    val othersVm = viewModel().also { it.openDeleteConfirm() }
+    val lockedVm = myListing(listOf(BookedRange(today, today))).also { it.openDeleteConfirm() }
+    val offlineVm = myListing()
+    connectivityRepository.setOnline(false)
+    offlineVm.openDeleteConfirm()
+
+    for (vm in listOf(othersVm, lockedVm, offlineVm)) {
+      assertFalse(vm.uiState.value.isDeleteConfirmOpen)
+    }
+  }
+
+  @Test
+  fun deleteListingDeletesItAndClosesTheSheet() {
+    val vm = myListing()
+    vm.openDeleteConfirm()
+
+    vm.deleteListing()
+
+    assertEquals(listOf(listing.id), repository.deletedIds)
+    assertTrue(vm.uiState.value.isDeleted)
+    assertFalse(vm.uiState.value.isDeleteConfirmOpen)
+  }
+
+  @Test
+  fun aFailedDeleteKeepsTheSheetOpenWithItsErrorUntilDismissed() {
+    val vm = myListing()
+    vm.openDeleteConfirm()
+    repository.failure = IllegalStateException("refused")
+
+    vm.deleteListing()
+
+    assertTrue(vm.uiState.value.deleteFailed)
+    assertTrue(vm.uiState.value.isDeleteConfirmOpen)
+    assertFalse(vm.uiState.value.isDeleted)
+    vm.dismissDeleteConfirm()
+    assertFalse(vm.uiState.value.deleteFailed)
+    assertFalse(vm.uiState.value.isDeleteConfirmOpen)
+  }
+
+  @Test
+  fun deleteListingIsIgnoredWhileTheSheetIsClosed() {
+    myListing().deleteListing()
+
+    assertTrue(repository.deletedIds.isEmpty())
   }
 }
