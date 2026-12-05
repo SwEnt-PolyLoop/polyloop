@@ -69,20 +69,20 @@ enum class ClosedBy {
  * return was never late. [cancelledAt] is when the rental was cancelled, null when unknown (not
  * cancelled, or cancelled before the field existed). [returnedAt] is when the item was given back,
  * null when unknown (not returned, or returned before the field existed). [closedAt] is when the
- * rental closed, null when unknown (not closed, or closed before the field existed, which for now
- * is every closed rental: no Cloud Function writes it yet). [closedBy] is how a closed rental
- * closed, from its dispute; null for any other status and while it is unknown (the dispute not read
- * yet, or its read failed). [serverToday] is today by the server's clock, which Start Pickup, Start
- * Return, the cancel window of an accepted rental and the late day of an overdue one go by: read
- * only for an accepted, active or overdue rental (never for a returned, cancelled, declined or
- * closed one), again each time the screen comes back (so a screen left open across days does not
- * keep an old day), and null until it is read or when it is unknown (the server was not reached
- * since the phone booted). [isReadingServerToday] is true while it is being read with no day known
- * yet, so the screen can tell a read still running from an unknown date; a re-read of a known day
- * leaves it false. [isCancelling] is true while a cancel is being sent, and [cancelError] is
- * non-null when the last one failed (blank when the failure carried no message, like [errorMsg]).
- * [liveUpdatesStopped] is true once following the rental failed, until the next load: the offer is
- * then hidden because it may be out of date, so a missing offer no longer means there is none.
+ * rental closed, null when unknown (not closed, or closed before the field existed). [closedBy] is
+ * how a closed rental closed, from its dispute; null for any other status and while it is unknown
+ * (the dispute not read yet, or its read failed). [serverToday] is today by the server's clock,
+ * which Start Pickup, Start Return, the cancel window of an accepted rental and the late day of an
+ * overdue one go by: read only for an accepted, active or overdue rental (never for a returned,
+ * cancelled, declined or closed one), again each time the screen comes back (so a screen left open
+ * across days does not keep an old day), and null until it is read or when it is unknown (the
+ * server was not reached since the phone booted). [isReadingServerToday] is true while it is being
+ * read with no day known yet, so the screen can tell a read still running from an unknown date; a
+ * re-read of a known day leaves it false. [isCancelling] is true while a cancel is being sent, and
+ * [cancelError] is non-null when the last one failed (blank when the failure carried no message,
+ * like [errorMsg]). [liveUpdatesStopped] is true once following the rental failed, until the next
+ * load: the offer is then hidden because it may be out of date, so a missing offer no longer means
+ * there is none.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
