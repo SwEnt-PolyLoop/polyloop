@@ -644,6 +644,66 @@ class ListingDetailViewModelTest {
   }
 
   @Test
+  fun openDatePickerIsIgnoredOffline() {
+    connectivityRepository.setOnline(false)
+    val vm = viewModel()
+
+    vm.openDatePicker()
+
+    assertFalse(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun openDatePickerWorksAgainOnceBackOnline() {
+    connectivityRepository.setOnline(false)
+    val vm = viewModel()
+    connectivityRepository.setOnline(true)
+
+    vm.openDatePicker()
+
+    assertTrue(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun sendRequestIsIgnoredOffline() {
+    val vm = openPickerOn()
+    connectivityRepository.setOnline(false)
+    // Reading the booked ranges would fail and set the generic error: nothing must be read.
+    repository.failure =
+        IllegalStateException("Failed to get document because the client is offline")
+
+    vm.sendRequest(oct6, oct8)
+
+    val state = vm.uiState.value
+    assertTrue(rentalRepository.rentals.isEmpty())
+    assertNull(state.sendError)
+    assertNull(state.refusal)
+    assertFalse(state.isSending)
+    assertTrue(state.isDatePickerOpen)
+  }
+
+  @Test
+  fun goingOfflineKeepsThePickerOpen() {
+    val vm = openPickerOn()
+
+    connectivityRepository.setOnline(false)
+
+    assertTrue(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun sendRequestWorksAgainOnceBackOnline() {
+    val vm = openPickerOn()
+    connectivityRepository.setOnline(false)
+    connectivityRepository.setOnline(true)
+
+    vm.sendRequest(oct6, oct8)
+
+    val rental = rentalRepository.rentals.single()
+    assertEquals(rental.id, vm.uiState.value.sentRentalId)
+  }
+
+  @Test
   fun balanceIsTheAvailableAmountOnly() {
     assertEquals(489, viewModel().uiState.value.availableBalance)
     assertEquals(listOf("me"), walletRepository.observedUids)
