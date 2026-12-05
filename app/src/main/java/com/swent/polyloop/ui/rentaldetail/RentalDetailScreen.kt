@@ -952,9 +952,9 @@ private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: 
 
 /**
  * The deposit and late-fee rows of [DetailsCard], in its column: the deposit as released once
- * cancelled or declined, as held from acceptance on, and the late fees once overdue, returned or
- * disputed. The flags are the ones [DetailsCard] works out from the status. A closed rental has its
- * own rows ([ClosedDepositRows]).
+ * cancelled or declined, as held, less any late fees, from acceptance on, and the late fees once
+ * overdue, returned or disputed. The flags are the ones [DetailsCard] works out from the status. A
+ * closed rental has its own rows ([ClosedDepositRows]).
  */
 @Composable
 private fun DepositRows(
@@ -977,10 +977,9 @@ private fun DepositRows(
   }
   if (uiState.status == RentalStatus.ACCEPTED || isActive || isHandedBack) {
     // An accepted deposit is at least 1, so 0 means it is unknown: "—", not "0 PP · held".
-    // Overdue shows what is left: the late fees were already taken from the held deposit and
-    // paid to the lender, as Handover's footer shows. Returned and Disputed still show the
-    // full deposit, with the late fees on their own row.
-    val held = if (isOverdue) uiState.depositLeft else uiState.deposit
+    // The row shows what is left once the late fees are taken, since the late-fee job already paid
+    // them to the lender, as Handover's footer shows.
+    val held = uiState.depositLeft
     InfoRow(
         label = stringResource(R.string.rental_detail_accepted_deposit_label),
         value =
@@ -1023,9 +1022,8 @@ private fun ClosedDepositRows(uiState: RentalDetailUiState) {
   )
   // What was left after the late fees, since that is what was released or split: the late-fee job
   // already paid the fees to the lender, and depositToSettle in functions/src/wallet.ts settles
-  // only the rest. Returned and Disputed still show the full deposit, as they did before Closed was
-  // built; changing them is a separate issue. A deposit fully taken by late fees still shows
-  // "0 PP · released": it is known, only nothing was left of it.
+  // only the rest. A deposit fully taken by late fees still shows "0 PP · released": it is known,
+  // only nothing was left of it.
   val left = uiState.depositLeft
   InfoRow(
       label = stringResource(R.string.rental_detail_accepted_deposit_label),
