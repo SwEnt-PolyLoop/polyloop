@@ -14,6 +14,8 @@ import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.EpflEmail
 import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.model.profile.ProfileRepository
+import com.swent.polyloop.model.profile.UserProfile
+import com.swent.polyloop.ui.components.cutTo
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -188,7 +190,13 @@ class AuthViewModel(
     }
   }
 
-  fun onNameChange(name: String) = _uiState.update { it.copy(name = name, error = null) }
+  /**
+   * Sets the name as typed, cut to [UserProfile.MAX_NAME_LENGTH] characters, so typing or pasting
+   * stops there.
+   */
+  fun onNameChange(name: String) = _uiState.update {
+    it.copy(name = name.cutTo(UserProfile.MAX_NAME_LENGTH), error = null)
+  }
 
   /** Also hides "reset email sent", which was about the address before the change. */
   fun onEmailChange(email: String) = _uiState.update {
@@ -392,9 +400,16 @@ class AuthViewModel(
     }
   }
 
-  /** Creates the profile if it is missing, then lets the user in. */
+  /**
+   * Creates the profile if it is missing, then lets the user in. The name is cut to
+   * [UserProfile.MAX_NAME_LENGTH], as an account made before the limit may have a longer one, which
+   * the Security Rules would refuse.
+   */
   private suspend fun createProfile(user: AuthUser, name: String) {
-    val created = profileRepository.createProfileIfMissing(user.uid, name).isSuccess
+    val created =
+        profileRepository
+            .createProfileIfMissing(user.uid, name.cutTo(UserProfile.MAX_NAME_LENGTH))
+            .isSuccess
     userWithoutName = null
     if (created) onSignedIn() else onProfileFailure()
   }

@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -155,6 +156,8 @@ private fun DrawerHeader(profile: UserProfile?) {
           text = name.ifBlank { stringResource(R.string.profile_name_placeholder) },
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
           modifier = Modifier.testTag(C.Tag.drawer_name),
       )
       val reviewCount = profile?.reviewCount ?: 0

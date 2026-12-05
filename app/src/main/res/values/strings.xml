@@ -94,6 +94,8 @@
     <string name="edit_profile_take_photo">Take photo</string>
     <string name="edit_profile_name_label">Name</string>
     <string name="edit_profile_name_required">Enter your name</string>
+    <!-- Under a name field, on Edit profile and at sign-up: characters used / most allowed, e.g. "12 / 50" -->
+    <string name="name_character_count">%1$d / %2$d</string>
     <string name="edit_profile_save">Save</string>
     <string name="edit_profile_save_error">Your profile could not be saved. Check your connection and try again.</string>
     <string name="edit_profile_load_error">Could not load your profile</string>
