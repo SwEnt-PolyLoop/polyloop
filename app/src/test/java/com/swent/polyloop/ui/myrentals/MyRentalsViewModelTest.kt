@@ -310,7 +310,6 @@ class MyRentalsViewModelTest {
         listOf(
             RentalStatus.OVERDUE,
             RentalStatus.DISPUTED,
-            RentalStatus.FROZEN,
             RentalStatus.LOST,
             RentalStatus.ACTIVE,
             RentalStatus.ACCEPTED,
@@ -330,7 +329,6 @@ class MyRentalsViewModelTest {
       listOf(
           "OVERDUE",
           "DISPUTED",
-          "FROZEN",
           "LOST",
           "ACTIVE-new",
           "ACTIVE",

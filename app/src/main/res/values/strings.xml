@@ -185,7 +185,6 @@
     <string name="rental_status_overdue">Overdue</string>
     <string name="rental_status_lost">Lost</string>
     <string name="rental_status_disputed">Disputed</string>
-    <string name="rental_status_frozen">Frozen</string>
 
     <!-- Create listing -->
     <string name="create_listing_photos">Photos</string>

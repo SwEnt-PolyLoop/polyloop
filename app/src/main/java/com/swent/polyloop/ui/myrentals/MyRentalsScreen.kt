@@ -440,9 +440,8 @@ private fun RentalRow.personLine(tab: RentalsTab): String =
 /**
  * What comes next for a rental, on both tabs: the dates while requested, "Pickup 22 Oct · area"
  * once accepted, "Return by 9 Oct · area" while active or overdue, the drop-off area alone while
- * disputed, frozen or lost, "Closed 2 Oct" once closed, and null when returned, declined or
- * cancelled. "· area" is left out when the area is blank, and the line is null when nothing is
- * left.
+ * disputed or lost, "Closed 2 Oct" once closed, and null when returned, declined or cancelled. "·
+ * area" is left out when the area is blank, and the line is null when nothing is left.
  */
 @Composable
 private fun RentalRow.currentLine(today: LocalDate): String? {
@@ -487,7 +486,6 @@ private val STATUSES_WITH_AREA =
         RentalStatus.ACTIVE,
         RentalStatus.OVERDUE,
         RentalStatus.DISPUTED,
-        RentalStatus.FROZEN,
         RentalStatus.LOST,
     )
 
@@ -585,7 +583,6 @@ internal val RentalStatus.labelRes: Int
         RentalStatus.OVERDUE -> R.string.rental_status_overdue
         RentalStatus.LOST -> R.string.rental_status_lost
         RentalStatus.DISPUTED -> R.string.rental_status_disputed
-        RentalStatus.FROZEN -> R.string.rental_status_frozen
       }
 
 @Preview(showBackground = true)
