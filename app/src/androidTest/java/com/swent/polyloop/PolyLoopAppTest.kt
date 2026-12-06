@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
@@ -1708,6 +1709,51 @@ class PolyLoopAppTest {
     assertNull(navController.previousBackStackEntry)
     assertNull(currentUser)
     composeTestRule.onNodeWithTag(C.Tag.top_bar).assertDoesNotExist()
+  }
+
+  @Test
+  fun backOnAnUntouchedCreateListingReturnsToBrowseAtOnce() {
+    setAppSignedIn()
+    openFromMenu(Screen.CreateListing)
+    assertCurrentScreen(Screen.CreateListing)
+
+    composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+
+    assertCurrentScreen(Screen.Browse)
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+  }
+
+  @Test
+  fun aDrawerItemOnAChangedCreateListingAsksThenOpensItOnDiscard() {
+    setAppSignedIn()
+    openFromMenu(Screen.CreateListing)
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_title_field)
+        .performScrollTo()
+        .performTextReplacement("Tent")
+
+    openFromMenu(Screen.MyRentals)
+
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_dialog).assertIsDisplayed()
+    assertCurrentScreen(Screen.CreateListing)
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_confirm).performClick()
+    assertCurrentScreen(Screen.MyRentals)
+  }
+
+  @Test
+  fun theProfileButtonOnAChangedCreateListingStaysOnKeepEditing() {
+    setAppSignedIn()
+    openFromMenu(Screen.CreateListing)
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_title_field)
+        .performScrollTo()
+        .performTextReplacement("Tent")
+
+    composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_keep_editing).performClick()
+
+    assertCurrentScreen(Screen.CreateListing)
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_title_field).assertTextContains("Tent")
   }
 
   private companion object {

@@ -1,0 +1,56 @@
+// Made with Claude.
+
+package com.swent.polyloop.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
+
+/**
+ * Lets the screen on top stop the app's own navigation (the drawer's items and the top bar's
+ * profile button), which [com.swent.polyloop.PolyLoopApp] runs outside the screen, and ask first.
+ *
+ * The app passes each such navigation to [leave]. With no screen guarding, it runs at once. While a
+ * screen guards (see [GuardLeaving]), it is handed to that screen instead, which runs it once the
+ * user agrees, or drops it.
+ */
+class LeaveGuard {
+  private var onLeave: ((leave: () -> Unit) -> Unit)? = null
+
+  /** Runs [navigate] now, or hands it to the screen guarding, if any. */
+  fun leave(navigate: () -> Unit) {
+    val guard = onLeave
+    if (guard == null) navigate() else guard(navigate)
+  }
+
+  internal fun guard(onLeave: (leave: () -> Unit) -> Unit) {
+    this.onLeave = onLeave
+  }
+
+  internal fun release(onLeave: (leave: () -> Unit) -> Unit) {
+    // Only the screen that guards releases it, so a screen leaving never drops the next one's
+    // guard.
+    if (this.onLeave === onLeave) this.onLeave = null
+  }
+}
+
+/** The app's [LeaveGuard]; [com.swent.polyloop.PolyLoopApp] provides it. */
+val LocalLeaveGuard = staticCompositionLocalOf { LeaveGuard() }
+
+/**
+ * While [enabled], hands the app's navigation to [onLeave] instead of running it: the screen asks
+ * first, then calls the navigation it was given, or drops it to stay. Stops when [enabled] turns
+ * false or the screen leaves the composition.
+ */
+@Composable
+fun GuardLeaving(enabled: Boolean, onLeave: (leave: () -> Unit) -> Unit) {
+  val guard = LocalLeaveGuard.current
+  val latestOnLeave by rememberUpdatedState(onLeave)
+  DisposableEffect(guard, enabled) {
+    val handler: (() -> Unit) -> Unit = { leave -> latestOnLeave(leave) }
+    if (enabled) guard.guard(handler)
+    onDispose { guard.release(handler) }
+  }
+}
