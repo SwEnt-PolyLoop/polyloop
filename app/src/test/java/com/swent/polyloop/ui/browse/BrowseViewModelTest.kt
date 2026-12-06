@@ -82,7 +82,9 @@ class BrowseViewModelTest {
   @Test
   fun initLoadsListings() {
     val state =
-        BrowseViewModel(repository, authRepository, connectivity, locationRepository).uiState.value
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
+            .uiState
+            .value
 
     assertEquals(listings, state.listings)
     assertFalse(state.isLoading)
@@ -117,7 +119,7 @@ class BrowseViewModelTest {
 
     assertEquals(
         listOf(published),
-        BrowseViewModel(unfiltered, authRepository, connectivity, locationRepository)
+        BrowseViewModel(unfiltered, authRepository, connectivity, locationRepository, { oct(1) })
             .uiState
             .value
             .listings,
@@ -128,7 +130,9 @@ class BrowseViewModelTest {
   fun failureSetsErrorMsgAndStopsLoading() {
     repository.failure = IllegalStateException("Network down")
     val state =
-        BrowseViewModel(repository, authRepository, connectivity, locationRepository).uiState.value
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
+            .uiState
+            .value
 
     assertEquals("Network down", state.errorMsg)
     assertFalse(state.isLoading)
@@ -141,7 +145,7 @@ class BrowseViewModelTest {
     // Blank, not null: the screen shows its generic error text.
     assertEquals(
         "",
-        BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
             .uiState
             .value
             .errorMsg,
@@ -150,7 +154,8 @@ class BrowseViewModelTest {
 
   @Test
   fun failureKeepsPreviouslyLoadedListings() {
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
     repository.failure = IllegalStateException("Network down")
 
     vm.refresh()
@@ -162,7 +167,8 @@ class BrowseViewModelTest {
   @Test
   fun refreshAfterFailureClearsErrorWhileLoading() {
     repository.failure = IllegalStateException("Network down")
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
 
     repository.failure = null
     val gate = CompletableDeferred<Unit>()
@@ -187,7 +193,7 @@ class BrowseViewModelTest {
 
     assertEquals(
         listings,
-        BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
             .uiState
             .value
             .listings,
@@ -196,7 +202,8 @@ class BrowseViewModelTest {
 
   @Test
   fun ownListingsStayHiddenAfterRefresh() {
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
     val myBike = listing("my-bike").copy(ownerId = "me")
     repository.listings = listings + myListing + myBike
 
@@ -212,7 +219,7 @@ class BrowseViewModelTest {
 
     assertEquals(
         listings + myListing,
-        BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
             .uiState
             .value
             .listings,
@@ -230,7 +237,9 @@ class BrowseViewModelTest {
         }
 
     val state =
-        BrowseViewModel(repository, authRepository, unknown, locationRepository).uiState.value
+        BrowseViewModel(repository, authRepository, unknown, locationRepository, { oct(1) })
+            .uiState
+            .value
 
     assertTrue(state.isLoading)
     assertFalse(state.isOffline)
@@ -241,7 +250,9 @@ class BrowseViewModelTest {
     connectivity.setOnline(false)
 
     val state =
-        BrowseViewModel(repository, authRepository, connectivity, locationRepository).uiState.value
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
+            .uiState
+            .value
 
     assertTrue(state.isOffline)
     assertFalse(state.isLoading)
@@ -250,7 +261,8 @@ class BrowseViewModelTest {
 
   @Test
   fun onlineThenOfflineThenOnlineKeepsThenReloadsTheListings() {
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
     assertEquals(listings, vm.uiState.value.listings)
 
     connectivity.setOnline(false)
@@ -271,7 +283,8 @@ class BrowseViewModelTest {
   @Test
   fun reconnectingClearsALoadError() {
     repository.failure = IllegalStateException("Network down")
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
     connectivity.setOnline(false)
     repository.failure = null
 
@@ -285,7 +298,8 @@ class BrowseViewModelTest {
   fun goingOfflineCancelsTheLoadInProgress() {
     val gate = CompletableDeferred<Unit>()
     repository.gate = gate
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
     assertTrue(vm.uiState.value.isLoading)
 
     connectivity.setOnline(false)
@@ -299,7 +313,8 @@ class BrowseViewModelTest {
   fun aNewLoadReplacesTheOneInProgress() {
     val firstGate = CompletableDeferred<Unit>()
     repository.gate = firstGate
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
 
     val tent = listing("tent")
     repository.listings = listOf(tent)
@@ -320,7 +335,7 @@ class BrowseViewModelTest {
 
   private fun filterViewModel(): BrowseViewModel {
     repository.listings = listOf(tent, projector, drill)
-    return BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    return BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
   }
 
   @Test
@@ -407,7 +422,7 @@ class BrowseViewModelTest {
   fun listIsShownByDefault() =
       assertEquals(
           BrowseView.LIST,
-          BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+          BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
               .uiState
               .value
               .view,
@@ -450,7 +465,7 @@ class BrowseViewModelTest {
     repository.listings = listOf(tentHere, projector, drillThere, bikeHere)
 
     val pins =
-        BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
             .uiState
             .value
             .pins
@@ -470,7 +485,8 @@ class BrowseViewModelTest {
     val projectorHere = projector.copy(pickupPoint = ecublens)
     val drillThere = drill.copy(pickupPoint = renens)
     repository.listings = listOf(tentHere, projectorHere, drillThere)
-    val vm = BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    val vm =
+        BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
 
     vm.setQuery("drill")
     assertEquals(listOf(BrowsePin(renens, listOf(drillThere))), vm.uiState.value.pins)
@@ -493,7 +509,7 @@ class BrowseViewModelTest {
   /** A ViewModel whose tent and projector share the Ecublens pin, and the drill is in Renens. */
   private fun pinViewModel(): BrowseViewModel {
     repository.listings = listOf(tentHere, projectorHere, drillThere)
-    return BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    return BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
   }
 
   @Test
@@ -585,7 +601,7 @@ class BrowseViewModelTest {
   private fun distanceViewModel(vararg ls: Listing, position: MapPoint? = phone): BrowseViewModel {
     repository.listings = ls.toList()
     locationRepository.position = position
-    return BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    return BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
   }
 
   private fun BrowseViewModel.ids() = uiState.value.listings.map { it.id }
@@ -711,7 +727,7 @@ class BrowseViewModelTest {
   fun creatingTheViewModelDoesNotReadThePositionByItself() {
     connectivity.setOnline(false)
     val reads = locationRepository.reads
-    BrowseViewModel(repository, authRepository, connectivity, locationRepository)
+    BrowseViewModel(repository, authRepository, connectivity, locationRepository, { oct(1) })
 
     assertEquals(reads, locationRepository.reads)
   }
@@ -740,7 +756,7 @@ class BrowseViewModelTest {
   fun theLatestReadWinsEvenWhenAnOlderOneEndsLast() {
     val gated = GatedLocationRepository()
     repository.listings = listOf(at("far", 3300.0), at("near", 350.0))
-    val vm = BrowseViewModel(repository, authRepository, connectivity, gated)
+    val vm = BrowseViewModel(repository, authRepository, connectivity, gated, { oct(1) })
     val before = gated.reads.size
 
     vm.refreshLocation() // older
@@ -753,12 +769,341 @@ class BrowseViewModelTest {
     assertEquals(listOf("near", "far"), vm.ids())
   }
 
+  // ---------- dates ----------
+
+  private fun oct(day: Int) = LocalDate.of(2026, 10, day)
+
+  // Available from 6 to 20 Oct, like every listing of these tests, booked from 12 to 14 Oct.
+  private val bookedTent = tent.copy(bookedRanges = listOf(BookedRange(oct(12), oct(14))))
+
+  /** A ViewModel showing [ls], on a phone whose date [today] gives. */
+  private fun datesViewModel(vararg ls: Listing, today: () -> LocalDate = { oct(1) }) =
+      BrowseViewModel(
+          repository.also { it.listings = ls.toList() },
+          authRepository,
+          connectivity,
+          locationRepository,
+          today,
+      )
+
+  private fun BrowseViewModel.visibleIds() = uiState.value.visibleListings.map { it.id }
+
+  /** The ids of [ls] shown for the days [start] to [end], picked on 1 Oct. */
+  private fun visibleOn(start: LocalDate, end: LocalDate, vararg ls: Listing) =
+      datesViewModel(*ls).apply { setDates(start, end) }.visibleIds()
+
+  @Test
+  fun everyListingIsVisibleWithoutDates() {
+    val vm = datesViewModel(bookedTent, drill)
+
+    assertNull(vm.uiState.value.dates)
+    assertEquals(listOf("tent", "drill"), vm.visibleIds())
+  }
+
+  @Test
+  fun setDatesKeepsTheDaysAndClosesThePicker() {
+    val vm = datesViewModel(tent)
+    vm.openDatePicker()
+
+    vm.setDates(oct(8), oct(10))
+
+    assertEquals(BrowseDates(oct(8), oct(10), oct(1)), vm.uiState.value.dates)
+    assertFalse(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun daysInsideTheWindowShowTheListing() {
+    assertEquals(listOf("tent"), visibleOn(oct(6), oct(19), tent))
+    assertEquals(listOf("tent"), visibleOn(oct(10), oct(10), tent))
+  }
+
+  @Test
+  fun daysOutsideTheWindowHideTheListing() {
+    assertEquals(emptyList<String>(), visibleOn(oct(5), oct(8), tent))
+    assertEquals(emptyList<String>(), visibleOn(oct(18), oct(22), tent))
+    assertEquals(emptyList<String>(), visibleOn(oct(25), oct(27), tent))
+  }
+
+  @Test
+  fun theDayAfterTheLastOneMustBeInsideTheWindow() {
+    // As on Listing detail: a free day must follow the rental, so it cannot end on the window's
+    // last day.
+    assertEquals(emptyList<String>(), visibleOn(oct(15), oct(20), tent))
+  }
+
+  @Test
+  fun aBookedDayHidesTheListing() {
+    assertEquals(emptyList<String>(), visibleOn(oct(13), oct(13), bookedTent))
+    // Around the booking, from before it to after it.
+    assertEquals(emptyList<String>(), visibleOn(oct(7), oct(18), bookedTent))
+  }
+
+  @Test
+  fun aBufferDayHidesTheListing() {
+    // 11 and 15 Oct are the buffer days around the booking of 12 to 14 Oct.
+    assertEquals(emptyList<String>(), visibleOn(oct(9), oct(11), bookedTent))
+    assertEquals(emptyList<String>(), visibleOn(oct(15), oct(17), bookedTent))
+  }
+
+  @Test
+  fun daysNextToTheBufferDaysShowTheListing() {
+    assertEquals(listOf("tent"), visibleOn(oct(8), oct(10), bookedTent))
+    assertEquals(listOf("tent"), visibleOn(oct(16), oct(18), bookedTent))
+  }
+
+  @Test
+  fun theFirstDayMustComeAfterTheDayTheDatesArePicked() {
+    var today = oct(1)
+    val vm = datesViewModel(tent, today = { today })
+    today = oct(8)
+
+    // A rental starts tomorrow at the earliest, by the date read when the days are picked.
+    vm.setDates(oct(8), oct(10))
+    assertEquals(emptyList<String>(), vm.visibleIds())
+
+    vm.setDates(oct(9), oct(10))
+    assertEquals(listOf("tent"), vm.visibleIds())
+  }
+
+  @Test
+  fun clearDatesShowsEveryListingAgain() {
+    val vm = datesViewModel(bookedTent, drill)
+    vm.setDates(oct(12), oct(13))
+    assertEquals(listOf("drill"), vm.visibleIds())
+
+    vm.clearDates()
+
+    assertNull(vm.uiState.value.dates)
+    assertEquals(listOf("tent", "drill"), vm.visibleIds())
+  }
+
+  @Test
+  fun datesCombineWithTheSearchAndTheCategories() {
+    val lateProjector = projector.copy(availableFrom = oct(21), availableTo = oct(30))
+    val vm = datesViewModel(bookedTent, lateProjector, drill)
+
+    vm.setDates(oct(16), oct(18))
+    assertEquals(listOf("tent", "drill"), vm.visibleIds())
+
+    vm.toggleCategory(ListingCategory.TOOLS_DIY)
+    assertEquals(listOf("drill"), vm.visibleIds())
+
+    vm.clearCategories()
+    vm.setQuery("projector")
+    assertEquals(emptyList<String>(), vm.visibleIds())
+
+    vm.clearDates()
+    assertEquals(listOf("projector"), vm.visibleIds())
+  }
+
+  @Test
+  fun datesKeepTheDistanceOrder() {
+    locationRepository.position = phone
+    val vm =
+        datesViewModel(
+            at("far", 3300.0),
+            at("booked", 350.0).copy(bookedRanges = listOf(BookedRange(oct(9), oct(9)))),
+            at("near", 900.0),
+        )
+
+    vm.setDates(oct(8), oct(10))
+
+    assertEquals(listOf("near", "far"), vm.visibleIds())
+  }
+
+  @Test
+  fun pinsFollowTheDates() {
+    val vm = datesViewModel(tentHere.copy(bookedRanges = bookedTent.bookedRanges), drillThere)
+
+    vm.setDates(oct(12), oct(13))
+
+    assertEquals(listOf(BrowsePin(renens, listOf(drillThere))), vm.uiState.value.pins)
+  }
+
+  @Test
+  fun datesHidingTheSelectedPinDropTheSelection() {
+    val vm = datesViewModel(tentHere.copy(bookedRanges = bookedTent.bookedRanges), drillThere)
+    vm.selectPin(ecublens)
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+
+    vm.setDates(oct(12), oct(13))
+
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun datesKeepingTheSelectedPinKeepTheSelection() {
+    val vm = datesViewModel(tentHere, drillThere)
+    vm.selectPin(ecublens)
+
+    vm.setDates(oct(8), oct(10))
+
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun refreshTodayChecksTheDaysAgainstTheNewDate() {
+    var today = oct(1)
+    val vm = datesViewModel(tent, today = { today })
+    vm.setDates(oct(8), oct(10))
+    assertEquals(listOf("tent"), vm.visibleIds())
+
+    // Browse stayed open until 8 Oct, the first day: a request can no longer start on it.
+    today = oct(8)
+    vm.refreshToday()
+
+    assertEquals(BrowseDates(oct(8), oct(10), oct(8)), vm.uiState.value.dates)
+    assertEquals(emptyList<String>(), vm.visibleIds())
+  }
+
+  @Test
+  fun refreshTodayDropsThePinItHides() {
+    var today = oct(1)
+    val vm = datesViewModel(tentHere, drillThere, today = { today })
+    vm.setDates(oct(8), oct(10))
+    vm.selectPin(ecublens)
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+
+    today = oct(8)
+    vm.refreshToday()
+
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun refreshTodayWithoutDaysChangesNothing() {
+    val vm = datesViewModel(tent, today = { oct(8) })
+
+    vm.refreshToday()
+
+    assertNull(vm.uiState.value.dates)
+    assertEquals(listOf("tent"), vm.visibleIds())
+  }
+
+  @Test
+  fun dismissingThePickerKeepsTheDays() {
+    val vm = datesViewModel(tent)
+    vm.setDates(oct(8), oct(10))
+
+    vm.openDatePicker()
+    assertTrue(vm.uiState.value.isDatePickerOpen)
+
+    vm.dismissDatePicker()
+    assertFalse(vm.uiState.value.isDatePickerOpen)
+    assertEquals(BrowseDates(oct(8), oct(10), oct(1)), vm.uiState.value.dates)
+  }
+
+  @Test
+  fun refreshKeepsTheDatesAndAppliesThemToTheNewListings() {
+    val vm = datesViewModel(tent)
+    vm.setDates(oct(12), oct(13))
+    repository.listings = listOf(bookedTent, drill)
+
+    vm.refresh()
+
+    assertEquals(listOf("drill"), vm.visibleIds())
+  }
+
+  // ---------- ended listings ----------
+
+  @Test
+  fun listingThatEndedYesterdayIsHidden() {
+    val vm = datesViewModel(tent, today = { oct(21) })
+
+    assertEquals(emptyList<String>(), vm.visibleIds())
+    assertEquals(emptyList<Listing>(), vm.uiState.value.listings)
+  }
+
+  @Test
+  fun listingThatEndsTodayIsHidden() {
+    val vm = datesViewModel(tent, today = { oct(20) })
+
+    assertEquals(emptyList<String>(), vm.visibleIds())
+    assertEquals(emptyList<Listing>(), vm.uiState.value.listings)
+  }
+
+  @Test
+  fun listingThatEndsTomorrowIsHidden() {
+    // A one-day rental on 20 Oct would need 21 Oct inside the window.
+    val vm = datesViewModel(tent, today = { oct(19) })
+
+    assertEquals(emptyList<String>(), vm.visibleIds())
+    assertEquals(emptyList<Listing>(), vm.uiState.value.listings)
+  }
+
+  @Test
+  fun listingThatEndsTheDayAfterTomorrowIsShown() {
+    val vm = datesViewModel(tent, today = { oct(18) })
+
+    assertEquals(listOf("tent"), vm.visibleIds())
+  }
+
+  @Test
+  fun endedListingHasNoPin() {
+    val vm = datesViewModel(tentHere, drillThere.copy(availableTo = oct(25)), today = { oct(19) })
+
+    assertEquals(listOf(renens), vm.uiState.value.pins.map { it.point })
+  }
+
+  @Test
+  fun refreshTodayHidesTheListingsThatEndedOvernight() {
+    var today = oct(18)
+    val vm = datesViewModel(tent, today = { today })
+    assertEquals(listOf("tent"), vm.visibleIds())
+
+    today = oct(19)
+    vm.refreshToday()
+
+    assertEquals(emptyList<String>(), vm.visibleIds())
+    assertNull(vm.uiState.value.dates)
+  }
+
+  @Test
+  fun refreshTodayWithDaysHidesEndedListingsAndUpdatesTheDate() {
+    var today = oct(18)
+    val vm = datesViewModel(tent, drill.copy(availableTo = oct(31)), today = { today })
+    vm.setDates(oct(25), oct(26))
+
+    // The tent ends on 20 Oct, which is tomorrow on 19 Oct, so it has ended.
+    today = oct(19)
+    vm.refreshToday()
+
+    assertEquals(listOf("drill"), vm.uiState.value.listings.map { it.id })
+    assertEquals(BrowseDates(oct(25), oct(26), oct(19)), vm.uiState.value.dates)
+    assertEquals(listOf("drill"), vm.visibleIds())
+  }
+
+  @Test
+  fun refreshTodayDropsThePinOfAnEndedListing() {
+    var today = oct(18)
+    val vm = datesViewModel(tentHere, drillThere.copy(availableTo = oct(25)), today = { today })
+    vm.selectPin(ecublens)
+    assertEquals(ecublens, vm.uiState.value.selectedPoint)
+
+    today = oct(19)
+    vm.refreshToday()
+
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
+  @Test
+  fun reloadKeepsEndedListingsHidden() {
+    val vm = datesViewModel(tent, today = { oct(19) })
+
+    vm.refresh()
+
+    assertEquals(emptyList<String>(), vm.visibleIds())
+  }
+
   @Test
   fun factoryCreatesBrowseViewModel() {
+    // The Factory reads the phone's date, so the listings end on a day that never passes.
+    val neverEnding = listings.map { it.copy(availableTo = LocalDate.MAX) }
+    repository.listings = neverEnding
     val vm =
         BrowseViewModel.Factory(repository, authRepository, connectivity, locationRepository)
             .create(BrowseViewModel::class.java)
-    assertEquals(listings, vm.uiState.value.listings)
+    assertEquals(neverEnding, vm.uiState.value.listings)
   }
 
   @Test(expected = IllegalArgumentException::class)

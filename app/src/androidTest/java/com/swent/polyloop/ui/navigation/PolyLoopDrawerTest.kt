@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -154,6 +156,22 @@ class PolyLoopDrawerTest {
     node(C.Tag.drawer_avatar_initial).assertTextEquals("?")
     node(C.Tag.drawer_name).assertTextEquals(context.getString(R.string.profile_name_placeholder))
     node(C.Tag.drawer_rating).assertTextEquals(context.getString(R.string.profile_no_reviews))
+  }
+
+  @Test
+  fun aLongNameIsCutOnOneLine() {
+    val long = "Jean-Baptiste Emmanuel de la Fontaine-Dubois Zorg"
+    setDrawer(profile = john.copy(name = long))
+
+    val layouts = mutableListOf<TextLayoutResult>()
+    node(C.Tag.drawer_name)
+        .fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(layouts)
+    assertEquals(1, layouts.single().lineCount)
+    assertTrue(layouts.single().hasVisualOverflow)
+    node(C.Tag.drawer_name).assertTextEquals(long)
   }
 
   // ---------- items ----------

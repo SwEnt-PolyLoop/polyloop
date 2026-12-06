@@ -106,7 +106,6 @@ class RentalDetailViewModelDisputedTest {
   fun aDisputedRentalAsLenderShowsItsDetailsAndTheBorrower() {
     val state = viewModel("owner").uiState.value
 
-    assertTrue(state.isSupported)
     assertTrue(state.isLender)
     assertEquals(RentalStatus.DISPUTED, state.status)
     assertEquals(LocalDate.of(2026, 10, 1), state.startDate)
@@ -121,7 +120,6 @@ class RentalDetailViewModelDisputedTest {
   fun aDisputedRentalAsBorrowerShowsItsDetailsAndTheOwner() {
     val state = viewModel("borrower").uiState.value
 
-    assertTrue(state.isSupported)
     assertFalse(state.isLender)
     assertEquals(RentalStatus.DISPUTED, state.status)
     assertEquals(LocalDate.of(2026, 10, 1), state.startDate)
@@ -140,7 +138,7 @@ class RentalDetailViewModelDisputedTest {
   }
 
   @Test
-  fun aLiveChangeFromAcceptedToDisputedKeepsTheScreenSupported() {
+  fun aLiveChangeFromAcceptedToDisputedShowsTheDisputedRental() {
     val accepted = disputed.copy(status = RentalStatus.ACCEPTED, lateFees = 0)
     val rentals = LiveRentalRepository(accepted)
     val vm = viewModel("borrower", rentals)
@@ -149,7 +147,6 @@ class RentalDetailViewModelDisputedTest {
     rentals.live.value = disputed
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.DISPUTED, state.status)
     assertEquals(34, state.lateFees)
     assertEquals("Camping tent", state.itemTitle)

@@ -95,6 +95,19 @@ class AuthScreenTest {
   }
 
   @Test
+  fun signUpNameStopsAtTheLimitWithACounter() {
+    tap(C.Tag.auth_signup_tab)
+    assertNameCounter(0)
+
+    type(C.Tag.auth_name_field, "a".repeat(UserProfile.MAX_NAME_LENGTH + 5))
+
+    assertNameCounter(UserProfile.MAX_NAME_LENGTH)
+    composeTestRule.runOnIdle {
+      assertEquals("a".repeat(UserProfile.MAX_NAME_LENGTH), viewModel.uiState.value.name)
+    }
+  }
+
+  @Test
   fun switchingBackToLoginHidesName() {
     tap(C.Tag.auth_signup_tab)
     tap(C.Tag.auth_login_tab)
@@ -244,6 +257,7 @@ class AuthScreenTest {
     composeTestRule.onNodeWithText(context.getString(R.string.auth_name_step_title)).assertExists()
     composeTestRule.onNodeWithTag(C.Tag.auth_name_field).assertExists()
     composeTestRule.onNodeWithTag(C.Tag.auth_name_continue_button).assertIsEnabled()
+    assertNameCounter(0)
     composeTestRule.onNodeWithTag(C.Tag.auth_login_tab).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.auth_email_field).assertDoesNotExist()
     composeTestRule.runOnIdle { assertFalse(viewModel.uiState.value.isSignedIn) }
@@ -332,6 +346,15 @@ class AuthScreenTest {
 
   private fun assertErrorText(tag: String, messageRes: Int) {
     composeTestRule.onNodeWithTag(tag).assertTextEquals(context.getString(messageRes))
+  }
+
+  /** Checks that the name's counter shows [used] characters out of the limit. */
+  private fun assertNameCounter(used: Int) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.auth_name_counter)
+        .assertTextEquals(
+            context.getString(R.string.name_character_count, used, UserProfile.MAX_NAME_LENGTH)
+        )
   }
 
   /** Checks the password messages shown, in order; none when [messageRes] is empty. */

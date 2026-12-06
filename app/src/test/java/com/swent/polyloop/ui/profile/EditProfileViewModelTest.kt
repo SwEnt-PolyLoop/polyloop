@@ -161,6 +161,27 @@ class EditProfileViewModelTest {
     assertFalse(vm.uiState.value.saveFailed)
   }
 
+  @Test
+  fun theNameIsCutToTheLimitWhenTypedOrPasted() {
+    val vm = viewModel()
+
+    vm.onNameChange("a".repeat(UserProfile.MAX_NAME_LENGTH + 5))
+
+    assertEquals("a".repeat(UserProfile.MAX_NAME_LENGTH), vm.uiState.value.name)
+  }
+
+  @Test
+  fun aSavedNameLongerThanTheLimitLoadsCutAndIsSavedCut() {
+    val long = "a".repeat(UserProfile.MAX_NAME_LENGTH + 5)
+    profiles = FakeProfileRepository(listOf(me.copy(name = long)))
+    val vm = viewModel()
+    assertEquals(long.take(UserProfile.MAX_NAME_LENGTH), vm.uiState.value.name)
+
+    vm.save()
+
+    assertEquals(long.take(UserProfile.MAX_NAME_LENGTH), savedProfile().name)
+  }
+
   // ---------- camera ----------
 
   @Test
