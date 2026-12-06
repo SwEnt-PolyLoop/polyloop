@@ -248,7 +248,7 @@ class WalletViewModelTest {
   }
 
   @Test
-  fun aRepositoryFailureGivesAGenericErrorAndKeepsTheBalance() {
+  fun aRepositoryFailureEndsInAnErrorKeepsTheBalanceAndNeverKeepsItsMessage() {
     val viewModel = viewModel()
     wallets.failure = IllegalStateException("secret server detail")
 
@@ -260,7 +260,68 @@ class WalletViewModelTest {
     assertNull(state.rechargeNewBalance)
     assertNull(state.errorMsg)
     assertEquals(50, state.wallet?.available)
+    assertEquals(RechargeFailure.OTHER, state.rechargeFailure)
     assertFalse(state.toString().contains("secret server detail"))
+  }
+
+  @Test
+  fun eachFailureKindIsMappedFromTheRepositoryException() {
+    val cases =
+        listOf(
+            IllegalArgumentException("The recharge was refused") to RechargeFailure.AMOUNT_REFUSED,
+            ArithmeticException("overflow") to RechargeFailure.OVERFLOW,
+            IllegalStateException("INTERNAL") to RechargeFailure.OTHER,
+            java.io.IOException("UNAVAILABLE") to RechargeFailure.OTHER,
+            RuntimeException() to RechargeFailure.OTHER,
+        )
+
+    cases.forEach { (cause, expected) ->
+      wallets.failure = cause
+      val viewModel = viewModel()
+
+      viewModel.recharge(30)
+
+      assertEquals(cause.toString(), expected, viewModel.uiState.value.rechargeFailure)
+      assertEquals(RechargeStatus.ERROR, viewModel.uiState.value.rechargeStatus)
+    }
+  }
+
+  @Test
+  fun refusalsBeforeSendingHaveTheirOwnKind() {
+    val offline = viewModel()
+    connectivity.setOnline(false)
+    offline.recharge(30)
+    assertEquals(RechargeFailure.OFFLINE, offline.uiState.value.rechargeFailure)
+
+    connectivity.setOnline(true)
+    val outOfRange = viewModel()
+    outOfRange.recharge(WalletRepository.MAX_RECHARGE + 1)
+    assertEquals(RechargeFailure.AMOUNT_REFUSED, outOfRange.uiState.value.rechargeFailure)
+
+    auth = FakeAuthRepository(signedInUser = null)
+    val noUser = viewModel()
+    noUser.recharge(30)
+    assertEquals(RechargeFailure.OTHER, noUser.uiState.value.rechargeFailure)
+    assertTrue(wallets.recharges.isEmpty())
+  }
+
+  @Test
+  fun theFailureIsClearedByTheNextRechargeAndByClearRechargeResult() {
+    val viewModel = viewModel()
+    wallets.failure = ArithmeticException("overflow")
+    viewModel.recharge(30)
+    assertEquals(RechargeFailure.OVERFLOW, viewModel.uiState.value.rechargeFailure)
+
+    wallets.failure = null
+    viewModel.recharge(30)
+    assertEquals(RechargeStatus.DONE, viewModel.uiState.value.rechargeStatus)
+    assertNull(viewModel.uiState.value.rechargeFailure)
+
+    wallets.failure = IllegalStateException("again")
+    viewModel.recharge(30)
+    assertEquals(RechargeFailure.OTHER, viewModel.uiState.value.rechargeFailure)
+    viewModel.clearRechargeResult()
+    assertNull(viewModel.uiState.value.rechargeFailure)
   }
 
   @Test
