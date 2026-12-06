@@ -19,7 +19,8 @@ import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.resources.C
 
 /** The accepted special characters, spaced so that each one reads on its own. */
-private val SHOWN_SPECIAL_CHARACTERS = PasswordRule.SPECIAL_CHARACTERS.toList().joinToString(" ")
+private val SHOWN_SPECIAL_CHARACTERS =
+    PasswordRule.SPECIAL_CHARACTERS.asIterable().joinToString(" ")
 
 /**
  * Lists the password rules still broken, as bullet points under a header. Shown under a new
