@@ -4,18 +4,41 @@ package com.swent.polyloop.ui.createlisting
 
 import androidx.lifecycle.ViewModelStore
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CreateListingViewModelTest {
 
-  private val viewModel = CreateListingViewModel(FakeListingRepository(), FakeAuthRepository())
+  @Before
+  fun setUp() {
+    Dispatchers.setMain(UnconfinedTestDispatcher())
+  }
+
+  @After
+  fun tearDown() {
+    Dispatchers.resetMain()
+  }
+
+  // Built in the test, once the main dispatcher its connection collector runs on is set.
+  private val viewModel by lazy { viewModel() }
+
+  private fun viewModel(connectivity: FakeConnectivityRepository = FakeConnectivityRepository()) =
+      CreateListingViewModel(FakeListingRepository(), FakeAuthRepository(), connectivity)
 
   private val state: CreateListingUiState
     get() = viewModel.uiState.value
@@ -32,7 +55,7 @@ class CreateListingViewModelTest {
       expected: CreateListingUiState,
       change: CreateListingViewModel.() -> Unit,
   ) {
-    val vm = CreateListingViewModel(FakeListingRepository(), FakeAuthRepository())
+    val vm = viewModel()
     vm.change()
     assertEquals(expected, vm.uiState.value)
   }
@@ -154,7 +177,12 @@ class CreateListingViewModelTest {
 
   /** A ViewModel that records the deleted photos, held by [store] so the test can clear it. */
   private fun recordingViewModel(store: ViewModelStore = ViewModelStore()): CreateListingViewModel =
-      storedCreateListingViewModel(store, FakeListingRepository(), FakeAuthRepository()) {
+      storedCreateListingViewModel(
+          store,
+          FakeListingRepository(),
+          FakeAuthRepository(),
+          FakeConnectivityRepository(),
+      ) {
         deleted += it
       }
 
@@ -330,5 +358,32 @@ class CreateListingViewModelTest {
   fun textUnderTheCapIsKeptAsTyped() {
     viewModel.onTitleChange("  Tent  ")
     assertEquals("  Tent  ", state.title)
+  }
+
+  // ---------- offline ----------
+
+  @Test
+  fun isOfflineAtStartWhenThePhoneIsOffline() {
+    val vm = viewModel(FakeConnectivityRepository(online = false))
+
+    assertTrue(vm.uiState.value.isOffline)
+  }
+
+  @Test
+  fun isOfflineFollowsTheConnection() {
+    val connectivity = FakeConnectivityRepository(online = true)
+    val vm = viewModel(connectivity)
+    vm.onTitleChange("Tent")
+    vm.onCategoryChange(ListingCategory.MUSIC)
+    vm.onPhotoTaken("photo0")
+    vm.onPublish() // the form is incomplete: it only shows the errors
+    val filled = vm.uiState.value
+    assertFalse(filled.isOffline)
+
+    connectivity.setOnline(false)
+    assertEquals(filled.copy(isOffline = true), vm.uiState.value)
+
+    connectivity.setOnline(true)
+    assertEquals(filled, vm.uiState.value)
   }
 }

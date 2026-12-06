@@ -38,6 +38,7 @@ import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.DateRangePickerMode
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
@@ -88,7 +89,8 @@ fun CreateListingScreen(
 
 /**
  * Stateless Create listing content: the photos card, the form, and a pinned "Publish" button. The
- * app's top bar is drawn by the navigation scaffold, not here.
+ * app's top bar is drawn by the navigation scaffold, not here. While [uiState] says the phone is
+ * offline, the offline banner shows at the top, above the scrolling form.
  *
  * Like the Sign-up / login screen, an empty required field shows its error only once
  * [CreateListingUiState.hasAttemptedPublish] is true, while a price or item value that is not a
@@ -145,6 +147,7 @@ fun CreateListingContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.create_listing_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     Column(
         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -23,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
@@ -65,6 +67,31 @@ class CreateListingScreenTest {
     composeTestRule.setContent {
       CreateListingContent(
           uiState = uiState,
+          onTitleChange = {},
+          onDescriptionChange = {},
+          onCategoryChange = {},
+          onPricePerDayChange = {},
+          onItemValueChange = {},
+          onPickupAddressChange = {},
+          onDropOffAddressChange = {},
+          onPickDates = {},
+          onConfirmDates = { _, _ -> },
+          onDismissDatePicker = {},
+          onAddPhoto = {},
+          onRemovePhoto = {},
+          onPhotoTaken = {},
+          onCloseCamera = {},
+          onCaptureFailed = {},
+          onPublish = { publishClicks++ },
+      )
+    }
+  }
+
+  // For a test that changes the state after setContent; the screen follows it.
+  private fun setContent(state: () -> CreateListingUiState) {
+    composeTestRule.setContent {
+      CreateListingContent(
+          uiState = state(),
           onTitleChange = {},
           onDescriptionChange = {},
           onCategoryChange = {},
@@ -154,6 +181,28 @@ class CreateListingScreenTest {
         .forEach { (tag, value) ->
           composeTestRule.onNodeWithTag(tag).performScrollTo().assertTextContains(value)
         }
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    var uiState by mutableStateOf(filled.copy(isOffline = true))
+    setContent { uiState }
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    assertEquals(
+        composeTestRule.onNodeWithTag(C.Tag.create_listing_screen).getBoundsInRoot().top,
+        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
+    )
+    // The banner stays on screen while the form scrolls under it.
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_drop_off_field)
+        .performScrollTo()
+        .assertTextContains(filled.dropOffAddress)
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+
+    uiState = filled
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
   }
 
   @Test
@@ -394,7 +443,7 @@ class CreateListingScreenTest {
           ): Result<String> = Result.success("new-listing")
         }
     val auth = FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me"))
-    val viewModel = CreateListingViewModel(repository, auth)
+    val viewModel = CreateListingViewModel(repository, auth, FakeConnectivityRepository())
     var opened: String? = null
     composeTestRule.setContent {
       CreateListingScreen(viewModel = viewModel, onListingPublished = { opened = it })
@@ -431,7 +480,12 @@ class CreateListingScreenTest {
 
   @Test
   fun screenSendsTypingAndPublishToTheViewModel() {
-    val viewModel = CreateListingViewModel(UnusedListingRepository(), FakeAuthRepository())
+    val viewModel =
+        CreateListingViewModel(
+            UnusedListingRepository(),
+            FakeAuthRepository(),
+            FakeConnectivityRepository(),
+        )
     composeTestRule.setContent {
       CreateListingScreen(viewModel = viewModel, onListingPublished = {})
     }
@@ -448,7 +502,12 @@ class CreateListingScreenTest {
     val today = LocalDate.of(2026, 10, 1)
     val from = today.plusDays(2)
     val to = today.plusDays(5)
-    val viewModel = CreateListingViewModel(UnusedListingRepository(), FakeAuthRepository())
+    val viewModel =
+        CreateListingViewModel(
+            UnusedListingRepository(),
+            FakeAuthRepository(),
+            FakeConnectivityRepository(),
+        )
     composeTestRule.setContent {
       val uiState by viewModel.uiState.collectAsState()
       CreateListingContent(

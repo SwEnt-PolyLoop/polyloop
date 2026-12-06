@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
+import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
@@ -45,6 +46,7 @@ import kotlinx.coroutines.launch
  * @property publishFailed true when publishing failed, or when nobody was signed in; the screen
  *   then shows a generic error text. It is reset when a new publish starts.
  * @property publishedListingId the new listing's id until the screen has opened it.
+ * @property isOffline true while the phone is offline; the screen then shows the offline banner.
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -63,6 +65,7 @@ data class CreateListingUiState(
     val isCameraOpen: Boolean = false,
     val publishFailed: Boolean = false,
     val publishedListingId: String? = null,
+    val isOffline: Boolean = false,
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
@@ -136,6 +139,7 @@ data class CreateListingUiState(
  *
  * @param listingRepository where the listing is published.
  * @param authRepository where the signed-in owner is read.
+ * @param connectivityRepository tells whether the phone is online, for the offline banner.
  * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
  * @param fileScope the scope the photo deletions run in. It is the ViewModel's own, not
  *   [viewModelScope], because clearing the ViewModel cancels [viewModelScope] before [onCleared]
@@ -146,6 +150,7 @@ data class CreateListingUiState(
 class CreateListingViewModel(
     private val listingRepository: ListingRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
     private val fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : ViewModel() {
@@ -155,6 +160,15 @@ class CreateListingViewModel(
 
   /** True once the listing is saved: its photos are already deleted. */
   private var published = false
+
+  init {
+    // Only the banner follows the connection: the fields, photos and errors stay as they are.
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
+  }
 
   /**
    * Sets the title as typed, cut to [Listing.MAX_TITLE_LENGTH] characters, so typing or pasting
@@ -320,17 +334,21 @@ class CreateListingViewModel(
     fileScope.launch { uris.forEach(deletePhoto) }
   }
 
-  /** Builds the ViewModel with its dependencies (manual constructor injection). */
+  /**
+   * Builds the ViewModel with its dependencies (manual constructor injection), including the
+   * [connectivityRepository] it reads the offline banner from.
+   */
   class Factory(
       private val listingRepository: ListingRepository,
       private val authRepository: AuthRepository,
+      private val connectivityRepository: ConnectivityRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(CreateListingViewModel::class.java)) {
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return CreateListingViewModel(listingRepository, authRepository) as T
+      return CreateListingViewModel(listingRepository, authRepository, connectivityRepository) as T
     }
   }
 }
@@ -343,6 +361,8 @@ class CreateListingViewModel(
  * @param store the store that holds the ViewModel; clearing it calls the ViewModel's `onCleared`.
  * @param listingRepository the repository the ViewModel publishes to; tests pass a fake.
  * @param authRepository the repository the ViewModel reads the owner from; tests pass a fake.
+ * @param connectivityRepository the repository the ViewModel reads the connection from; tests pass
+ *   a fake.
  * @param fileScope where the deletions run; by default a scope on [Dispatchers.Unconfined], so a
  *   test sees them done as soon as the call returns. Tests that control the timing pass a scope on
  *   a test dispatcher.
@@ -354,6 +374,7 @@ internal fun storedCreateListingViewModel(
     store: ViewModelStore,
     listingRepository: ListingRepository,
     authRepository: AuthRepository,
+    connectivityRepository: ConnectivityRepository,
     fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
     deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
 ): CreateListingViewModel =
@@ -362,7 +383,14 @@ internal fun storedCreateListingViewModel(
         object : ViewModelProvider.Factory {
           @Suppress("UNCHECKED_CAST")
           override fun <T : ViewModel> create(modelClass: Class<T>): T =
-              CreateListingViewModel(listingRepository, authRepository, deletePhoto, fileScope) as T
+              CreateListingViewModel(
+                  listingRepository,
+                  authRepository,
+                  connectivityRepository,
+                  deletePhoto,
+                  fileScope,
+              )
+                  as T
         },
     )[CreateListingViewModel::class.java]
 

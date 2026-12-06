@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
@@ -92,7 +93,13 @@ class CreateListingViewModelPublishTest {
       store: ViewModelStore = ViewModelStore(),
       fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
   ): CreateListingViewModel =
-      storedCreateListingViewModel(store, listingRepository, authRepository, fileScope) {
+      storedCreateListingViewModel(
+          store,
+          listingRepository,
+          authRepository,
+          FakeConnectivityRepository(),
+          fileScope,
+      ) {
         deleted += it
       }
 
@@ -380,7 +387,12 @@ class CreateListingViewModelPublishTest {
 
   @Test
   fun factoryBuildsTheViewModelAndRejectsOtherClasses() {
-    val factory = CreateListingViewModel.Factory(listingRepository, authRepository)
+    val factory =
+        CreateListingViewModel.Factory(
+            listingRepository,
+            authRepository,
+            FakeConnectivityRepository(),
+        )
 
     assertNotNull(factory.create(CreateListingViewModel::class.java))
     val rejected = runCatching { factory.create(OtherViewModel::class.java) }
