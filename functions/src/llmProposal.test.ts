@@ -160,6 +160,21 @@ describe("a proposal that is ready", () => {
     expect(facts).toContain("Deposit: 200 PP");
   });
 
+  it("reads the item copied on the rental when accepted, not the edited listing", async () => {
+    const { id, after } = await escalated();
+    await db
+      .collection("rentals")
+      .doc(id)
+      .update({ listingDescription: "Alu frame, size L", itemValue: 500 });
+    const advisor = fakeAdvisor(FAIR);
+
+    await draft(id, after, { advisor });
+
+    const facts = (advisor.requests[0].parts[0] as { text: string }).text;
+    expect(facts).toContain("Description: Alu frame, size L");
+    expect(facts).toContain("Item value: 500 PP");
+  });
+
   it("still asks when the listing was deleted, with the title copied on the rental", async () => {
     const { id, after } = await escalated();
     const rental = await db.collection("rentals").doc(id).get();

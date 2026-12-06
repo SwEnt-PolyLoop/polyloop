@@ -383,6 +383,10 @@ async function accept(
   // the borrower's phone can keep a copy before the return, in case it is offline then.
   const pickupCodeFields = writeNewHandoverCode(tx, rentalRef, "PICKUP");
   const returnCodeFields = writeNewHandoverCode(tx, rentalRef, "RETURN");
+  // The item as it was when the rental was agreed, for a dispute: the owner may edit the listing
+  // while it is booked, or delete it afterwards.
+  const description = listing.get("description");
+  const itemValue = listing.get("itemValue");
   writeWithSystemMessage(
     tx,
     rentalRef,
@@ -392,6 +396,8 @@ async function accept(
       deposit: offer.amount,
       pickupAddress: addresses.pickup,
       returnAddress: addresses.dropOff,
+      listingDescription: typeof description === "string" ? description : "",
+      itemValue: typeof itemValue === "number" ? itemValue : null,
       ...pickupCodeFields,
       ...returnCodeFields,
       offer: FieldValue.delete(),
