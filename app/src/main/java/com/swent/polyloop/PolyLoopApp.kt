@@ -208,6 +208,7 @@ private fun PolyLoopScaffold(
                     CreateListingViewModel.Factory(
                         listingRepository = RepositoryProvider.listingRepository,
                         authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
                     )
             )
         CreateListingScreen(
