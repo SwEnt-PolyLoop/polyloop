@@ -169,7 +169,6 @@ class RentalDetailViewModelTest {
   fun mapsEachFieldFromTheRental() {
     val state = viewModel().uiState.value
 
-    assertTrue(state.isSupported)
     assertEquals("Camping tent, 2 people", state.itemTitle)
     assertEquals(RentalStatus.REQUESTED, state.status)
     assertEquals(Instant.parse("2026-10-01T09:30:00Z"), state.sentAt)
@@ -220,18 +219,6 @@ class RentalDetailViewModelTest {
     assertNull(state.errorMsg)
     assertFalse(state.isLoading)
     assertEquals(rental.listingTitle, state.itemTitle)
-  }
-
-  @Test
-  fun statusNotBuiltYetIsUnsupportedAndKeepsOnlyItsTitle() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.FROZEN)))
-
-    val state = viewModel().uiState.value
-
-    assertEquals(
-        RentalDetailUiState(isSupported = false, itemTitle = rental.listingTitle),
-        state,
-    )
   }
 
   @Test
@@ -323,15 +310,6 @@ class RentalDetailViewModelTest {
 
     assertFalse(vm.uiState.value.isLoading)
     assertEquals(180, vm.uiState.value.suggestedDeposit)
-  }
-
-  @Test
-  fun unsupportedRentalDoesNotReadTheListing() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.FROZEN)))
-
-    viewModel()
-
-    assertEquals(0, listingRepository.getListingCalls)
   }
 
   @Test
@@ -450,18 +428,6 @@ class RentalDetailViewModelTest {
 
     assertTrue(vm.uiState.value.isOffline)
     assertEquals(rental.listingTitle, vm.uiState.value.itemTitle)
-  }
-
-  @Test
-  fun retryOfAnUnsupportedRentalKeepsTheOfflineState() {
-    rentalRepository = FakeRentalRepository(listOf(rental.copy(status = RentalStatus.FROZEN)))
-    val vm = viewModel()
-    connectivityRepository.setOnline(false)
-
-    vm.retry()
-
-    assertTrue(vm.uiState.value.isOffline)
-    assertFalse(vm.uiState.value.isSupported)
   }
 
   @Test

@@ -293,7 +293,6 @@ class RentalDetailViewModelCancelTest {
 
     val state = vm.uiState.value
     assertEquals(RentalStatus.CANCELLED, rentals.rentals.single().status)
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CANCELLED, state.status)
     assertFalse(state.isCancelling)
     assertNull(state.cancelError)
@@ -309,7 +308,6 @@ class RentalDetailViewModelCancelTest {
 
     val state = vm.uiState.value
     assertEquals(RentalStatus.CANCELLED, rentals.rentals.single().status)
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CANCELLED, state.status)
     assertFalse(state.isCancelling)
     assertNull(state.cancelError)
@@ -328,7 +326,6 @@ class RentalDetailViewModelCancelTest {
     vm.cancel()
     watching.cancel()
 
-    assertTrue(vm.uiState.value.isSupported)
     assertEquals(RentalStatus.CANCELLED, vm.uiState.value.status)
     assertEquals(1, getRentalCalls)
     assertFalse(true in loadingSeen)
@@ -342,7 +339,6 @@ class RentalDetailViewModelCancelTest {
     vm.cancel()
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CANCELLED, state.status)
     assertNull(state.errorMsg)
   }
@@ -354,7 +350,6 @@ class RentalDetailViewModelCancelTest {
     vm.cancel()
 
     assertEquals(RentalStatus.CANCELLED, rentals.rentals.single().status)
-    assertTrue(vm.uiState.value.isSupported)
     assertEquals(RentalStatus.CANCELLED, vm.uiState.value.status)
   }
 

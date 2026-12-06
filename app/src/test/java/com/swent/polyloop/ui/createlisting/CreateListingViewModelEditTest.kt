@@ -4,6 +4,7 @@ package com.swent.polyloop.ui.createlisting
 
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
@@ -71,6 +72,7 @@ class CreateListingViewModelEditTest {
       CreateListingViewModel(
           repository,
           FakeAuthRepository(signedInUser = me),
+          FakeConnectivityRepository(),
           deletePhoto = { deleted += it },
           fileScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
           listingId = listingId,

@@ -121,16 +121,20 @@ private fun LlmSplit(uiState: DisputeUiState, lenderPercent: Int, reasoning: Str
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
       Text(
-          text = stringResource(R.string.dispute_amount, uiState.llmLenderGets ?: 0),
+          text = amountText(uiState.llmLenderGets),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.dispute_llm_lender_gets),
+          modifier =
+              Modifier.testTag(C.Tag.dispute_llm_lender_gets)
+                  .unknownAmountDescription(uiState.llmLenderGets == null),
       )
       Text(
-          text = stringResource(R.string.dispute_amount, uiState.llmBorrowerGets ?: 0),
+          text = amountText(uiState.llmBorrowerGets),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.dispute_llm_borrower_gets),
+          modifier =
+              Modifier.testTag(C.Tag.dispute_llm_borrower_gets)
+                  .unknownAmountDescription(uiState.llmBorrowerGets == null),
       )
     }
   }

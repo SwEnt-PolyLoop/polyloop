@@ -52,22 +52,30 @@ class FakeListingRepository(
   // any a test puts here.
   val createdAddresses = mutableMapOf<String, ListingAddresses>()
 
-  /** Stores the listing with the next "created-N" id and the photo URIs as its URLs. */
+  // The id of every createListing call, in order, as received (blank when none was given), also for
+  // the calls that failed.
+  val receivedIds = mutableListOf<String>()
+
+  /**
+   * Stores the listing at the id it is given, replacing a listing already saved there as the real
+   * repository does, or at the next "created-N" id when it is blank; the photo URIs are its URLs.
+   */
   override suspend fun createListing(
       listing: Listing,
       addresses: ListingAddresses,
       photos: List<Uri>,
   ): Result<String> {
+    receivedIds += listing.id
     gate?.await()
     failure?.let {
       return Result.failure(it)
     }
-    val saved =
-        listing.copy(id = "created-${createdAddresses.size}", photoUrls = photos.map(Uri::toString))
+    val id = listing.id.ifBlank { "created-${createdAddresses.size}" }
+    val saved = listing.copy(id = id, photoUrls = photos.map(Uri::toString))
     if (!saved.canPublish(addresses)) {
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
     }
-    listings = listings + saved
+    listings = listings.filter { it.id != saved.id } + saved
     createdAddresses[saved.id] = addresses
     return Result.success(saved.id)
   }

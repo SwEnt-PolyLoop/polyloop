@@ -16,6 +16,7 @@ import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.listing.listingToDocument
+import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.time.LocalDate
 import java.time.ZoneId
@@ -193,11 +194,11 @@ class FirestoreRulesTest {
       "$host/v0/b/$bucket/o/users%2F$uid%2Fprofile.jpg" +
           "?alt=media&token=0a1b2c3d-4e5f-6789-abcd-ef0123456789"
 
-  /** Runs [block] and fails unless the rules refuse it. */
-  private suspend fun assertDenied(block: suspend () -> Unit) {
+  /** Runs [block] and fails unless the rules refuse it, naming the request as [what]. */
+  private suspend fun assertDenied(what: String = "this request", block: suspend () -> Unit) {
     try {
       block()
-      fail("The rules should have refused this request")
+      fail("The rules should have refused $what")
     } catch (e: FirebaseFirestoreException) {
       assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
     }
@@ -226,6 +227,32 @@ class FirestoreRulesTest {
         FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@gmail.com", PASSWORD)
 
         assertDenied { listingRef(listing.id).get(Source.SERVER).await() }
+      }
+
+  @Test
+  fun verifiedLookAlikeEpflDomainsAreRefusedButEpflChIsAccepted() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val listing = seedListing(owner.uid)
+        val profile = mapOf("name" to "Ben", "photoUrl" to "")
+
+        // The address must end in exactly @epfl.ch: no subdomain, nothing after it.
+        for (domain in listOf("epfl.ch.evil.com", "sub.epfl.ch")) {
+          val uid = FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@$domain", PASSWORD)
+          assertDenied("reading a listing as @$domain") {
+            listingRef(listing.id).get(Source.SERVER).await()
+          }
+          assertDenied("creating a profile as @$domain") {
+            db.collection("users").document(uid).set(profile).await()
+          }
+        }
+
+        val me = newAccount()
+        assertEquals(
+            listing.title,
+            listingRef(listing.id).get(Source.SERVER).await().getString("title"),
+        )
+        db.collection("users").document(me.uid).set(profile).await()
       }
 
   // ---------- users ----------
@@ -383,6 +410,57 @@ class FirestoreRulesTest {
 
         profile.update("name", "Benji").await()
         assertDenied { profile.update("photoUrl", "https://example.com/new.jpg").await() }
+      }
+
+  @Test
+  fun profileNameCannotBeBlankOrTooLong() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        val profile = db.collection("users").document(me.uid)
+        val invalidNames = listOf("", "   ", "a".repeat(UserProfile.MAX_NAME_LENGTH + 1))
+
+        invalidNames.forEach { name ->
+          assertDenied { profile.set(mapOf("name" to name, "photoUrl" to "")).await() }
+        }
+        profile
+            .set(mapOf("name" to "a".repeat(UserProfile.MAX_NAME_LENGTH), "photoUrl" to ""))
+            .await()
+
+        invalidNames.forEach { name -> assertDenied { profile.update("name", name).await() } }
+        profile.update("name", "Ben").await()
+      }
+
+  @Test
+  fun nameLongerThanTheLimitStaysReadableButMustBeShortenedToChangeTheProfile() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        val long = "a".repeat(UserProfile.MAX_NAME_LENGTH + 10)
+        FirebaseEmulator.createDocumentAsAdmin(
+            "users/${me.uid}",
+            mapOf("name" to long, "photoUrl" to ""),
+        )
+        val profile = db.collection("users").document(me.uid)
+
+        newAccount() // someone else
+        assertEquals(long, profile.get(Source.SERVER).await().getString("name"))
+
+        signInAs(me)
+        assertDenied { profile.update("photoUrl", ownPhotoUrl(me.uid)).await() }
+        profile.update(mapOf("name" to "Ben", "photoUrl" to ownPhotoUrl(me.uid))).await()
+      }
+
+  @Test
+  fun aNameTheAppAcceptsIsNotRefusedBecauseOfItsBytes() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        val profile = db.collection("users").document(me.uid)
+
+        // 50 accented letters: 50 UTF-16 units, 100 bytes in UTF-8.
+        profile
+            .set(mapOf("name" to "é".repeat(UserProfile.MAX_NAME_LENGTH), "photoUrl" to ""))
+            .await()
+        // 25 emojis: 50 UTF-16 units, the most cutTo keeps.
+        profile.update("name", "😀".repeat(UserProfile.MAX_NAME_LENGTH / 2)).await()
       }
 
   // ---------- reviews ----------

@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
+import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
@@ -18,6 +19,7 @@ import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.listing.isUploadedPhoto
 import com.swent.polyloop.ui.components.cutTo
 import java.time.LocalDate
+import java.util.UUID
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +62,8 @@ import kotlinx.coroutines.launch
  *   signed-in user's); the screen offers to retry.
  * @property bookedRanges the accepted rentals of the listing being edited that are not over yet:
  *   its availability window must still hold them all (see [isWindowMissingBookings]).
+ * @property isOffline true while the phone is offline: "Publish" is disabled then, with the offline
+ *   banner. A publish already running is not cancelled; its write times out by itself.
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -83,6 +87,7 @@ data class CreateListingUiState(
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
     val bookedRanges: List<BookedRange> = emptyList(),
+    val isOffline: Boolean = false,
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
@@ -152,14 +157,16 @@ data class CreateListingUiState(
             bookedRanges.any { it.start < availableFrom || it.end > availableTo }
 
   /**
-   * True when "Publish" (or "Save", when editing) would succeed: every check passes, nothing is
-   * already running, and a listing being edited is loaded and its window holds its bookings.
+   * True when "Publish" (or "Save", when editing) would succeed: every check passes, the phone is
+   * online, nothing is already running, and a listing being edited is loaded and its window holds
+   * its bookings.
    */
   val canPublish: Boolean
     get() =
         !isPublishing &&
             !isLoading &&
             !loadFailed &&
+            !isOffline &&
             !isTitleBlank &&
             !isTitleTooLong &&
             !isDescriptionBlank &&
@@ -187,6 +194,8 @@ data class CreateListingUiState(
  *
  * @param listingRepository where the listing is published, or loaded and saved when editing.
  * @param authRepository where the signed-in owner is read.
+ * @param connectivityRepository where the online/offline status is read; "Publish" needs a
+ *   connection.
  * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
  * @param fileScope the scope the photo deletions run in. It is the ViewModel's own, not
  *   [viewModelScope], because clearing the ViewModel cancels [viewModelScope] before [onCleared]
@@ -199,6 +208,7 @@ data class CreateListingUiState(
 class CreateListingViewModel(
     private val listingRepository: ListingRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
     private val fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val listingId: String? = null,
@@ -221,6 +231,21 @@ class CreateListingViewModel(
   /** Loads the listing being edited again, after it failed to load. Ignored otherwise. */
   fun retry() {
     if (listingId != null && _uiState.value.loadFailed) load(listingId)
+  }
+
+  /**
+   * The id of the new listing this form publishes, made at the first publish attempt and kept for
+   * the retries, so a second tap, or a write that was queued and lands later, never creates a
+   * second listing (the repository saves at this id, which overwrites). Forgotten once published.
+   */
+  private var newListingId: String? = null
+
+  init {
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
   }
 
   /**
@@ -380,8 +405,10 @@ class CreateListingViewModel(
    * Marks the publish attempt, so the screen shows the errors of empty fields, then saves the
    * listing if every check passes (the photos are uploaded first). The title and description are
    * trimmed. When editing, the changes are saved on the listing, which keeps its id, owner and
-   * status. On success it sets the listing's id; on failure, the error. Ignored while a publish is
-   * running.
+   * status. On success it sets the listing's id; on failure (or when the write is not confirmed in
+   * time), the error, keeping the whole form; an edit not confirmed in time sets
+   * [CreateListingUiState.saveMayApplyLater] instead. Never starts while offline, and is ignored
+   * while a publish is running. A retry of a new listing saves at the same id as the first attempt.
    */
   fun onPublish() {
     if (_uiState.value.isPublishing) return
@@ -393,9 +420,11 @@ class CreateListingViewModel(
       _uiState.update { it.copy(publishFailed = true) }
       return
     }
+    val base = edited
+    val id = base?.id ?: newListingId ?: UUID.randomUUID().toString().also { newListingId = it }
     val listing =
         Listing(
-            id = "",
+            id = id,
             ownerId = owner.uid,
             title = form.title.trim(),
             description = form.description.trim(),
@@ -408,7 +437,6 @@ class CreateListingViewModel(
             status = ListingStatus.PUBLISHED,
         )
     val addresses = ListingAddresses(form.pickupAddress, form.dropOffAddress)
-    val base = edited
     _uiState.update {
       it.copy(isPublishing = true, publishFailed = false, saveMayApplyLater = false)
     }
@@ -430,13 +458,16 @@ class CreateListingViewModel(
             listingRepository.updateListing(changed, addresses, form.photos).map { base.id }
           }
       saved
-          .onSuccess { id ->
+          .onSuccess { savedId ->
             published = true
+            newListingId = null
             deleteFiles(form.photos)
-            _uiState.update { it.copy(isPublishing = false, publishedListingId = id) }
+            _uiState.update { it.copy(isPublishing = false, publishedListingId = savedId) }
           }
           .onFailure { e ->
-            val queued = e is TimeoutException
+            // A new listing shows the error and is retried at the same id; an edit says it may
+            // still be saved, as the queued update has nothing to retry.
+            val queued = base != null && e is TimeoutException
             _uiState.update {
               it.copy(isPublishing = false, publishFailed = !queued, saveMayApplyLater = queued)
             }
@@ -468,6 +499,7 @@ class CreateListingViewModel(
   class Factory(
       private val listingRepository: ListingRepository,
       private val authRepository: AuthRepository,
+      private val connectivityRepository: ConnectivityRepository,
       private val listingId: String? = null,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -475,7 +507,13 @@ class CreateListingViewModel(
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return CreateListingViewModel(listingRepository, authRepository, listingId = listingId) as T
+      return CreateListingViewModel(
+          listingRepository,
+          authRepository,
+          connectivityRepository,
+          listingId = listingId,
+      )
+          as T
     }
   }
 }
@@ -488,6 +526,8 @@ class CreateListingViewModel(
  * @param store the store that holds the ViewModel; clearing it calls the ViewModel's `onCleared`.
  * @param listingRepository the repository the ViewModel publishes to; tests pass a fake.
  * @param authRepository the repository the ViewModel reads the owner from; tests pass a fake.
+ * @param connectivityRepository the repository the ViewModel reads the network status from; tests
+ *   pass a fake.
  * @param fileScope where the deletions run; by default a scope on [Dispatchers.Unconfined], so a
  *   test sees them done as soon as the call returns. Tests that control the timing pass a scope on
  *   a test dispatcher.
@@ -499,6 +539,7 @@ internal fun storedCreateListingViewModel(
     store: ViewModelStore,
     listingRepository: ListingRepository,
     authRepository: AuthRepository,
+    connectivityRepository: ConnectivityRepository,
     fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
     deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
 ): CreateListingViewModel =
@@ -507,7 +548,14 @@ internal fun storedCreateListingViewModel(
         object : ViewModelProvider.Factory {
           @Suppress("UNCHECKED_CAST")
           override fun <T : ViewModel> create(modelClass: Class<T>): T =
-              CreateListingViewModel(listingRepository, authRepository, deletePhoto, fileScope) as T
+              CreateListingViewModel(
+                  listingRepository,
+                  authRepository,
+                  connectivityRepository,
+                  deletePhoto,
+                  fileScope,
+              )
+                  as T
         },
     )[CreateListingViewModel::class.java]
 
