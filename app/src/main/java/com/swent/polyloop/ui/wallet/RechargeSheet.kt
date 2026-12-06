@@ -25,11 +25,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,7 +106,8 @@ internal fun rechargeAmount(text: String): Int? =
  *
  * @param available the available balance in PP, or null while unknown ("—").
  * @param status where the recharge stands: [RechargeStatus.SENDING] shows a spinner and blocks the
- *   button, [RechargeStatus.ERROR] shows the failure under the notice.
+ *   button and keeps the sheet open, [RechargeStatus.ERROR] shows the failure under the notice.
+ * @param error the message of the failure's cause, or null for the generic text.
  * @param enabled whether a recharge can be sent; false while offline or unreachable.
  * @param onConfirm called with the valid amount when the user confirms.
  * @param onEdit called each time the user edits the amount, to hide an earlier failure.
@@ -115,6 +118,7 @@ internal fun rechargeAmount(text: String): Int? =
 fun RechargeSheet(
     available: Int?,
     status: RechargeStatus,
+    error: String?,
     enabled: Boolean,
     onConfirm: (Int) -> Unit,
     onEdit: () -> Unit,
@@ -127,9 +131,16 @@ fun RechargeSheet(
   val canConfirm = amount != null && enabled && !sending
   val inputError = if (touched) rechargeInputError(text) else null
 
+  // Read when a drag ends, not when the state is made, so it must see the latest value.
+  val sendingNow by rememberUpdatedState(sending)
   ModalBottomSheet(
-      onDismissRequest = onDismiss,
-      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+      // The scrim and Back come here too: nothing closes the sheet while a recharge is sending.
+      onDismissRequest = { if (!sendingNow) onDismiss() },
+      sheetState =
+          rememberModalBottomSheetState(
+              skipPartiallyExpanded = true,
+              confirmValueChange = { !(sendingNow && it == SheetValue.Hidden) },
+          ),
       modifier = Modifier.testTag(C.Tag.wallet_recharge_sheet),
       contentWindowInsets = { WindowInsets.navigationBars },
   ) {
@@ -188,7 +199,9 @@ fun RechargeSheet(
       }
       if (status == RechargeStatus.ERROR) {
         Text(
-            text = stringResource(R.string.wallet_recharge_failed),
+            text =
+                error?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.wallet_recharge_failed),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.testTag(C.Tag.wallet_recharge_failed),

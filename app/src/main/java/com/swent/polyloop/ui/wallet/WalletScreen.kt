@@ -83,6 +83,7 @@ fun WalletScreen(viewModel: WalletViewModel) {
     RechargeSheet(
         available = uiState.wallet?.available,
         status = uiState.rechargeStatus,
+        error = uiState.rechargeError,
         enabled = !uiState.isOffline && !uiState.isUnreachable,
         onConfirm = viewModel::recharge,
         onEdit = viewModel::clearRechargeResult,

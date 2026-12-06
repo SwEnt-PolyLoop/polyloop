@@ -68,6 +68,10 @@ enum class RechargeStatus {
  *   before the first one.
  * @property rechargeNewBalance the available balance returned by the last successful recharge; null
  *   until one succeeds, and reset when the next recharge starts.
+ * @property rechargeError the message of the cause of the last failed recharge, for the sheet to
+ *   show; null when there is none, or when the cause has no message (the screen then shows a
+ *   generic text). Set with [RechargeStatus.ERROR], cleared when the next recharge starts and by
+ *   [WalletViewModel.clearRechargeResult].
  */
 data class WalletUiState(
     val wallet: Wallet? = null,
@@ -79,6 +83,7 @@ data class WalletUiState(
     val rechargeStatus: RechargeStatus = RechargeStatus.IDLE,
     val rechargeAmount: Int? = null,
     val rechargeNewBalance: Int? = null,
+    val rechargeError: String? = null,
 )
 
 /**
@@ -140,6 +145,7 @@ class WalletViewModel(
             rechargeStatus = RechargeStatus.ERROR,
             rechargeAmount = amount,
             rechargeNewBalance = null,
+            rechargeError = null,
         )
       }
       return
@@ -149,6 +155,7 @@ class WalletViewModel(
           rechargeStatus = RechargeStatus.SENDING,
           rechargeAmount = amount,
           rechargeNewBalance = null,
+          rechargeError = null,
       )
     }
     viewModelScope.launch {
@@ -159,7 +166,14 @@ class WalletViewModel(
               it.copy(rechargeStatus = RechargeStatus.DONE, rechargeNewBalance = wallet.available)
             }
           }
-          .onFailure { _uiState.update { it.copy(rechargeStatus = RechargeStatus.ERROR) } }
+          .onFailure { cause ->
+            _uiState.update {
+              it.copy(
+                  rechargeStatus = RechargeStatus.ERROR,
+                  rechargeError = cause.message?.takeIf(String::isNotBlank),
+              )
+            }
+          }
     }
   }
 
@@ -167,7 +181,7 @@ class WalletViewModel(
   fun clearRechargeResult() {
     _uiState.update {
       if (it.rechargeStatus == RechargeStatus.SENDING) it
-      else it.copy(rechargeStatus = RechargeStatus.IDLE)
+      else it.copy(rechargeStatus = RechargeStatus.IDLE, rechargeError = null)
     }
   }
 

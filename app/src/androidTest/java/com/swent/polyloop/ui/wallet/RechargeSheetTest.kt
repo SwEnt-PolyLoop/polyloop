@@ -15,6 +15,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -181,6 +184,52 @@ class RechargeSheetTest {
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
     assertEquals(listOf("me" to 50), wallets.recharges)
     gate.complete(Unit)
+  }
+
+  @Test
+  fun aFailureWithAMessageShowsThatMessageAndKeepsTheAmount() {
+    openSheet()
+    wallets.failure = IllegalStateException("Quota exceeded")
+    type("50")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.wallet_recharge_failed)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_failed).assertTextEquals("Quota exceeded")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("50 PolyPoints")
+  }
+
+  @Test
+  fun theSheetCannotBeClosedWhileSending() {
+    val gate = CompletableDeferred<Unit>()
+    wallets.gate = gate
+    openSheet()
+    type("50")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sending).assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).performTouchInput { swipeDown() }
+    composeTestRule.waitForIdle()
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).assertIsDisplayed()
+    gate.complete(Unit)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }
+  }
+
+  @Test
+  fun theSheetClosesWithBackWhenNothingIsSending() {
+    openSheet()
+
+    Espresso.pressBack()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }
   }
 
   @Test

@@ -248,7 +248,7 @@ class WalletViewModelTest {
   }
 
   @Test
-  fun aRepositoryFailureGivesAGenericErrorAndKeepsTheBalance() {
+  fun aRepositoryFailureEndsInAnErrorKeepsTheBalanceAndLeavesTheScreenErrorEmpty() {
     val viewModel = viewModel()
     wallets.failure = IllegalStateException("secret server detail")
 
@@ -260,7 +260,52 @@ class WalletViewModelTest {
     assertNull(state.rechargeNewBalance)
     assertNull(state.errorMsg)
     assertEquals(50, state.wallet?.available)
-    assertFalse(state.toString().contains("secret server detail"))
+    // The wallet's own load error stays generic; the recharge's cause is in rechargeError.
+    assertEquals("secret server detail", state.rechargeError)
+  }
+
+  @Test
+  fun aRechargeFailureKeepsTheCausesMessage() {
+    val viewModel = viewModel()
+    wallets.failure = IllegalStateException("Quota exceeded")
+
+    viewModel.recharge(30)
+
+    assertEquals(RechargeStatus.ERROR, viewModel.uiState.value.rechargeStatus)
+    assertEquals("Quota exceeded", viewModel.uiState.value.rechargeError)
+  }
+
+  @Test
+  fun aRechargeFailureWithoutAMessageLeavesTheErrorNull() {
+    val viewModel = viewModel()
+    wallets.failure = IllegalStateException()
+
+    viewModel.recharge(30)
+    assertEquals(RechargeStatus.ERROR, viewModel.uiState.value.rechargeStatus)
+    assertNull(viewModel.uiState.value.rechargeError)
+
+    wallets.failure = IllegalStateException("  ")
+    viewModel.recharge(30)
+    assertNull(viewModel.uiState.value.rechargeError)
+  }
+
+  @Test
+  fun theFailureMessageIsClearedByTheNextRechargeAndByClearRechargeResult() {
+    val viewModel = viewModel()
+    wallets.failure = IllegalStateException("Quota exceeded")
+    viewModel.recharge(30)
+    assertEquals("Quota exceeded", viewModel.uiState.value.rechargeError)
+
+    wallets.failure = null
+    viewModel.recharge(30)
+    assertEquals(RechargeStatus.DONE, viewModel.uiState.value.rechargeStatus)
+    assertNull(viewModel.uiState.value.rechargeError)
+
+    wallets.failure = IllegalStateException("again")
+    viewModel.recharge(30)
+    assertEquals("again", viewModel.uiState.value.rechargeError)
+    viewModel.clearRechargeResult()
+    assertNull(viewModel.uiState.value.rechargeError)
   }
 
   @Test
