@@ -692,6 +692,39 @@ class ListingDetailViewModelTest {
   }
 
   @Test
+  fun goingOfflineClearsAnEarlierSendError() {
+    val vm = openPickerOn()
+    rentalRepository.failure = IllegalStateException("Network down")
+    vm.sendRequest(oct6, oct8)
+    assertEquals("Network down", vm.uiState.value.sendError)
+
+    connectivityRepository.setOnline(false)
+    connectivityRepository.setOnline(true)
+
+    val state = vm.uiState.value
+    assertNull(state.sendError)
+    assertNull(state.refusal)
+    assertTrue(state.isDatePickerOpen)
+  }
+
+  @Test
+  fun goingOfflineClearsAnEarlierDatesTakenRefusal() {
+    val vm = openPickerOn()
+    repository.listings =
+        listOf(listing.copy(ownerId = "owner", bookedRanges = listOf(BookedRange(oct6, oct6))))
+    vm.sendRequest(oct6, oct8)
+    assertEquals(RequestRefusal.DATES_TAKEN, vm.uiState.value.refusal)
+
+    connectivityRepository.setOnline(false)
+    connectivityRepository.setOnline(true)
+
+    val state = vm.uiState.value
+    assertNull(state.refusal)
+    assertNull(state.sendError)
+    assertTrue(state.isDatePickerOpen)
+  }
+
+  @Test
   fun sendRequestWorksAgainOnceBackOnline() {
     val vm = openPickerOn()
     connectivityRepository.setOnline(false)
