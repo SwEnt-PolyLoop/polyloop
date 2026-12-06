@@ -179,6 +179,7 @@ class DisputeViewModelTest {
     val state = viewModel().uiState.value
 
     assertNull(state.deposit)
+    assertNull(state.youGetBack)
   }
 
   @Test

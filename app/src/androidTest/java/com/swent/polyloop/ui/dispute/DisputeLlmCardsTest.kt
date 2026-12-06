@@ -105,6 +105,8 @@ class DisputeLlmCardsTest {
     node(C.Tag.dispute_llm_borrower_gets).assertTextEquals(string(R.string.dispute_amount_unknown))
     node(C.Tag.dispute_llm_lender_gets)
         .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
+    node(C.Tag.dispute_llm_borrower_gets)
+        .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
   }
 
   @Test

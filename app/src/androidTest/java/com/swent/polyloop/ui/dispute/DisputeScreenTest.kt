@@ -332,6 +332,13 @@ class DisputeScreenTest {
   }
 
   @Test
+  fun unknownDepositShowsADashInTheSplitEditor() {
+    setContent(open.copy(deposit = null, draftLenderPercent = 60))
+
+    textIn(C.Tag.dispute_get_back, string(R.string.dispute_amount_unknown)).assertIsDisplayed()
+  }
+
+  @Test
   fun courtStageShowsComingSoonWithoutCountdownOrEscalation() {
     setContent(open.copy(stage = DisputeStage.COURT))
 
