@@ -63,6 +63,26 @@ class CreateListingViewModelTest {
   }
 
   @Test
+  fun typingThenClearingAFieldLeavesNoChange() {
+    viewModel.onTitleChange("Tent")
+    assertTrue(state.hasChanges)
+
+    viewModel.onTitleChange("")
+
+    assertFalse(state.hasChanges)
+  }
+
+  @Test
+  fun takingThenRemovingTheOnlyPhotoLeavesNoChange() {
+    viewModel.onPhotoTaken("photo0")
+    assertTrue(state.hasChanges)
+
+    viewModel.onRemovePhoto(0)
+
+    assertFalse(state.hasChanges)
+  }
+
+  @Test
   fun onPhotoTakenAppendsInOrder() {
     viewModel.onPhotoTaken("first")
     viewModel.onPhotoTaken("second")

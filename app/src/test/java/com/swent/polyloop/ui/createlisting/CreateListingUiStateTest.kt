@@ -183,4 +183,50 @@ class CreateListingUiStateTest {
   fun cannotPublishWhilePublishing() {
     assertFalse(complete.copy(isPublishing = true).canPublish)
   }
+
+  @Test
+  fun anEmptyFormHasNoChanges() {
+    assertFalse(CreateListingUiState().hasChanges)
+  }
+
+  @Test
+  fun eachFilledFieldOrPhotoIsAChange() {
+    val empty = CreateListingUiState()
+    val changed =
+        listOf(
+            empty.copy(title = complete.title),
+            empty.copy(description = complete.description),
+            empty.copy(category = complete.category),
+            empty.copy(pricePerDay = complete.pricePerDay),
+            empty.copy(itemValue = complete.itemValue),
+            empty.copy(availableFrom = complete.availableFrom),
+            empty.copy(availableTo = complete.availableTo),
+            empty.copy(pickupAddress = complete.pickupAddress),
+            empty.copy(dropOffAddress = complete.dropOffAddress),
+            empty.copy(photos = photos(1)),
+        )
+
+    changed.forEach { assertTrue("$it should count as changed", it.hasChanges) }
+  }
+
+  @Test
+  fun aBlankFieldTypedIsStillAChange() {
+    // Leaving would drop what was typed, even spaces, so the screen asks anyway.
+    assertTrue(CreateListingUiState(title = " ").hasChanges)
+  }
+
+  @Test
+  fun theScreensOwnFlagsAreNoChange() {
+    val flagsOnly =
+        CreateListingUiState(
+            hasAttemptedPublish = true,
+            isPublishing = true,
+            isDatePickerOpen = true,
+            isCameraOpen = true,
+            publishFailed = true,
+            publishedListingId = "listing-1",
+        )
+
+    assertFalse(flagsOnly.hasChanges)
+  }
 }

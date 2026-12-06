@@ -110,6 +110,29 @@ data class CreateListingUiState(
   val isAvailabilityValid: Boolean
     get() = availableFrom != null && availableTo != null && availableFrom.isBefore(availableTo)
 
+  /**
+   * True when the form differs from the empty one it opened with: a field typed or picked, or a
+   * photo kept. Leaving it then asks first, since everything would be lost. The screen's own flags
+   * (an open picker or camera, a publish attempt or failure) do not count.
+   */
+  val hasChanges: Boolean
+    get() = formFields() != EMPTY_FORM_FIELDS
+
+  /** The values the user fills in, in a fixed order, for [hasChanges]. */
+  private fun formFields(): List<Any?> =
+      listOf(
+          title,
+          description,
+          category,
+          pricePerDay,
+          itemValue,
+          availableFrom,
+          availableTo,
+          pickupAddress,
+          dropOffAddress,
+          photos,
+      )
+
   /** True when "Publish" would succeed: every check passes and nothing is already running. */
   val canPublish: Boolean
     get() =
@@ -124,6 +147,10 @@ data class CreateListingUiState(
             isAvailabilityValid &&
             !isPickupAddressBlank &&
             !isDropOffAddressBlank
+
+  private companion object {
+    val EMPTY_FORM_FIELDS = CreateListingUiState().formFields()
+  }
 }
 
 /**
