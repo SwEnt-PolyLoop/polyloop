@@ -2,9 +2,13 @@
 
 package com.swent.polyloop.ui.chatlist
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -18,6 +22,7 @@ import com.swent.polyloop.model.auth.AuthResult
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.chat.Conversation
 import com.swent.polyloop.model.chat.FakeChatRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.myrentals.labelRes
@@ -59,6 +64,20 @@ class ChatListScreenTest {
       PolyLoopTheme {
         ChatListContent(
             uiState = uiState,
+            onConversationClick = { clicked = it },
+            onRetry = { retries++ },
+            today = today,
+        )
+      }
+    }
+  }
+
+  // For a test that changes the state after setContent; the screen follows it.
+  private fun setContent(state: () -> ChatListUiState) {
+    composeTestRule.setContent {
+      PolyLoopTheme {
+        ChatListContent(
+            uiState = state(),
             onConversationClick = { clicked = it },
             onRetry = { retries++ },
             today = today,
@@ -109,6 +128,24 @@ class ChatListScreenTest {
         .onNodeWithTag(C.Tag.chat_list_empty)
         .assertTextEquals(context.getString(R.string.chat_list_empty))
     composeTestRule.onNodeWithTag(C.Tag.chat_list_list).assertDoesNotExist()
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    val loaded = ChatListUiState(rows = listOf(tent, drill), isLoading = false)
+    var uiState by mutableStateOf(loaded.copy(isOffline = true))
+    setContent { uiState }
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    assertEquals(
+        composeTestRule.onNodeWithTag(C.Tag.chat_list_screen).getBoundsInRoot().top,
+        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
+    )
+    composeTestRule.onNodeWithTag(C.Tag.chat_list_row_ + "tent").assertIsDisplayed()
+
+    uiState = loaded
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
   }
 
   @Test
@@ -204,7 +241,7 @@ class ChatListScreenTest {
           override fun signOut() = Unit
         }
 
-    val viewModel = ChatListViewModel(chat, auth)
+    val viewModel = ChatListViewModel(chat, auth, FakeConnectivityRepository())
 
     composeTestRule.setContent {
       PolyLoopTheme { ChatListScreen(viewModel, onConversationClick = { clicked = it }) }

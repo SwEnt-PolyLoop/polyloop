@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -20,6 +21,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthRepository
 import com.swent.polyloop.model.auth.AuthResult
 import com.swent.polyloop.model.auth.AuthUser
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
@@ -215,6 +217,23 @@ class MyRentalsScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.my_rentals_error)
         .assertTextEquals(context.getString(R.string.my_rentals_error_fallback))
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    val setState = setMutableContent()
+    val loaded = borrowing(current = listOf(row("bike", status = RentalStatus.ACTIVE)))
+
+    setState(loaded.copy(isOffline = true))
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    assertEquals(
+        composeTestRule.onNodeWithTag(C.Tag.my_rentals_screen).getBoundsInRoot().top,
+        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
+    )
+    composeTestRule.onNodeWithTag(C.Tag.my_rentals_row_ + "bike").assertIsDisplayed()
+
+    setState(loaded)
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
   }
 
   @Test
@@ -692,7 +711,8 @@ class MyRentalsScreenTest {
                     rental("drill", ownerId = "me", borrowerId = "loca"),
                 )
         )
-    val viewModel = MyRentalsViewModel(repository, SignedInAuthRepository(me))
+    val viewModel =
+        MyRentalsViewModel(repository, SignedInAuthRepository(me), FakeConnectivityRepository())
     composeTestRule.setContent { MyRentalsScreen(viewModel = viewModel) }
 
     composeTestRule.onNodeWithTag(C.Tag.my_rentals_row_ + "tent").assertIsDisplayed()
