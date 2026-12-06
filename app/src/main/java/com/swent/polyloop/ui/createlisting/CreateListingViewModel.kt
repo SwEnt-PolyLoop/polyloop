@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
+import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
@@ -16,6 +17,7 @@ import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.ui.components.cutTo
 import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,6 +47,8 @@ import kotlinx.coroutines.launch
  * @property publishFailed true when publishing failed, or when nobody was signed in; the screen
  *   then shows a generic error text. It is reset when a new publish starts.
  * @property publishedListingId the new listing's id until the screen has opened it.
+ * @property isOffline true while the phone is offline: "Publish" is disabled then, with the offline
+ *   banner. A publish already running is not cancelled; its write times out by itself.
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -63,6 +67,7 @@ data class CreateListingUiState(
     val isCameraOpen: Boolean = false,
     val publishFailed: Boolean = false,
     val publishedListingId: String? = null,
+    val isOffline: Boolean = false,
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
@@ -110,10 +115,14 @@ data class CreateListingUiState(
   val isAvailabilityValid: Boolean
     get() = availableFrom != null && availableTo != null && availableFrom.isBefore(availableTo)
 
-  /** True when "Publish" would succeed: every check passes and nothing is already running. */
+  /**
+   * True when "Publish" would succeed: every check passes, the phone is online and nothing is
+   * already running.
+   */
   val canPublish: Boolean
     get() =
         !isPublishing &&
+            !isOffline &&
             !isTitleBlank &&
             !isDescriptionBlank &&
             !isCategoryMissing &&
@@ -136,6 +145,8 @@ data class CreateListingUiState(
  *
  * @param listingRepository where the listing is published.
  * @param authRepository where the signed-in owner is read.
+ * @param connectivityRepository where the online/offline status is read; "Publish" needs a
+ *   connection.
  * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
  * @param fileScope the scope the photo deletions run in. It is the ViewModel's own, not
  *   [viewModelScope], because clearing the ViewModel cancels [viewModelScope] before [onCleared]
@@ -146,6 +157,7 @@ data class CreateListingUiState(
 class CreateListingViewModel(
     private val listingRepository: ListingRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
     private val fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : ViewModel() {
@@ -155,6 +167,21 @@ class CreateListingViewModel(
 
   /** True once the listing is saved: its photos are already deleted. */
   private var published = false
+
+  /**
+   * The id of the listing this form publishes, made at the first publish attempt and kept for the
+   * retries, so a second tap, or a write that was queued and lands later, never creates a second
+   * listing (the repository saves at this id, which overwrites). Forgotten once published.
+   */
+  private var listingId: String? = null
+
+  init {
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
+  }
 
   /**
    * Sets the title as typed, cut to [Listing.MAX_TITLE_LENGTH] characters, so typing or pasting
@@ -261,8 +288,9 @@ class CreateListingViewModel(
   /**
    * Marks the publish attempt, so the screen shows the errors of empty fields, then saves the
    * listing if every check passes (the photos are uploaded first). The title and description are
-   * trimmed. On success it sets the new listing's id; on failure, the error. Ignored while a
-   * publish is running.
+   * trimmed. On success it sets the new listing's id; on failure (or when the write is not
+   * confirmed in time), the error, keeping the whole form. Never starts while offline, and is
+   * ignored while a publish is running. A retry saves at the same id as the first attempt.
    */
   fun onPublish() {
     if (_uiState.value.isPublishing) return
@@ -274,9 +302,10 @@ class CreateListingViewModel(
       _uiState.update { it.copy(publishFailed = true) }
       return
     }
+    val id = listingId ?: UUID.randomUUID().toString().also { listingId = it }
     val listing =
         Listing(
-            id = "",
+            id = id,
             ownerId = owner.uid,
             title = form.title.trim(),
             description = form.description.trim(),
@@ -293,10 +322,11 @@ class CreateListingViewModel(
     viewModelScope.launch {
       listingRepository
           .createListing(listing, addresses, form.photos.map(Uri::parse))
-          .onSuccess { id ->
+          .onSuccess { savedId ->
             published = true
+            listingId = null
             deleteFiles(form.photos)
-            _uiState.update { it.copy(isPublishing = false, publishedListingId = id) }
+            _uiState.update { it.copy(isPublishing = false, publishedListingId = savedId) }
           }
           .onFailure { _uiState.update { it.copy(isPublishing = false, publishFailed = true) } }
     }
@@ -324,13 +354,14 @@ class CreateListingViewModel(
   class Factory(
       private val listingRepository: ListingRepository,
       private val authRepository: AuthRepository,
+      private val connectivityRepository: ConnectivityRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(CreateListingViewModel::class.java)) {
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return CreateListingViewModel(listingRepository, authRepository) as T
+      return CreateListingViewModel(listingRepository, authRepository, connectivityRepository) as T
     }
   }
 }
@@ -343,6 +374,8 @@ class CreateListingViewModel(
  * @param store the store that holds the ViewModel; clearing it calls the ViewModel's `onCleared`.
  * @param listingRepository the repository the ViewModel publishes to; tests pass a fake.
  * @param authRepository the repository the ViewModel reads the owner from; tests pass a fake.
+ * @param connectivityRepository the repository the ViewModel reads the network status from; tests
+ *   pass a fake.
  * @param fileScope where the deletions run; by default a scope on [Dispatchers.Unconfined], so a
  *   test sees them done as soon as the call returns. Tests that control the timing pass a scope on
  *   a test dispatcher.
@@ -354,6 +387,7 @@ internal fun storedCreateListingViewModel(
     store: ViewModelStore,
     listingRepository: ListingRepository,
     authRepository: AuthRepository,
+    connectivityRepository: ConnectivityRepository,
     fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
     deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
 ): CreateListingViewModel =
@@ -362,7 +396,14 @@ internal fun storedCreateListingViewModel(
         object : ViewModelProvider.Factory {
           @Suppress("UNCHECKED_CAST")
           override fun <T : ViewModel> create(modelClass: Class<T>): T =
-              CreateListingViewModel(listingRepository, authRepository, deletePhoto, fileScope) as T
+              CreateListingViewModel(
+                  listingRepository,
+                  authRepository,
+                  connectivityRepository,
+                  deletePhoto,
+                  fileScope,
+              )
+                  as T
         },
     )[CreateListingViewModel::class.java]
 

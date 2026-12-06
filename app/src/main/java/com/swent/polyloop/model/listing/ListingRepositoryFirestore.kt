@@ -5,13 +5,16 @@ package com.swent.polyloop.model.listing
 import android.net.Uri
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.model.RepositoryProvider
+import com.swent.polyloop.model.firestore.confirmWrite
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.withFirebaseErrors
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -62,23 +65,35 @@ class ListingRepositoryFirestore(
     if (!listing.copy(photoUrls = photos.map(Uri::toString)).canPublish(addresses)) {
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
     }
+    if (listing.id.isNotBlank() && !isValidDocumentId(listing.id)) {
+      return Result.failure(IllegalArgumentException("Invalid listing id \"${listing.id}\""))
+    }
     return withFirebaseErrors {
-      val listingRef = db.collection(ListingFields.COLLECTION).document()
+      // The given id makes a retry save the same listing and overwrite the same photos.
+      val listings = db.collection(ListingFields.COLLECTION)
+      val listingRef =
+          if (listing.id.isBlank()) listings.document() else listings.document(listing.id)
       val photoUrls = photos.mapIndexed { index, uri ->
         uploadPhoto(listingRef.id, index, uri, listing.ownerId)
       }
       val saved = listing.copy(id = listingRef.id, photoUrls = photoUrls)
-      db.batch()
-          .set(listingRef, listingToDocument(saved))
-          .set(
-              listingRef
-                  .collection(ListingAddressFields.COLLECTION)
-                  .document(ListingAddressFields.DOCUMENT),
-              addressesToDocument(addresses),
-          )
-          .commit()
-          .await()
-      Result.success(listingRef.id)
+      // Without the areas, and merged: if an earlier attempt reached the server, the geocoding
+      // function has set them since, and the rules refuse an update that changes them.
+      val document =
+          listingToDocument(saved) - listOf(ListingFields.PICKUP_AREA, ListingFields.DROP_OFF_AREA)
+      val batch =
+          db.batch()
+              .set(listingRef, document, SetOptions.merge())
+              .set(
+                  listingRef
+                      .collection(ListingAddressFields.COLLECTION)
+                      .document(ListingAddressFields.DOCUMENT),
+                  addressesToDocument(addresses),
+              )
+      // Offline, a write only completes once the server confirms it. Stop waiting after a while:
+      // Firestore still sends it later, and the same id makes a retry overwrite it, not duplicate.
+      if (confirmWrite { batch.commit() }) Result.success(listingRef.id)
+      else Result.failure(TimeoutException("Listing not confirmed in time"))
     }
   }
 
@@ -90,7 +105,7 @@ class ListingRepositoryFirestore(
     return withFirebaseErrors {
       val query =
           db.collection(ListingFields.COLLECTION).whereEqualTo(ListingFields.OWNER_ID, ownerId)
-      val snapshot = (if (fromServer) query.get(Source.SERVER) else query.get()).await()
+      val snapshot = (if (fromServer) query[Source.SERVER] else query.get()).await()
       Result.success(
           snapshot.documents.mapNotNull { doc -> doc.data?.let { listingFromDocument(doc.id, it) } }
       )

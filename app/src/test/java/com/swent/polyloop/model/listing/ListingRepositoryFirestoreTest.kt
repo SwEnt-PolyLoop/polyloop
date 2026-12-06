@@ -3,6 +3,8 @@
 package com.swent.polyloop.model.listing
 
 import android.net.Uri
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
@@ -11,11 +13,18 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageReference
+import com.google.firebase.storage.UploadTask
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -333,6 +342,108 @@ class ListingRepositoryFirestoreTest {
     assertEquals(0, storageCalls)
     verify(exactly = 0) { db.collection(any()) }
     verify(exactly = 0) { db.batch() }
+  }
+
+  // ---------- createListing: id and write timeout ----------
+
+  private val addresses = ListingAddresses(pickup = "Ecublens", dropOff = "Ecublens")
+  private val storage = mockk<FirebaseStorage>()
+  private val storageRoot = mockk<StorageReference>()
+  private val photoRef = mockk<StorageReference>()
+  private val addressesCollection = mockk<CollectionReference>()
+  private val addressesRef = mockk<DocumentReference>()
+  private val batch = mockk<WriteBatch>()
+  private val photoPaths = mutableListOf<String>()
+  private val savedListing = slot<Map<String, Any>>()
+
+  /** A repository whose uploads succeed, and whose listing document gets the id [refId]. */
+  private fun createRepository(refId: String, commit: Task<Void>): ListingRepositoryFirestore {
+    every { documentRef.id } returns refId
+    every { documentRef.collection(ListingAddressFields.COLLECTION) } returns addressesCollection
+    every { addressesCollection.document(ListingAddressFields.DOCUMENT) } returns addressesRef
+    every { storage.reference } returns storageRoot
+    every { storageRoot.child(capture(photoPaths)) } returns photoRef
+    every { photoRef.putFile(any(), any()) } returns
+        mockk<UploadTask> {
+          every { isComplete } returns true
+          every { isCanceled } returns false
+          every { exception } returns null
+          every { result } returns mockk()
+        }
+    val downloadUrl = mockk<Uri>()
+    every { downloadUrl.toString() } returns "https://example.com/p.jpg"
+    every { photoRef.downloadUrl } returns Tasks.forResult(downloadUrl)
+    every { db.batch() } returns batch
+    every { batch.set(documentRef, capture(savedListing), SetOptions.merge()) } returns batch
+    every { batch.set(addressesRef, any<Map<String, Any>>()) } returns batch
+    every { batch.commit() } returns commit
+    return ListingRepositoryFirestore(db, storageProvider = { storage })
+  }
+
+  private fun photos() = List(3) { mockk<Uri>() }
+
+  @Test
+  fun createListingKeepsAValidGivenIdAndSavesPhotosAndDocumentsThere() = runTest {
+    every { collection.document("my-listing") } returns documentRef
+    val repository = createRepository("my-listing", Tasks.forResult(null))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertEquals("my-listing", result.getOrThrow())
+    verify(exactly = 0) { collection.document() }
+    assertEquals(List(3) { "listings/my-listing/$it.jpg" }, photoPaths)
+    assertEquals(
+        List(3) { "https://example.com/p.jpg" },
+        savedListing.captured[ListingFields.PHOTO_URLS],
+    )
+    verify(exactly = 1) { batch.commit() }
+  }
+
+  @Test
+  fun createListingGeneratesAnIdWhenTheGivenOneIsBlank() = runTest {
+    every { collection.document() } returns documentRef
+    val repository = createRepository("generated-id", Tasks.forResult(null))
+
+    val result = repository.createListing(expectedListing(""), addresses, photos())
+
+    assertEquals("generated-id", result.getOrThrow())
+    verify(exactly = 1) { collection.document() }
+    verify(exactly = 0) { collection.document(any<String>()) }
+    assertEquals(List(3) { "listings/generated-id/$it.jpg" }, photoPaths)
+  }
+
+  @Test
+  fun createListingRefusesAnIdThatIsNotAValidDocumentIdWithoutTouchingFirebase() = runTest {
+    val repository = createRepository("unused", Tasks.forResult(null))
+
+    val result = repository.createListing(expectedListing("a/b"), addresses, photos())
+
+    assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    verify(exactly = 0) { db.collection(any()) }
+    verify(exactly = 0) { db.batch() }
+    assertTrue(photoPaths.isEmpty())
+  }
+
+  @Test
+  fun createListingFailsWithATimeoutWhenTheServerDoesNotConfirmTheWrite() = runTest {
+    every { collection.document("my-listing") } returns documentRef
+    val repository =
+        createRepository("my-listing", TaskCompletionSource<Void>().task) // never completes
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertTrue(result.exceptionOrNull() is TimeoutException)
+    verify(exactly = 1) { batch.commit() }
+  }
+
+  @Test
+  fun createListingPassesOnTheCauseWhenTheWriteFails() = runTest {
+    every { collection.document("my-listing") } returns documentRef
+    val repository = createRepository("my-listing", Tasks.forException(firestoreError))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(firestoreError, result.exceptionOrNull())
   }
 
   // ---------- getListingsByOwner ----------
