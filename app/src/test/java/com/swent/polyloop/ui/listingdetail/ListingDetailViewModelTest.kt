@@ -425,9 +425,18 @@ class ListingDetailViewModelTest {
     val vm = viewModel().also { it.openDatePicker() }
 
     vm.sendRequest(oct8, oct10) // crosses a booked day
-    vm.sendRequest(oct8, listing.availableTo) // leaves no free day after it
+    vm.sendRequest(oct6, oct10.minusDays(1)) // ends on the buffer day before the booking
 
     assertTrue(rentalRepository.rentals.isEmpty())
+  }
+
+  @Test
+  fun rangeEndingOnTheLastAvailableDayIsSent() {
+    val vm = openPickerOn()
+
+    vm.sendRequest(oct8, listing.availableTo)
+
+    assertEquals(listing.availableTo, rentalRepository.rentals.single().endDate)
   }
 
   @Test

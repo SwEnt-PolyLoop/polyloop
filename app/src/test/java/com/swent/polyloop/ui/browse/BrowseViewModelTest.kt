@@ -825,10 +825,9 @@ class BrowseViewModelTest {
   }
 
   @Test
-  fun theDayAfterTheLastOneMustBeInsideTheWindow() {
-    // As on Listing detail: a free day must follow the rental, so it cannot end on the window's
-    // last day.
-    assertEquals(emptyList<String>(), visibleOn(oct(15), oct(20), tent))
+  fun daysEndingOnTheWindowsLastDayShowTheListing() {
+    // As on Listing detail: no free day is needed after a rental that ends with the window.
+    assertEquals(listOf("tent"), visibleOn(oct(15), oct(20), tent))
   }
 
   @Test
@@ -1023,35 +1022,27 @@ class BrowseViewModelTest {
   }
 
   @Test
-  fun listingThatEndsTomorrowIsHidden() {
-    // A one-day rental on 20 Oct would need 21 Oct inside the window.
+  fun listingThatEndsTomorrowIsShown() {
+    // A one-day rental on 20 Oct ends on the window's last day.
     val vm = datesViewModel(tent, today = { oct(19) })
-
-    assertEquals(emptyList<String>(), vm.visibleIds())
-    assertEquals(emptyList<Listing>(), vm.uiState.value.listings)
-  }
-
-  @Test
-  fun listingThatEndsTheDayAfterTomorrowIsShown() {
-    val vm = datesViewModel(tent, today = { oct(18) })
 
     assertEquals(listOf("tent"), vm.visibleIds())
   }
 
   @Test
   fun endedListingHasNoPin() {
-    val vm = datesViewModel(tentHere, drillThere.copy(availableTo = oct(25)), today = { oct(19) })
+    val vm = datesViewModel(tentHere, drillThere.copy(availableTo = oct(25)), today = { oct(20) })
 
     assertEquals(listOf(renens), vm.uiState.value.pins.map { it.point })
   }
 
   @Test
   fun refreshTodayHidesTheListingsThatEndedOvernight() {
-    var today = oct(18)
+    var today = oct(19)
     val vm = datesViewModel(tent, today = { today })
     assertEquals(listOf("tent"), vm.visibleIds())
 
-    today = oct(19)
+    today = oct(20)
     vm.refreshToday()
 
     assertEquals(emptyList<String>(), vm.visibleIds())
@@ -1060,27 +1051,27 @@ class BrowseViewModelTest {
 
   @Test
   fun refreshTodayWithDaysHidesEndedListingsAndUpdatesTheDate() {
-    var today = oct(18)
+    var today = oct(19)
     val vm = datesViewModel(tent, drill.copy(availableTo = oct(31)), today = { today })
     vm.setDates(oct(25), oct(26))
 
-    // The tent ends on 20 Oct, which is tomorrow on 19 Oct, so it has ended.
-    today = oct(19)
+    // The tent ends on 20 Oct, so on 20 Oct it has ended.
+    today = oct(20)
     vm.refreshToday()
 
     assertEquals(listOf("drill"), vm.uiState.value.listings.map { it.id })
-    assertEquals(BrowseDates(oct(25), oct(26), oct(19)), vm.uiState.value.dates)
+    assertEquals(BrowseDates(oct(25), oct(26), oct(20)), vm.uiState.value.dates)
     assertEquals(listOf("drill"), vm.visibleIds())
   }
 
   @Test
   fun refreshTodayDropsThePinOfAnEndedListing() {
-    var today = oct(18)
+    var today = oct(19)
     val vm = datesViewModel(tentHere, drillThere.copy(availableTo = oct(25)), today = { today })
     vm.selectPin(ecublens)
     assertEquals(ecublens, vm.uiState.value.selectedPoint)
 
-    today = oct(19)
+    today = oct(20)
     vm.refreshToday()
 
     assertNull(vm.uiState.value.selectedPoint)
@@ -1088,7 +1079,7 @@ class BrowseViewModelTest {
 
   @Test
   fun reloadKeepsEndedListingsHidden() {
-    val vm = datesViewModel(tent, today = { oct(19) })
+    val vm = datesViewModel(tent, today = { oct(20) })
 
     vm.refresh()
 

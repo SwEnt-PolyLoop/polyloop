@@ -742,11 +742,11 @@ class BrowseScreenTest {
 
   @Test
   fun aListingThatEndsDisappearsAtMidnight() {
-    // The tent's last day is 15 Oct; Browse stays open from 13 to 14 Oct.
+    // The tent's last day is 14 Oct; Browse stays open from 13 to 14 Oct.
     var day by mutableStateOf(oct13)
     var clock = oct13
     setContentWithViewModel(
-        listOf(listings[0].copy(availableTo = oct13.plusDays(2)), listings[1]),
+        listOf(listings[0].copy(availableTo = oct13.plusDays(1)), listings[1]),
         wrap = { content -> CompositionLocalProvider(LocalToday provides day) { content() } },
         today = { clock },
     )
@@ -756,7 +756,7 @@ class BrowseScreenTest {
     clock = oct13.plusDays(1)
     day = clock
 
-    // 15 Oct is now tomorrow: a rental would need 16 Oct inside the window.
+    // 14 Oct is now today: a rental starts tomorrow at the earliest, after the window.
     composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "projector").assertIsDisplayed()
   }
@@ -766,7 +766,7 @@ class BrowseScreenTest {
     var shown by mutableStateOf(true)
     var clock = oct13
     setContentWithViewModel(
-        listOf(listings[0].copy(availableTo = oct13.plusDays(2)), listings[1]),
+        listOf(listings[0].copy(availableTo = oct13.plusDays(1)), listings[1]),
         wrap = { content ->
           CompositionLocalProvider(LocalToday provides oct13) { if (shown) content() }
         },
@@ -782,8 +782,9 @@ class BrowseScreenTest {
     shown = true
     waitForTag(C.Tag.listing_card_ + "projector")
 
-    // 15 Oct is now tomorrow: the check runs again when Browse comes back, though LocalToday did
-    // not change.
+    // 14 Oct, the tent's last day, is now today: the check runs again when Browse comes back,
+    // though
+    // LocalToday did not change.
     composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "projector").assertIsDisplayed()
   }
