@@ -165,9 +165,10 @@ class RentalDetailReturnedTest {
   }
 
   @Test
-  fun lateFeesOfZeroStillShowTheRow() {
+  fun lateFeesOfZeroShowTheFullDepositAndTheRow() {
     setContent(returned.copy(lateFees = 0))
 
+    assertShown(C.Tag.rental_detail_accepted_deposit, "60 PP · held")
     assertShown(C.Tag.rental_detail_late_fees, "0 PP")
   }
 

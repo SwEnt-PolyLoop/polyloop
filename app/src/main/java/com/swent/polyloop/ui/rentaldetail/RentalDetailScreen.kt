@@ -828,17 +828,18 @@ private fun offerBody(offer: DepositOffer, isMine: Boolean, zone: ZoneId, locale
  * The dates, the return day, the reserved rental price, and the deposit held since acceptance
  * (Figma frame 13.01), the offer or the suggested deposit; a held deposit of 0 is unknown and shows
  * "—". A returned or disputed rental shows the dates without the return day, the price as paid, the
- * deposit as held and the late fees, even when they are 0 (Figma frames 13.04-returned and 13.09).
- * An active rental shows the dates, the "Return by" day, the price as paid and the deposit as held,
- * without late fees (Figma frame 13.02-active). An overdue rental shows the same rows as an active
- * one, with the deposit left after the late fees as held, then "Late fees so far", even at 0 (Figma
- * frame 13.03-overdue). A cancelled or declined rental shows the dates, the price as returned and
- * the deposit as released, with no deposit row when it is 0 (Figma frames 13.07-cancelled and
- * 13.06-declined). A closed rental shows the dates without the return day, the price as paid, the
- * late fees even at 0, then the deposit left after them as released or split (Figma frame
- * 13.05-closed and its dispute variant, see [ClosedDepositRows]). A lost rental shows the dates,
- * the "Return by" day, the price as paid and the whole deposit as paid, with no late-fee row (Figma
- * frame 13.08-lost, see [LostDepositRow]). The dates are written in [locale].
+ * deposit left after the late fees as held, and the late fees, even when they are 0 (Figma frames
+ * 13.04-returned and 13.09). An active rental shows the dates, the "Return by" day, the price as
+ * paid and the deposit as held, without late fees (Figma frame 13.02-active). An overdue rental
+ * shows the same rows as an active one, with the deposit left after the late fees as held, then
+ * "Late fees so far", even at 0 (Figma frame 13.03-overdue). A cancelled or declined rental shows
+ * the dates, the price as returned and the deposit as released, with no deposit row when it is 0
+ * (Figma frames 13.07-cancelled and 13.06-declined). A closed rental shows the dates without the
+ * return day, the price as paid, the late fees even at 0, then the deposit left after them as
+ * released or split (Figma frame 13.05-closed and its dispute variant, see [ClosedDepositRows]). A
+ * lost rental shows the dates, the "Return by" day, the price as paid and the whole deposit as
+ * paid, with no late-fee row (Figma frame 13.08-lost, see [LostDepositRow]). The dates are written
+ * in [locale].
  */
 @Composable
 private fun DetailsCard(uiState: RentalDetailUiState, today: LocalDate, locale: Locale) {
@@ -964,12 +965,11 @@ private fun DepositRows(
     // An accepted deposit is at least 1, so 0 means it is unknown: "—", not "0 PP · held".
     // The row shows what is left once the late fees are taken, since the late-fee job already paid
     // them to the lender, as Handover's footer shows.
-    val held = uiState.depositLeft
     InfoRow(
         label = stringResource(R.string.rental_detail_accepted_deposit_label),
         value =
             if (uiState.deposit > 0) {
-              stringResource(R.string.rental_detail_deposit_held, held)
+              stringResource(R.string.rental_detail_deposit_held, uiState.depositLeft)
             } else {
               stringResource(R.string.rental_detail_deposit_unknown)
             },
