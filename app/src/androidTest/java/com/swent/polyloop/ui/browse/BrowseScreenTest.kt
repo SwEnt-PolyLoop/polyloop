@@ -762,6 +762,33 @@ class BrowseScreenTest {
   }
 
   @Test
+  fun aListingThatEndedWhileBrowseWasHiddenIsGoneWhenItComesBack() {
+    var shown by mutableStateOf(true)
+    var clock = oct13
+    setContentWithViewModel(
+        listOf(listings[0].copy(availableTo = oct13.plusDays(2)), listings[1]),
+        wrap = { content ->
+          CompositionLocalProvider(LocalToday provides oct13) { if (shown) content() }
+        },
+        today = { clock },
+    )
+    waitForTag(C.Tag.listing_card_ + "tent")
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertIsDisplayed()
+
+    shown = false
+    composeTestRule.waitForIdle()
+    // LocalToday stays on 13 Oct on purpose, so only coming back on screen can trigger the check.
+    clock = oct13.plusDays(1)
+    shown = true
+    waitForTag(C.Tag.listing_card_ + "projector")
+
+    // 15 Oct is now tomorrow: the check runs again when Browse comes back, though LocalToday did
+    // not change.
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "tent").assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.listing_card_ + "projector").assertIsDisplayed()
+  }
+
+  @Test
   fun tappingCardCallsOnListingClickWithItsId() {
     var clickedId: String? = null
     setContent(onListingClick = { clickedId = it })
