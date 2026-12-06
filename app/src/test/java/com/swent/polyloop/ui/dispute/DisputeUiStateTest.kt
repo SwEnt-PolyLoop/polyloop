@@ -3,6 +3,7 @@
 package com.swent.polyloop.ui.dispute
 
 import com.swent.polyloop.model.dispute.DisputeStage
+import com.swent.polyloop.model.dispute.LlmProposalStatus
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,6 +52,21 @@ class DisputeUiStateTest {
   @Test
   fun nothingToShareWithoutADeposit() {
     assertEquals(0 to 0, shares(deposit = 0, lenderPercent = 30))
+  }
+
+  @Test
+  fun everyShareIsUnknownWhileTheDepositIsUnknown() {
+    val unknown =
+        open.copy(
+            deposit = null,
+            draftLenderPercent = 60,
+            llmProposal = LlmProposalRow(LlmProposalStatus.READY, attempt = 1, lenderPercent = 55),
+        )
+
+    assertNull(unknown.youGetBack)
+    assertNull(unknown.draftGetBack)
+    assertNull(unknown.llmLenderGets)
+    assertNull(unknown.llmBorrowerGets)
   }
 
   @Test

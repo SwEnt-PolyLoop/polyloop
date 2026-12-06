@@ -316,6 +316,22 @@ class DisputeScreenTest {
   }
 
   @Test
+  fun unknownDepositShowsADashInsteadOfPolyPoints() {
+    setContent(open.copy(deposit = null))
+
+    node(C.Tag.dispute_item_deposit)
+        .assertTextEquals(string(R.string.dispute_item_deposit_unknown, "Bike pump"))
+        .assert(
+            hasContentDescription(
+                string(R.string.dispute_item_deposit_unknown_description, "Bike pump")
+            )
+        )
+    textIn(C.Tag.dispute_get_back, string(R.string.dispute_amount_unknown))
+        .assertIsDisplayed()
+        .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
+  }
+
+  @Test
   fun courtStageShowsComingSoonWithoutCountdownOrEscalation() {
     setContent(open.copy(stage = DisputeStage.COURT))
 
