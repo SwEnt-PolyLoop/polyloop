@@ -98,9 +98,9 @@ sealed interface DateRangePickerMode {
  * selection is cleared when [today] changes while it is open, and in Request mode when
  * [disabledDates] change too; [onConfirm] does not close it. [onDayPicked] is called on every tap
  * on a day. While [isSending] the main button is disabled and shows a progress indicator. While
- * [canSend] is false the main button is disabled (e.g. offline); the reason is passed as
- * [errorMsg]. A non-null [errorMsg] is shown above the main button, or a generic text when it is
- * blank.
+ * [canSend] is false the main button is disabled (e.g. offline), and the caller must always pass
+ * the reason as [errorMsg]; otherwise "Send request" is disabled with no explanation. A non-null
+ * [errorMsg] is shown above the main button, or a generic text when it is blank.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
