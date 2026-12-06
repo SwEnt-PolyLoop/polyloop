@@ -312,6 +312,56 @@ export async function expireRequest(rentalRef: DocumentReference, now: Date): Pr
   });
 }
 
+/**
+ * Declines every request of [listingId] whose days are no longer all inside the listing's
+ * availability window, once its owner moved or shortened it (an accepted rental always stays
+ * inside, see firestore.rules). Each request is declined in its own transaction, which reads the
+ * listing and the request again, so a request answered meanwhile, or a window changed back, is
+ * left alone. A failure is logged and does not stop the others.
+ *
+ * @returns how many requests were declined and how many could not be.
+ */
+export async function declineRequestsOutsideWindow(
+  db: Firestore,
+  listingId: string,
+): Promise<SweepResult> {
+  const requests = await db
+    .collection(RENTALS)
+    .where("listingId", "==", listingId)
+    .where("status", "==", REQUESTED)
+    .get();
+  const { done, failed } = await runSweep(
+    requests.docs.map((doc) => doc.ref),
+    (ref) => declineIfOutsideWindow(db.collection(LISTINGS).doc(listingId), ref),
+    (id) => `Could not decline the request ${id} outside its listing's window`,
+  );
+  return { expired: done, failed };
+}
+
+/** Declines [rentalRef] if it is still a request whose days leave [listingRef]'s window. */
+async function declineIfOutsideWindow(
+  listingRef: DocumentReference,
+  rentalRef: DocumentReference,
+): Promise<boolean> {
+  return rentalRef.firestore.runTransaction(async (tx) => {
+    const listing = (await tx.get(listingRef)).data();
+    const rental = (await tx.get(rentalRef)).data();
+    if (rental?.status !== REQUESTED || !listing || !isOutsideWindow(rental, listing)) {
+      return false;
+    }
+    const release = await readDeclineRelease(tx, rentalRef, rental);
+    decline(tx, rentalRef, "Dates no longer available · request declined", rental.ownerId, release);
+    return true;
+  });
+}
+
+/** True if a day of [rental] is outside [listing]'s window; nothing invalid is ever outside. */
+function isOutsideWindow(rental: DocumentData, listing: DocumentData): boolean {
+  const days = [rental.startDate, rental.endDate, listing.availableFrom, listing.availableTo];
+  if (!days.every(isDateString)) return false;
+  return rental.startDate < listing.availableFrom || rental.endDate > listing.availableTo;
+}
+
 /** True if [rental] has no offer and its first day has come at [now]; invalid dates never come. */
 function isUnansweredAt(rental: DocumentData, now: Date): boolean {
   return (
