@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
+import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
@@ -57,8 +58,8 @@ import kotlinx.coroutines.launch
  * @property isLoading true while the listing being edited is loaded into the form.
  * @property loadFailed true when the listing being edited could not be loaded (or is not the
  *   signed-in user's); the screen offers to retry.
- * @property isLocked true when the listing being edited is locked (see [Listing.isLockedOn]): it
- *   cannot be saved.
+ * @property bookedRanges the accepted rentals of the listing being edited that are not over yet:
+ *   its availability window must still hold them all (see [isWindowMissingBookings]).
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -81,7 +82,7 @@ data class CreateListingUiState(
     val isEditing: Boolean = false,
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
-    val isLocked: Boolean = false,
+    val bookedRanges: List<BookedRange> = emptyList(),
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
@@ -141,15 +142,24 @@ data class CreateListingUiState(
     get() = availableFrom != null && availableTo != null && availableFrom.isBefore(availableTo)
 
   /**
+   * True when the window is set but leaves out a day of [bookedRanges]: an edit may move or shorten
+   * the window, but never drop an accepted rental.
+   */
+  val isWindowMissingBookings: Boolean
+    get() =
+        availableFrom != null &&
+            availableTo != null &&
+            bookedRanges.any { it.start < availableFrom || it.end > availableTo }
+
+  /**
    * True when "Publish" (or "Save", when editing) would succeed: every check passes, nothing is
-   * already running, and a listing being edited is loaded and not locked.
+   * already running, and a listing being edited is loaded and its window holds its bookings.
    */
   val canPublish: Boolean
     get() =
         !isPublishing &&
             !isLoading &&
             !loadFailed &&
-            !isLocked &&
             !isTitleBlank &&
             !isTitleTooLong &&
             !isDescriptionBlank &&
@@ -160,6 +170,7 @@ data class CreateListingUiState(
             isItemValueValid &&
             !isPriceAboveItemValue &&
             isAvailabilityValid &&
+            !isWindowMissingBookings &&
             !isPickupAddressBlank &&
             !isDropOffAddressBlank
 }
@@ -183,7 +194,7 @@ data class CreateListingUiState(
  *   is a few deletions and ends by itself. Production uses a [SupervisorJob] on [Dispatchers.IO];
  *   tests pass a scope on a test dispatcher to control when the deletions run.
  * @param listingId the listing to edit, or null to create a new one.
- * @param today today's date on the phone, for whether the listing being edited is locked.
+ * @param today today's date on the phone, for which bookings of the listing being edited are over.
  */
 class CreateListingViewModel(
     private val listingRepository: ListingRepository,
@@ -246,7 +257,7 @@ class CreateListingViewModel(
             dropOffAddress = addresses.dropOff,
             photos = listing.photoUrls,
             isLoading = false,
-            isLocked = listing.isLockedOn(today()),
+            bookedRanges = listing.bookedRanges.filter { range -> range.end >= today() },
         )
       }
     }

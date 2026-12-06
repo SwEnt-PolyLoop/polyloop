@@ -87,7 +87,7 @@ class CreateListingViewModelEditTest {
     assertEquals(stored.availableTo, state.availableTo)
     assertEquals(addresses.dropOff, state.dropOffAddress)
     assertEquals(uploaded, state.photos)
-    assertFalse(state.isLocked)
+    assertFalse(state.isWindowMissingBookings)
   }
 
   @Test
@@ -161,14 +161,26 @@ class CreateListingViewModelEditTest {
   }
 
   @Test
-  fun aListingBookedUntilTodayIsLockedAndNothingIsSaved() {
-    repository.listings = listOf(stored.copy(bookedRanges = listOf(BookedRange(today, today))))
+  fun aBookedListingIsSavedAsLongAsItsWindowHoldsTheBookingsNotOverYet() {
+    val over = BookedRange(LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 4))
+    val booking = BookedRange(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 22))
+    repository.listings = listOf(stored.copy(bookedRanges = listOf(over, booking)))
     val vm = editing()
 
+    // Ends on the booking's last day, and starts after the booking already over: allowed.
+    vm.selectDates(LocalDate.of(2026, 12, 15), booking.end)
+    assertTrue(vm.uiState.value.canPublish)
+    // One day short, either end: refused.
+    vm.selectDates(LocalDate.of(2026, 12, 15), booking.end.minusDays(1))
+    assertTrue(vm.uiState.value.isWindowMissingBookings)
+    vm.selectDates(booking.start.plusDays(1), LocalDate.of(2027, 2, 14))
+    assertTrue(vm.uiState.value.isWindowMissingBookings)
     vm.onPublish()
-
-    assertTrue(vm.uiState.value.isLocked)
     assertTrue(repository.updatedPhotos.isEmpty())
+
+    vm.selectDates(LocalDate.of(2026, 12, 15), LocalDate.of(2027, 2, 14))
+    vm.onPublish()
+    assertEquals(LocalDate.of(2027, 2, 14), repository.listings.single().availableTo)
   }
 
   @Test

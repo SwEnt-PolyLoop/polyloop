@@ -31,17 +31,23 @@ service firebase.storage {
 
       allow update: if canChangePhotos(listingId) && isUploader() && isValidPhoto(photo);
 
-      allow delete: if canChangePhotos(listingId) && isUploader();
+      // A photo is never deleted while the listing is locked: rentals keep its cover's URL.
+      allow delete: if canChangePhotos(listingId) && isUploader() && !isListingLocked(listingId);
 
       // The photos are uploaded before the listing document is written, so a folder whose listing
       // does not exist yet is open to any verified user (its random id is not public yet). Once the
-      // listing exists, only its owner may change its photos, and not while it is locked.
+      // listing exists, only its owner may change its photos, even while it is booked: an upload
+      // never replaces a stored photo (see ListingRepositoryFirestore.freePhotoSlots).
       function canChangePhotos(listingId) {
         let listing = /databases/(default)/documents/listings/$(listingId);
         return isVerifiedEpfl()
             && (!firestore.exists(listing)
-                || (firestore.get(listing).data.ownerId == request.auth.uid
-                    && !isLocked(firestore.get(listing).data)));
+                || firestore.get(listing).data.ownerId == request.auth.uid);
+      }
+
+      function isListingLocked(listingId) {
+        let listing = /databases/(default)/documents/listings/$(listingId);
+        return firestore.exists(listing) && isLocked(firestore.get(listing).data);
       }
 
       // The same lock as in firestore.rules (#341): an accepted rental of the listing ends today or

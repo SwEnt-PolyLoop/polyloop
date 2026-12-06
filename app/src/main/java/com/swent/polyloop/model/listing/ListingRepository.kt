@@ -61,7 +61,7 @@ interface ListingRepository {
    *
    * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
    * published (see [Listing.canPublish]). Fails with the cause if a photo cannot be uploaded or the
-   * listing cannot be saved, e.g. while it is locked (see [Listing.isLockedOn]); nothing is saved
+   * listing cannot be saved, e.g. when its window ends before its last booked day; nothing is saved
    * then, but photos already uploaded stay in Storage. Fails with a `TimeoutException` when the
    * server does not confirm the save in time (e.g. the connection dropped): the phone keeps it
    * queued, so it may still be saved once it is back online. Fails by default, for the test

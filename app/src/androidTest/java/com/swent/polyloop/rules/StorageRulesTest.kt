@@ -147,15 +147,14 @@ class StorageRulesTest {
       }
 
   @Test
-  fun ownerCannotChangeThePhotosOfAListingWhileABookingEndsTodayOrLater() =
+  fun ownerAddsPhotosToABookedListingButDeletesNoneWhileABookingEndsTodayOrLater() =
       runBlocking<Unit> {
         photo().putBytes(bytes, jpeg).await()
         publishListing()
         bookListing(today.minusDays(30) to today.minusDays(28), today.minusDays(2) to today)
 
-        assertDenied { photo().putBytes(bytes, jpeg).await() }
-        assertDenied { photo("1.jpg").putBytes(bytes, jpeg).await() }
-        assertDenied { photo().updateMetadata(jpeg).await() }
+        photo("1.jpg").putBytes(bytes, jpeg).await()
+        photo().updateMetadata(jpeg).await()
         assertDenied { photo().delete().await() }
         assertArrayEquals(bytes, photo().getBytes(MAX_BYTES).await())
       }
