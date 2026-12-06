@@ -349,6 +349,8 @@ private fun PolyLoopScaffold(
             onOwnProfileClick = { openProfile(Screen.Profile.route) },
             onRequestSent = { id -> navController.navigate(Screen.Chat.createRoute(id)) },
             onEdit = { id -> navController.navigate(Screen.EditListing.createRoute(id)) },
+            // Back to where the listing was opened from, such as the profile's listings.
+            onDeleted = { navController.popBackStack() },
         )
       }
       composable(Screen.EditListing.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->

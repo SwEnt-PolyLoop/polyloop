@@ -910,6 +910,19 @@ class ListingDetailScreenTest {
   }
 
   @Test
+  fun aBookedOwnListingDisablesDeleteAndSaysWhyWhileEditStays() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, isOwnListing = true, isBooked = true)
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).assertIsEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_button).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_delete_blocked)
+        .assertTextEquals(context.getString(R.string.listing_detail_delete_blocked))
+  }
+
+  @Test
   fun sentRentalIdCallsOnRequestSentOnce() {
     val sent = mutableListOf<String>()
     composeTestRule.setContent {
@@ -1165,5 +1178,90 @@ class ListingDetailScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.date_picker_send_error).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.datePickerDay(first)).assertIsSelected()
     composeTestRule.onNodeWithTag(C.Tag.datePickerDay(first.plusDays(1))).assertIsSelected()
+  }
+
+  // ---------- deleting the own listing ----------
+
+  private val deleteCalls = mutableListOf<String>()
+
+  /** The own listing in [state], each delete callback recorded in [deleteCalls]. */
+  private fun setOwnContent(state: () -> ListingDetailUiState) {
+    composeTestRule.setContent {
+      ListingDetailContent(
+          uiState = state(),
+          onRequestDates = {},
+          onConfirmDates = { _, _ -> },
+          onDismissDatePicker = {},
+          onLenderClick = {},
+          onRetry = {},
+          today = today,
+          onDelete = { deleteCalls += "open" },
+          onConfirmDelete = { deleteCalls += "confirm" },
+          onDismissDelete = { deleteCalls += "dismiss" },
+          onDeleted = { deleteCalls += "deleted" },
+      )
+    }
+  }
+
+  private val ownListing = ListingDetailUiState(listing = listing, isOwnListing = true)
+
+  @Test
+  fun deleteOnTheOwnListingAsksToConfirm() {
+    setOwnContent { ownListing }
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_button).performClick()
+
+    composeTestRule.runOnIdle { assertEquals(listOf("open"), deleteCalls) }
+  }
+
+  @Test
+  fun deleteIsDisabledOfflineWhileEditStays() {
+    setOwnContent { ownListing.copy(isOffline = true) }
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).assertIsEnabled()
+  }
+
+  @Test
+  fun theConfirmPopUpSaysHowManyRequestsAreDeclinedThenConfirmsOrDismisses() {
+    setOwnContent { ownListing.copy(isDeleteConfirmOpen = true, pendingRequestCount = 2) }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_delete_requests)
+        .assertTextEquals(
+            context.resources.getQuantityString(R.plurals.listing_detail_delete_requests, 2, 2)
+        )
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_confirm).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_dismiss).performClick()
+
+    composeTestRule.runOnIdle { assertEquals(listOf("confirm", "dismiss"), deleteCalls) }
+  }
+
+  @Test
+  fun theConfirmPopUpUsesAGeneralTextWhileTheCountIsUnknown() {
+    setOwnContent { ownListing.copy(isDeleteConfirmOpen = true, pendingRequestCount = null) }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_delete_requests)
+        .assertTextEquals(context.getString(R.string.listing_detail_delete_requests_unknown))
+  }
+
+  @Test
+  fun whileDeletingBothButtonsWaitThenAFailureShowsItsErrorAndASuccessGoesBack() {
+    var state by mutableStateOf(ownListing.copy(isDeleteConfirmOpen = true, isDeleting = true))
+    setOwnContent { state }
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_dismiss).assertIsNotEnabled()
+
+    state = state.copy(isDeleting = false, deleteFailed = true)
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_delete_error)
+        .assertTextEquals(context.getString(R.string.listing_detail_delete_error))
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_confirm).assertIsEnabled()
+
+    state = state.copy(isDeleteConfirmOpen = false, deleteFailed = false, isDeleted = true)
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(listOf("deleted"), deleteCalls) }
   }
 }
