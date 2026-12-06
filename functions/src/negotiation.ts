@@ -27,7 +27,7 @@ import {
   withBooking,
 } from "./rentalRules";
 import { writeNewHandoverCode } from "./handoverCode";
-import { runSweep } from "./sweep";
+import { SweepCounts, runSweep } from "./sweep";
 import {
   PriceRelease,
   Wallet,
@@ -324,18 +324,17 @@ export async function expireRequest(rentalRef: DocumentReference, now: Date): Pr
 export async function declineRequestsOutsideWindow(
   db: Firestore,
   listingId: string,
-): Promise<SweepResult> {
+): Promise<SweepCounts> {
   const requests = await db
     .collection(RENTALS)
     .where("listingId", "==", listingId)
     .where("status", "==", REQUESTED)
     .get();
-  const { done, failed } = await runSweep(
+  return runSweep(
     requests.docs.map((doc) => doc.ref),
     (ref) => declineIfOutsideWindow(db.collection(LISTINGS).doc(listingId), ref),
     (id) => `Could not decline the request ${id} outside its listing's window`,
   );
-  return { expired: done, failed };
 }
 
 /** Declines [rentalRef] if it is still a request whose days leave [listingRef]'s window. */
@@ -589,7 +588,10 @@ function requireDates(rental: DocumentData): DateRange {
   return dates;
 }
 
-/** The listing of [rental], or a refusal if it is gone or [dates] conflict with a booking. */
+/**
+ * The listing of [rental], or a refusal if it is gone, [dates] conflict with a booking or they
+ * leave its availability window.
+ */
 async function requireFreeListing(
   tx: Transaction,
   rentalRef: DocumentReference,
@@ -601,7 +603,10 @@ async function requireFreeListing(
   if (!listing.exists) {
     throw new RequestError("not-found", "The listing of this rental does not exist.");
   }
-  if (bookedRanges(listing.get("bookedRanges")).some((range) => conflicts(range, dates))) {
+  const booked = bookedRanges(listing.get("bookedRanges")).some((range) => conflicts(range, dates));
+  // The owner may have moved the window since the request; declineRequestsOutsideWindow may not
+  // have declined it yet.
+  if (booked || isOutsideWindow(rental, listing.data() ?? {})) {
     throw new RequestError("failed-precondition", "These dates are no longer free.");
   }
   return listing;

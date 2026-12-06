@@ -11,7 +11,7 @@ import { declineRequestsOutsideWindow as declineOutside } from "./negotiation";
  * docs/ARCHITECTURE.md). Other changes to the listing, and its deletion, do nothing here.
  */
 export const declineRequestsOutsideWindow = onDocumentUpdated(
-  "listings/{listingId}",
+  { document: "listings/{listingId}", retry: true },
   async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();
@@ -21,7 +21,9 @@ export const declineRequestsOutsideWindow = onDocumentUpdated(
     ) {
       return;
     }
-    const { expired, failed } = await declineOutside(getFirestore(), event.params.listingId);
-    logger.info(`Declined ${expired} requests outside the window, ${failed} failed`);
+    const { done, failed } = await declineOutside(getFirestore(), event.params.listingId);
+    logger.info(`Declined ${done} requests outside the window, ${failed} failed`);
+    // A failed request is retried with the whole event; the ones already declined are skipped.
+    if (failed > 0) throw new Error(`${failed} requests outside the window were not declined`);
   },
 );
