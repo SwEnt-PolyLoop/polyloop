@@ -27,6 +27,7 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.resources.C
+import java.text.NumberFormat
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +41,10 @@ class RechargeSheetTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+  /** [n] with the device's thousands separator, as `%,d` writes it ("99,999", "99 999"…). */
+  private fun formatted(n: Int): String =
+      NumberFormat.getIntegerInstance(context.resources.configuration.locales[0]).format(n)
 
   private val wallets = FakeWalletRepository(wallet = Wallet(available = 120))
   private val connectivity = FakeConnectivityRepository(online = true)
@@ -130,7 +135,7 @@ class RechargeSheetTest {
         .assertTextEquals(context.getString(R.string.wallet_recharge_error_too_high, 99_999))
     composeTestRule
         .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
-        .assertTextEquals("The maximum is 99,999 CHF.")
+        .assertTextEquals("The maximum is ${formatted(99_999)} CHF.")
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsNotEnabled()
   }
 
@@ -222,7 +227,9 @@ class RechargeSheetTest {
     assertFailureText(context.getString(R.string.wallet_recharge_error_refused, 1, 99_999))
     composeTestRule
         .onNodeWithTag(C.Tag.wallet_recharge_failed)
-        .assertTextEquals("The amount was refused. Enter a whole number from 1 to 99,999 CHF.")
+        .assertTextEquals(
+            "The amount was refused. Enter a whole number from 1 to ${formatted(99_999)} CHF."
+        )
   }
 
   private fun assertGenericForRawCode(raw: String) {
@@ -251,6 +258,7 @@ class RechargeSheetTest {
 
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).performTouchInput { swipeDown() }
     composeTestRule.waitForIdle()
+    // Espresso, not the activity's back dispatcher: the sheet is its own dialog window.
     Espresso.pressBack()
     composeTestRule.waitForIdle()
 
@@ -263,6 +271,7 @@ class RechargeSheetTest {
   fun theSheetClosesWithBackWhenNothingIsSending() {
     openSheet()
 
+    // Espresso, not the activity's back dispatcher: the sheet is its own dialog window.
     Espresso.pressBack()
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }

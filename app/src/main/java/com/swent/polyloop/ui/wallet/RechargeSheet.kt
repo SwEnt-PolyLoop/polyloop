@@ -135,7 +135,9 @@ fun RechargeSheet(
   // Read when a drag ends, not when the state is made, so it must see the latest value.
   val sendingNow by rememberUpdatedState(sending)
   ModalBottomSheet(
-      // The scrim and Back come here too: nothing closes the sheet while a recharge is sending.
+      // The scrim and Back come here too: nothing closes the sheet while a recharge is sending,
+      // that is until the server answers or the call times out (70 s with the SDK's default
+      // callable timeout), so a longer timeout would also keep the sheet locked for longer.
       onDismissRequest = { if (!sendingNow) onDismiss() },
       sheetState =
           rememberModalBottomSheetState(
@@ -199,7 +201,7 @@ fun RechargeSheet(
         )
       }
       // Offline, the line above already says it.
-      if (status == RechargeStatus.ERROR && !(failure == RechargeFailure.OFFLINE && !enabled)) {
+      if (status == RechargeStatus.ERROR && failure != RechargeFailure.OFFLINE) {
         Text(
             text = rechargeFailureText(failure),
             style = MaterialTheme.typography.bodyMedium,

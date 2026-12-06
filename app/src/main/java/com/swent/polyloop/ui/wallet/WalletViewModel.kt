@@ -160,6 +160,7 @@ class WalletViewModel(
           uid == null -> RechargeFailure.OTHER
           else -> null
         }
+    // `uid == null` is only here for the smart cast: it already gives `refusal` OTHER.
     if (refusal != null || uid == null) {
       _uiState.update {
         it.copy(
