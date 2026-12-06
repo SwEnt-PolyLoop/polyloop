@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +25,7 @@ import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.resources.C
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -209,6 +211,28 @@ class RechargeSheetTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }
     composeTestRule.onNodeWithTag(C.Tag.wallet_available).assertTextEquals("170")
     assertEquals(listOf("me" to 50), wallets.recharges)
+  }
+
+  @Test
+  fun doneOnTheKeyboardWithAValidAmountConfirmsTheRecharge() {
+    openSheet()
+    type("50")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_amount_field).performImeAction()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }
+    assertEquals(listOf("me" to 50), wallets.recharges)
+  }
+
+  @Test
+  fun doneOnTheKeyboardWithAnInvalidAmountSendsNothing() {
+    openSheet()
+    type("0")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_amount_field).performImeAction()
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).assertIsDisplayed()
+    assertTrue(wallets.recharges.isEmpty())
   }
 
   @Test

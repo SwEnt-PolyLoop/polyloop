@@ -161,7 +161,7 @@ fun RechargeSheet(
                 KeyboardActions(
                     onDone = {
                       touched = true
-                      if (canConfirm) onConfirm(checkNotNull(amount))
+                      amount?.let { if (enabled && !sending) onConfirm(it) }
                     }
                 ),
             modifier = Modifier.fillMaxWidth().testTag(C.Tag.wallet_recharge_amount_field),
