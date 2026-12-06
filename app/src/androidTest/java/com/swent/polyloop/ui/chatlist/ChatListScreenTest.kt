@@ -31,6 +31,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -137,10 +138,9 @@ class ChatListScreenTest {
     setContent { uiState }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    assertEquals(
-        composeTestRule.onNodeWithTag(C.Tag.chat_list_screen).getBoundsInRoot().top,
-        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
-    )
+    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
+    val under = composeTestRule.onNodeWithTag(C.Tag.chat_list_title).getBoundsInRoot()
+    assertTrue(banner.bottom <= under.top)
     composeTestRule.onNodeWithTag(C.Tag.chat_list_row_ + "tent").assertIsDisplayed()
 
     uiState = loaded

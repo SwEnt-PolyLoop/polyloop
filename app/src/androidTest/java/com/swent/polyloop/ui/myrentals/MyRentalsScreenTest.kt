@@ -226,10 +226,9 @@ class MyRentalsScreenTest {
 
     setState(loaded.copy(isOffline = true))
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    assertEquals(
-        composeTestRule.onNodeWithTag(C.Tag.my_rentals_screen).getBoundsInRoot().top,
-        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
-    )
+    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
+    val under = composeTestRule.onNodeWithTag(C.Tag.my_rentals_title).getBoundsInRoot()
+    assertTrue(banner.bottom <= under.top)
     composeTestRule.onNodeWithTag(C.Tag.my_rentals_row_ + "bike").assertIsDisplayed()
 
     setState(loaded)

@@ -256,10 +256,9 @@ class ChatScreenTest {
     setContent(loaded.copy(isOffline = true))
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    assertEquals(
-        composeTestRule.onNodeWithTag(C.Tag.chat_screen).getBoundsInRoot().top,
-        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
-    )
+    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
+    val under = composeTestRule.onNodeWithTag(C.Tag.chat_header_name).getBoundsInRoot()
+    assertTrue(banner.bottom <= under.top)
     composeTestRule.onNodeWithTag(C.Tag.chat_messages).assertIsDisplayed()
 
     shown = loaded

@@ -53,6 +53,7 @@ import com.swent.polyloop.utils.FakePhotos
 import com.swent.polyloop.utils.waitUntilCenterIs
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -417,10 +418,9 @@ class ListingDetailScreenTest {
     setContent { uiState }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    assertEquals(
-        composeTestRule.onNodeWithTag(C.Tag.listing_detail_screen).getBoundsInRoot().top,
-        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
-    )
+    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
+    val under = composeTestRule.onNodeWithTag(C.Tag.listing_detail_photos).getBoundsInRoot()
+    assertTrue(banner.bottom <= under.top)
     assertSectionText(C.Tag.listing_detail_title, "Camping tent, 2 people")
 
     uiState = loaded

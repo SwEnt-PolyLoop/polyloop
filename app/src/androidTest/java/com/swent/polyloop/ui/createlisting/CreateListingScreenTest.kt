@@ -189,10 +189,9 @@ class CreateListingScreenTest {
     setContent { uiState }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    assertEquals(
-        composeTestRule.onNodeWithTag(C.Tag.create_listing_screen).getBoundsInRoot().top,
-        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
-    )
+    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
+    val under = node(C.Tag.create_listing_photos_counter).getBoundsInRoot()
+    assertTrue(banner.bottom <= under.top)
     // The banner stays on screen while the form scrolls under it.
     composeTestRule
         .onNodeWithTag(C.Tag.create_listing_drop_off_field)

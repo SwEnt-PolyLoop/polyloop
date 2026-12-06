@@ -685,10 +685,9 @@ class ProfileScreenTest {
     setContent { state }
 
     node(C.Tag.offline_banner).assertIsDisplayed()
-    assertEquals(
-        node(C.Tag.profile_screen).getBoundsInRoot().top,
-        node(C.Tag.offline_banner).getBoundsInRoot().top,
-    )
+    val banner = node(C.Tag.offline_banner).getBoundsInRoot()
+    val under = node(C.Tag.profile_avatar).getBoundsInRoot()
+    assertTrue(banner.bottom <= under.top)
     node(C.Tag.profile_name).assertTextEquals("John")
     node(C.Tag.profile_listing_ + "tent").assertIsDisplayed()
 

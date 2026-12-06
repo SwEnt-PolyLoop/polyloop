@@ -31,6 +31,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -434,10 +435,9 @@ class RentalDetailScreenTest {
     setContent { uiState }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    assertEquals(
-        composeTestRule.onNodeWithTag(C.Tag.rental_detail_screen).getBoundsInRoot().top,
-        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
-    )
+    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
+    val under = composeTestRule.onNodeWithTag(C.Tag.rental_detail_title).getBoundsInRoot()
+    assertTrue(banner.bottom <= under.top)
     assertShown(C.Tag.rental_detail_title, "Ski helmet, size M")
 
     uiState = requested
