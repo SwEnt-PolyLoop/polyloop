@@ -18,6 +18,7 @@ import com.swent.polyloop.model.location.LocationRepository
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.location.distanceMeters
 import com.swent.polyloop.ui.components.cutTo
+import com.swent.polyloop.ui.components.firstRequestDay
 import com.swent.polyloop.ui.components.isRequestable
 import java.time.LocalDate
 import kotlinx.coroutines.Job
@@ -65,17 +66,17 @@ data class BrowseDates(val start: LocalDate, val end: LocalDate, val today: Loca
 }
 
 /**
- * State of the Browse screen: the published listings and the search, categories and days chosen by
- * the user. [errorMsg] is non-null when loading failed; it is blank when the failure carried no
- * message, and the screen then shows a generic text. While [isOffline], the screen shows its
- * offline state instead; the listings already loaded are kept for when the connection comes back.
- * [view] is whether the listings show as a list or on a map; both follow the same [filter] and
- * [dates]. [selectedPoint] is the point of the pin the user tapped on the map, or null when none
- * is; [BrowseViewModel] only keeps it while a pin is at that point. [listings] are sorted by
- * distance from the phone, those without a distance last; [distancesMeters] maps the id of each
- * listing that has a distance to that distance in meters, and is empty while the position is
- * unknown. [dates] are the days the borrower picked, or null to show the listings of every day, and
- * [isDatePickerOpen] is true while the date picker is shown.
+ * State of the Browse screen: the published listings whose availability has not ended and the
+ * search, categories and days chosen by the user. [errorMsg] is non-null when loading failed; it is
+ * blank when the failure carried no message, and the screen then shows a generic text. While
+ * [isOffline], the screen shows its offline state instead; the listings already loaded are kept for
+ * when the connection comes back. [view] is whether the listings show as a list or on a map; both
+ * follow the same [filter] and [dates]. [selectedPoint] is the point of the pin the user tapped on
+ * the map, or null when none is; [BrowseViewModel] only keeps it while a pin is at that point.
+ * [listings] are sorted by distance from the phone, those without a distance last;
+ * [distancesMeters] maps the id of each listing that has a distance to that distance in meters, and
+ * is empty while the position is unknown. [dates] are the days the borrower picked, or null to show
+ * the listings of every day, and [isDatePickerOpen] is true while the date picker is shown.
  */
 data class BrowseUiState(
     val isLoading: Boolean = false,
@@ -120,8 +121,20 @@ data class BrowseUiState(
 }
 
 /**
+ * True if a rental of this listing can still be requested on [today], booked days aside: a rental
+ * starts on [firstRequestDay] (tomorrow) at the earliest, and the day after its last day must be
+ * inside the availability window too (the buffer day the date picker requires), so the window must
+ * reach the day after tomorrow. One whose last day is tomorrow or earlier has ended, and Browse
+ * leaves it out.
+ */
+private fun Listing.isStillAvailable(today: LocalDate): Boolean =
+    !availableTo.isBefore(firstRequestDay(today).plusDays(1))
+
+/**
  * Loads the published listings shown on the Browse screen and keeps the user's filter and days. The
- * signed-in user's own listings are left out.
+ * signed-in user's own listings are left out. So are the listings whose availability ended: those
+ * whose last day is tomorrow or earlier, since a rental starts tomorrow at the earliest and needs a
+ * free day after it inside the window.
  *
  * The listings are sorted by the straight-line distance from the phone to their pickup point (a
  * point rounded to about 1 km, so the distance is approximate). Without a position, or for a
@@ -131,8 +144,8 @@ data class BrowseUiState(
  * Browsing needs a connection: the listings are loaded each time the phone is online, at start and
  * again whenever the connection comes back, and nothing is loaded while it is offline.
  *
- * [today] gives the phone's date, read when the borrower picks their days and again by
- * [refreshToday].
+ * [today] gives the phone's date, read when the ViewModel is created, when the borrower picks their
+ * days and again by [refreshToday].
  */
 class BrowseViewModel(
     private val listingRepository: ListingRepository,
@@ -153,6 +166,9 @@ class BrowseViewModel(
   // (null without permission or fix); the state's listings are these sorted by distance.
   private var loaded: List<Listing> = emptyList()
   private var position: MapPoint? = null
+
+  // Today's date as last read, by which the listings that ended are left out.
+  private var currentDay: LocalDate = today()
 
   // The position read in progress, cancelled when a newer one starts so the latest read wins.
   private var locationJob: Job? = null
@@ -230,12 +246,13 @@ class BrowseViewModel(
   fun clearDates() = _uiState.update { it.copy(dates = null) }
 
   /**
-   * Reads today's date again and checks the days against it, e.g. once the day changed while Browse
-   * was open or hidden, dropping the selection if it hides the selected pin. Without days, nothing
-   * changes.
+   * Reads today's date again, e.g. once the day changed while Browse was open or hidden: leaves out
+   * the listings that ended and checks the days against it, dropping the selection if it hides the
+   * selected pin.
    */
-  fun refreshToday() = _uiState.update {
-    it.copy(dates = it.dates?.copy(today = today())).withoutStaleSelection()
+  fun refreshToday() {
+    currentDay = today()
+    _uiState.update { it.copy(dates = it.dates?.copy(today = currentDay)).withLoadedListings() }
   }
 
   /** Shows the listings as pins on a map. The filter and the days are kept. */
@@ -275,11 +292,13 @@ class BrowseViewModel(
    * This state with the [loaded] listings sorted by distance from the [position], and their
    * distances in meters. The sort is stable and the listings without a distance come last, so ties
    * keep the repository's order; `search` is stable too, so equal matches keep the distance order.
+   * Listings whose availability ended by [currentDay] are left out.
    */
   private fun BrowseUiState.withLoadedListings(): BrowseUiState {
     val here = position
     val sorted =
         loaded
+            .filter { it.isStillAvailable(currentDay) }
             .map { listing ->
               listing to
                   here?.let { from -> listing.pickupPoint?.let { to -> distanceMeters(from, to) } }

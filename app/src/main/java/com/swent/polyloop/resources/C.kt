@@ -65,6 +65,7 @@ object C {
     const val listing_detail_pickup_area = "listing_detail_pickup_area"
     const val listing_detail_pickup_caption = "listing_detail_pickup_caption"
     const val listing_detail_request_button = "listing_detail_request_button"
+    const val listing_detail_request_needs_connection = "listing_detail_request_needs_connection"
     const val listing_detail_loading = "listing_detail_loading"
     const val listing_detail_error = "listing_detail_error"
     const val listing_detail_retry_button = "listing_detail_retry_button"
@@ -276,7 +277,6 @@ object C {
 
     const val rental_detail_screen = "rental_detail_screen"
     const val rental_detail_title = "rental_detail_title"
-    const val rental_detail_unsupported = "rental_detail_unsupported"
     const val rental_detail_stage_strip = "rental_detail_stage_strip"
     const val rental_detail_status = "rental_detail_status"
     const val rental_detail_status_headline = "rental_detail_status_headline"

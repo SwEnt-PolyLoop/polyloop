@@ -106,8 +106,8 @@ fun BrowseScreen(
     viewModel.refreshLocation()
     onPauseOrDispose {}
   }
-  // Check the days against today's date each time it changes: at midnight, or when the app comes
-  // back after one.
+  // Leave out the listings that ended and check the days against today's date each time it changes
+  // (at midnight, or when the app comes back after one) and each time Browse comes back on screen.
   val today = LocalToday.current
   LaunchedEffect(today) { viewModel.refreshToday() }
   BrowseContent(

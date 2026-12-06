@@ -17,9 +17,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -421,6 +423,41 @@ class ListingDetailScreenTest {
   }
 
   @Test
+  fun requestButtonIsDisabledOfflineWithTheReason() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, availableBalance = 120, isOffline = true)
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_request_button).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_request_needs_connection)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.listing_detail_request_needs_connection))
+  }
+
+  @Test
+  fun requestButtonHasNoReasonOnline() {
+    setContent(uiState = ListingDetailUiState(listing = listing, availableBalance = 120))
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_request_button).assertIsEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_request_needs_connection)
+        .assertDoesNotExist()
+  }
+
+  @Test
+  fun ownListingShowsNoReasonOffline() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, isOwnListing = true, isOffline = true)
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_request_button).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_request_needs_connection)
+        .assertDoesNotExist()
+  }
+
+  @Test
   fun clickingLenderCardCallsOnLenderClick() {
     setContent()
 
@@ -706,6 +743,52 @@ class ListingDetailScreenTest {
     assertEquals(listOf(oct(15) to oct(17)), confirmedDates)
   }
 
+  @Test
+  fun openPickerOfflineDisablesSendAndSaysWhy() {
+    setContent(
+        uiState =
+            ListingDetailUiState(
+                listing = listing,
+                isDatePickerOpen = true,
+                availableBalance = 120,
+                isOffline = true,
+            )
+    )
+
+    tapDays(oct(15), oct(17))
+    composeTestRule
+        .onNodeWithTag(C.Tag.date_picker_send_error)
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.listing_detail_send_needs_connection))
+    composeTestRule
+        .onNodeWithTag(C.Tag.date_picker_confirm_button)
+        .performScrollTo()
+        .assertIsNotEnabled()
+        .performClick()
+
+    assertEquals(emptyList<Pair<LocalDate, LocalDate>>(), confirmedDates)
+  }
+
+  @Test
+  fun offlineReasonReplacesASendErrorInThePicker() {
+    setContent(
+        uiState =
+            ListingDetailUiState(
+                listing = listing,
+                isDatePickerOpen = true,
+                availableBalance = 120,
+                sendError = "Network down",
+                isOffline = true,
+            )
+    )
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.date_picker_send_error)
+        .assertCountEquals(1)
+        .onFirst()
+        .assertTextEquals(context.getString(R.string.listing_detail_send_needs_connection))
+  }
+
   /**
    * A [ListingRepository] answering getListing with [loadListing], getBookedRanges with
    * [readBookedRanges].
@@ -970,5 +1053,72 @@ class ListingDetailScreenTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) { sent.isNotEmpty() }
     assertEquals(listOf(rentalRepository.rentals.single().id), sent)
     assertEquals(first.plusDays(3), rentalRepository.rentals.single().startDate)
+  }
+
+  @Test
+  fun listingDetailScreenDisablesThenEnablesRequestingWithTheConnection() {
+    // The picker and the ViewModel get the same fixed phone date, and the window starts tomorrow,
+    // so its days can be picked.
+    val today = LocalDate.of(2026, 10, 1)
+    val first = today.plusDays(1)
+    val window = listing.copy(availableFrom = first, availableTo = first.plusDays(5))
+    val connectivity = FakeConnectivityRepository(online = true)
+    val viewModel =
+        ListingDetailViewModel(
+            "tent",
+            listingRepository(loadListing = { Result.success(window) }),
+            FakeRentalRepository(),
+            FakeAuthRepository(signedInUser = AuthUser("me", "loca@epfl.ch", "Loca")),
+            FakeProfileRepository(),
+            connectivity,
+            FakeWalletRepository(wallet = Wallet(available = 489)),
+            today = { today },
+        )
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalToday provides today) {
+        ListingDetailScreen(
+            viewModel = viewModel,
+            onLenderClick = {},
+            onOwnProfileClick = {},
+            onRequestSent = {},
+        )
+      }
+    }
+    val requestButton = composeTestRule.onNodeWithTag(C.Tag.listing_detail_request_button)
+    val requestReason = composeTestRule.onNodeWithTag(C.Tag.listing_detail_request_needs_connection)
+    waitForTag(C.Tag.listing_detail_request_button)
+    requestButton.assertIsEnabled()
+    requestReason.assertDoesNotExist()
+
+    connectivity.setOnline(false)
+    composeTestRule.waitForIdle()
+    requestButton.assertIsNotEnabled()
+    requestReason.assertIsDisplayed()
+
+    connectivity.setOnline(true)
+    composeTestRule.waitForIdle()
+    requestButton.assertIsEnabled()
+    requestReason.assertDoesNotExist()
+
+    // An open picker keeps its days while offline, and can send again once back online.
+    requestButton.performClick()
+    tapDays(first, first.plusDays(1))
+    connectivity.setOnline(false)
+    composeTestRule.waitForIdle()
+    val sendButton = composeTestRule.onNodeWithTag(C.Tag.date_picker_confirm_button)
+    sendButton.performScrollTo().assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.date_picker_send_error)
+        .performScrollTo()
+        .assertTextEquals(context.getString(R.string.listing_detail_send_needs_connection))
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(first)).assertIsSelected()
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(first.plusDays(1))).assertIsSelected()
+
+    connectivity.setOnline(true)
+    composeTestRule.waitForIdle()
+    sendButton.performScrollTo().assertIsEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_send_error).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(first)).assertIsSelected()
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(first.plusDays(1))).assertIsSelected()
   }
 }

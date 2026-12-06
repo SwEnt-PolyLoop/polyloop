@@ -38,11 +38,12 @@ import kotlinx.coroutines.launch
  * was: the picked dates are no longer available (booked by someone else, or their start day
  * passed), or the available balance cannot cover the price. [isOffline] is true while the phone has
  * no connection; the screen then shows the pickup area as text, since the map tiles need a
- * connection. [owner] is the lender's profile, or null when it is missing or could not be read (the
- * listing still shows, without the lender's details). [availableBalance] is the signed-in user's
- * spendable balance in whole PP (`Wallet.available`, held amounts excluded), or null until the
- * wallet has been read, or when it cannot be read or nobody is signed in; the screen then disables
- * "Request" instead of guessing. A missing wallet is a real balance of 0.
+ * connection, and disables requesting dates and sending the request; going offline clears an
+ * earlier send error or refusal. [owner] is the lender's profile, or null when it is missing or
+ * could not be read (the listing still shows, without the lender's details). [availableBalance] is
+ * the signed-in user's spendable balance in whole PP (`Wallet.available`, held amounts excluded),
+ * or null until the wallet has been read, or when it cannot be read or nobody is signed in; the
+ * screen then disables "Request" instead of guessing. A missing wallet is a real balance of 0.
  */
 data class ListingDetailUiState(
     val listing: Listing? = null,
@@ -73,9 +74,9 @@ enum class RequestRefusal {
 
 /**
  * Shows one published listing, holds the dates the borrower picks and sends the request. It follows
- * the network status from [connectivityRepository], so the screen knows when to replace the map.
- * [today] gives the phone's date, the same one the date picker uses. The balance the date picker
- * compares the price to comes from [walletRepository].
+ * the network status from [connectivityRepository], so the screen knows when to replace the map,
+ * and requesting stops while offline. [today] gives the phone's date, the same one the date picker
+ * uses. The balance the date picker compares the price to comes from [walletRepository].
  */
 class ListingDetailViewModel(
     private val listingId: String,
@@ -98,7 +99,10 @@ class ListingDetailViewModel(
     observeWallet()
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
-        _uiState.update { it.copy(isOffline = !online) }
+        _uiState.update {
+          if (online) it.copy(isOffline = false)
+          else it.copy(isOffline = true, sendError = null, refusal = null)
+        }
       }
     }
   }
@@ -150,10 +154,11 @@ class ListingDetailViewModel(
   }
 
   /**
-   * Opens the date picker and clears an earlier send error. Ignored until the listing is loaded.
+   * Opens the date picker and clears an earlier send error. Ignored until the listing is loaded,
+   * and while offline.
    */
   fun openDatePicker() {
-    if (_uiState.value.listing == null) return
+    if (_uiState.value.listing == null || _uiState.value.isOffline) return
     _uiState.update { it.copy(isDatePickerOpen = true, sendError = null, refusal = null) }
   }
 
@@ -182,13 +187,14 @@ class ListingDetailViewModel(
    * failure the picker stays open with the error, or with [RequestRefusal.NOT_ENOUGH_BALANCE] when
    * the server finds the balance too low. A range that can no longer be picked (see [selectDates]),
    * e.g. because its start day has passed, also sets [RequestRefusal.DATES_TAKEN] without reading
-   * anything. Ignored until the listing is loaded, on the user's own listing, or while a request is
-   * already being sent. The owner's name is the one read with the listing, blank if their profile
-   * was missing or could not be read.
+   * anything. Ignored until the listing is loaded, on the user's own listing, while a request is
+   * already being sent, or while offline. The owner's name is the one read with the listing, blank
+   * if their profile was missing or could not be read.
    */
   fun sendRequest(start: LocalDate, end: LocalDate) {
     val state = _uiState.value
-    if (state.isSending || state.listing == null || state.isOwnListing) return
+    // Offline, getBookedRanges below would fail and show the generic error: stop before it.
+    if (state.isSending || state.isOffline || state.listing == null || state.isOwnListing) return
     val listing = validListing(start, end)
     if (listing == null) {
       _uiState.update { it.copy(refusal = RequestRefusal.DATES_TAKEN) }

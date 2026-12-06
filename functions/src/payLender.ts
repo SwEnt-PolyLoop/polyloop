@@ -30,7 +30,6 @@ export const PAID_STATUSES = [
   "RETURNED",
   "OVERDUE",
   "DISPUTED",
-  "FROZEN",
   "LOST",
   "CLOSED",
 ];
