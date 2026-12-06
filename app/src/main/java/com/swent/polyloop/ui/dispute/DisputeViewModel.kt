@@ -61,6 +61,14 @@ data class LlmProposalRow(
   /** The percentage of the deposit proposed for the borrower, or null until it is ready. */
   val borrowerPercent: Int?
     get() = lenderPercent?.let { 100 - it }
+
+  /**
+   * True when the proposal is ready and carries a split. A ready one without a split, which no
+   * Cloud Function writes, is shown as failed with no retry, so nobody accepts a split they never
+   * saw.
+   */
+  val hasSplit: Boolean
+    get() = status == LlmProposalStatus.READY && lenderPercent != null
 }
 
 /** What the user tried and could not do; the screen shows it next to the part concerned. */
@@ -211,8 +219,7 @@ data class DisputeUiState(
 
   /** True when the user can accept the LLM proposal: it is ready and they have not accepted it. */
   val canAcceptLlm: Boolean
-    get() =
-        canAnswerLlm && llmProposal?.status == LlmProposalStatus.READY && !llmProposal.acceptedByMe
+    get() = canAnswerLlm && llmProposal?.hasSplit == true && !llmProposal.acceptedByMe
 
   /**
    * True when the user can reject the LLM proposal: ready (even once accepted) or failed, the way

@@ -887,6 +887,18 @@ class DisputeViewModelTest {
   }
 
   @Test
+  fun aReadyProposalWithoutASplitCanOnlyBeRejected() {
+    disputes = fakeDisputes(atLlm(ready.copy(lenderPercent = null)))
+
+    val state = viewModel().uiState.value
+
+    assertEquals(false, state.llmProposal?.hasSplit)
+    assertFalse(state.canAcceptLlm)
+    assertTrue(state.canRejectLlm)
+    assertFalse(state.canRetryLlm)
+  }
+
+  @Test
   fun theLlmProposalIsShownOnlyAtItsStage() {
     assertNull(viewModel().uiState.value.llmProposal)
   }
