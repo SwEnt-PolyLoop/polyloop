@@ -147,14 +147,15 @@ class StorageRulesTest {
       }
 
   @Test
-  fun ownerAddsPhotosToABookedListingButDeletesNoneWhileABookingEndsTodayOrLater() =
+  fun ownerOnlyAddsNewPhotosToABookedListingWhileABookingEndsTodayOrLater() =
       runBlocking<Unit> {
         photo().putBytes(bytes, jpeg).await()
         publishListing()
         bookListing(today.minusDays(30) to today.minusDays(28), today.minusDays(2) to today)
 
-        photo("1.jpg").putBytes(bytes, jpeg).await()
-        photo().updateMetadata(jpeg).await()
+        photo(NEW_NAME).putBytes(bytes, jpeg).await()
+        assertDenied { photo().putBytes(byteArrayOf(9), jpeg).await() }
+        assertDenied { photo().updateMetadata(jpeg).await() }
         assertDenied { photo().delete().await() }
         assertArrayEquals(bytes, photo().getBytes(MAX_BYTES).await())
       }
@@ -170,7 +171,7 @@ class StorageRulesTest {
 
         // Cancelling a rental removes its range, as cancelRental does.
         bookListing(over)
-        photo("1.jpg").putBytes(bytes, jpeg).await()
+        photo().putBytes(bytes, jpeg).await()
         photo().delete().await()
       }
 
@@ -209,12 +210,13 @@ class StorageRulesTest {
       }
 
   @Test
-  fun onlyPhotosNamed0To19JpgAreAccepted() =
+  fun onlyPhotosNamed0To9JpgOrAUuidAreAccepted() =
       runBlocking<Unit> {
         photo("9.jpg").putBytes(bytes, jpeg).await()
-        photo("19.jpg").putBytes(bytes, jpeg).await()
+        photo(NEW_NAME).putBytes(bytes, jpeg).await()
 
-        assertDenied { photo("20.jpg").putBytes(bytes, jpeg).await() }
+        assertDenied { photo("10.jpg").putBytes(bytes, jpeg).await() }
+        assertDenied { photo(NEW_NAME.uppercase()).putBytes(bytes, jpeg).await() }
         assertDenied { photo("01.jpg").putBytes(bytes, jpeg).await() }
         assertDenied { photo("tent.jpg").putBytes(bytes, jpeg).await() }
         assertDenied { photo("0.png").putBytes(bytes, jpeg).await() }
@@ -475,5 +477,8 @@ class StorageRulesTest {
     // The custom metadata holding the uid of the user who uploaded a listing photo.
     const val UPLOADER = "uploader"
     const val OTHER_UID = "someone-else"
+
+    // The name an edit gives a new photo: a random UUID.
+    const val NEW_NAME = "0f8fad5b-d9cb-469f-a165-70867728950e.jpg"
   }
 }

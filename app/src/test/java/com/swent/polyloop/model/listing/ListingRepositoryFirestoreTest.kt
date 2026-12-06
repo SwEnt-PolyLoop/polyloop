@@ -348,31 +348,6 @@ class ListingRepositoryFirestoreTest {
 
   // ---------- updateListing ----------
 
-  @Test
-  fun aNewPhotoTakesASlotNoStoredOrKeptPhotoUses() {
-    val used =
-        listOf(
-            "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl1%2F0.jpg?alt=media&token=t",
-            "http://10.0.2.2:9199/v0/b/b/o/listings%2Fl1%2F2.jpg?alt=media&token=t",
-            // Another listing's slot, and a photo from the older folder: neither takes a slot here.
-            "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl2%2F1.jpg?alt=media",
-            "https://firebasestorage.googleapis.com/v0/b/b/o/listing_images%2Fold.jpg?alt=media",
-        )
-
-    assertEquals(
-        (0 until 20).toList() - listOf(0, 2),
-        ListingRepositoryFirestore.freePhotoSlots("l1", used),
-    )
-  }
-
-  @Test
-  fun aFullListingStillHasTenFreeSlots() {
-    val stored =
-        List(10) { "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl1%2F$it.jpg" }
-
-    assertEquals((10 until 20).toList(), ListingRepositoryFirestore.freePhotoSlots("l1", stored))
-  }
-
   /** A batch on the listing and its addresses, whose commit completes when [commit] does. */
   private fun stubEditBatch(commit: Task<Void>) {
     val addressesRef = mockk<DocumentReference>()
@@ -423,15 +398,15 @@ class ListingRepositoryFirestoreTest {
   }
 
   @Test
-  fun updateListingSavesNothingWhenANewPhotoCannotBeUploaded() = runTest {
+  fun updateListingUploadsANewPhotoUnderANewNameAndSavesNothingIfItFails() = runTest {
     val newPhoto = "file:///data/listing_photos/new.jpg"
     // Uri is an Android class, empty in unit tests, so its parsing is replaced.
     mockkStatic(Uri::class)
     every { Uri.parse(newPhoto) } returns mockk()
     val storage = mockk<FirebaseStorage>()
     val slot = mockk<StorageReference>()
-    // The stored photos are not in this listing's folder, so slot 0 is free.
-    every { storage.reference.child("listings/l1/0.jpg") } returns slot
+    val path = slot<String>()
+    every { storage.reference.child(capture(path)) } returns slot
     val failedUpload =
         mockk<UploadTask> {
           every { isComplete } returns true
@@ -449,6 +424,8 @@ class ListingRepositoryFirestoreTest {
         }
 
     assertTrue(result.isFailure)
+    // A random name, never a slot a stored photo or a rental's cover may use.
+    assertTrue(path.captured, path.captured.matches(Regex("listings/l1/[0-9a-f-]{36}\\.jpg")))
     verify { slot.putFile(any(), any()) }
     verify(exactly = 0) { db.batch() }
   }
