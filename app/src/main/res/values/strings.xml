@@ -58,6 +58,8 @@
     <string name="listing_detail_retry">Retry</string>
     <string name="listing_detail_not_found">This listing is no longer available.</string>
     <string name="listing_detail_dates_taken">These dates are no longer available. Pick other dates.</string>
+    <string name="listing_detail_request_needs_connection">Connect to the internet to request dates.</string>
+    <string name="listing_detail_send_needs_connection">Connect to the internet to send the request.</string>
 
     <!-- Profile -->
     <string name="profile_name_placeholder">No name yet</string>

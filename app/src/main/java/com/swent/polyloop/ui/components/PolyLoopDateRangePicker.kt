@@ -100,8 +100,10 @@ sealed interface DateRangePickerMode {
  * and one free day must follow the picked range. The sheet opens empty every time, and its
  * selection is cleared when [today] changes while it is open, and in Request mode when
  * [disabledDates] change too; [onConfirm] does not close it. [onDayPicked] is called on every tap
- * on a day. While [isSending] the main button is disabled and shows a progress indicator. A
- * non-null [errorMsg] is shown above the main button, or a generic text when it is blank.
+ * on a day. While [isSending] the main button is disabled and shows a progress indicator. While
+ * [canSend] is false the main button is disabled (e.g. offline), and the caller must always pass
+ * the reason as [errorMsg]; otherwise "Send request" is disabled with no explanation. A non-null
+ * [errorMsg] is shown above the main button, or a generic text when it is blank.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +116,7 @@ fun PolyLoopDateRangePicker(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalToday.current,
     isSending: Boolean = false,
+    canSend: Boolean = true,
     errorMsg: String? = null,
     onDayPicked: () -> Unit = {},
 ) {
@@ -129,6 +132,7 @@ fun PolyLoopDateRangePicker(
         onConfirm = onConfirm,
         today = today,
         isSending = isSending,
+        canSend = canSend,
         errorMsg = errorMsg,
         onDayPicked = onDayPicked,
     )
@@ -139,7 +143,8 @@ fun PolyLoopDateRangePicker(
  * The sheet's content holding the current selection, which starts empty and is cleared when the
  * booked days change (e.g. dates booked by someone else while the user was picking) or when [today]
  * changes (e.g. the picked start day passed at midnight). [onDayPicked] is called on every tap on a
- * day.
+ * day. While [canSend] is false the main button is disabled (e.g. offline); the reason is passed as
+ * [errorMsg].
  */
 @Composable
 internal fun DateRangePickerBody(
@@ -149,6 +154,7 @@ internal fun DateRangePickerBody(
     onConfirm: (start: LocalDate, end: LocalDate) -> Unit,
     today: LocalDate,
     isSending: Boolean = false,
+    canSend: Boolean = true,
     errorMsg: String? = null,
     onDayPicked: () -> Unit = {},
 ) {
@@ -178,6 +184,7 @@ internal fun DateRangePickerBody(
       today = firstDay,
       phoneToday = today,
       isSending = isSending,
+      canSend = canSend,
       errorMsg = errorMsg,
   )
 }
@@ -185,7 +192,8 @@ internal fun DateRangePickerBody(
 /**
  * Stateless sheet content: header, month grid, legend, summary, send error and main button. [today]
  * is the first day that can be picked, and [phoneToday] the phone's date, which decides whether the
- * window's year is written.
+ * window's year is written. While [canSend] is false the main button is disabled (e.g. offline);
+ * the reason is passed as [errorMsg].
  */
 @Composable
 internal fun DateRangePickerContent(
@@ -199,6 +207,7 @@ internal fun DateRangePickerContent(
     phoneToday: LocalDate,
     modifier: Modifier = Modifier,
     isSending: Boolean = false,
+    canSend: Boolean = true,
     errorMsg: String? = null,
 ) {
   val firstMonth = YearMonth.from(window.start)
@@ -260,6 +269,7 @@ internal fun DateRangePickerContent(
         mode = mode,
         selection = selection,
         isSending = isSending,
+        canSend = canSend,
         onConfirm = onConfirm,
     )
   }
@@ -514,13 +524,14 @@ private fun SummaryRow(label: String, value: String, valueTag: String, boldValue
 /**
  * "Send request" or "Confirm dates", enabled once a full range is picked, and in request mode only
  * if the balance covers its total. Disabled while [isSending], with a progress indicator in place
- * of its icon.
+ * of its icon, and while [canSend] is false (e.g. offline).
  */
 @Composable
 private fun ConfirmButton(
     mode: DateRangePickerMode,
     selection: DateRangeSelection,
     isSending: Boolean,
+    canSend: Boolean,
     onConfirm: (start: LocalDate, end: LocalDate) -> Unit,
 ) {
   Button(
@@ -530,7 +541,8 @@ private fun ConfirmButton(
         if (start != null && end != null) onConfirm(start, end)
       },
       enabled =
-          !isSending &&
+          canSend &&
+              !isSending &&
               selection.isComplete &&
               !(mode is DateRangePickerMode.Request &&
                   selection.exceedsBalance(mode.pricePerDay, mode.balance)),
