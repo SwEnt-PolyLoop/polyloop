@@ -99,11 +99,11 @@ class StorageRulesTest {
     Firebase.auth.signInWithEmailAndPassword(ownerEmail, PASSWORD).await()
   }
 
-  /** Runs [block] and fails unless the rules refuse it. */
-  private suspend fun assertDenied(block: suspend () -> Unit) {
+  /** Runs [block] and fails unless the rules refuse it, naming the request as [what]. */
+  private suspend fun assertDenied(what: String = "this request", block: suspend () -> Unit) {
     try {
       block()
-      fail("The rules should have refused this request")
+      fail("The rules should have refused $what")
     } catch (e: StorageException) {
       assertEquals(StorageException.ERROR_NOT_AUTHORIZED, e.errorCode)
     }
@@ -297,8 +297,12 @@ class StorageRulesTest {
         for (domain in listOf("epfl.ch.evil.com", "sub.epfl.ch")) {
           val uid =
               FirebaseEmulator.signUpVerified("storage-${UUID.randomUUID()}@$domain", PASSWORD)
-          assertDenied { profilePhoto().getBytes(MAX_BYTES).await() }
-          assertDenied { profilePhoto(uid).putBytes(bytes, jpeg).await() }
+          assertDenied("reading a profile photo as @$domain") {
+            profilePhoto().getBytes(MAX_BYTES).await()
+          }
+          assertDenied("uploading a profile photo as @$domain") {
+            profilePhoto(uid).putBytes(bytes, jpeg).await()
+          }
         }
 
         val uid = FirebaseEmulator.signUpVerified("storage-${UUID.randomUUID()}@epfl.ch", PASSWORD)
