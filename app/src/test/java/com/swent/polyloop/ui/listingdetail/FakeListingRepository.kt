@@ -72,9 +72,13 @@ class FakeListingRepository(
     return Result.success(saved.id)
   }
 
+  // When set, only getAddresses fails, with this error, so the listing itself still loads.
+  var addressesFailure: Throwable? = null
+
   override suspend fun getAddresses(id: String): Result<ListingAddresses?> {
     gate?.await()
-    return failure?.let { Result.failure(it) } ?: Result.success(createdAddresses[id])
+    return (failure ?: addressesFailure)?.let { Result.failure(it) }
+        ?: Result.success(createdAddresses[id])
   }
 
   // The photos passed to each updateListing call, oldest first.

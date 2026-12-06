@@ -89,6 +89,17 @@ data class CreateListingUiState(
   val isDescriptionBlank: Boolean
     get() = description.isBlank()
 
+  /**
+   * True when the title is longer than [Listing.MAX_TITLE_LENGTH], which only a listing stored
+   * before the limit can load: it must be shortened before it is saved.
+   */
+  val isTitleTooLong: Boolean
+    get() = title.length > Listing.MAX_TITLE_LENGTH
+
+  /** Like [isTitleTooLong], for [Listing.MAX_DESCRIPTION_LENGTH]. */
+  val isDescriptionTooLong: Boolean
+    get() = description.length > Listing.MAX_DESCRIPTION_LENGTH
+
   val isCategoryMissing: Boolean
     get() = category == null
 
@@ -140,7 +151,9 @@ data class CreateListingUiState(
             !loadFailed &&
             !isLocked &&
             !isTitleBlank &&
+            !isTitleTooLong &&
             !isDescriptionBlank &&
+            !isDescriptionTooLong &&
             !isCategoryMissing &&
             hasValidPhotoCount &&
             isPricePerDayValid &&
@@ -202,13 +215,19 @@ class CreateListingViewModel(
   /**
    * Loads the listing [id] and its exact addresses into the form. A listing that is missing, not
    * the signed-in user's, or whose addresses cannot be read sets [CreateListingUiState.loadFailed].
+   * A listing with no addresses document loads empty ones, for the owner to fill in. A title or
+   * description longer than today's limits loads whole: the owner chooses what to remove.
    */
   private fun load(id: String) {
     _uiState.update { it.copy(isEditing = true, isLoading = true, loadFailed = false) }
     viewModelScope.launch {
       val uid = authRepository.getCurrentUser()?.uid
       val listing = listingRepository.getListing(id).getOrNull()?.takeIf { it.ownerId == uid }
-      val addresses = listing?.let { listingRepository.getAddresses(id).getOrNull() }
+      val addresses = listing?.let {
+        listingRepository
+            .getAddresses(id)
+            .fold(onSuccess = { it ?: ListingAddresses("", "") }, onFailure = { null })
+      }
       if (listing == null || addresses == null) {
         _uiState.update { it.copy(isLoading = false, loadFailed = true) }
         return@launch
@@ -234,24 +253,35 @@ class CreateListingViewModel(
   }
 
   /**
-   * Sets the title as typed, cut to [Listing.MAX_TITLE_LENGTH] characters, so typing or pasting
-   * stops at the cap.
+   * Sets the title as typed, capped at [Listing.MAX_TITLE_LENGTH] characters (see [capped]).
    *
    * @param title the field's new text.
    */
   fun onTitleChange(title: String) = _uiState.update {
-    it.copy(title = title.cutTo(Listing.MAX_TITLE_LENGTH))
+    it.copy(title = capped(title, it.title, Listing.MAX_TITLE_LENGTH))
   }
 
   /**
-   * Sets the description as typed, cut to [Listing.MAX_DESCRIPTION_LENGTH] characters, so typing or
-   * pasting stops at the cap.
+   * Sets the description as typed, capped at [Listing.MAX_DESCRIPTION_LENGTH] characters (see
+   * [capped]).
    *
    * @param description the field's new text.
    */
   fun onDescriptionChange(description: String) = _uiState.update {
-    it.copy(description = description.cutTo(Listing.MAX_DESCRIPTION_LENGTH))
+    it.copy(description = capped(description, it.description, Listing.MAX_DESCRIPTION_LENGTH))
   }
+
+  /**
+   * The text a field keeps when it changes from [old] to [new], with a limit of [max] characters:
+   * typing or pasting stops at [max]. A text already longer (a listing stored before the limit) can
+   * be shortened but not lengthened, so nothing the owner wrote is cut without them seeing it.
+   */
+  private fun capped(new: String, old: String, max: Int): String =
+      when {
+        new.length <= max || new.length < old.length -> new
+        old.length > max -> old
+        else -> new.cutTo(max)
+      }
 
   fun onCategoryChange(category: ListingCategory) = _uiState.update { it.copy(category = category) }
 

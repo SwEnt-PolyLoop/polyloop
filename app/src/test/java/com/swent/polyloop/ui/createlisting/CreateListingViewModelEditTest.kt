@@ -115,6 +115,52 @@ class CreateListingViewModelEditTest {
   }
 
   @Test
+  fun aListingWithoutAddressesLoadsEmptyOnesToFillIn() {
+    repository.createdAddresses.remove("l1")
+
+    val state = editing().uiState.value
+
+    assertFalse(state.loadFailed)
+    assertEquals("Camping tent", state.title)
+    assertEquals("", state.pickupAddress)
+    assertFalse(state.canPublish)
+  }
+
+  @Test
+  fun addressesThatCannotBeReadFailTheLoad() {
+    repository.addressesFailure = IOException("offline")
+
+    assertTrue(editing().uiState.value.loadFailed)
+  }
+
+  @Test
+  fun anOverLongTitleLoadsWholeAndCanOnlyBeShortened() {
+    val long = "Tent ".repeat(17) // 85 characters, stored before the 80-character limit
+    repository.listings = listOf(stored.copy(title = long))
+    val vm = editing()
+    assertEquals(long, vm.uiState.value.title)
+    assertTrue(vm.uiState.value.isTitleTooLong)
+    assertFalse(vm.uiState.value.canPublish)
+
+    vm.onTitleChange(long + "s")
+    assertEquals(long, vm.uiState.value.title)
+    vm.onTitleChange(long.dropLast(1))
+    assertEquals(long.dropLast(1), vm.uiState.value.title)
+    vm.onTitleChange(long.take(80))
+    assertTrue(vm.uiState.value.canPublish)
+  }
+
+  @Test
+  fun anOverLongDescriptionBlocksSaving() {
+    repository.listings = listOf(stored.copy(description = "a".repeat(2_001)))
+
+    val state = editing().uiState.value
+
+    assertTrue(state.isDescriptionTooLong)
+    assertFalse(state.canPublish)
+  }
+
+  @Test
   fun aListingBookedUntilTodayIsLockedAndNothingIsSaved() {
     repository.listings = listOf(stored.copy(bookedRanges = listOf(BookedRange(today, today))))
     val vm = editing()
