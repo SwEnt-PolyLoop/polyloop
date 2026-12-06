@@ -140,12 +140,26 @@ class RentalDetailDisputedTest {
   }
 
   @Test
-  fun theDetailsGiveTheLateFeesTaken() {
+  fun theDetailsGiveTheLateFeesTakenAndTheDepositLeft() {
     setContent(disputed.copy(lateFees = 34))
 
     assertShown(
         C.Tag.rental_detail_late_fees,
         context.getString(R.string.rental_detail_late_fees, 34),
+    )
+    assertShown(
+        C.Tag.rental_detail_accepted_deposit,
+        context.getString(R.string.rental_detail_deposit_held, 26),
+    )
+  }
+
+  @Test
+  fun lateFeesAboveTheDepositLeaveZeroHeld() {
+    setContent(disputed.copy(deposit = 10, lateFees = 34))
+
+    assertShown(
+        C.Tag.rental_detail_accepted_deposit,
+        context.getString(R.string.rental_detail_deposit_held, 0),
     )
   }
 

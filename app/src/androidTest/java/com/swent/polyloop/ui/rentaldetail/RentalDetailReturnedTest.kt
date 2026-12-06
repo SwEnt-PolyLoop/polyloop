@@ -146,20 +146,29 @@ class RentalDetailReturnedTest {
   }
 
   @Test
-  fun theDetailsGiveTheDatesThePaidPriceTheHeldDepositAndTheLateFees() {
+  fun theDetailsGiveTheDatesThePaidPriceTheDepositLeftAndTheLateFees() {
     setContent()
 
     assertShown(C.Tag.rental_detail_dates, "1 – 8 Oct")
     assertShown(C.Tag.rental_detail_price, "120 PP · paid")
-    assertShown(C.Tag.rental_detail_accepted_deposit, "60 PP · held")
+    assertShown(C.Tag.rental_detail_accepted_deposit, "43 PP · held")
     assertShown(C.Tag.rental_detail_late_fees, "17 PP")
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_return).assertDoesNotExist()
   }
 
   @Test
-  fun lateFeesOfZeroStillShowTheRow() {
+  fun lateFeesAboveTheDepositLeaveZeroHeld() {
+    setContent(returned.copy(deposit = 10, lateFees = 17))
+
+    assertShown(C.Tag.rental_detail_accepted_deposit, "0 PP · held")
+    assertShown(C.Tag.rental_detail_late_fees, "17 PP")
+  }
+
+  @Test
+  fun lateFeesOfZeroShowTheFullDepositAndTheRow() {
     setContent(returned.copy(lateFees = 0))
 
+    assertShown(C.Tag.rental_detail_accepted_deposit, "60 PP · held")
     assertShown(C.Tag.rental_detail_late_fees, "0 PP")
   }
 
@@ -177,7 +186,7 @@ class RentalDetailReturnedTest {
     assertShown(C.Tag.rental_detail_status_headline, "Returned on 8 Oct")
     assertShown(C.Tag.rental_detail_dates, "1 – 8 Oct")
     assertShown(C.Tag.rental_detail_price, "120 PP · paid")
-    assertShown(C.Tag.rental_detail_accepted_deposit, "60 PP · held")
+    assertShown(C.Tag.rental_detail_accepted_deposit, "43 PP · held")
     assertShown(C.Tag.rental_detail_late_fees, "17 PP")
   }
 
