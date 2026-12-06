@@ -120,7 +120,7 @@ This form puts an item up for rent, or changes an existing listing. ViewModel: C
 - The typed addresses are turned into map coordinates by geocoding.
 - “Publish” when creating, “Save” when editing. Uploads need a connection.
 - Pressing “Publish” with every field valid uploads the photos, saves the listing as published (title and description trimmed) and opens the new listing's detail, replacing the form in the navigation history so Back cannot publish it twice. While it runs the button is disabled and shows a spinner; if it fails, the error is shown above the button and the form keeps its content.
-- Editing is locked while a rental of the item is accepted or active.
+- A listing with an accepted or active rental can still be edited, but its availability window must hold every booking not over yet; otherwise the form does not save it. A save the server has not confirmed (e.g. the phone went offline) may still be applied once the phone is back online.
 
 ## My rentals
 
