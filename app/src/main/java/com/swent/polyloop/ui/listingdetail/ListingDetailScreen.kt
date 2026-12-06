@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -337,17 +338,18 @@ private fun LenderCard(owner: UserProfile?, onClick: () -> Unit) {
   val name = owner?.name.orEmpty()
   OutlinedCard(
       onClick = onClick,
+      shape = RoundedCornerShape(16.dp),
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.listing_detail_lender_card),
   ) {
     Row(
-        modifier = Modifier.padding(12.dp),
+        modifier = Modifier.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       ProfileAvatar(
           photo = owner?.photoUrl.orEmpty(),
           name = name,
-          size = 40.dp,
+          size = 44.dp,
           initialStyle = MaterialTheme.typography.titleMedium,
       )
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -364,6 +366,7 @@ private fun LenderCard(owner: UserProfile?, onClick: () -> Unit) {
               averageRating = owner.averageRating,
               reviewCount = owner.reviewCount,
               modifier = Modifier.testTag(C.Tag.listing_detail_lender_rating),
+              starSize = 12.dp,
           )
         }
       }

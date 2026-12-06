@@ -16,17 +16,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
+import com.swent.polyloop.ui.profile.Stars
+import kotlin.math.roundToInt
 
 /**
  * A person's rating on a card: a star and "4.6 · 5 reviews", or "No reviews yet" when [reviewCount]
- * is 0. [modifier] goes on the text, so that a test tag finds the node holding it.
+ * is 0. With a [starSize], the star is replaced by five of that size, as many gold as the average
+ * rounded to the nearest whole star, as on the Profile. [modifier] goes on the text, so that a test
+ * tag finds the node holding it.
  */
 @Composable
-fun RatingLine(averageRating: Double, reviewCount: Int, modifier: Modifier = Modifier) {
+fun RatingLine(
+    averageRating: Double,
+    reviewCount: Int,
+    modifier: Modifier = Modifier,
+    starSize: Dp? = null,
+) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    if (reviewCount > 0) {
+    if (reviewCount > 0 && starSize != null) {
+      Stars(stars = averageRating.roundToInt().coerceIn(0, 5), starSize = starSize)
+      Spacer(Modifier.width(4.dp))
+    } else if (reviewCount > 0) {
       Icon(
           Icons.Default.Star,
           contentDescription = null,
