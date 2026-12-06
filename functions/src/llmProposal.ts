@@ -140,8 +140,8 @@ function startedAttempt(
 /**
  * The request for the dispute of [rentalId], from its rental, its listing and its condition
  * photos, or null when the rental is missing or not DISPUTED. The item's description and value are
- * the copies made on the rental when it was accepted, so a later edit of the listing changes
- * nothing; a rental accepted before those copies existed reads them from the listing, and a
+ * the copies made on the rental when it was requested, so a later edit of the listing changes
+ * nothing; a rental requested before those copies existed reads them from the listing, and a
  * deleted listing then leaves them unknown. Its title is copied on the rental too.
  */
 async function gatherEvidence(db: Firestore, rentalId: string): Promise<Evidence | null> {

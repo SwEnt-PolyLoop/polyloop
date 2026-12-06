@@ -160,7 +160,7 @@ describe("a proposal that is ready", () => {
     expect(facts).toContain("Deposit: 200 PP");
   });
 
-  it("reads the item copied on the rental when accepted, not the edited listing", async () => {
+  it("reads the item copied on the rental at its request, not the edited listing", async () => {
     const { id, after } = await escalated();
     await db
       .collection("rentals")

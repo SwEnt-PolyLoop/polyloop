@@ -37,9 +37,9 @@ const ADDRESSES = {
 };
 
 /** A fresh listing with [bookedRanges] (accepted rentals only), owned by LENDER. */
-async function listing(bookedRanges: object[] = [], item: object = {}): Promise<string> {
+async function listing(bookedRanges: object[] = []): Promise<string> {
   const id = randomUUID();
-  await db.collection("listings").doc(id).set({ ownerId: LENDER, bookedRanges, ...item });
+  await db.collection("listings").doc(id).set({ ownerId: LENDER, bookedRanges });
   return id;
 }
 
@@ -228,18 +228,6 @@ describe("respondToOffer: accepting", () => {
     expect(await addresses(id)).toBeUndefined();
     const listingData = (await db.collection("listings").doc(listingId).get()).data();
     expect(listingData?.bookedRanges).toEqual([{ start: "2026-12-01", end: "2026-12-03" }]);
-  });
-
-  it("copies the item's description and value onto the rental, for a dispute", async () => {
-    const listingId = await listing([], { description: "Light tent", itemValue: 180 });
-    const id = await offered(listingId);
-    const bare = await offered(await listing([], { itemValue: "180" }), "2027-02-01", "2027-02-03");
-
-    await respondToOffer(db, await borrowerOf(id), { rentalId: id, action: "ACCEPT" }, NOW);
-    await respondToOffer(db, await borrowerOf(bare), { rentalId: bare, action: "ACCEPT" }, NOW);
-
-    expect(await rental(id)).toMatchObject({ listingDescription: "Light tent", itemValue: 180 });
-    expect(await rental(bare)).toMatchObject({ listingDescription: "", itemValue: null });
   });
 
   it("keeps the booked ranges sorted by first day when an earlier one is accepted", async () => {
