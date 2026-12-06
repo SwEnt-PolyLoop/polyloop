@@ -160,6 +160,23 @@
     <string name="wallet_held_rentals">Held for rentals</string>
     <string name="wallet_pp_amount">%1$d PP</string>
     <string name="wallet_recharge">Recharge</string>
+    <string name="wallet_recharge_amount_label">Amount</string>
+    <string name="wallet_recharge_currency">CHF</string>
+    <string name="wallet_recharge_you_get">You get</string>
+    <string name="wallet_recharge_new_balance">New balance</string>
+    <plurals name="wallet_recharge_polypoints">
+        <item quantity="one">%d PolyPoint</item>
+        <item quantity="other">%d PolyPoints</item>
+    </plurals>
+    <string name="wallet_recharge_notice">Simulated payment: no money is charged.</string>
+    <!-- The button of the recharge sheet, e.g. "Recharge 50 CHF" -->
+    <string name="wallet_recharge_confirm">Recharge %1$d CHF</string>
+    <string name="wallet_recharge_error_empty">Enter an amount.</string>
+    <string name="wallet_recharge_error_not_whole">Enter a whole number of CHF.</string>
+    <string name="wallet_recharge_error_too_low">The minimum is %1$d CHF.</string>
+    <string name="wallet_recharge_error_too_high">The maximum is %1$d CHF.</string>
+    <string name="wallet_recharge_failed">The recharge failed. Check your connection and try again.</string>
+    <string name="wallet_recharge_offline">Recharging needs a connection.</string>
     <string name="wallet_history_title">HISTORY</string>
     <string name="wallet_history_empty">No transactions yet.</string>
     <string name="wallet_amount_unknown">—</string>

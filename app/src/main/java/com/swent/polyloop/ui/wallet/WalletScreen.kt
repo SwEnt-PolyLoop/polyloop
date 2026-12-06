@@ -25,7 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,7 +46,6 @@ import com.swent.polyloop.model.wallet.WalletTransaction
 import com.swent.polyloop.model.wallet.WalletTransactionType
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
-import com.swent.polyloop.ui.components.NotAvailableYet
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.theme.PositiveGreen
@@ -51,16 +54,44 @@ import java.time.ZoneId
 
 /**
  * The Wallet screen (Figma frame 27): the balance, the PolyPoints held, a Recharge button and the
- * transaction history. It reads [viewModel] and changes no balance itself.
+ * transaction history. "Recharge" opens the recharge sheet (frame 28), which closes by itself once
+ * the recharge went through; the balance and the history then update through the repository's
+ * listeners, the screen never sets them. It reads [viewModel] and changes no balance itself.
  *
- * @param viewModel the ViewModel whose state is shown and which is told to retry.
- * @param onRecharge called when the user taps "Recharge"; the recharge sheet (frame 28) is not part
- *   of this screen yet.
+ * @param viewModel the ViewModel whose state is shown, which is told to retry and to recharge.
  */
 @Composable
-fun WalletScreen(viewModel: WalletViewModel, onRecharge: () -> Unit = {}) {
+fun WalletScreen(viewModel: WalletViewModel) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  WalletContent(uiState = uiState, onRetry = viewModel::retry, onRecharge = onRecharge)
+  var showSheet by rememberSaveable { mutableStateOf(false) }
+  // A finished recharge closes the sheet, whether or not it is still open.
+  LaunchedEffect(uiState.rechargeStatus) {
+    if (uiState.rechargeStatus == RechargeStatus.DONE) {
+      showSheet = false
+      viewModel.clearRechargeResult()
+    }
+  }
+  WalletContent(
+      uiState = uiState,
+      onRetry = viewModel::retry,
+      onRecharge = {
+        viewModel.clearRechargeResult()
+        showSheet = true
+      },
+  )
+  if (showSheet) {
+    RechargeSheet(
+        available = uiState.wallet?.available,
+        status = uiState.rechargeStatus,
+        enabled = !uiState.isOffline && !uiState.isUnreachable,
+        onConfirm = viewModel::recharge,
+        onEdit = viewModel::clearRechargeResult,
+        onDismiss = {
+          showSheet = false
+          viewModel.clearRechargeResult()
+        },
+    )
+  }
 }
 
 /**
@@ -156,7 +187,6 @@ fun WalletContent(
 /**
  * The balance card: the available PolyPoints, the amount held as deposits, the amount held for
  * rentals when it is above 0, and the Recharge button, which is disabled unless [enabled].
- * Recharging does not exist yet, so "Not available yet" shows under the button.
  *
  * @param wallet the balance and the amounts held, or null while unknown: the amounts then show "—".
  * @param enabled whether the Recharge button can be tapped; false while offline.
@@ -199,10 +229,6 @@ private fun BalanceCard(wallet: Wallet?, enabled: Boolean, onRecharge: () -> Uni
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.wallet_recharge))
       }
-      NotAvailableYet(
-          C.Tag.wallet_recharge_not_available,
-          Modifier.align(Alignment.CenterHorizontally),
-      )
     }
   }
 }
