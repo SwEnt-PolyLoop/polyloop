@@ -1,0 +1,225 @@
+// Made with Claude.
+
+package com.swent.polyloop.ui.wallet
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.swent.polyloop.R
+import com.swent.polyloop.model.auth.AuthUser
+import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.wallet.FakeWalletRepository
+import com.swent.polyloop.model.wallet.Wallet
+import com.swent.polyloop.resources.C
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class RechargeSheetTest {
+
+  @get:Rule val composeTestRule = createComposeRule()
+
+  private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+  private val wallets = FakeWalletRepository(wallet = Wallet(available = 120))
+  private val connectivity = FakeConnectivityRepository(online = true)
+
+  /** The Wallet screen on a real ViewModel over the fakes, with the sheet open. */
+  private fun openSheet() {
+    val viewModel =
+        WalletViewModel(
+            wallets,
+            FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me")),
+            connectivity,
+        )
+    composeTestRule.setContent { WalletScreen(viewModel) }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag(C.Tag.wallet_available).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).assertIsDisplayed()
+  }
+
+  private fun type(text: String) {
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_amount_field).performTextInput(text)
+  }
+
+  private fun sheetIsGone() =
+      composeTestRule.onAllNodesWithTag(C.Tag.wallet_recharge_sheet).fetchSemanticsNodes().isEmpty()
+
+  @Test
+  fun theSheetOpensFromTheRechargeButtonWithItsPlaceholders() {
+    openSheet()
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_notice).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("0 PolyPoints")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_new_balance).assertTextEquals("120 PP")
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_confirm)
+        .assertIsNotEnabled()
+        .assertTextEquals(context.getString(R.string.wallet_recharge))
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
+        .assertCountEquals(0)
+  }
+
+  @Test
+  fun theSummaryAndTheButtonFollowTheTypedAmount() {
+    openSheet()
+
+    type("50")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("50 PolyPoints")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_new_balance).assertTextEquals("170 PP")
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_confirm)
+        .assertIsEnabled()
+        .assertTextEquals("Recharge 50 CHF")
+  }
+
+  @Test
+  fun anAmountOfOneSaysOnePolyPoint() {
+    openSheet()
+
+    type("1")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("1 PolyPoint")
+  }
+
+  @Test
+  fun anInvalidAmountShowsItsErrorAndKeepsTheButtonDisabled() {
+    openSheet()
+
+    type("0")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.wallet_recharge_error_too_low, 1))
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("0 PolyPoints")
+  }
+
+  @Test
+  fun anAmountAboveTheMaximumShowsTheMaximumError() {
+    openSheet()
+
+    type("100000")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.wallet_recharge_error_too_high, 99_999))
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsNotEnabled()
+  }
+
+  @Test
+  fun anEmptiedFieldShowsTheEmptyError() {
+    openSheet()
+
+    type("5")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_amount_field).performTextClearance()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.wallet_recharge_error_empty))
+  }
+
+  @Test
+  fun onlyDigitsAreKept() {
+    openSheet()
+
+    type("5.a0")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("50 PolyPoints")
+  }
+
+  @Test
+  fun theButtonShowsASpinnerWhileSendingAndCannotBeTappedTwice() {
+    val gate = CompletableDeferred<Unit>()
+    wallets.gate = gate
+    openSheet()
+    type("50")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sending).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+    assertEquals(listOf("me" to 50), wallets.recharges)
+    gate.complete(Unit)
+  }
+
+  @Test
+  fun aFailureShowsAnErrorAndKeepsTheAmount() {
+    openSheet()
+    wallets.failure = IllegalStateException("down")
+    type("50")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.wallet_recharge_failed)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("50 PolyPoints")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsEnabled()
+  }
+
+  @Test
+  fun editingTheAmountHidesAnEarlierFailure() {
+    openSheet()
+    wallets.failure = IllegalStateException("down")
+    type("50")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.wallet_recharge_failed)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    type("1")
+
+    composeTestRule.onAllNodesWithTag(C.Tag.wallet_recharge_failed).assertCountEquals(0)
+  }
+
+  @Test
+  fun aSuccessClosesTheSheetAndTheBalanceUpdatesFromTheRepository() {
+    openSheet()
+    type("50")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }
+    composeTestRule.onNodeWithTag(C.Tag.wallet_available).assertTextEquals("170")
+    assertEquals(listOf("me" to 50), wallets.recharges)
+  }
+
+  @Test
+  fun confirmIsDisabledOfflineEvenWithAValidAmount() {
+    openSheet()
+    type("50")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsEnabled()
+
+    connectivity.setOnline(false)
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_offline).assertIsDisplayed()
+  }
+}
