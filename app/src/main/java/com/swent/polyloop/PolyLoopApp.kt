@@ -302,15 +302,18 @@ private fun PolyLoopScaffold(
                         walletRepository = RepositoryProvider.walletRepository,
                     )
             )
+        // The owner's profile, someone else's or your own (route Profile), opens this screen too,
+        // so the two must not pile up in the back stack. The second tap of a double tap comes from
+        // a screen already leaving, so it is ignored.
+        fun openProfile(route: String) {
+          if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+            navigationActions.navigateToOrBackTo(route)
+          }
+        }
         ListingDetailScreen(
             viewModel = listingDetailViewModel,
-            // Their profile opens this screen too, so the two must not pile up in the back stack.
-            // The second tap of a double tap comes from a screen already leaving, so it is ignored.
-            onLenderClick = { ownerId ->
-              if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
-                navigationActions.navigateToOrBackTo(Screen.UserProfile.createRoute(ownerId))
-              }
-            },
+            onLenderClick = { ownerId -> openProfile(Screen.UserProfile.createRoute(ownerId)) },
+            onOwnProfileClick = { openProfile(Screen.Profile.route) },
             onRequestSent = { id -> navController.navigate(Screen.Chat.createRoute(id)) },
         )
       }
