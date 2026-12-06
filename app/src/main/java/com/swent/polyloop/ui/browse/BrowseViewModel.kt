@@ -52,8 +52,7 @@ data class BrowseDates(val start: LocalDate, val end: LocalDate, val today: Loca
   /**
    * True if [listing] could be requested for these days, by the same rule as the date picker of
    * Listing detail ([isRequestable]): the days are inside its availability window, none of them is
-   * booked or a buffer day, the day after [end] is not booked and is inside the window, and [start]
-   * comes after [today].
+   * booked or a buffer day, and [start] comes after [today].
    */
   fun allow(listing: Listing): Boolean =
       isRequestable(
@@ -122,19 +121,17 @@ data class BrowseUiState(
 
 /**
  * True if a rental of this listing can still be requested on [today], booked days aside: a rental
- * starts on [firstRequestDay] (tomorrow) at the earliest, and the day after its last day must be
- * inside the availability window too (the buffer day the date picker requires), so the window must
- * reach the day after tomorrow. One whose last day is tomorrow or earlier has ended, and Browse
+ * starts on [firstRequestDay] (tomorrow) at the earliest and can end on the window's last day, so
+ * the window must reach tomorrow. One whose last day is today or earlier has ended, and Browse
  * leaves it out.
  */
 private fun Listing.isStillAvailable(today: LocalDate): Boolean =
-    !availableTo.isBefore(firstRequestDay(today).plusDays(1))
+    !availableTo.isBefore(firstRequestDay(today))
 
 /**
  * Loads the published listings shown on the Browse screen and keeps the user's filter and days. The
  * signed-in user's own listings are left out. So are the listings whose availability ended: those
- * whose last day is tomorrow or earlier, since a rental starts tomorrow at the earliest and needs a
- * free day after it inside the window.
+ * whose last day is today or earlier, since a rental starts tomorrow at the earliest.
  *
  * The listings are sorted by the straight-line distance from the phone to their pickup point (a
  * point rounded to about 1 km, so the distance is approximate). Without a position, or for a

@@ -121,7 +121,6 @@ object C {
     const val date_picker_prev_month = "date_picker_prev_month"
     const val date_picker_next_month = "date_picker_next_month"
     const val date_picker_legend = "date_picker_legend"
-    const val date_picker_error = "date_picker_error"
     const val date_picker_summary = "date_picker_summary"
     const val date_picker_summary_total = "date_picker_summary_total"
     const val date_picker_balance = "date_picker_balance"

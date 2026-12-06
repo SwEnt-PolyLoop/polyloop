@@ -171,13 +171,7 @@ internal fun DateRangePickerBody(
       selection = selection,
       onDayClick = { day ->
         selection =
-            selection.onTap(
-                day = day,
-                window = window,
-                disabledDates = booked,
-                today = firstDay,
-                requireBufferDay = mode is DateRangePickerMode.Request,
-            )
+            selection.onTap(day = day, window = window, disabledDates = booked, today = firstDay)
         onDayPicked()
       },
       onConfirm = onConfirm,
@@ -239,14 +233,6 @@ internal fun DateRangePickerContent(
     )
     if (mode is DateRangePickerMode.Request) {
       Legend()
-      if (selection.bufferError) {
-        Text(
-            text = stringResource(R.string.date_picker_buffer_error),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag(C.Tag.date_picker_error),
-        )
-      }
       if (selection.isComplete) Summary(selection = selection, mode = mode)
       if (mode.balanceRefused || selection.exceedsBalance(mode.pricePerDay, mode.balance)) {
         Text(

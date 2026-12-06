@@ -9,14 +9,9 @@ import java.time.temporal.ChronoUnit
 
 /**
  * The dates picked so far in the date range picker: nothing, a [start] only, or a full range from
- * [start] to [end]. [bufferError] is true when the last tap was refused because it left no free day
- * after the rental.
+ * [start] to [end].
  */
-data class DateRangeSelection(
-    val start: LocalDate? = null,
-    val end: LocalDate? = null,
-    val bufferError: Boolean = false,
-) {
+data class DateRangeSelection(val start: LocalDate? = null, val end: LocalDate? = null) {
   /** True once both ends are picked. */
   val isComplete: Boolean
     get() = start != null && end != null
@@ -78,15 +73,15 @@ internal fun DateRangeSelection.kindOf(
     }
 
 /**
- * The selection after a tap on [day]. Taps on days that are not selectable change nothing. With
- * [requireBufferDay], an end is refused unless the day after it is free and inside [window].
+ * The selection after a tap on [day]. Taps on days that are not selectable change nothing. A range
+ * can end on the last day of [window], with no free day after it; the day before a booking is its
+ * buffer day, so a range never ends right before a booking.
  */
 fun DateRangeSelection.onTap(
     day: LocalDate,
     window: ClosedRange<LocalDate>,
     disabledDates: Set<LocalDate>,
     today: LocalDate,
-    requireBufferDay: Boolean,
 ): DateRangeSelection {
   val buffers = bufferDays(disabledDates)
   if (!isSelectable(day, window, disabledDates, today, buffers)) return this
@@ -95,10 +90,6 @@ fun DateRangeSelection.onTap(
       start != null && (disabledDates + buffers).any { !it.isBefore(start) && !it.isAfter(day) }
   if (start == null || end != null || day.isBefore(start) || crossesBlockedDay) {
     return DateRangeSelection(start = day)
-  }
-  val dayAfter = day.plusDays(1)
-  if (requireBufferDay && (dayAfter in disabledDates || dayAfter > window.endInclusive)) {
-    return DateRangeSelection(start = start, bufferError = true)
   }
   return DateRangeSelection(start = start, end = day)
 }
@@ -112,8 +103,8 @@ fun firstRequestDay(today: LocalDate): LocalDate = today.plusDays(1)
 /**
  * True if a borrower could pick [start]..[end] in the request picker on [today]: tapping [start]
  * then [end] gives exactly that range. So both days are selectable (the first one from
- * [firstRequestDay]), [end] is not before [start], no booked or buffer day lies between them, and
- * the day after [end] is free and inside [window].
+ * [firstRequestDay]), [end] is not before [start], and no booked or buffer day lies between them.
+ * [end] may be the last day of [window].
  */
 fun isRequestable(
     start: LocalDate,
@@ -123,8 +114,8 @@ fun isRequestable(
     today: LocalDate,
 ): Boolean =
     DateRangeSelection()
-        .onTap(start, window, disabledDates, firstRequestDay(today), requireBufferDay = true)
-        .onTap(end, window, disabledDates, firstRequestDay(today), requireBufferDay = true) ==
+        .onTap(start, window, disabledDates, firstRequestDay(today))
+        .onTap(end, window, disabledDates, firstRequestDay(today)) ==
         DateRangeSelection(start = start, end = end)
 
 /** The first day that can be picked, or null if there is none. */

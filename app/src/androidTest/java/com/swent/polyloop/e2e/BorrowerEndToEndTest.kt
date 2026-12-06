@@ -70,16 +70,15 @@ class BorrowerEndToEndTest : EndToEndTestBase() {
         .performScrollTo()
         .assertIsDisplayed()
 
-    // Request: ending on the last available day leaves no free day after it, so it is refused.
+    // Request: a rental can end on the last available day, with no free day after it.
     pressRequest()
     waitForTag(C.Tag.date_picker_sheet)
     pickDays(firstDay, lastDay)
-    composeTestRule.onNodeWithTag(C.Tag.date_picker_error).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.date_picker_confirm_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.datePickerDay(lastDay)).assertIsSelected()
+    composeTestRule.onNodeWithTag(C.Tag.date_picker_summary).assertIsDisplayed()
 
-    // Two days instead: both picked and priced at two days.
-    pickDay(firstDay.plusDays(1))
-    composeTestRule.onNodeWithTag(C.Tag.date_picker_error).assertAbsent()
+    // Two days instead: picking again replaces the range, priced at two days.
+    pickDays(firstDay, firstDay.plusDays(1))
     composeTestRule.onNodeWithTag(C.Tag.datePickerDay(firstDay)).assertIsSelected()
     composeTestRule.onNodeWithTag(C.Tag.datePickerDay(firstDay.plusDays(1))).assertIsSelected()
     composeTestRule.onNodeWithTag(C.Tag.datePickerDay(lastDay)).assertIsNotSelected()

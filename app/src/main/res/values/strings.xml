@@ -256,7 +256,6 @@
     <string name="date_picker_legend_booked">Booked</string>
     <string name="date_picker_legend_buffer">Buffer day</string>
     <string name="date_picker_legend_selected">Your dates</string>
-    <string name="date_picker_buffer_error">Leave 1 free day after your rental for the lender\'s buffer. Pick an earlier end date.</string>
     <plurals name="date_picker_summary_days">
         <item quantity="one">%1$d day × %2$d PP</item>
         <item quantity="other">%1$d days × %2$d PP</item>
