@@ -293,7 +293,19 @@ class CreateListingFieldsTest {
     }
 
     composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.create_listing_offline).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_needs_connection).assertIsDisplayed()
+  }
+
+  @Test
+  fun theOfflineLineIsHiddenWhilePublishing() {
+    composeTestRule.setContent { PublishBar(isPublishing = true, isOffline = true, onPublish = {}) }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_needs_connection)
+        .assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publishing, useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test

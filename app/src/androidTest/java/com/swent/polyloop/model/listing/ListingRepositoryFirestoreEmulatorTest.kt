@@ -179,6 +179,49 @@ class ListingRepositoryFirestoreEmulatorTest {
   }
 
   @Test
+  fun aRetryAfterTheCloudFunctionSetTheAreasSucceedsAndKeepsThem() {
+    runBlocking {
+      val id = "listing-${UUID.randomUUID()}"
+      repository
+          .createListing(listing.copy(id = id), addresses, photos(Listing.MIN_PHOTOS))
+          .onSuccess { createdIds += it }
+          .getOrThrow()
+      // What geocodeListingAddresses writes once the first attempt reached the server.
+      FirebaseEmulator.updateDocumentAsAdmin(
+          "${ListingFields.COLLECTION}/$id",
+          mapOf(
+              ListingFields.PICKUP_AREA to "Ecublens",
+              ListingFields.DROP_OFF_AREA to "Lausanne",
+              "pickupPoint" to GeoPoint(46.52, 6.57),
+          ),
+      )
+
+      val retried =
+          repository.createListing(listing.copy(id = id), addresses, photos(Listing.MIN_PHOTOS))
+
+      assertEquals(id, retried.getOrThrow())
+      assertEquals(1, listingCountForOwner())
+      val saved = repository.getListing(id).getOrThrow()!!
+      assertEquals("Ecublens", saved.pickupArea)
+      assertEquals("Lausanne", saved.dropOffArea)
+      assertEquals(MapPoint(46.52, 6.57), saved.pickupPoint)
+    }
+  }
+
+  @Test
+  fun theFirstCreateLeavesTheAreasOutAndTheyReadAsEmpty() {
+    runBlocking {
+      val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()
+
+      val raw = Firebase.firestore.collection(ListingFields.COLLECTION).document(id).get().await()
+
+      assertFalse(raw.contains(ListingFields.PICKUP_AREA))
+      assertFalse(raw.contains(ListingFields.DROP_OFF_AREA))
+      assertEquals("", repository.getListing(id).getOrThrow()!!.pickupArea)
+    }
+  }
+
+  @Test
   fun invalidListingFailsAndWritesNothing() {
     runBlocking {
       val result = create(photos(Listing.MIN_PHOTOS - 1))

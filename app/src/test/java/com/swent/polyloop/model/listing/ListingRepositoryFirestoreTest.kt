@@ -13,6 +13,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.storage.FirebaseStorage
@@ -373,7 +374,7 @@ class ListingRepositoryFirestoreTest {
     every { downloadUrl.toString() } returns "https://example.com/p.jpg"
     every { photoRef.downloadUrl } returns Tasks.forResult(downloadUrl)
     every { db.batch() } returns batch
-    every { batch.set(documentRef, capture(savedListing)) } returns batch
+    every { batch.set(documentRef, capture(savedListing), SetOptions.merge()) } returns batch
     every { batch.set(addressesRef, any<Map<String, Any>>()) } returns batch
     every { batch.commit() } returns commit
     return ListingRepositoryFirestore(db, storageProvider = { storage })

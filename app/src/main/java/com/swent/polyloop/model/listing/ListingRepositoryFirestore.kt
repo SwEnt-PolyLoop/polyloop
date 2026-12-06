@@ -5,6 +5,7 @@ package com.swent.polyloop.model.listing
 import android.net.Uri
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
@@ -76,9 +77,13 @@ class ListingRepositoryFirestore(
         uploadPhoto(listingRef.id, index, uri, listing.ownerId)
       }
       val saved = listing.copy(id = listingRef.id, photoUrls = photoUrls)
+      // Without the areas, and merged: if an earlier attempt reached the server, the geocoding
+      // function has set them since, and the rules refuse an update that changes them.
+      val document =
+          listingToDocument(saved) - listOf(ListingFields.PICKUP_AREA, ListingFields.DROP_OFF_AREA)
       val batch =
           db.batch()
-              .set(listingRef, listingToDocument(saved))
+              .set(listingRef, document, SetOptions.merge())
               .set(
                   listingRef
                       .collection(ListingAddressFields.COLLECTION)
@@ -100,7 +105,7 @@ class ListingRepositoryFirestore(
     return withFirebaseErrors {
       val query =
           db.collection(ListingFields.COLLECTION).whereEqualTo(ListingFields.OWNER_ID, ownerId)
-      val snapshot = (if (fromServer) query.get(Source.SERVER) else query.get()).await()
+      val snapshot = (if (fromServer) query[Source.SERVER] else query.get()).await()
       Result.success(
           snapshot.documents.mapNotNull { doc -> doc.data?.let { listingFromDocument(doc.id, it) } }
       )

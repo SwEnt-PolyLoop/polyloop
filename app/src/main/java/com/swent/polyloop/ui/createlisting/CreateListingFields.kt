@@ -234,23 +234,14 @@ internal fun AvailabilityField(
 
 /**
  * The pinned bottom bar with the full-width "Publish" button, like Listing detail's RequestBar. The
- * button is disabled while publishing and while [isOffline], with a line saying why.
+ * button is disabled while publishing and while [isOffline]; offline and not publishing, a line
+ * under it says why.
  */
 @Composable
 internal fun PublishBar(isPublishing: Boolean, isOffline: Boolean, onPublish: () -> Unit) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
       HorizontalDivider()
-      if (isOffline) {
-        Text(
-            text = stringResource(R.string.create_listing_offline),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier =
-                Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
-                    .testTag(C.Tag.create_listing_offline),
-        )
-      }
       Button(
           onClick = onPublish,
           enabled = !isPublishing && !isOffline,
@@ -271,6 +262,18 @@ internal fun PublishBar(isPublishing: Boolean, isOffline: Boolean, onPublish: ()
           Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         }
         Text(stringResource(R.string.create_listing_publish))
+      }
+      if (isOffline && !isPublishing) {
+        Text(
+            text = stringResource(R.string.create_listing_publish_needs_connection),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    .testTag(C.Tag.create_listing_publish_needs_connection),
+        )
       }
     }
   }

@@ -243,9 +243,9 @@ class CreateListingScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
     composeTestRule
-        .onNodeWithTag(C.Tag.create_listing_offline)
+        .onNodeWithTag(C.Tag.create_listing_publish_needs_connection)
         .assertIsDisplayed()
-        .assertTextEquals(context.getString(R.string.create_listing_offline))
+        .assertTextEquals(context.getString(R.string.create_listing_publish_needs_connection))
   }
 
   @Test
@@ -253,7 +253,9 @@ class CreateListingScreenTest {
     setContent(CreateListingUiState())
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.create_listing_offline).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_needs_connection)
+        .assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsEnabled()
   }
 
