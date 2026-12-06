@@ -123,6 +123,7 @@ This form puts an item up for rent, or changes an existing listing. ViewModel: C
 - “Publish” when creating, “Save” when editing. Uploads need a connection.
 - Pressing “Publish” with every field valid uploads the photos, saves the listing as published (title and description trimmed) and opens the new listing's detail, replacing the form in the navigation history so Back cannot publish it twice. While it runs the button is disabled and shows a spinner; if it fails, the error is shown above the button and the form keeps its content.
 - Editing is locked while a rental of the item is accepted or active.
+- **Leaving with unsaved changes.** Once something is typed, picked or photographed, leaving asks first: Back, the top bar's profile button and every drawer item open a “Discard this listing?” dialog (“Your photos and details will be lost.”), with “Keep editing”, which stays and keeps everything, and “Discard”, which goes where the user was heading and deletes the photos. A form still empty, or emptied again, closes at once. While “Publish” runs, Back, the profile button and the drawer items do nothing until it ends, so the upload is never cut. The menu button still opens the drawer. Editing a listing will ask “Discard your changes?” the same way once editing exists.
 
 ## My rentals
 

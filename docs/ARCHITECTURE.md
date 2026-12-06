@@ -71,6 +71,8 @@ If a ViewModel needs a repository that is not listed here, add it to this table 
 
 DrawerViewModel is the one ViewModel not tied to a screen: the navigation drawer opens from the top bar of every screen, so `PolyLoopApp` creates it once for the whole app and refreshes it on each navigation, which follows sign-ins and sign-outs. When the signed-in user changes, it also reads whether they are an admin (`AuthRepository.isAdmin()`, see "Accounts"), and the drawer lists Court rulings only then. The read is not repeated for the same user, so an admin whose read failed (offline, for example) sees Court rulings once they sign in again or the app restarts.
 
+The drawer's items and the top bar's profile button navigate from `PolyLoopApp`, outside the screen they leave. So that a screen with unsaved changes can ask first, they go through the app's one `LeaveGuard` (`ui/navigation/LeaveGuard.kt`, provided as `LocalLeaveGuard`): it runs the navigation at once, unless a screen guards it with `GuardLeaving`, which then receives the navigation and runs it only once the user agrees. System Back is handled by the screen itself, with a `BackHandler`. Only Create listing guards for now.
+
 ## Core rule: the app expresses intent, Cloud Functions decide
 
 The app writes only content it owns (listings, profile fields, chat messages, photos). Anything that moves money or changes who holds an item is done by Cloud Functions, called from repositories:
