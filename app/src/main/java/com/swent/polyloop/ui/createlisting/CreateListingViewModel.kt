@@ -17,6 +17,7 @@ import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.listing.isUploadedPhoto
 import com.swent.polyloop.ui.components.cutTo
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +47,10 @@ import kotlinx.coroutines.launch
  *   several can be taken in a row.
  * @property publishFailed true when publishing failed, or when nobody was signed in; the screen
  *   then shows a generic error text. It is reset when a new publish starts.
+ * @property saveMayApplyLater true when an edit was sent but the server did not confirm it in time
+ *   (e.g. the connection dropped): it stays queued on the phone and may still be saved once it is
+ *   back online, so the screen says so rather than asking to start over. Reset like
+ *   [publishFailed].
  * @property publishedListingId the listing's id once it is published or saved, until the screen has
  *   opened it.
  * @property isEditing true when the form edits an existing listing instead of creating one.
@@ -71,6 +76,7 @@ data class CreateListingUiState(
     val isDatePickerOpen: Boolean = false,
     val isCameraOpen: Boolean = false,
     val publishFailed: Boolean = false,
+    val saveMayApplyLater: Boolean = false,
     val publishedListingId: String? = null,
     val isEditing: Boolean = false,
     val isLoading: Boolean = false,
@@ -362,7 +368,9 @@ class CreateListingViewModel(
         )
     val addresses = ListingAddresses(form.pickupAddress, form.dropOffAddress)
     val base = edited
-    _uiState.update { it.copy(isPublishing = true, publishFailed = false) }
+    _uiState.update {
+      it.copy(isPublishing = true, publishFailed = false, saveMayApplyLater = false)
+    }
     viewModelScope.launch {
       val saved =
           if (base == null) {
@@ -386,7 +394,12 @@ class CreateListingViewModel(
             deleteFiles(form.photos)
             _uiState.update { it.copy(isPublishing = false, publishedListingId = id) }
           }
-          .onFailure { _uiState.update { it.copy(isPublishing = false, publishFailed = true) } }
+          .onFailure { e ->
+            val queued = e is TimeoutException
+            _uiState.update {
+              it.copy(isPublishing = false, publishFailed = !queued, saveMayApplyLater = queued)
+            }
+          }
     }
   }
 

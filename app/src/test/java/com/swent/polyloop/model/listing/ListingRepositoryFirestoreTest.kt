@@ -3,6 +3,8 @@
 package com.swent.polyloop.model.listing
 
 import android.net.Uri
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
@@ -12,10 +14,12 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -360,6 +364,43 @@ class ListingRepositoryFirestoreTest {
         List(10) { "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl1%2F$it.jpg" }
 
     assertEquals((10 until 20).toList(), ListingRepositoryFirestore.freePhotoSlots("l1", stored))
+  }
+
+  /** A batch on the listing and its addresses, whose commit completes when [commit] does. */
+  private fun stubEditBatch(commit: Task<Void>) {
+    val addressesRef = mockk<DocumentReference>()
+    every { collection.document("l1") } returns documentRef
+    every {
+      documentRef
+          .collection(ListingAddressFields.COLLECTION)
+          .document(ListingAddressFields.DOCUMENT)
+    } returns addressesRef
+    val batch = mockk<WriteBatch>()
+    every { db.batch() } returns batch
+    every { batch.update(documentRef, any<Map<String, Any>>()) } returns batch
+    every { batch.set(addressesRef, any()) } returns batch
+    every { batch.commit() } returns commit
+  }
+
+  private val editAddresses = ListingAddresses(pickup = "Ecublens", dropOff = "Ecublens")
+
+  @Test
+  fun updateListingSucceedsOnceTheServerConfirmsIt() = runTest {
+    stubEditBatch(Tasks.forResult(null))
+
+    val result = repository.updateListing(expectedListing("l1"), editAddresses, photoUrls)
+
+    assertTrue(result.isSuccess)
+  }
+
+  @Test
+  fun updateListingFailsWithATimeoutWhenTheServerNeverConfirmsIt() = runTest {
+    // Offline: the write stays queued and its task never completes.
+    stubEditBatch(TaskCompletionSource<Void>().task)
+
+    val result = repository.updateListing(expectedListing("l1"), editAddresses, photoUrls)
+
+    assertTrue(result.exceptionOrNull() is TimeoutException)
   }
 
   @Test

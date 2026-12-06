@@ -11,8 +11,10 @@ import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.model.RepositoryProvider
+import com.swent.polyloop.model.firestore.confirmWrite
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.withFirebaseErrors
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -105,15 +107,18 @@ class ListingRepositoryFirestore(
         if (isUploadedPhoto(photo)) photo
         else uploadPhoto(listing.id, slots.next(), photo.toUri(), listing.ownerId)
       }
-      db.batch()
-          .update(
-              db.collection(ListingFields.COLLECTION).document(listing.id),
-              editableFields(listing.copy(photoUrls = photoUrls)),
-          )
-          .set(addressesDocument(listing.id), addressesToDocument(addresses))
-          .commit()
-          .await()
-      Result.success(Unit)
+      // Offline, a write's task only completes once the server confirms it, which may never come.
+      val confirmed = confirmWrite {
+        db.batch()
+            .update(
+                db.collection(ListingFields.COLLECTION).document(listing.id),
+                editableFields(listing.copy(photoUrls = photoUrls)),
+            )
+            .set(addressesDocument(listing.id), addressesToDocument(addresses))
+            .commit()
+      }
+      if (confirmed) Result.success(Unit)
+      else Result.failure(TimeoutException("Edit not confirmed in time"))
     }
   }
 

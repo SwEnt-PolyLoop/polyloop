@@ -80,6 +80,9 @@ class FakeListingRepository(
   // The photos passed to each updateListing call, oldest first.
   val updatedPhotos = mutableListOf<List<String>>()
 
+  // When set, only updateListing fails, with this error, so the listing still loads.
+  var updateFailure: Throwable? = null
+
   /**
    * Replaces the stored listing with the same id by [listing] with [photos] as its URLs, keeping
    * its owner, status and booked ranges, as the real repository does.
@@ -90,7 +93,7 @@ class FakeListingRepository(
       photos: List<String>,
   ): Result<Unit> {
     gate?.await()
-    failure?.let {
+    (failure ?: updateFailure)?.let {
       return Result.failure(it)
     }
     val stored =

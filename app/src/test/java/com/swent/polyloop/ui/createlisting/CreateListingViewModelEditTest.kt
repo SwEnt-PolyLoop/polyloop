@@ -12,6 +12,7 @@ import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.io.IOException
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -154,6 +155,22 @@ class CreateListingViewModelEditTest {
     assertNull(vm.uiState.value.publishedListingId)
     assertEquals(uploaded + "file:///new.jpg", vm.uiState.value.photos)
     assertTrue(deleted.isEmpty())
+  }
+
+  @Test
+  fun aSaveTheServerDidNotConfirmSaysItMayStillApply() {
+    val vm = editing()
+    repository.updateFailure = TimeoutException("not confirmed")
+
+    vm.onPublish()
+
+    assertTrue(vm.uiState.value.saveMayApplyLater)
+    assertFalse(vm.uiState.value.publishFailed)
+    assertFalse(vm.uiState.value.isPublishing)
+
+    repository.updateFailure = null
+    vm.onPublish()
+    assertFalse(vm.uiState.value.saveMayApplyLater)
   }
 
   @Test
