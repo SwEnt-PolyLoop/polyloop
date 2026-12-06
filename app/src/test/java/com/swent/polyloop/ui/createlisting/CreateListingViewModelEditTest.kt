@@ -13,6 +13,7 @@ import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,6 +89,19 @@ class CreateListingViewModelEditTest {
     assertEquals(addresses.dropOff, state.dropOffAddress)
     assertEquals(uploaded, state.photos)
     assertFalse(state.isWindowMissingBookings)
+  }
+
+  @Test
+  fun theFormCannotBeSavedWhileTheListingLoads() {
+    repository.gate = CompletableDeferred()
+    val vm = editing()
+
+    assertTrue(vm.uiState.value.isLoading)
+    assertFalse(vm.uiState.value.canPublish)
+
+    repository.gate?.complete(Unit)
+    assertFalse(vm.uiState.value.isLoading)
+    assertTrue(vm.uiState.value.canPublish)
   }
 
   @Test
@@ -195,7 +209,8 @@ class CreateListingViewModelEditTest {
     val saved = repository.listings.single()
     assertEquals("l1", vm.uiState.value.publishedListingId)
     assertEquals("Bigger tent", saved.title)
-    assertEquals(ListingStatus.DRAFT, saved.status)
+    // What the ViewModel sent, not what the fake stored: the fake keeps the stored status anyway.
+    assertEquals(ListingStatus.DRAFT, repository.lastUpdated?.status)
     assertEquals(listOf(uploaded[2], uploaded[0], uploaded[1], "file:///new.jpg"), saved.photoUrls)
     // Only the photo taken on the phone is deleted once it is uploaded.
     assertEquals(listOf("file:///new.jpg"), deleted)

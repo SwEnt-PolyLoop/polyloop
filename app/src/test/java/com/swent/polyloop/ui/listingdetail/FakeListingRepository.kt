@@ -87,6 +87,11 @@ class FakeListingRepository(
   // When set, only updateListing fails, with this error, so the listing still loads.
   var updateFailure: Throwable? = null
 
+  // The listing the last updateListing call received, as the caller sent it, before the fake keeps
+  // the stored owner, status and booked ranges.
+  var lastUpdated: Listing? = null
+    private set
+
   /**
    * Replaces the stored listing with the same id by [listing] with [photos] as its URLs, keeping
    * its owner, status and booked ranges, as the real repository does.
@@ -97,6 +102,7 @@ class FakeListingRepository(
       photos: List<String>,
   ): Result<Unit> {
     gate?.await()
+    lastUpdated = listing
     (failure ?: updateFailure)?.let {
       return Result.failure(it)
     }

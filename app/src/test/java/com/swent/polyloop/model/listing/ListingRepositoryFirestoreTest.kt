@@ -15,8 +15,13 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageReference
+import com.google.firebase.storage.UploadTask
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import java.time.LocalDate
 import java.util.concurrent.TimeoutException
@@ -401,6 +406,49 @@ class ListingRepositoryFirestoreTest {
     val result = repository.updateListing(expectedListing("l1"), editAddresses, photoUrls)
 
     assertTrue(result.exceptionOrNull() is TimeoutException)
+  }
+
+  @Test
+  fun updateListingFailsWithTheCauseWhenTheServerRefusesTheEdit() = runTest {
+    // E.g. the rules refuse a window that now ends before the last booking.
+    val refused =
+        FirebaseFirestoreException("denied", FirebaseFirestoreException.Code.PERMISSION_DENIED)
+    stubEditBatch(Tasks.forException(refused))
+
+    val result = repository.updateListing(expectedListing("l1"), editAddresses, photoUrls)
+
+    assertSame(refused, result.exceptionOrNull())
+  }
+
+  @Test
+  fun updateListingSavesNothingWhenANewPhotoCannotBeUploaded() = runTest {
+    val newPhoto = "file:///data/listing_photos/new.jpg"
+    // Uri is an Android class, empty in unit tests, so its parsing is replaced.
+    mockkStatic(Uri::class)
+    every { Uri.parse(newPhoto) } returns mockk()
+    val storage = mockk<FirebaseStorage>()
+    val slot = mockk<StorageReference>()
+    // The stored photos are not in this listing's folder, so slot 0 is free.
+    every { storage.reference.child("listings/l1/0.jpg") } returns slot
+    val failedUpload =
+        mockk<UploadTask> {
+          every { isComplete } returns true
+          every { isCanceled } returns false
+          every { exception } returns firestoreError
+        }
+    every { slot.putFile(any(), any()) } returns failedUpload
+    val repository = ListingRepositoryFirestore(db, storageProvider = { storage })
+
+    val result =
+        try {
+          repository.updateListing(expectedListing("l1"), editAddresses, photoUrls + newPhoto)
+        } finally {
+          unmockkStatic(Uri::class)
+        }
+
+    assertTrue(result.isFailure)
+    verify { slot.putFile(any(), any()) }
+    verify(exactly = 0) { db.batch() }
   }
 
   @Test
