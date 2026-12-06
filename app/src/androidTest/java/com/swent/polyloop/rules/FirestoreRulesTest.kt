@@ -223,6 +223,28 @@ class FirestoreRulesTest {
         assertDenied { listingRef(listing.id).get(Source.SERVER).await() }
       }
 
+  @Test
+  fun verifiedLookAlikeEpflDomainsAreRefusedButEpflChIsAccepted() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val listing = seedListing(owner.uid)
+        val profile = mapOf("name" to "Ben", "photoUrl" to "")
+
+        // The address must end in exactly @epfl.ch: no subdomain, nothing after it.
+        for (domain in listOf("epfl.ch.evil.com", "sub.epfl.ch")) {
+          val uid = FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@$domain", PASSWORD)
+          assertDenied { listingRef(listing.id).get(Source.SERVER).await() }
+          assertDenied { db.collection("users").document(uid).set(profile).await() }
+        }
+
+        val me = newAccount()
+        assertEquals(
+            listing.title,
+            listingRef(listing.id).get(Source.SERVER).await().getString("title"),
+        )
+        db.collection("users").document(me.uid).set(profile).await()
+      }
+
   // ---------- users ----------
 
   @Test

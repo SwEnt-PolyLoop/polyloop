@@ -289,6 +289,24 @@ class StorageRulesTest {
       }
 
   @Test
+  fun verifiedLookAlikeEpflDomainsAreRefusedButEpflChIsAccepted() =
+      runBlocking<Unit> {
+        profilePhoto().putBytes(bytes, jpeg).await()
+
+        // The address must end in exactly @epfl.ch: no subdomain, nothing after it.
+        for (domain in listOf("epfl.ch.evil.com", "sub.epfl.ch")) {
+          val uid =
+              FirebaseEmulator.signUpVerified("storage-${UUID.randomUUID()}@$domain", PASSWORD)
+          assertDenied { profilePhoto().getBytes(MAX_BYTES).await() }
+          assertDenied { profilePhoto(uid).putBytes(bytes, jpeg).await() }
+        }
+
+        val uid = FirebaseEmulator.signUpVerified("storage-${UUID.randomUUID()}@epfl.ch", PASSWORD)
+        assertArrayEquals(bytes, profilePhoto().getBytes(MAX_BYTES).await())
+        profilePhoto(uid).putBytes(bytes, jpeg).await()
+      }
+
+  @Test
   fun onlyTheFileProfileJpgIsAcceptedInAUserFolder() =
       runBlocking<Unit> {
         assertDenied { profilePhoto(name = "other.jpg").putBytes(bytes, jpeg).await() }
