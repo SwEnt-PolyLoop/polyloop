@@ -335,7 +335,9 @@ class DisputeScreenTest {
   fun unknownDepositShowsADashInTheSplitEditor() {
     setContent(open.copy(deposit = null, draftLenderPercent = 60))
 
-    textIn(C.Tag.dispute_get_back, string(R.string.dispute_amount_unknown)).assertIsDisplayed()
+    textIn(C.Tag.dispute_get_back, string(R.string.dispute_amount_unknown))
+        .assertIsDisplayed()
+        .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
   }
 
   @Test
