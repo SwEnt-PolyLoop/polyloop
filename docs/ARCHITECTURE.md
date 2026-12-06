@@ -65,11 +65,11 @@ Each screen has its own ViewModel, which holds that screen's state and calls the
 | Handover | HandoverViewModel | Handover; Rental (phase, role, deposit held); Dispute ("Flag damage"); `ServerClock` (today by the server's clock, for the pickup and return photos, read only for a rental that takes photos, again when the phone comes back online, Handover comes back on screen or the user taps "Retry", if it was unknown, and at the server's midnight while the screen stays open or, after a sleep, when it comes back on screen) |
 | Dispute | DisputeViewModel | Dispute; Handover (pickup and return photos, not used yet); Rental (the item, the other person and the user's role, the deposit) |
 | Admin court ruling | AdminCourtRulingViewModel | Dispute; Handover (the photos); Rental (the deposit); Listing (the item); Profile (both parties) |
-| Navigation drawer (every screen) | DrawerViewModel | Profile (the signed-in user's name, photo and rating in the header); Auth (the admin claim, for Court rulings) |
+| Navigation drawer (every screen but Edit profile) | DrawerViewModel | Profile (the signed-in user's name, photo and rating in the header); Auth (the admin claim, for Court rulings) |
 
 If a ViewModel needs a repository that is not listed here, add it to this table in the same pull request.
 
-DrawerViewModel is the one ViewModel not tied to a screen: the navigation drawer opens from the top bar of every screen, so `PolyLoopApp` creates it once for the whole app and refreshes it on each navigation, which follows sign-ins and sign-outs. When the signed-in user changes, it also reads whether they are an admin (`AuthRepository.isAdmin()`, see "Accounts"), and the drawer lists Court rulings only then. The read is not repeated for the same user, so an admin whose read failed (offline, for example) sees Court rulings once they sign in again or the app restarts.
+DrawerViewModel is the one ViewModel not tied to a screen: the navigation drawer opens from the top bar of every screen except Edit profile, so `PolyLoopApp` creates it once for the whole app and refreshes it on each navigation, which follows sign-ins and sign-outs. When the signed-in user changes, it also reads whether they are an admin (`AuthRepository.isAdmin()`, see "Accounts"), and the drawer lists Court rulings only then. The read is not repeated for the same user, so an admin whose read failed (offline, for example) sees Court rulings once they sign in again or the app restarts.
 
 ## Core rule: the app expresses intent, Cloud Functions decide
 

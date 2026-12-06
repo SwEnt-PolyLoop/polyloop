@@ -297,6 +297,7 @@
     <string name="menu_admin_court_ruling">Court rulings</string>
     <string name="top_bar_menu">Menu</string>
     <string name="top_bar_profile">Profile</string>
+    <string name="top_bar_back">Back</string>
     <string name="drawer_admin_badge">Admin</string>
 
     <!-- Authentication -->

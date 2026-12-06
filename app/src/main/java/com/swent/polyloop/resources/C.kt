@@ -408,6 +408,7 @@ object C {
     const val top_bar = "top_bar"
     const val top_bar_menu_button = "top_bar_menu_button"
     const val top_bar_profile_button = "top_bar_profile_button"
+    const val top_bar_back_button = "top_bar_back_button"
 
     const val drawer = "drawer"
 
