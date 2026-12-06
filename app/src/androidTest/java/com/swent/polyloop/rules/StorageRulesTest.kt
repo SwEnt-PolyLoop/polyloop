@@ -210,11 +210,13 @@ class StorageRulesTest {
       }
 
   @Test
-  fun onlyPhotosNamed0To9JpgAreAccepted() =
+  fun onlyPhotosNamed0To19JpgAreAccepted() =
       runBlocking<Unit> {
         photo("9.jpg").putBytes(bytes, jpeg).await()
+        photo("19.jpg").putBytes(bytes, jpeg).await()
 
-        assertDenied { photo("10.jpg").putBytes(bytes, jpeg).await() }
+        assertDenied { photo("20.jpg").putBytes(bytes, jpeg).await() }
+        assertDenied { photo("01.jpg").putBytes(bytes, jpeg).await() }
         assertDenied { photo("tent.jpg").putBytes(bytes, jpeg).await() }
         assertDenied { photo("0.png").putBytes(bytes, jpeg).await() }
       }

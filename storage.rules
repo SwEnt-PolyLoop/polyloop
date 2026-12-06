@@ -15,8 +15,9 @@ service firebase.storage {
           && request.auth.token.email.lower().matches('^[a-z0-9._-]+@epfl[.]ch$');
     }
 
-    // Listing photos, uploaded by ListingRepositoryFirestore as 0.jpg to 9.jpg (a listing has at
-    // most 10), each tagged with the uid of the user who uploaded it.
+    // Listing photos, uploaded by ListingRepositoryFirestore as 0.jpg to 19.jpg, each tagged with
+    // the uid of the user who uploaded it. A listing shows at most 10; the other 10 slots let an
+    // edit upload its new photos without replacing a file the stored listing still shows.
     match /listings/{listingId}/{photo} {
       allow read: if isVerifiedEpfl();
 
@@ -70,7 +71,7 @@ service firebase.storage {
       // and an image. The in-app camera takes about 1440 x 1080 JPEGs at quality 80, far under this
       // limit.
       function isValidPhoto(name) {
-        return name.matches('[0-9][.]jpg')
+        return name.matches('(1?[0-9])[.]jpg')
             && request.resource.metadata.uploader == request.auth.uid
             && request.resource.size < 10 * 1024 * 1024
             && request.resource.contentType.matches('image/.*');

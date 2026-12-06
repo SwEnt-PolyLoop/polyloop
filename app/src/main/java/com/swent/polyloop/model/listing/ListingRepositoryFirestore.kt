@@ -98,7 +98,9 @@ class ListingRepositoryFirestore(
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
     }
     return withFirebaseErrors {
-      val slots = freePhotoSlots(listing.id, photos.filter(::isUploadedPhoto)).iterator()
+      // Neither a kept photo's slot nor a stored one's, even if removed: the stored listing still
+      // shows it until the batch below commits, and rentals may keep its URL.
+      val slots = freePhotoSlots(listing.id, listing.photoUrls + photos).iterator()
       val photoUrls = photos.map { photo ->
         if (isUploadedPhoto(photo)) photo
         else uploadPhoto(listing.id, slots.next(), photo.toUri(), listing.ownerId)
@@ -160,16 +162,20 @@ class ListingRepositoryFirestore(
     // The Storage folder of listing photos, listings/{listingId}/ (see ARCHITECTURE.md).
     const val PHOTOS_FOLDER = "listings"
 
+    // The photo files a listing's folder may hold, 0.jpg to 19.jpg (see storage.rules): twice
+    // [Listing.MAX_PHOTOS], so an edit always finds a slot that no stored photo uses.
+    const val PHOTO_SLOTS = 2 * Listing.MAX_PHOTOS
+
     /**
-     * The slots, from 0 to [Listing.MAX_PHOTOS] - 1, that none of [keptUrls] uses in the folder of
-     * [listingId], in order: a new photo is uploaded into one, so it never replaces a kept one. A
+     * The slots, from 0 to [PHOTO_SLOTS] - 1, that none of [usedUrls] uses in the folder of
+     * [listingId], in order: a new photo is uploaded into one, so it never replaces a used one. A
      * download URL holds its path encoded (`/o/listings%2F{listingId}%2F{n}.jpg`); a photo from
      * elsewhere, such as the older `listing_images/` folder, uses no slot.
      */
-    fun freePhotoSlots(listingId: String, keptUrls: List<String>): List<Int> {
+    fun freePhotoSlots(listingId: String, usedUrls: List<String>): List<Int> {
       val slot = Regex("/o/$PHOTOS_FOLDER%2F${Regex.escape(listingId)}%2F(\\d+)\\.jpg")
-      val used = keptUrls.mapNotNull { url -> slot.find(url)?.groupValues?.get(1)?.toInt() }
-      return (0 until Listing.MAX_PHOTOS).filterNot { it in used }
+      val used = usedUrls.mapNotNull { url -> slot.find(url)?.groupValues?.get(1)?.toInt() }
+      return (0 until PHOTO_SLOTS).filterNot { it in used }
     }
 
     const val PHOTO_CONTENT_TYPE = "image/jpeg"

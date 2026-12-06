@@ -123,13 +123,14 @@ class ListingRepositoryFirestoreEmulatorTest {
   }
 
   @Test
-  fun anEditKeepsUploadedPhotosAndUploadsNewOnesIntoAFreeSlot() {
+  fun anEditKeepsUploadedPhotosAndNeverReplacesAStoredOne() {
     runBlocking {
       val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()
       val before = repository.getListing(id).getOrThrow()!!
       val newPhoto = photos(1).single().toString()
       val moved = ListingAddresses("Avenue Piccard 3, Lausanne", "Route Cantonale 2, Ecublens")
-      // The first photo is removed, so its slot is free for the new one.
+      // The first photo is removed, but the stored listing still shows it until the edit commits,
+      // so the new one takes the next slot nobody uses.
       val photos = before.photoUrls.drop(1) + newPhoto
 
       repository.updateListing(before.copy(title = "Bigger tent"), moved, photos).getOrThrow()
@@ -138,7 +139,7 @@ class ListingRepositoryFirestoreEmulatorTest {
       assertEquals("Bigger tent", after.title)
       assertEquals(listing.status, after.status)
       assertEquals(before.photoUrls.drop(1), after.photoUrls.take(2))
-      assertTrue(after.photoUrls[2], after.photoUrls[2].contains("listings%2F$id%2F0.jpg"))
+      assertTrue(after.photoUrls[2], after.photoUrls[2].contains("listings%2F$id%2F3.jpg"))
       assertEquals(moved, repository.getAddresses(id).getOrThrow())
     }
   }

@@ -55,8 +55,9 @@ interface ListingRepository {
    * Saves the owner's changes to the existing [listing], found by its id, and its exact
    * [addresses]. [photos] are its photos in order: those already uploaded (see [isUploadedPhoto])
    * keep their URL, and those still on the phone are uploaded first, each into a Storage slot that
-   * no kept photo uses. Only the fields the owner may change are written: never the owner, the
-   * status, the areas, the points or the booked ranges.
+   * neither a kept photo nor one of [listing]'s own `photoUrls` (the ones stored) uses, so no file
+   * the stored listing or a rental still shows is ever replaced. Only the fields the owner may
+   * change are written: never the owner, the status, the areas, the points or the booked ranges.
    *
    * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
    * published (see [Listing.canPublish]). Fails with the cause if a photo cannot be uploaded or the

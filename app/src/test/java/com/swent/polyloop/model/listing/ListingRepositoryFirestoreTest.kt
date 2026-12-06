@@ -338,8 +338,8 @@ class ListingRepositoryFirestoreTest {
   // ---------- updateListing ----------
 
   @Test
-  fun aNewPhotoTakesASlotNoKeptPhotoUses() {
-    val kept =
+  fun aNewPhotoTakesASlotNoStoredOrKeptPhotoUses() {
+    val used =
         listOf(
             "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl1%2F0.jpg?alt=media&token=t",
             "http://10.0.2.2:9199/v0/b/b/o/listings%2Fl1%2F2.jpg?alt=media&token=t",
@@ -349,9 +349,17 @@ class ListingRepositoryFirestoreTest {
         )
 
     assertEquals(
-        listOf(1, 3, 4, 5, 6, 7, 8, 9),
-        ListingRepositoryFirestore.freePhotoSlots("l1", kept),
+        (0 until 20).toList() - listOf(0, 2),
+        ListingRepositoryFirestore.freePhotoSlots("l1", used),
     )
+  }
+
+  @Test
+  fun aFullListingStillHasTenFreeSlots() {
+    val stored =
+        List(10) { "https://firebasestorage.googleapis.com/v0/b/b/o/listings%2Fl1%2F$it.jpg" }
+
+    assertEquals((10 until 20).toList(), ListingRepositoryFirestore.freePhotoSlots("l1", stored))
   }
 
   @Test
