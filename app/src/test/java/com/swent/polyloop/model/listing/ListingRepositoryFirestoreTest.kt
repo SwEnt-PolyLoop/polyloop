@@ -364,13 +364,11 @@ class ListingRepositoryFirestoreTest {
     every { batch.commit() } returns commit
   }
 
-  private val editAddresses = ListingAddresses(pickup = "Ecublens", dropOff = "Ecublens")
-
   @Test
   fun updateListingSucceedsOnceTheServerConfirmsIt() = runTest {
     stubEditBatch(Tasks.forResult(null))
 
-    val result = repository.updateListing(expectedListing("l1"), editAddresses, photoUrls)
+    val result = repository.updateListing(expectedListing("l1"), addresses, photoUrls)
 
     assertTrue(result.isSuccess)
   }
@@ -380,7 +378,7 @@ class ListingRepositoryFirestoreTest {
     // Offline: the write stays queued and its task never completes.
     stubEditBatch(TaskCompletionSource<Void>().task)
 
-    val result = repository.updateListing(expectedListing("l1"), editAddresses, photoUrls)
+    val result = repository.updateListing(expectedListing("l1"), addresses, photoUrls)
 
     assertTrue(result.exceptionOrNull() is TimeoutException)
   }
@@ -392,7 +390,7 @@ class ListingRepositoryFirestoreTest {
         FirebaseFirestoreException("denied", FirebaseFirestoreException.Code.PERMISSION_DENIED)
     stubEditBatch(Tasks.forException(refused))
 
-    val result = repository.updateListing(expectedListing("l1"), editAddresses, photoUrls)
+    val result = repository.updateListing(expectedListing("l1"), addresses, photoUrls)
 
     assertSame(refused, result.exceptionOrNull())
   }
@@ -418,7 +416,7 @@ class ListingRepositoryFirestoreTest {
 
     val result =
         try {
-          repository.updateListing(expectedListing("l1"), editAddresses, photoUrls + newPhoto)
+          repository.updateListing(expectedListing("l1"), addresses, photoUrls + newPhoto)
         } finally {
           unmockkStatic(Uri::class)
         }
@@ -432,8 +430,6 @@ class ListingRepositoryFirestoreTest {
 
   @Test
   fun updateListingRejectsInvalidListingWithoutCallingFirebase() = runTest {
-    val addresses = ListingAddresses(pickup = "Ecublens", dropOff = "Ecublens")
-
     val tooFewPhotos = repository.updateListing(expectedListing("l1"), addresses, photoUrls.take(2))
     val noId = repository.updateListing(expectedListing(""), addresses, photoUrls)
 

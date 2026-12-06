@@ -41,14 +41,6 @@ data class Listing(
           addresses.pickup.isNotBlank() &&
           addresses.dropOff.isNotBlank()
 
-  /**
-   * True while an accepted rental of it ends [today] or later: the Security Rules then refuse any
-   * change to it (`isLocked` in firestore.rules). Like them, it reads only the last booked range,
-   * as the Cloud Functions keep [bookedRanges] sorted by start.
-   */
-  fun isLockedOn(today: LocalDate): Boolean =
-      bookedRanges.lastOrNull()?.let { it.end >= today } == true
-
   companion object {
     const val MIN_PHOTOS = 3
     const val MAX_PHOTOS = 10

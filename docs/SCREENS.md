@@ -110,7 +110,7 @@ Listing detail is where a borrower decides and sends a request. ViewModel: Listi
 - When the request is sent, the booked days are read again from the server. If the dates were booked meanwhile, nothing is sent: the picker greys out the new booked days and shows “These dates are no longer available”, until the user taps a new day. If the listing was deleted or unpublished meanwhile, the picker closes and the listing shows as not found.
 - Sending a request reserves the rental price from the borrower's balance.
 - The date picker compares the price to the user's available PolyPoints (held amounts excluded), read from the wallet. A missing wallet counts as 0. While the balance is unknown (loading, or the wallet cannot be read), “Request” is disabled. This check only guides the user: the server checks the balance again when it holds the price, and if it finds it too low (the wallet changed meanwhile), no request is created and the picker shows the same “Not enough balance for these dates. Recharge in Wallet.”, until the user taps a new day.
-- On your own listing: “Edit” and “Delete” instead of “Request”, locked while a rental is accepted or active.
+- On your own listing: “Edit” and “Delete” instead of “Request”. While a rental of it is accepted or active, it can still be edited (see Create / edit listing) but not deleted.
 
 ## Create / edit listing
 

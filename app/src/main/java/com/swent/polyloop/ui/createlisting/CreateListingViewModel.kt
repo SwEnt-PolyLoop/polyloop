@@ -434,7 +434,8 @@ class CreateListingViewModel(
             itemValue = form.itemValue.toInt(),
             availableFrom = requireNotNull(form.availableFrom),
             availableTo = requireNotNull(form.availableTo),
-            status = ListingStatus.PUBLISHED,
+            // An edit keeps the listing's status; the repository never writes it anyway.
+            status = base?.status ?: ListingStatus.PUBLISHED,
         )
     val addresses = ListingAddresses(form.pickupAddress, form.dropOffAddress)
     _uiState.update {
@@ -445,17 +446,7 @@ class CreateListingViewModel(
           if (base == null) {
             listingRepository.createListing(listing, addresses, form.photos.map(Uri::parse))
           } else {
-            val changed =
-                base.copy(
-                    title = listing.title,
-                    description = listing.description,
-                    category = listing.category,
-                    pricePerDay = listing.pricePerDay,
-                    itemValue = listing.itemValue,
-                    availableFrom = listing.availableFrom,
-                    availableTo = listing.availableTo,
-                )
-            listingRepository.updateListing(changed, addresses, form.photos).map { base.id }
+            listingRepository.updateListing(listing, addresses, form.photos).map { listing.id }
           }
       saved
           .onSuccess { savedId ->

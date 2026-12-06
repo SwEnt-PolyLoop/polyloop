@@ -89,9 +89,6 @@ class FakeListingRepository(
         ?: Result.success(createdAddresses[id])
   }
 
-  // The photos passed to each updateListing call, oldest first.
-  val updatedPhotos = mutableListOf<List<String>>()
-
   // When set, only updateListing fails, with this error, so the listing still loads.
   var updateFailure: Throwable? = null
 
@@ -127,7 +124,6 @@ class FakeListingRepository(
     if (!saved.canPublish(addresses)) {
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
     }
-    updatedPhotos += photos
     listings = listings.map { if (it.id == saved.id) saved else it }
     createdAddresses[saved.id] = addresses
     return Result.success(Unit)

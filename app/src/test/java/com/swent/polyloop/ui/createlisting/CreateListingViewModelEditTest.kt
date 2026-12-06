@@ -192,7 +192,7 @@ class CreateListingViewModelEditTest {
     vm.selectDates(booking.start.plusDays(1), LocalDate.of(2027, 2, 14))
     assertTrue(vm.uiState.value.isWindowMissingBookings)
     vm.onPublish()
-    assertTrue(repository.updatedPhotos.isEmpty())
+    assertNull(repository.lastUpdated)
 
     vm.selectDates(LocalDate.of(2026, 12, 15), LocalDate.of(2027, 2, 14))
     vm.onPublish()

@@ -72,16 +72,13 @@ internal fun listingToDocument(listing: Listing): Map<String, Any> =
  * changes them, and the security rules refuse an edit that changes the areas or the points.
  */
 internal fun editableFields(listing: Listing): Map<String, Any> =
-    mapOf(
-        ListingFields.TITLE to listing.title,
-        ListingFields.DESCRIPTION to listing.description,
-        ListingFields.CATEGORY to listing.category.name,
-        ListingFields.PHOTO_URLS to listing.photoUrls,
-        ListingFields.PRICE_PER_DAY to listing.pricePerDay.toLong(),
-        ListingFields.ITEM_VALUE to listing.itemValue.toLong(),
-        ListingFields.AVAILABLE_FROM to listing.availableFrom.toString(),
-        ListingFields.AVAILABLE_TO to listing.availableTo.toString(),
-    )
+    listingToDocument(listing) -
+        listOf(
+            ListingFields.OWNER_ID,
+            ListingFields.STATUS,
+            ListingFields.PICKUP_AREA,
+            ListingFields.DROP_OFF_AREA,
+        )
 
 /** The Firestore fields of [addresses]. */
 internal fun addressesToDocument(addresses: ListingAddresses): Map<String, Any> =
