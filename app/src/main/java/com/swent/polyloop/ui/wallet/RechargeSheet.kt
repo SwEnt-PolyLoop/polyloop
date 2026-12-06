@@ -107,7 +107,8 @@ internal fun rechargeAmount(text: String): Int? =
  * @param available the available balance in PP, or null while unknown ("—").
  * @param status where the recharge stands: [RechargeStatus.SENDING] shows a spinner and blocks the
  *   button and keeps the sheet open, [RechargeStatus.ERROR] shows the failure under the notice.
- * @param error the message of the failure's cause, or null for the generic text.
+ * @param failure why the recharge failed; each kind has its own translated text, and null shows the
+ *   generic one.
  * @param enabled whether a recharge can be sent; false while offline or unreachable.
  * @param onConfirm called with the valid amount when the user confirms.
  * @param onEdit called each time the user edits the amount, to hide an earlier failure.
@@ -118,7 +119,7 @@ internal fun rechargeAmount(text: String): Int? =
 fun RechargeSheet(
     available: Int?,
     status: RechargeStatus,
-    error: String?,
+    failure: RechargeFailure?,
     enabled: Boolean,
     onConfirm: (Int) -> Unit,
     onEdit: () -> Unit,
@@ -197,11 +198,10 @@ fun RechargeSheet(
             modifier = Modifier.testTag(C.Tag.wallet_recharge_offline),
         )
       }
-      if (status == RechargeStatus.ERROR) {
+      // Offline, the line above already says it.
+      if (status == RechargeStatus.ERROR && !(failure == RechargeFailure.OFFLINE && !enabled)) {
         Text(
-            text =
-                error?.takeIf { it.isNotBlank() }
-                    ?: stringResource(R.string.wallet_recharge_failed),
+            text = rechargeFailureText(failure),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.testTag(C.Tag.wallet_recharge_failed),
@@ -230,6 +230,22 @@ fun RechargeSheet(
     }
   }
 }
+
+/** The text for a failed recharge: one string per kind, the generic one for anything else. */
+@Composable
+private fun rechargeFailureText(failure: RechargeFailure?): String =
+    when (failure) {
+      RechargeFailure.OFFLINE -> stringResource(R.string.wallet_recharge_offline)
+      RechargeFailure.AMOUNT_REFUSED ->
+          stringResource(
+              R.string.wallet_recharge_error_refused,
+              WalletRepository.MIN_RECHARGE,
+              WalletRepository.MAX_RECHARGE,
+          )
+      RechargeFailure.OVERFLOW -> stringResource(R.string.wallet_recharge_error_overflow)
+      RechargeFailure.OTHER,
+      null -> stringResource(R.string.wallet_recharge_failed)
+    }
 
 /** The message under the amount field for [error]. */
 @Composable

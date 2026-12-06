@@ -38,6 +38,24 @@ enum class RechargeStatus {
   ERROR,
 }
 
+/** Why the last recharge failed, so the sheet can pick a translated text. Never a raw message. */
+enum class RechargeFailure {
+  /** The phone is offline or the server cannot be reached, so nothing was sent. */
+  OFFLINE,
+
+  /**
+   * The amount was refused: outside
+   * [WalletRepository.MIN_RECHARGE]..[WalletRepository.MAX_RECHARGE].
+   */
+  AMOUNT_REFUSED,
+
+  /** The new balance would be too high. */
+  OVERFLOW,
+
+  /** Anything else: no user, a server or network error. The sheet shows a generic text. */
+  OTHER,
+}
+
 /**
  * State of the Wallet screen. [errorMsg] is non-null when the wallet or the history cannot be
  * loaded (or nobody is signed in); it is blank when there is no message to show, and the screen
@@ -68,10 +86,10 @@ enum class RechargeStatus {
  *   before the first one.
  * @property rechargeNewBalance the available balance returned by the last successful recharge; null
  *   until one succeeds, and reset when the next recharge starts.
- * @property rechargeError the message of the cause of the last failed recharge, for the sheet to
- *   show; null when there is none, or when the cause has no message (the screen then shows a
- *   generic text). Set with [RechargeStatus.ERROR], cleared when the next recharge starts and by
- *   [WalletViewModel.clearRechargeResult].
+ * @property rechargeFailure why the last recharge failed, for the sheet to show as a translated
+ *   text; null unless [rechargeStatus] is [RechargeStatus.ERROR]. Cleared when the next recharge
+ *   starts and by [WalletViewModel.clearRechargeResult]. The cause's own message is never kept: it
+ *   may be a raw code.
  */
 data class WalletUiState(
     val wallet: Wallet? = null,
@@ -83,7 +101,7 @@ data class WalletUiState(
     val rechargeStatus: RechargeStatus = RechargeStatus.IDLE,
     val rechargeAmount: Int? = null,
     val rechargeNewBalance: Int? = null,
-    val rechargeError: String? = null,
+    val rechargeFailure: RechargeFailure? = null,
 )
 
 /**
@@ -134,18 +152,21 @@ class WalletViewModel(
   fun recharge(amount: Int) {
     if (_uiState.value.rechargeStatus == RechargeStatus.SENDING) return
     val uid = authRepository.getCurrentUser()?.uid
-    if (
-        _uiState.value.isOffline ||
-            _uiState.value.isUnreachable ||
-            uid == null ||
-            amount !in WalletRepository.MIN_RECHARGE..WalletRepository.MAX_RECHARGE
-    ) {
+    val refusal =
+        when {
+          _uiState.value.isOffline || _uiState.value.isUnreachable -> RechargeFailure.OFFLINE
+          amount !in WalletRepository.MIN_RECHARGE..WalletRepository.MAX_RECHARGE ->
+              RechargeFailure.AMOUNT_REFUSED
+          uid == null -> RechargeFailure.OTHER
+          else -> null
+        }
+    if (refusal != null || uid == null) {
       _uiState.update {
         it.copy(
             rechargeStatus = RechargeStatus.ERROR,
             rechargeAmount = amount,
             rechargeNewBalance = null,
-            rechargeError = null,
+            rechargeFailure = refusal ?: RechargeFailure.OTHER,
         )
       }
       return
@@ -155,7 +176,7 @@ class WalletViewModel(
           rechargeStatus = RechargeStatus.SENDING,
           rechargeAmount = amount,
           rechargeNewBalance = null,
-          rechargeError = null,
+          rechargeFailure = null,
       )
     }
     viewModelScope.launch {
@@ -170,18 +191,29 @@ class WalletViewModel(
             _uiState.update {
               it.copy(
                   rechargeStatus = RechargeStatus.ERROR,
-                  rechargeError = cause.message?.takeIf(String::isNotBlank),
+                  rechargeFailure = failureOf(cause),
               )
             }
           }
     }
   }
 
+  /**
+   * The kind of failure for [cause], from the exception types the repository promises (see
+   * [WalletRepository.recharge]), so no Firebase type is needed here.
+   */
+  private fun failureOf(cause: Throwable): RechargeFailure =
+      when (cause) {
+        is IllegalArgumentException -> RechargeFailure.AMOUNT_REFUSED
+        is ArithmeticException -> RechargeFailure.OVERFLOW
+        else -> RechargeFailure.OTHER
+      }
+
   /** Hides the result of the last recharge ([RechargeStatus.DONE] or [RechargeStatus.ERROR]). */
   fun clearRechargeResult() {
     _uiState.update {
       if (it.rechargeStatus == RechargeStatus.SENDING) it
-      else it.copy(rechargeStatus = RechargeStatus.IDLE, rechargeError = null)
+      else it.copy(rechargeStatus = RechargeStatus.IDLE, rechargeFailure = null)
     }
   }
 

@@ -128,6 +128,9 @@ class RechargeSheetTest {
     composeTestRule
         .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
         .assertTextEquals(context.getString(R.string.wallet_recharge_error_too_high, 99_999))
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
+        .assertTextEquals("The maximum is 99,999 CHF.")
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsNotEnabled()
   }
 
@@ -186,23 +189,56 @@ class RechargeSheetTest {
     gate.complete(Unit)
   }
 
-  @Test
-  fun aFailureWithAMessageShowsThatMessageAndKeepsTheAmount() {
+  private fun failAndWaitForTheMessage(cause: Throwable) {
     openSheet()
-    wallets.failure = IllegalStateException("Quota exceeded")
+    wallets.failure = cause
     type("50")
-
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
-
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
           .onAllNodesWithTag(C.Tag.wallet_recharge_failed)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
-    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_failed).assertTextEquals("Quota exceeded")
+    // The amount is kept.
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("50 PolyPoints")
   }
+
+  private fun assertFailureText(text: String) {
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_failed).assertTextEquals(text)
+  }
+
+  @Test
+  fun anOverflowShowsTheBalanceTooHighText() {
+    failAndWaitForTheMessage(ArithmeticException("overflow"))
+
+    assertFailureText(context.getString(R.string.wallet_recharge_error_overflow))
+  }
+
+  @Test
+  fun aRefusedAmountShowsTheRangeText() {
+    failAndWaitForTheMessage(IllegalArgumentException("The recharge was refused"))
+
+    assertFailureText(context.getString(R.string.wallet_recharge_error_refused, 1, 99_999))
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_failed)
+        .assertTextEquals("The amount was refused. Enter a whole number from 1 to 99,999 CHF.")
+  }
+
+  private fun assertGenericForRawCode(raw: String) {
+    failAndWaitForTheMessage(IllegalStateException(raw))
+
+    assertFailureText(context.getString(R.string.wallet_recharge_failed))
+    composeTestRule.onAllNodesWithText(raw).assertCountEquals(0)
+  }
+
+  @Test fun anInternalErrorShowsTheGenericTextNotItsCode() = assertGenericForRawCode("INTERNAL")
+
+  @Test
+  fun anUnavailableErrorShowsTheGenericTextNotItsCode() = assertGenericForRawCode("UNAVAILABLE")
+
+  @Test
+  fun aDeadlineErrorShowsTheGenericTextNotItsCode() = assertGenericForRawCode("DEADLINE_EXCEEDED")
 
   @Test
   fun theSheetCannotBeClosedWhileSending() {
