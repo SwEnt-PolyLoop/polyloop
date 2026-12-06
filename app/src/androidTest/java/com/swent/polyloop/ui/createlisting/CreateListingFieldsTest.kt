@@ -276,7 +276,9 @@ class CreateListingFieldsTest {
 
   @Test
   fun publishIsDisabledWhilePublishing() {
-    composeTestRule.setContent { PublishBar(isPublishing = true, onPublish = {}) }
+    composeTestRule.setContent {
+      PublishBar(isPublishing = true, isOffline = false, onPublish = {})
+    }
 
     composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
     composeTestRule
@@ -285,8 +287,20 @@ class CreateListingFieldsTest {
   }
 
   @Test
+  fun publishIsDisabledOfflineAndSaysWhy() {
+    composeTestRule.setContent {
+      PublishBar(isPublishing = false, isOffline = true, onPublish = { publishClicks++ })
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_offline).assertIsDisplayed()
+  }
+
+  @Test
   fun publishCallsOnPublishWhenNotPublishing() {
-    composeTestRule.setContent { PublishBar(isPublishing = false, onPublish = { publishClicks++ }) }
+    composeTestRule.setContent {
+      PublishBar(isPublishing = false, isOffline = false, onPublish = { publishClicks++ })
+    }
 
     composeTestRule
         .onNodeWithTag(C.Tag.create_listing_publishing, useUnmergedTree = true)
