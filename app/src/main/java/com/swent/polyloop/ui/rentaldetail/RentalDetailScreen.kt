@@ -61,6 +61,7 @@ import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PickupMap
 import com.swent.polyloop.ui.components.RatingLine
 import com.swent.polyloop.ui.components.badgeColors
@@ -138,7 +139,8 @@ fun RentalDetailScreen(
  * rental go by [RentalDetailUiState.serverToday] instead, and stay grey while
  * [RentalDetailUiState.isReadingServerToday], and so does the late day of an overdue rental. A
  * request has no cancel window. [locale] decides the language of the month and weekday names; tests
- * pass a fixed one so their expected dates do not depend on the device's language.
+ * pass a fixed one so their expected dates do not depend on the device's language. While [uiState]
+ * says the phone is offline, the offline banner shows at the top.
  */
 @Composable
 fun RentalDetailContent(
@@ -170,6 +172,7 @@ fun RentalDetailContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.rental_detail_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     // Loading first, as nothing else in the state is meaningful yet; then an error or a missing
     // rental, which leave no rental to show.
     when {

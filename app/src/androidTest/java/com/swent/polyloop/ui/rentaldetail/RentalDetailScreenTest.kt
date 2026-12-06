@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -79,6 +80,27 @@ class RentalDetailScreenTest {
           today = today,
           zone = ZoneOffset.UTC,
           // English is fixed so the expected dates pass on an emulator in any language.
+          locale = Locale.ENGLISH,
+      )
+    }
+  }
+
+  // For a test that changes the state after setContent; the screen follows it.
+  private fun setContent(state: () -> RentalDetailUiState) {
+    composeTestRule.setContent {
+      RentalDetailContent(
+          uiState = state(),
+          onRetry = { retries++ },
+          onChatClick = { chatClicks++ },
+          onPersonClick = { personClicks += it },
+          onStartPickupClick = {},
+          onStartReturnClick = {},
+          onViewDisputeClick = {},
+          onCheckItemClick = {},
+          onCancelClick = {},
+          onReviewRequestClick = { reviewRequestClicks++ },
+          today = today,
+          zone = ZoneOffset.UTC,
           locale = Locale.ENGLISH,
       )
     }
@@ -404,6 +426,23 @@ class RentalDetailScreenTest {
     uiState = uiState.copy(isOffline = true)
 
     assertPickupPlaceholderShown("Ecublens")
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    var uiState by mutableStateOf(requested.copy(isOffline = true))
+    setContent { uiState }
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    assertEquals(
+        composeTestRule.onNodeWithTag(C.Tag.rental_detail_screen).getBoundsInRoot().top,
+        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
+    )
+    assertShown(C.Tag.rental_detail_title, "Ski helmet, size M")
+
+    uiState = requested
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
   }
 
   @Test

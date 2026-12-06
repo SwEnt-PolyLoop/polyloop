@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -120,6 +121,21 @@ class ListingDetailScreenTest {
     composeTestRule.setContent {
       ListingDetailContent(
           uiState = uiState,
+          onRequestDates = {},
+          onConfirmDates = { start, end -> confirmedDates += start to end },
+          onDismissDatePicker = {},
+          onLenderClick = {},
+          onRetry = {},
+          today = today,
+      )
+    }
+  }
+
+  // For a test that changes the state after setContent; the screen follows it.
+  private fun setContent(state: () -> ListingDetailUiState) {
+    composeTestRule.setContent {
+      ListingDetailContent(
+          uiState = state(),
           onRequestDates = {},
           onConfirmDates = { start, end -> confirmedDates += start to end },
           onDismissDatePicker = {},
@@ -392,6 +408,24 @@ class ListingDetailScreenTest {
     composeTestRule.waitForIdle()
 
     assertPickupPlaceholderShown("Ecublens")
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    val loaded = ListingDetailUiState(listing = listing, availableBalance = 120)
+    var uiState by mutableStateOf(loaded.copy(isOffline = true))
+    setContent { uiState }
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    assertEquals(
+        composeTestRule.onNodeWithTag(C.Tag.listing_detail_screen).getBoundsInRoot().top,
+        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
+    )
+    assertSectionText(C.Tag.listing_detail_title, "Camping tent, 2 people")
+
+    uiState = loaded
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
   }
 
   @Test

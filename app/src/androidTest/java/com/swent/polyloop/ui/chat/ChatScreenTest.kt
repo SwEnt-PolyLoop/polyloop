@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -248,6 +249,22 @@ class ChatScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.chat_start_pickup_button).assertIsEnabled()
     assertTrue(bounds(C.Tag.chat_pickup_bar).top >= bounds(C.Tag.chat_header_item).bottom)
     assertTrue(bounds(C.Tag.chat_pickup_bar).bottom <= bounds(C.Tag.chat_messages).top)
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    setContent(loaded.copy(isOffline = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    assertEquals(
+        composeTestRule.onNodeWithTag(C.Tag.chat_screen).getBoundsInRoot().top,
+        composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot().top,
+    )
+    composeTestRule.onNodeWithTag(C.Tag.chat_messages).assertIsDisplayed()
+
+    shown = loaded
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
   }
 
   // ---------- states ----------

@@ -60,8 +60,8 @@ enum class ClosedBy {
  * request was sent before the listing was geocoded. [pickupPoint] is the listing's public point, or
  * null when the listing is missing, could not be read or is not geocoded yet. [otherPerson] is the
  * borrower for the lender and the owner for the borrower. [isOffline] is true while the phone has
- * no connection; the screen then shows the pickup area of a request as a placeholder instead of the
- * map. [offer] is the deposit offer waiting for an answer, if any, [isOfferMine] is true when the
+ * no connection; the screen then shows the offline banner, and the pickup area of a request as
+ * text. [offer] is the deposit offer waiting for an answer, if any, [isOfferMine] is true when the
  * signed-in user wrote it, and [isOfferExpired] once it has expired by the phone's clock, even
  * before the hourly `expireOffers` job removes it. [deposit] is the accepted amount in PolyPoints,
  * and [pickupAddress] and [returnAddress] are the exact addresses, set once the rental is accepted.

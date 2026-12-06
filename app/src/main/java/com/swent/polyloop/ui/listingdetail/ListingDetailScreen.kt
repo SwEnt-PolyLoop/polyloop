@@ -57,6 +57,7 @@ import com.swent.polyloop.ui.components.DateRangePickerMode
 import com.swent.polyloop.ui.components.ExpandableText
 import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PickupMap
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
 import com.swent.polyloop.ui.components.PriceText
@@ -104,9 +105,10 @@ fun ListingDetailScreen(
 
 /**
  * Stateless Listing detail content: a loading indicator, an error with a Retry button, a not-found
- * message or the loaded listing, depending on [uiState]. While the date picker is open, its sheet
- * is shown over the loaded listing, with [today] as the current date, and [onDayPicked] is called
- * on each tap on a day. Offline, "Request dates" and the sheet's "Send request" are disabled, each
+ * message or the loaded listing, depending on [uiState]. While [ListingDetailUiState.isOffline] is
+ * true, the offline banner shows above everything. While the date picker is open, its sheet is
+ * shown over the loaded listing, with [today] as the current date, and [onDayPicked] is called on
+ * each tap on a day. Offline, "Request dates" and the sheet's "Send request" are disabled, each
  * with a line saying a connection is needed. When a request has been sent, the sheet closes and
  * [onRequestSent] is called with the new rental's id. The owner card calls [onOwnProfileClick]
  * instead of [onLenderClick] on the user's own listing.
@@ -134,6 +136,7 @@ fun ListingDetailContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.listing_detail_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     when {
       uiState.isLoading ->
           Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
