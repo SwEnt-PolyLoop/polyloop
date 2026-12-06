@@ -8,6 +8,11 @@
     <string name="browse_search_hint">Search items</string>
     <string name="browse_clear_search">Clear search</string>
     <string name="browse_category_all">All</string>
+    <!-- The Browse chip that opens the date picker, before any day is chosen -->
+    <string name="browse_dates">Dates</string>
+    <!-- The days chosen on Browse, e.g. "15 – 17 Oct" -->
+    <string name="browse_date_range">%1$s – %2$s</string>
+    <string name="browse_clear_dates">Clear dates</string>
     <string name="browse_map">Map</string>
     <string name="browse_list">List</string>
     <string name="browse_map_description">Map of the listings</string>
@@ -53,6 +58,8 @@
     <string name="listing_detail_retry">Retry</string>
     <string name="listing_detail_not_found">This listing is no longer available.</string>
     <string name="listing_detail_dates_taken">These dates are no longer available. Pick other dates.</string>
+    <string name="listing_detail_request_needs_connection">Connect to the internet to request dates.</string>
+    <string name="listing_detail_send_needs_connection">Connect to the internet to send the request.</string>
 
     <!-- Profile -->
     <string name="profile_name_placeholder">No name yet</string>
@@ -94,6 +101,8 @@
     <string name="edit_profile_take_photo">Take photo</string>
     <string name="edit_profile_name_label">Name</string>
     <string name="edit_profile_name_required">Enter your name</string>
+    <!-- Under a name field, on Edit profile and at sign-up: characters used / most allowed, e.g. "12 / 50" -->
+    <string name="name_character_count">%1$d / %2$d</string>
     <string name="edit_profile_save">Save</string>
     <string name="edit_profile_save_error">Your profile could not be saved. Check your connection and try again.</string>
     <string name="edit_profile_load_error">Could not load your profile</string>
@@ -185,7 +194,6 @@
     <string name="rental_status_overdue">Overdue</string>
     <string name="rental_status_lost">Lost</string>
     <string name="rental_status_disputed">Disputed</string>
-    <string name="rental_status_frozen">Frozen</string>
 
     <!-- Create listing -->
     <string name="create_listing_photos">Photos</string>
@@ -248,7 +256,6 @@
     <string name="date_picker_legend_booked">Booked</string>
     <string name="date_picker_legend_buffer">Buffer day</string>
     <string name="date_picker_legend_selected">Your dates</string>
-    <string name="date_picker_buffer_error">Leave 1 free day after your rental for the lender\'s buffer. Pick an earlier end date.</string>
     <plurals name="date_picker_summary_days">
         <item quantity="one">%1$d day × %2$d PP</item>
         <item quantity="other">%1$d days × %2$d PP</item>
@@ -274,7 +281,6 @@
     <string name="top_bar_menu">Menu</string>
     <string name="top_bar_profile">Profile</string>
     <string name="drawer_admin_badge">Admin</string>
-    <string name="drawer_footer">Screens tied to one listing or rental open from inside the app.</string>
 
     <!-- Authentication -->
     <!-- The wordmark is split so each half can have its own color. -->
@@ -393,7 +399,6 @@
     <string name="rental_detail_error_fallback">Could not load the rental</string>
     <string name="rental_detail_retry">Retry</string>
     <string name="rental_detail_not_found">This rental no longer exists.</string>
-    <string name="rental_detail_unsupported">This rental\'s details aren\'t available yet.</string>
     <string name="rental_detail_stage_accepted">Accepted</string>
     <string name="rental_detail_stage_in_use">In use</string>
     <string name="rental_detail_stage_returned">Returned</string>

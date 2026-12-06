@@ -10,6 +10,7 @@ import {
   retryLlmProposal,
 } from "../src/llmProposalAnswers";
 import { hasSeenLastMessage } from "../src/testing/readTimes";
+import { expectServerTimeSince } from "../src/testing/serverTime";
 import { People, fund, people, rows, wallet } from "../src/testing/walletFixtures";
 
 // Firebase loads this ES module to verify tokens, which Jest cannot load; these tests do not sign in.
@@ -143,16 +144,19 @@ describe("acceptLlmProposal", () => {
       llmProposal: { ...ready(), acceptedBy: [who.lender] },
     });
     expect((await rental(id))?.status).toBe("DISPUTED");
+    expect((await rental(id))?.closedAt).toBeUndefined();
     expect(await balances(who)).toEqual({ borrower: [10, DEPOSIT], lender: [5, 0] });
     expect(await systemMessages(id)).toEqual([]);
   });
 
   it("settles on both acceptances: rental closed, deposit split, shares in the chat", async () => {
     const { id, who } = await escalated(ready(50));
+    const before = Date.now();
 
     await acceptLlmProposal(db, who.lender, { rentalId: id, attempt: 1 }, NOW);
     await acceptLlmProposal(db, who.borrower, { rentalId: id, attempt: 1 }, NOW);
 
+    expectServerTimeSince((await rental(id))?.closedAt, before);
     const settled = await dispute(id);
     expect(settled?.agreedAt.toDate()).toEqual(NOW);
     expect(settled?.llmProposal.acceptedBy).toEqual([who.lender, who.borrower]);
@@ -229,6 +233,24 @@ describe("acceptLlmProposal", () => {
     expect(await balances(who)).toEqual({ borrower: [26, 0], lender: [22, 0] });
   });
 
+  it("keeps the first close date when an answer comes after the settlement", async () => {
+    const { id, who } = await escalated(ready(50));
+    await acceptLlmProposal(db, who.lender, { rentalId: id, attempt: 1 }, NOW);
+    await acceptLlmProposal(db, who.borrower, { rentalId: id, attempt: 1 }, NOW);
+    const firstClosedAt = (await rental(id))?.closedAt;
+    // Long enough for a second server timestamp to differ from the first.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await expect(
+      acceptLlmProposal(db, who.lender, { rentalId: id, attempt: 1 }, NOW),
+    ).rejects.toMatchObject({
+      code: "failed-precondition",
+      details: { reason: "STAGE_CHANGED" },
+    });
+
+    expect((await rental(id))?.closedAt.isEqual(firstClosedAt)).toBe(true);
+  });
+
   it("settles nothing when the held deposits are below the deposit", async () => {
     const { id, who } = await escalated(ready(50, { acceptedBy: [] }));
     await acceptLlmProposal(db, who.lender, { rentalId: id, attempt: 1 }, NOW);
@@ -243,6 +265,7 @@ describe("acceptLlmProposal", () => {
       llmProposal: { acceptedBy: [who.lender] },
     });
     expect((await rental(id))?.status).toBe("DISPUTED");
+    expect((await rental(id))?.closedAt).toBeUndefined();
   });
 });
 

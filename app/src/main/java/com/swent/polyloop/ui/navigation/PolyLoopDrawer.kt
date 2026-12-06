@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -58,7 +59,7 @@ import com.swent.polyloop.ui.components.NotAvailableYet
  * The navigation drawer opened by the top bar's menu button (Figma frame 03): a header with the
  * signed-in user's [profile] (placeholders while it is null), one item per destination with the
  * [currentRoute]'s item highlighted, then, after a divider, Admin court ruling with an "Admin"
- * badge when it is in [destinations], and a footer.
+ * badge when it is in [destinations].
  */
 @Composable
 fun PolyLoopDrawerContent(
@@ -81,12 +82,6 @@ fun PolyLoopDrawerContent(
           DrawerItem(it, currentRoute == it.route, onDestinationClick, showAdminBadge = true)
         }
       }
-      Text(
-          text = stringResource(R.string.drawer_footer),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(28.dp).testTag(C.Tag.drawer_footer),
-      )
     }
   }
 }
@@ -155,6 +150,8 @@ private fun DrawerHeader(profile: UserProfile?) {
           text = name.ifBlank { stringResource(R.string.profile_name_placeholder) },
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
           modifier = Modifier.testTag(C.Tag.drawer_name),
       )
       val reviewCount = profile?.reviewCount ?: 0

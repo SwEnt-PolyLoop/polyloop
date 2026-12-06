@@ -189,16 +189,6 @@ class RentalDetailViewModelOfferTest {
   }
 
   @Test
-  fun aRentalThatMovesToAStatusNotBuiltShowsThePlaceholder() = runTest {
-    val vm = viewModel()
-
-    rentals.setStatus("r1", RentalStatus.FROZEN)
-
-    assertFalse(vm.uiState.value.isSupported)
-    assertEquals("Camping tent", vm.uiState.value.itemTitle)
-  }
-
-  @Test
   fun aReadErrorWhileFollowingKeepsTheRentalButHidesItsOffer() {
     rentals = FakeRentalRepository(listOf(request.copy(offer = offer)), clock = { now })
     val failing =

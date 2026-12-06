@@ -201,6 +201,31 @@ class EditProfileScreenTest {
   }
 
   @Test
+  fun theNameStopsAtTheLimitWithACounter() {
+    showScreen()
+    assertNameCounter(john.name.length)
+
+    node(C.Tag.edit_profile_name_field)
+        .performTextReplacement("a".repeat(UserProfile.MAX_NAME_LENGTH + 5))
+    node(C.Tag.edit_profile_save_button).performClick()
+
+    assertNameCounter(UserProfile.MAX_NAME_LENGTH)
+    composeTestRule.runOnIdle {
+      assertEquals("a".repeat(UserProfile.MAX_NAME_LENGTH), profiles.profiles.single().name)
+    }
+  }
+
+  /** Checks that the name's counter shows [used] characters out of the limit. */
+  private fun assertNameCounter(used: Int) {
+    // The supporting text is merged into the field's node, so it is looked up unmerged.
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_profile_name_counter, useUnmergedTree = true)
+        .assertTextEquals(
+            context.getString(R.string.name_character_count, used, UserProfile.MAX_NAME_LENGTH)
+        )
+  }
+
+  @Test
   fun aFailedSaveShowsTheErrorAndKeepsTheName() {
     showScreen()
     profiles.failure = IllegalStateException("offline")

@@ -63,11 +63,11 @@ data class RentalRow(
 
 /**
  * State of the My rentals screen. Both tabs have the same two sections: the requests are newest
- * first; the current rentals put what needs attention first (overdue, then disputed, frozen and
- * lost, then active, accepted, finished, and declined or cancelled last), newest first within each
- * group. On an error the last rows are kept. [errorMsg] is non-null when the rentals cannot be
- * loaded (or nobody is signed in); it is blank when there is no message to show, and the screen
- * then shows a generic text.
+ * first; the current rentals put what needs attention first (overdue, then disputed and lost, then
+ * active, accepted, finished, and declined or cancelled last), newest first within each group. On
+ * an error the last rows are kept. [errorMsg] is non-null when the rentals cannot be loaded (or
+ * nobody is signed in); it is blank when there is no message to show, and the screen then shows a
+ * generic text.
  *
  * @property borrowingRequests the user's pending requests on other people's listings.
  * @property borrowingCurrent every other rental the user borrows.
@@ -215,7 +215,6 @@ class MyRentalsViewModel(
         listOf(
             RentalStatus.OVERDUE,
             RentalStatus.DISPUTED,
-            RentalStatus.FROZEN,
             RentalStatus.LOST,
             RentalStatus.ACTIVE,
             RentalStatus.ACCEPTED,
