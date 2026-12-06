@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -676,6 +677,36 @@ class ProfileScreenTest {
 
     node(C.Tag.profile_loading).assertIsDisplayed()
     node(C.Tag.profile_name).assertDoesNotExist()
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    var state by mutableStateOf(ownProfile.copy(isOffline = true))
+    setContent { state }
+
+    node(C.Tag.offline_banner).assertIsDisplayed()
+    assertEquals(
+        node(C.Tag.profile_screen).getBoundsInRoot().top,
+        node(C.Tag.offline_banner).getBoundsInRoot().top,
+    )
+    node(C.Tag.profile_name).assertTextEquals("John")
+    node(C.Tag.profile_listing_ + "tent").assertIsDisplayed()
+
+    state = ownProfile
+
+    node(C.Tag.offline_banner).assertDoesNotExist()
+  }
+
+  @Test
+  fun loadingShowsTheSpinnerUnderTheOfflineBanner() {
+    setContent(ProfileUiState(isLoading = true, isOffline = true))
+
+    node(C.Tag.offline_banner).assertIsDisplayed()
+    node(C.Tag.profile_loading).assertIsDisplayed()
+    assertTrue(
+        node(C.Tag.profile_loading).getBoundsInRoot().top >=
+            node(C.Tag.offline_banner).getBoundsInRoot().bottom
+    )
   }
 
   @Test
