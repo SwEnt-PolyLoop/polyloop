@@ -29,12 +29,20 @@ interface ListingRepository {
 
   /**
    * Uploads [photos] in order, then saves [listing] with their URLs and its exact [addresses], and
-   * returns the new listing's id. The listing's id and photoUrls are ignored; its ownerId and
-   * status are saved as given.
+   * returns the listing's id. The listing's photoUrls are ignored; its ownerId and status are saved
+   * as given.
+   *
+   * The listing is saved at [Listing.id] when it is given, so calling again with the same id (a
+   * retry) overwrites the same photos and documents instead of creating a second listing. A blank
+   * id gets a new one. An id that is not a valid document id fails with an
+   * IllegalArgumentException.
    *
    * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
    * published (see [Listing.canPublish]). Fails with the cause if a photo cannot be uploaded or the
-   * listing cannot be saved; nothing is saved then, but photos already uploaded stay in Storage.
+   * listing cannot be saved, and with a TimeoutException if the server has not confirmed the save
+   * in time (offline, or the connection dropped): Firestore still sends it later, so a retry must
+   * use the same id. Nothing is saved on the other failures, but photos already uploaded stay in
+   * Storage.
    */
   suspend fun createListing(
       listing: Listing,

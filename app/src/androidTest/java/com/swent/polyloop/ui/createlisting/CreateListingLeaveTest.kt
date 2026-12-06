@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingRepository
@@ -56,6 +57,7 @@ class CreateListingLeaveTest {
       CreateListingViewModel(
           neverEndingPublish,
           FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me")),
+          FakeConnectivityRepository(),
       )
 
   private fun setScreen() {

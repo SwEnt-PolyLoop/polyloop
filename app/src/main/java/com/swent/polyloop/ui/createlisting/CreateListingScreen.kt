@@ -42,6 +42,7 @@ import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.DateRangePickerMode
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
 import com.swent.polyloop.ui.navigation.GuardLeaving
 import com.swent.polyloop.ui.theme.PolyLoopTheme
@@ -172,6 +173,7 @@ fun CreateListingContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.create_listing_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     Column(
         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -358,7 +360,11 @@ fun CreateListingContent(
                   .testTag(C.Tag.create_listing_publish_error),
       )
     }
-    PublishBar(isPublishing = uiState.isPublishing, onPublish = onPublish)
+    PublishBar(
+        isPublishing = uiState.isPublishing,
+        isOffline = uiState.isOffline,
+        onPublish = onPublish,
+    )
     if (uiState.isDatePickerOpen) {
       PolyLoopDateRangePicker(
           window = today..today.plusYears(1),

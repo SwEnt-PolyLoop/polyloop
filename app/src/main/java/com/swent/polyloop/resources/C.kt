@@ -99,6 +99,7 @@ object C {
     const val create_listing_availability_field = "create_listing_availability_field"
     const val create_listing_publish_button = "create_listing_publish_button"
     const val create_listing_publishing = "create_listing_publishing"
+    const val create_listing_publish_needs_connection = "create_listing_publish_needs_connection"
     const val create_listing_publish_error = "create_listing_publish_error"
     const val create_listing_screen = "create_listing_screen"
     const val create_listing_discard_dialog = "create_listing_discard_dialog"
@@ -411,6 +412,7 @@ object C {
     const val top_bar = "top_bar"
     const val top_bar_menu_button = "top_bar_menu_button"
     const val top_bar_profile_button = "top_bar_profile_button"
+    const val top_bar_back_button = "top_bar_back_button"
 
     const val drawer = "drawer"
 

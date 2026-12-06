@@ -4,6 +4,7 @@ package com.swent.polyloop.ui.createlisting
 
 import androidx.lifecycle.ViewModelStore
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
@@ -15,7 +16,12 @@ import org.junit.Test
 
 class CreateListingViewModelTest {
 
-  private val viewModel = CreateListingViewModel(FakeListingRepository(), FakeAuthRepository())
+  private val viewModel =
+      CreateListingViewModel(
+          FakeListingRepository(),
+          FakeAuthRepository(),
+          FakeConnectivityRepository(),
+      )
 
   private val state: CreateListingUiState
     get() = viewModel.uiState.value
@@ -32,7 +38,12 @@ class CreateListingViewModelTest {
       expected: CreateListingUiState,
       change: CreateListingViewModel.() -> Unit,
   ) {
-    val vm = CreateListingViewModel(FakeListingRepository(), FakeAuthRepository())
+    val vm =
+        CreateListingViewModel(
+            FakeListingRepository(),
+            FakeAuthRepository(),
+            FakeConnectivityRepository(),
+        )
     vm.change()
     assertEquals(expected, vm.uiState.value)
   }
@@ -174,7 +185,12 @@ class CreateListingViewModelTest {
 
   /** A ViewModel that records the deleted photos, held by [store] so the test can clear it. */
   private fun recordingViewModel(store: ViewModelStore = ViewModelStore()): CreateListingViewModel =
-      storedCreateListingViewModel(store, FakeListingRepository(), FakeAuthRepository()) {
+      storedCreateListingViewModel(
+          store,
+          FakeListingRepository(),
+          FakeAuthRepository(),
+          FakeConnectivityRepository(),
+      ) {
         deleted += it
       }
 

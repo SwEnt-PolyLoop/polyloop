@@ -173,8 +173,10 @@
     <string name="wallet_recharge_confirm">Recharge %1$d CHF</string>
     <string name="wallet_recharge_error_empty">Enter an amount.</string>
     <string name="wallet_recharge_error_not_whole">Enter a whole number of CHF.</string>
-    <string name="wallet_recharge_error_too_low">The minimum is %1$d CHF.</string>
-    <string name="wallet_recharge_error_too_high">The maximum is %1$d CHF.</string>
+    <string name="wallet_recharge_error_too_low">The minimum is %1$,d CHF.</string>
+    <string name="wallet_recharge_error_too_high">The maximum is %1$,d CHF.</string>
+    <string name="wallet_recharge_error_refused">The amount was refused. Enter a whole number from %1$,d to %2$,d CHF.</string>
+    <string name="wallet_recharge_error_overflow">Your balance would be too high. Try a smaller amount.</string>
     <string name="wallet_recharge_failed">The recharge failed. Check your connection and try again.</string>
     <string name="wallet_recharge_offline">Recharging needs a connection.</string>
     <string name="wallet_history_title">HISTORY</string>
@@ -237,6 +239,7 @@
     <string name="create_listing_category_placeholder">Choose a category</string>
     <string name="create_listing_availability_placeholder">Choose dates</string>
     <string name="create_listing_publish">Publish</string>
+    <string name="create_listing_publish_needs_connection">Connect to the internet to publish.</string>
     <string name="create_listing_discard_title">Discard this listing?</string>
     <string name="create_listing_discard_text">Your photos and details will be lost.</string>
     <string name="create_listing_discard">Discard</string>
@@ -301,6 +304,7 @@
     <string name="menu_admin_court_ruling">Court rulings</string>
     <string name="top_bar_menu">Menu</string>
     <string name="top_bar_profile">Profile</string>
+    <string name="top_bar_back">Back</string>
     <string name="drawer_admin_badge">Admin</string>
 
     <!-- Authentication -->
@@ -561,6 +565,10 @@
     <string name="dispute_item_deposit">%1$s · deposit %2$d PP</string>
     <!-- Used instead when the rental had late fees: the amount is the deposit left after them, e.g. "Bike pump · deposit 43 PP (late fees deducted)" -->
     <string name="dispute_item_deposit_after_late_fees">%1$s · deposit %2$d PP (late fees deducted)</string>
+    <!-- Used instead when the rental has no deposit stored (0), so it is not known, e.g. "Bike pump · deposit —" -->
+    <string name="dispute_item_deposit_unknown">%1$s · deposit —</string>
+    <!-- Read by screen readers instead of dispute_item_deposit_unknown, whose dash they would announce as "em dash" -->
+    <string name="dispute_item_deposit_unknown_description">%1$s · deposit unknown</string>
     <string name="dispute_step_settle">Settle</string>
     <string name="dispute_step_llm">LLM proposal</string>
     <string name="dispute_step_court">Court</string>
@@ -575,6 +583,10 @@
     <string name="dispute_you_get_back">You get back</string>
     <!-- A whole amount of PolyPoints, e.g. "18 PP" -->
     <string name="dispute_amount">%1$d PP</string>
+    <!-- Shown instead of an amount of PolyPoints when the deposit is not known -->
+    <string name="dispute_amount_unknown">—</string>
+    <!-- Read by screen readers instead of dispute_amount_unknown -->
+    <string name="dispute_amount_unknown_description">Unknown</string>
     <string name="dispute_percent_sign">%</string>
     <string name="dispute_counter">Counter</string>
     <string name="dispute_update">Update</string>

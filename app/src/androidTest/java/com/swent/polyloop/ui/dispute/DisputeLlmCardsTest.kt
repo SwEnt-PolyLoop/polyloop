@@ -2,12 +2,14 @@
 
 package com.swent.polyloop.ui.dispute
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -92,6 +94,20 @@ class DisputeLlmCardsTest {
       composeTestRule.onNode(hasText(text, substring) and hasAnyAncestor(hasTestTag(tag)))
 
   // ---------- ready ----------
+
+  @Test
+  fun unknownDepositShowsADashForWhatEachPartyGets() {
+    setContent(atLlm.copy(deposit = null))
+
+    textIn(C.Tag.dispute_llm_shares, string(R.string.dispute_llm_lender_share, 55))
+        .assertIsDisplayed()
+    node(C.Tag.dispute_llm_lender_gets).assertTextEquals(string(R.string.dispute_amount_unknown))
+    node(C.Tag.dispute_llm_borrower_gets).assertTextEquals(string(R.string.dispute_amount_unknown))
+    node(C.Tag.dispute_llm_lender_gets)
+        .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
+    node(C.Tag.dispute_llm_borrower_gets)
+        .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
+  }
 
   @Test
   fun aReadyProposalShowsTheSplitWhatEachPartyGetsTheReasoningAndTheAiNote() {

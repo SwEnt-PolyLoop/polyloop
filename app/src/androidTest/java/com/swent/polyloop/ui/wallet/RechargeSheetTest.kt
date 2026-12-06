@@ -15,6 +15,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -24,6 +27,7 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.resources.C
+import java.text.NumberFormat
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,6 +41,10 @@ class RechargeSheetTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+  /** [n] with the device's thousands separator, as `%,d` writes it ("99,999", "99 999"…). */
+  private fun formatted(n: Int): String =
+      NumberFormat.getIntegerInstance(context.resources.configuration.locales[0]).format(n)
 
   private val wallets = FakeWalletRepository(wallet = Wallet(available = 120))
   private val connectivity = FakeConnectivityRepository(online = true)
@@ -125,6 +133,9 @@ class RechargeSheetTest {
     composeTestRule
         .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
         .assertTextEquals(context.getString(R.string.wallet_recharge_error_too_high, 99_999))
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
+        .assertTextEquals("The maximum is ${formatted(99_999)} CHF.")
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).assertIsNotEnabled()
   }
 
@@ -181,6 +192,89 @@ class RechargeSheetTest {
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
     assertEquals(listOf("me" to 50), wallets.recharges)
     gate.complete(Unit)
+  }
+
+  private fun failAndWaitForTheMessage(cause: Throwable) {
+    openSheet()
+    wallets.failure = cause
+    type("50")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.wallet_recharge_failed)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    // The amount is kept.
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("50 PolyPoints")
+  }
+
+  private fun assertFailureText(text: String) {
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_failed).assertTextEquals(text)
+  }
+
+  @Test
+  fun anOverflowShowsTheBalanceTooHighText() {
+    failAndWaitForTheMessage(ArithmeticException("overflow"))
+
+    assertFailureText(context.getString(R.string.wallet_recharge_error_overflow))
+  }
+
+  @Test
+  fun aRefusedAmountShowsTheRangeText() {
+    failAndWaitForTheMessage(IllegalArgumentException("The recharge was refused"))
+
+    assertFailureText(context.getString(R.string.wallet_recharge_error_refused, 1, 99_999))
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_failed)
+        .assertTextEquals(
+            "The amount was refused. Enter a whole number from 1 to ${formatted(99_999)} CHF."
+        )
+  }
+
+  private fun assertGenericForRawCode(raw: String) {
+    failAndWaitForTheMessage(IllegalStateException(raw))
+
+    assertFailureText(context.getString(R.string.wallet_recharge_failed))
+    composeTestRule.onAllNodesWithText(raw).assertCountEquals(0)
+  }
+
+  @Test fun anInternalErrorShowsTheGenericTextNotItsCode() = assertGenericForRawCode("INTERNAL")
+
+  @Test
+  fun anUnavailableErrorShowsTheGenericTextNotItsCode() = assertGenericForRawCode("UNAVAILABLE")
+
+  @Test
+  fun aDeadlineErrorShowsTheGenericTextNotItsCode() = assertGenericForRawCode("DEADLINE_EXCEEDED")
+
+  @Test
+  fun theSheetCannotBeClosedWhileSending() {
+    val gate = CompletableDeferred<Unit>()
+    wallets.gate = gate
+    openSheet()
+    type("50")
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_confirm).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sending).assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).performTouchInput { swipeDown() }
+    composeTestRule.waitForIdle()
+    // Espresso, not the activity's back dispatcher: the sheet is its own dialog window.
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).assertIsDisplayed()
+    gate.complete(Unit)
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }
+  }
+
+  @Test
+  fun theSheetClosesWithBackWhenNothingIsSending() {
+    openSheet()
+
+    // Espresso, not the activity's back dispatcher: the sheet is its own dialog window.
+    Espresso.pressBack()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { sheetIsGone() }
   }
 
   @Test
