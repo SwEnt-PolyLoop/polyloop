@@ -26,10 +26,9 @@ class DateRangeSelectionTest {
       vararg days: LocalDate,
       disabledDates: Set<LocalDate> = booked,
       window: ClosedRange<LocalDate> = this.window,
-      requireBufferDay: Boolean = true,
   ): DateRangeSelection =
       days.fold(DateRangeSelection()) { selection, day ->
-        selection.onTap(day, window, disabledDates, today, requireBufferDay)
+        selection.onTap(day, window, disabledDates, today)
       }
 
   @Test
@@ -80,16 +79,16 @@ class DateRangeSelectionTest {
   @Test
   fun tapOnUnselectableDayChangesNothing() {
     val selection = tap(oct(2))
-    assertEquals(selection, selection.onTap(oct(7), window, booked, today, true))
-    assertEquals(selection, selection.onTap(oct(9), window, booked, today, true))
-    assertEquals(selection, selection.onTap(oct(11), window, booked, today, true))
+    assertEquals(selection, selection.onTap(oct(7), window, booked, today))
+    assertEquals(selection, selection.onTap(oct(9), window, booked, today))
+    assertEquals(selection, selection.onTap(oct(11), window, booked, today))
   }
 
   @Test
   fun sameDayTwiceGivesOneDayRange() {
     assertEquals(
         DateRangeSelection(start = oct(5), end = oct(5)),
-        tap(oct(5), oct(5), disabledDates = emptySet(), requireBufferDay = false),
+        tap(oct(5), oct(5), disabledDates = emptySet()),
     )
     assertEquals(DateRangeSelection(start = oct(3), end = oct(3)), tap(oct(3), oct(3)))
   }
@@ -108,25 +107,33 @@ class DateRangeSelectionTest {
   }
 
   @Test
-  fun endOnLastWindowDayShowsBufferError() {
+  fun rangeCanEndOnTheLastWindowDay() {
+    // No free day is needed after a rental that ends with the window.
     val selection = tap(oct(10), oct(10))
-    assertEquals(DateRangeSelection(start = oct(10), bufferError = true), selection)
-    assertFalse(selection.isComplete)
-  }
-
-  @Test
-  fun bufferErrorClearsOnNextTap() {
+    assertEquals(DateRangeSelection(start = oct(10), end = oct(10)), selection)
+    assertTrue(selection.isComplete)
     assertEquals(
-        DateRangeSelection(start = oct(9), end = oct(9)),
-        tap(oct(9), oct(10), oct(9), disabledDates = emptySet()),
+        DateRangeSelection(start = oct(2), end = oct(10)),
+        tap(oct(2), oct(10), disabledDates = emptySet()),
     )
   }
 
   @Test
-  fun availabilityModeAllowsEndOnLastWindowDay() {
+  fun rangeCanEndOnTheDayBeforeTheLastWindowDay() {
     assertEquals(
-        DateRangeSelection(start = oct(2), end = oct(10)),
-        tap(oct(2), oct(10), disabledDates = emptySet(), requireBufferDay = false),
+        DateRangeSelection(start = oct(2), end = oct(9)),
+        tap(oct(2), oct(9), disabledDates = emptySet()),
+    )
+  }
+
+  @Test
+  fun rangeCannotEndRightBeforeABooking() {
+    // 6–8 is booked, so 5 is its buffer day: tapping it keeps the start alone.
+    assertEquals(DateRangeSelection(start = oct(2)), tap(oct(2), oct(5)))
+    // A booking right after the window still makes its last day a buffer day.
+    assertEquals(
+        DateRangeSelection(start = oct(2)),
+        tap(oct(2), oct(10), disabledDates = setOf(oct(11))),
     )
   }
 
@@ -229,8 +236,9 @@ class DateRangeSelectionTest {
   }
 
   @Test
-  fun rangeEndingOnTheLastDayOfTheWindowIsNotRequestable() {
-    assertFalse(requestable(5, 10))
+  fun rangeEndingOnTheLastDayOfTheWindowIsRequestable() {
+    assertTrue(requestable(5, 10))
+    assertTrue(requestable(10, 10))
   }
 
   @Test

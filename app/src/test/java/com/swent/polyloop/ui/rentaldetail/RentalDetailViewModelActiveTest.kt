@@ -132,7 +132,6 @@ class RentalDetailViewModelActiveTest {
 
   /** Asserts what both roles see of [active], apart from the other person. */
   private fun assertActive(state: RentalDetailUiState) {
-    assertTrue(state.isSupported)
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(RentalStatus.ACTIVE, state.status)
@@ -145,7 +144,7 @@ class RentalDetailViewModelActiveTest {
   }
 
   @Test
-  fun anActiveRentalIsSupportedForTheBorrower() {
+  fun anActiveRentalShowsForTheBorrower() {
     val state = viewModel(active).uiState.value
 
     assertActive(state)
@@ -157,7 +156,7 @@ class RentalDetailViewModelActiveTest {
   }
 
   @Test
-  fun anActiveRentalIsSupportedForTheLender() {
+  fun anActiveRentalShowsForTheLender() {
     val state = viewModel(active, uid = "owner").uiState.value
 
     assertActive(state)
@@ -217,7 +216,6 @@ class RentalDetailViewModelActiveTest {
     live.value = active
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.ACTIVE, state.status)
     assertEquals(serverDay, state.serverToday)
     assertEquals(1, rentals.serverNowCalls)

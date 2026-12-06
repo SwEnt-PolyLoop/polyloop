@@ -8,12 +8,16 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -177,11 +181,18 @@ class PolyLoopDrawerTest {
   // ---------- items ----------
 
   @Test
-  fun drawerListsEveryDestinationAndTheFooter() {
+  fun drawerListsEveryDestinationWithNoFooter() {
     setDrawer()
 
-    Screen.topLevelDestinations(isAdmin = false).forEach { item(it).assertIsDisplayed() }
-    node(C.Tag.drawer_footer).performScrollTo().assertIsDisplayed()
+    val destinations = Screen.topLevelDestinations(isAdmin = false)
+    destinations.forEach { item(it).assertIsDisplayed() }
+    // The header's initial, name and rating, then one label per destination, and no other text.
+    composeTestRule
+        .onAllNodes(
+            hasAnyAncestor(hasTestTag(C.Tag.drawer)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
+        )
+        .assertCountEquals(3 + destinations.size)
   }
 
   @Test

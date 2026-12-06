@@ -107,7 +107,8 @@ class PolyLoopAppTest {
           pricePerDay = 15,
           itemValue = 180,
           availableFrom = LocalDate.of(2026, 10, 6),
-          availableTo = LocalDate.of(2026, 10, 20),
+          // Far ahead: Browse hides listings that ended, by the phone's real date.
+          availableTo = LocalDate.of(2099, 12, 31),
           status = ListingStatus.PUBLISHED,
           pickupArea = "Ecublens",
       )
@@ -299,6 +300,13 @@ class PolyLoopAppTest {
     currentUserIsAdmin = isAdmin
     setApp()
     // The app starts on sign-in and goes on to Browse once it has read the profile.
+    waitForTag(C.Tag.browse_screen)
+  }
+
+  /** Starts the app with the owner of [listing] already signed in, on Browse. */
+  private fun setAppSignedInAsOwner() {
+    currentUser = AuthUser(listing.ownerId, "owner@epfl.ch", "Owner")
+    setApp()
     waitForTag(C.Tag.browse_screen)
   }
 
@@ -734,7 +742,6 @@ class PolyLoopAppTest {
           .isNotEmpty()
     }
     assertCurrentScreen(Screen.RentalDetail)
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
   }
 
   @Test
@@ -1001,7 +1008,6 @@ class PolyLoopAppTest {
     composeTestRule
         .onNodeWithTag(C.Tag.rental_detail_status_body, useUnmergedTree = true)
         .assertTextEquals(context.getString(R.string.rental_detail_cancelled_body_no_deposit))
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
     assertEquals(
         RentalStatus.CANCELLED,
         runBlocking { rentals.getRental(rental.id).getOrThrow()?.status },
@@ -1015,7 +1021,6 @@ class PolyLoopAppTest {
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_no).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_sheet).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
     assertEquals(
         RentalStatus.REQUESTED,
         runBlocking { rentals.getRental(rental.id).getOrThrow()?.status },
@@ -1160,7 +1165,6 @@ class PolyLoopAppTest {
 
     // The body shows once the dispute is read, after the rest of the screen.
     waitForTag(C.Tag.rental_detail_status_body)
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_unsupported).assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.rental_detail_status_body, useUnmergedTree = true)
         .assertTextEquals(body)
@@ -1586,6 +1590,39 @@ class PolyLoopAppTest {
 
     assertEquals(ownersProfile, navController.currentBackStackEntry?.id)
     assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
+  }
+
+  @Test
+  fun lenderCardOnYourOwnListingGoesBackToYourProfile() {
+    setAppSignedInAsOwner()
+    openFromMenu(Screen.Profile)
+    waitForTag(C.Tag.profile_listing_ + listing.id)
+    val ownProfile = navController.currentBackStackEntry?.id
+
+    tapListingOnProfile()
+    waitForTag(C.Tag.listing_detail_lender_card)
+    tapLenderCard()
+    waitForTag(C.Tag.profile_listing_ + listing.id)
+
+    assertEquals(ownProfile, navController.currentBackStackEntry?.id)
+    // The round trip added nothing: only Browse is below, so Back does not show the profile twice.
+    assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
+  }
+
+  @Test
+  fun lenderCardOnYourOwnListingOpensYourProfileWhenItIsNotOpen() {
+    setAppSignedInAsOwner()
+    openListingDetail()
+    waitForTag(C.Tag.listing_detail_lender_card)
+
+    tapLenderCard()
+    waitForTag(C.Tag.profile_listing_ + listing.id)
+
+    assertCurrentScreen(Screen.Profile)
+    assertEquals(
+        Screen.ListingDetail.route,
+        navController.previousBackStackEntry?.destination?.route,
+    )
   }
 
   @Test

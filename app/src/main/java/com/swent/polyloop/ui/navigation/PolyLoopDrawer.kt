@@ -59,7 +59,7 @@ import com.swent.polyloop.ui.components.NotAvailableYet
  * The navigation drawer opened by the top bar's menu button (Figma frame 03): a header with the
  * signed-in user's [profile] (placeholders while it is null), one item per destination with the
  * [currentRoute]'s item highlighted, then, after a divider, Admin court ruling with an "Admin"
- * badge when it is in [destinations], and a footer.
+ * badge when it is in [destinations].
  */
 @Composable
 fun PolyLoopDrawerContent(
@@ -82,12 +82,6 @@ fun PolyLoopDrawerContent(
           DrawerItem(it, currentRoute == it.route, onDestinationClick, showAdminBadge = true)
         }
       }
-      Text(
-          text = stringResource(R.string.drawer_footer),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(28.dp).testTag(C.Tag.drawer_footer),
-      )
     }
   }
 }

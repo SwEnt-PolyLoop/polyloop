@@ -121,7 +121,6 @@ class RentalDetailViewModelCancelledTest {
 
   /** Asserts what both roles see of [cancelled], apart from the other person. */
   private fun assertCancelled(state: RentalDetailUiState) {
-    assertTrue(state.isSupported)
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(RentalStatus.CANCELLED, state.status)
@@ -134,7 +133,7 @@ class RentalDetailViewModelCancelledTest {
   }
 
   @Test
-  fun aCancelledRentalIsSupportedForTheBorrower() {
+  fun aCancelledRentalShowsForTheBorrower() {
     val state = viewModel(cancelled).uiState.value
 
     assertCancelled(state)
@@ -146,7 +145,7 @@ class RentalDetailViewModelCancelledTest {
   }
 
   @Test
-  fun aCancelledRentalIsSupportedForTheLender() {
+  fun aCancelledRentalShowsForTheLender() {
     val state = viewModel(cancelled, uid = "owner").uiState.value
 
     assertCancelled(state)
@@ -164,16 +163,14 @@ class RentalDetailViewModelCancelledTest {
             .uiState
             .value
 
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CANCELLED, state.status)
     assertEquals(0, state.deposit)
   }
 
   @Test
-  fun aCancelledRentalWithoutACancelDateIsSupportedWithNoDate() {
+  fun aCancelledRentalWithoutACancelDateShowsNoDate() {
     val state = viewModel(cancelled.copy(cancelledAt = null)).uiState.value
 
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CANCELLED, state.status)
     assertNull(state.cancelledAt)
   }
@@ -198,7 +195,6 @@ class RentalDetailViewModelCancelledTest {
     rentals.cancelRental(request.id)
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CANCELLED, state.status)
     // The fake stamps its clock, as the Cloud Function does.
     assertEquals(now, state.cancelledAt)
@@ -213,7 +209,6 @@ class RentalDetailViewModelCancelledTest {
     rentals.cancelRental(accepted.id)
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CANCELLED, state.status)
     assertEquals(now, state.cancelledAt)
     assertEquals(60, state.deposit)

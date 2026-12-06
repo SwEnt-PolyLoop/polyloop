@@ -188,11 +188,11 @@ class FirestoreRulesTest {
       "$host/v0/b/$bucket/o/users%2F$uid%2Fprofile.jpg" +
           "?alt=media&token=0a1b2c3d-4e5f-6789-abcd-ef0123456789"
 
-  /** Runs [block] and fails unless the rules refuse it. */
-  private suspend fun assertDenied(block: suspend () -> Unit) {
+  /** Runs [block] and fails unless the rules refuse it, naming the request as [what]. */
+  private suspend fun assertDenied(what: String = "this request", block: suspend () -> Unit) {
     try {
       block()
-      fail("The rules should have refused this request")
+      fail("The rules should have refused $what")
     } catch (e: FirebaseFirestoreException) {
       assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
     }
@@ -221,6 +221,32 @@ class FirestoreRulesTest {
         FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@gmail.com", PASSWORD)
 
         assertDenied { listingRef(listing.id).get(Source.SERVER).await() }
+      }
+
+  @Test
+  fun verifiedLookAlikeEpflDomainsAreRefusedButEpflChIsAccepted() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val listing = seedListing(owner.uid)
+        val profile = mapOf("name" to "Ben", "photoUrl" to "")
+
+        // The address must end in exactly @epfl.ch: no subdomain, nothing after it.
+        for (domain in listOf("epfl.ch.evil.com", "sub.epfl.ch")) {
+          val uid = FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@$domain", PASSWORD)
+          assertDenied("reading a listing as @$domain") {
+            listingRef(listing.id).get(Source.SERVER).await()
+          }
+          assertDenied("creating a profile as @$domain") {
+            db.collection("users").document(uid).set(profile).await()
+          }
+        }
+
+        val me = newAccount()
+        assertEquals(
+            listing.title,
+            listingRef(listing.id).get(Source.SERVER).await().getString("title"),
+        )
+        db.collection("users").document(me.uid).set(profile).await()
       }
 
   // ---------- users ----------
