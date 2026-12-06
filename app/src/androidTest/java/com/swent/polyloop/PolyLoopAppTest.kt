@@ -1711,6 +1711,15 @@ class PolyLoopAppTest {
     composeTestRule.onNodeWithTag(C.Tag.top_bar).assertDoesNotExist()
   }
 
+  /** Opens Create listing from the drawer and types a title, so the form has changes. */
+  private fun openCreateListingAndTypeATitle() {
+    openFromMenu(Screen.CreateListing)
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_title_field)
+        .performScrollTo()
+        .performTextReplacement("Tent")
+  }
+
   @Test
   fun backOnAnUntouchedCreateListingReturnsToBrowseAtOnce() {
     setAppSignedIn()
@@ -1726,11 +1735,7 @@ class PolyLoopAppTest {
   @Test
   fun aDrawerItemOnAChangedCreateListingAsksThenOpensItOnDiscard() {
     setAppSignedIn()
-    openFromMenu(Screen.CreateListing)
-    composeTestRule
-        .onNodeWithTag(C.Tag.create_listing_title_field)
-        .performScrollTo()
-        .performTextReplacement("Tent")
+    openCreateListingAndTypeATitle()
 
     openFromMenu(Screen.MyRentals)
 
@@ -1743,11 +1748,7 @@ class PolyLoopAppTest {
   @Test
   fun theProfileButtonOnAChangedCreateListingStaysOnKeepEditing() {
     setAppSignedIn()
-    openFromMenu(Screen.CreateListing)
-    composeTestRule
-        .onNodeWithTag(C.Tag.create_listing_title_field)
-        .performScrollTo()
-        .performTextReplacement("Tent")
+    openCreateListingAndTypeATitle()
 
     composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_keep_editing).performClick()

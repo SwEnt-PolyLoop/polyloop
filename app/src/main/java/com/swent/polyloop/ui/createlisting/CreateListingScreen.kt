@@ -402,10 +402,7 @@ private fun DiscardDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
             onClick = onDiscard,
             modifier = Modifier.testTag(C.Tag.create_listing_discard_confirm),
         ) {
-          Text(
-              stringResource(R.string.create_listing_discard),
-              color = MaterialTheme.colorScheme.error,
-          )
+          Text(stringResource(R.string.create_listing_discard))
         }
       },
       dismissButton = {

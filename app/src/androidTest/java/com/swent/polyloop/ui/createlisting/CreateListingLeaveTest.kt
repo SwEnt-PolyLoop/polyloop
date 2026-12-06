@@ -16,12 +16,10 @@ import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
-import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.navigation.LeaveGuard
 import com.swent.polyloop.ui.navigation.LocalLeaveGuard
-import java.time.LocalDate
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -171,15 +169,7 @@ class CreateListingLeaveTest {
   fun whilePublishingNothingLeavesAndNothingAsks() {
     setScreen()
     composeTestRule.runOnUiThread {
-      viewModel.onTitleChange("Tent")
-      viewModel.onDescriptionChange("Light tent.")
-      viewModel.onCategoryChange(ListingCategory.SPORTS_OUTDOOR)
-      viewModel.onPricePerDayChange("15")
-      viewModel.onItemValueChange("180")
-      viewModel.selectDates(LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 16))
-      viewModel.onPickupAddressChange("Route Cantonale 1, Ecublens")
-      viewModel.onDropOffAddressChange("Avenue Piccard 2, Lausanne")
-      repeat(Listing.MIN_PHOTOS) { viewModel.onPhotoTaken("file:///photo$it.jpg") }
+      viewModel.fillCompleteForm()
       viewModel.onPublish()
     }
     composeTestRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.isPublishing }
