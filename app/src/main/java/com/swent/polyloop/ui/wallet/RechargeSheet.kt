@@ -81,6 +81,15 @@ internal fun rechargeInputError(text: String): RechargeInputError? {
   }
 }
 
+/**
+ * [text] without the whitespace and apostrophes people paste as thousands separators ("1 000",
+ * "1'000"). Any other character stays, so a pasted "12.50" is shown and refused as not whole
+ * instead of becoming 1250.
+ */
+internal fun filterRechargeInput(text: String): String = text.filterNot {
+  it.isWhitespace() || it == '\'' || it == '\u2019'
+}
+
 /** The amount [text] stands for, or null when [rechargeInputError] finds it invalid. */
 internal fun rechargeAmount(text: String): Int? =
     if (rechargeInputError(text) == null) text.trim().toInt() else null
@@ -143,7 +152,7 @@ fun RechargeSheet(
         OutlinedTextField(
             value = text,
             onValueChange = {
-              text = it.filter(Char::isDigit)
+              text = filterRechargeInput(it)
               touched = true
               onEdit()
             },

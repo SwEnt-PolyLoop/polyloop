@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -140,12 +141,30 @@ class RechargeSheetTest {
   }
 
   @Test
-  fun onlyDigitsAreKept() {
+  fun aTypedDecimalShowsTheNotWholeErrorAndNeverBecomesAnotherAmount() {
     openSheet()
 
-    type("5.a0")
+    type("12.50")
 
-    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("50 PolyPoints")
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_error, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.wallet_recharge_error_not_whole))
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("0 PolyPoints")
+    composeTestRule
+        .onNodeWithTag(C.Tag.wallet_recharge_confirm)
+        .assertIsNotEnabled()
+        .assertTextEquals(context.getString(R.string.wallet_recharge))
+    composeTestRule.onAllNodesWithText("1250", substring = true).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("12.50", substring = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun pastedThousandsSeparatorsAreDropped() {
+    openSheet()
+
+    type("1 0'0\u20190")
+
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_you_get).assertTextEquals("1000 PolyPoints")
   }
 
   @Test

@@ -51,4 +51,20 @@ class RechargeInputTest {
     assertNull(rechargeAmount("100000"))
     assertNull(rechargeAmount(""))
   }
+
+  @Test
+  fun theFilterDropsWhitespaceAndApostrophesOnly() {
+    assertEquals("1000", filterRechargeInput("1 000"))
+    assertEquals("1000", filterRechargeInput("1'000"))
+    assertEquals("1000", filterRechargeInput("1\u2019000\u00a0"))
+    assertEquals("12.50", filterRechargeInput("12.50"))
+    assertEquals("5a0", filterRechargeInput("5a 0"))
+  }
+
+  @Test
+  fun aDecimalIsNotWholeAndHasNoAmount() {
+    assertEquals(RechargeInputError.NOT_WHOLE, rechargeInputError(filterRechargeInput("12.50")))
+    assertNull(rechargeAmount(filterRechargeInput("12.50")))
+    assertEquals(RechargeInputError.NOT_WHOLE, rechargeInputError("1,5"))
+  }
 }
