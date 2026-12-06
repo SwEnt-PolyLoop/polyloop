@@ -76,8 +76,8 @@ fun ProfileScreen(
 }
 
 /**
- * The Profile screen for a given [uiState], without a ViewModel (used by tests and previews).
- * While [uiState] says the phone is offline, the offline banner shows at the top.
+ * The Profile screen for a given [uiState], without a ViewModel (used by tests and previews). While
+ * [uiState] says the phone is offline, the offline banner shows at the top.
  *
  * @param today the date the year of a review is compared to, and [zone] the zone its day is worked
  *   out in; tests and previews pass fixed ones.
