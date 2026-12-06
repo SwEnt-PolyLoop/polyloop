@@ -301,16 +301,34 @@ class RentalDetailScreenTest {
     )
   }
 
-  @Test
-  fun ratingLineShowsNoFiveStarRow() {
-    setContent()
-
+  private fun assertPersonStars(filled: Int, empty: Int) {
     composeTestRule
         .onAllNodesWithTag(C.Tag.profile_star_filled, useUnmergedTree = true)
-        .assertCountEquals(0)
+        .assertCountEquals(filled)
     composeTestRule
         .onAllNodesWithTag(C.Tag.profile_star_empty, useUnmergedTree = true)
-        .assertCountEquals(0)
+        .assertCountEquals(empty)
+  }
+
+  @Test
+  fun ratingShowsFiveGoldStarsFor4Point8() {
+    setContent(withPerson(averageRating = 4.8, reviewCount = 12))
+
+    assertPersonStars(filled = 5, empty = 0)
+  }
+
+  @Test
+  fun noReviewsShowNoStars() {
+    setContent(withPerson(averageRating = 0.0, reviewCount = 0))
+
+    assertPersonStars(filled = 0, empty = 0)
+  }
+
+  @Test
+  fun anUnknownRatingShowsNoStars() {
+    setContent(withPerson(averageRating = null, reviewCount = null))
+
+    assertPersonStars(filled = 0, empty = 0)
   }
 
   @Test

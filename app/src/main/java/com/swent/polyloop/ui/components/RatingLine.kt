@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
@@ -26,7 +27,7 @@ import kotlin.math.roundToInt
  * A person's rating on a card: a star and "4.6 · 5 reviews", or "No reviews yet" when [reviewCount]
  * is 0. With a [starSize], the star is replaced by five of that size, as many gold as the average
  * rounded to the nearest whole star, as on the Profile. [modifier] goes on the text, so that a test
- * tag finds the node holding it.
+ * tag finds the node holding it. [textStyle] styles the text.
  */
 @Composable
 fun RatingLine(
@@ -34,6 +35,7 @@ fun RatingLine(
     reviewCount: Int,
     modifier: Modifier = Modifier,
     starSize: Dp? = null,
+    textStyle: TextStyle = MaterialTheme.typography.bodySmall,
 ) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     if (reviewCount > 0 && starSize != null) {
@@ -58,7 +60,7 @@ fun RatingLine(
                     reviewCount,
                 )
             else stringResource(R.string.profile_no_reviews),
-        style = MaterialTheme.typography.bodySmall,
+        style = textStyle,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
     )
