@@ -301,6 +301,7 @@ private fun PolyLoopScaffold(
         EditProfileScreen(
             viewModel = editProfileViewModel,
             onSaved = { navController.popBackStack(Screen.EditProfile.route, inclusive = true) },
+            onNavigateBack = { navController.popBackStack() },
         )
       }
       composable(Screen.AdminCourtRuling.route) { DummyScreen(Screen.AdminCourtRuling.route) }

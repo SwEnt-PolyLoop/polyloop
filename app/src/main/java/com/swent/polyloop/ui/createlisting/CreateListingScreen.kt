@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,10 +39,12 @@ import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.DateRangePickerMode
+import com.swent.polyloop.ui.components.DiscardDialog
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
 import com.swent.polyloop.ui.navigation.GuardLeaving
+import com.swent.polyloop.ui.navigation.LeaveMode
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
 
@@ -397,57 +397,19 @@ fun CreateListingContent(
       }
     }
     if (isConfirmingLeave) {
+      // An edit asks about the changes to the saved listing, a new listing about the whole of it.
       DiscardDialog(
-          isEditing = uiState.isEditing,
+          title =
+              if (uiState.isEditing) R.string.edit_listing_discard_title
+              else R.string.create_listing_discard_title,
+          text =
+              if (uiState.isEditing) R.string.edit_listing_discard_text
+              else R.string.create_listing_discard_text,
           onKeepEditing = onKeepEditing,
           onDiscard = onDiscard,
       )
     }
   }
-}
-
-/**
- * Asks before leaving a changed form: "Discard" loses it, "Keep editing" stays. When [isEditing],
- * it asks about the changes to the saved listing instead of the whole listing.
- */
-@Composable
-private fun DiscardDialog(isEditing: Boolean, onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
-  AlertDialog(
-      onDismissRequest = onKeepEditing,
-      title = {
-        Text(
-            stringResource(
-                if (isEditing) R.string.edit_listing_discard_title
-                else R.string.create_listing_discard_title
-            )
-        )
-      },
-      text = {
-        Text(
-            stringResource(
-                if (isEditing) R.string.edit_listing_discard_text
-                else R.string.create_listing_discard_text
-            )
-        )
-      },
-      confirmButton = {
-        TextButton(
-            onClick = onDiscard,
-            modifier = Modifier.testTag(C.Tag.create_listing_discard_confirm),
-        ) {
-          Text(stringResource(R.string.create_listing_discard))
-        }
-      },
-      dismissButton = {
-        TextButton(
-            onClick = onKeepEditing,
-            modifier = Modifier.testTag(C.Tag.create_listing_discard_keep_editing),
-        ) {
-          Text(stringResource(R.string.create_listing_keep_editing))
-        }
-      },
-      modifier = Modifier.testTag(C.Tag.create_listing_discard_dialog),
-  )
 }
 
 /** The error of a required field: shown only once the user has pressed "Publish". */

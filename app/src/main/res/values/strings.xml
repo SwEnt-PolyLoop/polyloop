@@ -34,6 +34,10 @@
     <!-- Offline banner -->
     <string name="offline_banner">You\'re offline. Some actions are paused until you reconnect.</string>
 
+    <!-- The buttons of the dialog asked before leaving a form with unsaved changes -->
+    <string name="discard_dialog_discard">Discard</string>
+    <string name="discard_dialog_keep_editing">Keep editing</string>
+
     <!-- Listing card -->
     <string name="listing_card_price">%1$d PP</string>
     <string name="listing_card_per_day">/ day</string>
@@ -116,6 +120,8 @@
     <string name="edit_profile_cancel">Cancel</string>
     <string name="edit_profile_show_password">Show password</string>
     <string name="edit_profile_hide_password">Hide password</string>
+    <string name="edit_profile_discard_title">Discard your changes?</string>
+    <string name="edit_profile_discard_text">Your changes will be lost.</string>
 
     <!-- My rentals -->
     <string name="my_rentals_title">My rentals</string>
@@ -242,8 +248,6 @@
     <string name="create_listing_publish_needs_connection">Connect to the internet to publish.</string>
     <string name="create_listing_discard_title">Discard this listing?</string>
     <string name="create_listing_discard_text">Your photos and details will be lost.</string>
-    <string name="create_listing_discard">Discard</string>
-    <string name="create_listing_keep_editing">Keep editing</string>
     <string name="edit_listing_discard_title">Discard your changes?</string>
     <string name="edit_listing_discard_text">Your changes to this listing will be lost.</string>
     <string name="create_listing_publish_error">Could not publish the listing. Please try again.</string>

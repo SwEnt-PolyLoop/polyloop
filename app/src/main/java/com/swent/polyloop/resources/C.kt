@@ -33,6 +33,11 @@ object C {
 
     const val offline_banner = "offline_banner"
 
+    // "Discard …?", asked before leaving a form with unsaved changes (Create listing, Edit profile)
+    const val discard_dialog = "discard_dialog"
+    const val discard_dialog_confirm = "discard_dialog_confirm"
+    const val discard_dialog_keep_editing = "discard_dialog_keep_editing"
+
     const val pickup_map = "pickup_map"
     const val pickup_map_placeholder = "pickup_map_placeholder"
     const val pickup_map_area_name = "pickup_map_area_name"
@@ -102,9 +107,6 @@ object C {
     const val create_listing_publish_needs_connection = "create_listing_publish_needs_connection"
     const val create_listing_publish_error = "create_listing_publish_error"
     const val create_listing_screen = "create_listing_screen"
-    const val create_listing_discard_dialog = "create_listing_discard_dialog"
-    const val create_listing_discard_confirm = "create_listing_discard_confirm"
-    const val create_listing_discard_keep_editing = "create_listing_discard_keep_editing"
     const val create_listing_category_error = "create_listing_category_error"
     const val create_listing_description_field = "create_listing_description_field"
     const val create_listing_description_error = "create_listing_description_error"

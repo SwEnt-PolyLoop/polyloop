@@ -110,7 +110,7 @@ class CreateListingLeaveTest {
     val left = leaveThroughTheApp()
 
     assertTrue(left())
-    node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    node(C.Tag.discard_dialog).assertDoesNotExist()
   }
 
   @Test
@@ -120,7 +120,7 @@ class CreateListingLeaveTest {
 
     pressBack()
 
-    node(C.Tag.create_listing_discard_dialog).assertIsDisplayed()
+    node(C.Tag.discard_dialog).assertIsDisplayed()
     assertEquals(0, wentBack)
   }
 
@@ -130,9 +130,9 @@ class CreateListingLeaveTest {
     typeTitle()
     pressBack()
 
-    node(C.Tag.create_listing_discard_keep_editing).performClick()
+    node(C.Tag.discard_dialog_keep_editing).performClick()
 
-    node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    node(C.Tag.discard_dialog).assertDoesNotExist()
     assertEquals(0, wentBack)
     assertEquals("Tent", viewModel.uiState.value.title)
   }
@@ -143,10 +143,10 @@ class CreateListingLeaveTest {
     typeTitle()
     pressBack()
 
-    node(C.Tag.create_listing_discard_confirm).performClick()
+    node(C.Tag.discard_dialog_confirm).performClick()
 
     assertEquals(1, wentBack)
-    node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    node(C.Tag.discard_dialog).assertDoesNotExist()
   }
 
   @Test
@@ -157,8 +157,8 @@ class CreateListingLeaveTest {
     val left = leaveThroughTheApp()
 
     assertFalse(left())
-    node(C.Tag.create_listing_discard_dialog).assertIsDisplayed()
-    node(C.Tag.create_listing_discard_confirm).performClick()
+    node(C.Tag.discard_dialog).assertIsDisplayed()
+    node(C.Tag.discard_dialog_confirm).performClick()
     assertTrue(left())
     // The app's own navigation, not Back.
     assertEquals(0, wentBack)
@@ -170,7 +170,7 @@ class CreateListingLeaveTest {
     typeTitle()
     val left = leaveThroughTheApp()
 
-    node(C.Tag.create_listing_discard_keep_editing).performClick()
+    node(C.Tag.discard_dialog_keep_editing).performClick()
 
     assertFalse(left())
   }
@@ -189,7 +189,7 @@ class CreateListingLeaveTest {
 
     assertEquals(0, wentBack)
     assertFalse(left())
-    node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    node(C.Tag.discard_dialog).assertDoesNotExist()
   }
 
   /** A lifecycle the test moves by hand, as the navigation moves a screen's. */
@@ -217,7 +217,7 @@ class CreateListingLeaveTest {
     val left = leaveThroughTheApp()
 
     assertTrue(left())
-    node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    node(C.Tag.discard_dialog).assertDoesNotExist()
   }
 
   @Test

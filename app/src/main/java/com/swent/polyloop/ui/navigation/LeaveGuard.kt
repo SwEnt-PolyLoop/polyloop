@@ -40,6 +40,20 @@ class LeaveGuard {
   }
 }
 
+/**
+ * What leaving a form does now, as its UI state says: Create listing's
+ * ([com.swent.polyloop.ui.createlisting.CreateListingUiState.leaveMode]) and Edit profile's
+ * ([com.swent.polyloop.ui.profile.EditProfileUiState.leaveMode]).
+ */
+enum class LeaveMode {
+  /** Nothing would be lost: leave at once. */
+  AT_ONCE,
+  /** The form has changes: ask first whether to discard them. */
+  ASK,
+  /** Something is being sent: stay until it ends, so it is never cut. */
+  WAIT,
+}
+
 /** The app's [LeaveGuard]; [com.swent.polyloop.PolyLoopApp] provides it. */
 val LocalLeaveGuard = staticCompositionLocalOf { LeaveGuard() }
 
