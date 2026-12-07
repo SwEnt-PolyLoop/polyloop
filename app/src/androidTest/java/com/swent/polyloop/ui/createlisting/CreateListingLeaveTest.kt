@@ -6,11 +6,16 @@ import android.net.Uri
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
@@ -181,6 +186,34 @@ class CreateListingLeaveTest {
 
     assertEquals(0, wentBack)
     assertFalse(left())
+    node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+  }
+
+  /** A lifecycle the test moves by hand, as the navigation moves a screen's. */
+  private class TestLifecycleOwner : LifecycleOwner {
+    val registry = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle
+      get() = registry
+  }
+
+  @Test
+  fun aScreenNoLongerResumedLetsTheAppLeave() {
+    lateinit var owner: TestLifecycleOwner
+    composeTestRule.setContent {
+      owner = remember {
+        TestLifecycleOwner().apply { registry.currentState = Lifecycle.State.RESUMED }
+      }
+      CompositionLocalProvider(LocalLeaveGuard provides guard, LocalLifecycleOwner provides owner) {
+        CreateListingScreen(viewModel = viewModel, onListingPublished = {})
+      }
+    }
+    typeTitle()
+
+    // As while it fades out after being left: still composed, no longer resumed.
+    composeTestRule.runOnUiThread { owner.registry.currentState = Lifecycle.State.STARTED }
+    val left = leaveThroughTheApp()
+
+    assertTrue(left())
     node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
   }
 }

@@ -7,6 +7,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 
 /**
  * Lets the screen on top stop the app's own navigation (the drawer's items and the top bar's
@@ -14,7 +17,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
  *
  * The app passes each such navigation to [leave]. With no screen guarding, it runs at once. While a
  * screen guards (see [GuardLeaving]), it is handed to that screen instead, which runs it once the
- * user agrees, or drops it.
+ * user agrees, or drops it. It holds one guard at a time: a second [GuardLeaving] would replace the
+ * first, so only one part of the screen on top may guard.
  */
 class LeaveGuard {
   private var onLeave: ((leave: () -> Unit) -> Unit)? = null
@@ -40,17 +44,21 @@ class LeaveGuard {
 val LocalLeaveGuard = staticCompositionLocalOf { LeaveGuard() }
 
 /**
- * While [enabled], hands the app's navigation to [onLeave] instead of running it: the screen asks
- * first, then calls the navigation it was given, or drops it to stay. Stops when [enabled] turns
- * false or the screen leaves the composition.
+ * While [enabled] and the screen is resumed, hands the app's navigation to [onLeave] instead of
+ * running it: the screen asks first, then calls the navigation it was given, or drops it to stay.
+ * Stops when [enabled] turns false, or as soon as the screen is no longer resumed, as a
+ * `BackHandler` does: a screen fading out after it was left stays composed for a moment, but must
+ * not catch a tap meant for the next one.
  */
 @Composable
 fun GuardLeaving(enabled: Boolean, onLeave: (leave: () -> Unit) -> Unit) {
   val guard = LocalLeaveGuard.current
   val latestOnLeave by rememberUpdatedState(onLeave)
-  DisposableEffect(guard, enabled) {
+  val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+  val active = enabled && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+  DisposableEffect(guard, active) {
     val handler: (() -> Unit) -> Unit = { leave -> latestOnLeave(leave) }
-    if (enabled) guard.guard(handler)
+    if (active) guard.guard(handler)
     onDispose { guard.release(handler) }
   }
 }
