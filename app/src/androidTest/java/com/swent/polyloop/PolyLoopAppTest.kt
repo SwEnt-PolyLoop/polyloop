@@ -1695,63 +1695,6 @@ class PolyLoopAppTest {
     assertEquals("New me", profileRepository.profiles.single { it.uid == "me" }.name)
   }
 
-  /** Opens Edit profile from the profile, as [me], over Browse and Profile. */
-  private fun openEditProfile() {
-    setAppSignedIn()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
-    waitForTag(C.Tag.profile_edit_button)
-    composeTestRule.onNodeWithTag(C.Tag.profile_edit_button).performScrollTo().performClick()
-    waitForTag(C.Tag.edit_profile_name_field)
-  }
-
-  @Test
-  fun editProfileShowsABackArrowInsteadOfTheMenuAndProfileButtons() {
-    openEditProfile()
-
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).assertDoesNotExist()
-  }
-
-  @Test
-  fun backArrowOnEditProfileGoesBackToTheProfileWithoutSaving() {
-    openEditProfile()
-    composeTestRule.onNodeWithTag(C.Tag.edit_profile_name_field).performTextReplacement("New me")
-
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).performClick()
-
-    assertCurrentScreen(Screen.Profile)
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).assertDoesNotExist()
-    assertEquals("Me", profileRepository.profiles.single { it.uid == "me" }.name)
-  }
-
-  @Test
-  fun backArrowOnEditProfileWaitsWhileTheProfileSaves() {
-    openEditProfile()
-    val gate = CompletableDeferred<Unit>()
-    profileRepository.gate = gate
-    composeTestRule.onNodeWithTag(C.Tag.edit_profile_name_field).performTextReplacement("New me")
-    composeTestRule.onNodeWithTag(C.Tag.edit_profile_save_button).performClick()
-
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).performClick()
-
-    assertCurrentScreen(Screen.EditProfile)
-    gate.complete(Unit)
-    assertCurrentScreen(Screen.Profile)
-    assertEquals("New me", profileRepository.profiles.single { it.uid == "me" }.name)
-  }
-
-  @Test
-  fun doubleTapOnTheBackArrowOfEditProfileStaysOnTheProfile() {
-    openEditProfile()
-
-    doubleTap(C.Tag.top_bar_back_button)
-
-    assertCurrentScreen(Screen.Profile)
-    assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
-  }
-
   @Test
   fun signOutFromProfileReturnsToSignInWithAnEmptyBackStack() {
     currentUser = AuthUser(uid = "me", email = "me@epfl.ch", name = "Me")

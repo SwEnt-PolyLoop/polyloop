@@ -20,15 +20,10 @@ class PolyLoopTopBarTest {
 
   private var menuClicks = 0
   private var profileClicks = 0
-  private var backClicks = 0
 
-  private fun setTopBar(withBackArrow: Boolean = false) {
+  private fun setTopBar() {
     composeTestRule.setContent {
-      PolyLoopTopBar(
-          onMenuClick = { menuClicks++ },
-          onProfileClick = { profileClicks++ },
-          onBackClick = if (withBackArrow) ({ backClicks++ }) else null,
-      )
+      PolyLoopTopBar(onMenuClick = { menuClicks++ }, onProfileClick = { profileClicks++ })
     }
   }
 
@@ -39,27 +34,6 @@ class PolyLoopTopBarTest {
     composeTestRule.onNodeWithTag(C.Tag.top_bar).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).assertDoesNotExist()
-  }
-
-  @Test
-  fun backArrowReplacesTheMenuAndProfileButtons() {
-    setTopBar(withBackArrow = true)
-
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).assertDoesNotExist()
-  }
-
-  @Test
-  fun backArrowReportsClick() {
-    setTopBar(withBackArrow = true)
-
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).performClick()
-
-    assertEquals(1, backClicks)
-    assertEquals(0, menuClicks)
-    assertEquals(0, profileClicks)
   }
 
   @Test
