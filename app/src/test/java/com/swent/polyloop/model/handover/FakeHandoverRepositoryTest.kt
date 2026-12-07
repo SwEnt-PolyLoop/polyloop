@@ -134,6 +134,40 @@ class FakeHandoverRepositoryTest {
   }
 
   @Test
+  fun aListNotConfirmedByTheServerIsFlaggedUntilItIs() = runTest {
+    repository.photos = listOf(stored("mine", "u1", HandoverPhase.PICKUP, 0))
+    repository.rentalPhotosFromServer = false
+    val seen = mutableListOf<RentalPhotos>()
+    // One collection, so the flag set below must reach a flow already collected.
+    backgroundScope.launch { repository.observeRentalPhotos("r1").collect { seen += it } }
+    runCurrent()
+
+    repository.rentalPhotosFromServer = true
+    runCurrent()
+
+    assertEquals(listOf(false, true), seen.map { it.fromServer })
+    assertEquals(listOf("mine"), seen.last().photos.map { it.id })
+  }
+
+  @Test
+  fun anEmptyListIsGivenUnconfirmedOnlyAfterTheServerGaveOne() = runTest {
+    repository.rentalPhotosFromServer = false
+    val seen = mutableListOf<RentalPhotos>()
+    backgroundScope.launch { repository.observeRentalPhotos("r1").collect { seen += it } }
+    runCurrent()
+    // Never confirmed: the empty copy is not taken for "no photos".
+    assertEquals(emptyList<RentalPhotos>(), seen)
+
+    repository.rentalPhotosFromServer = true
+    runCurrent()
+    repository.rentalPhotosFromServer = false
+    runCurrent()
+
+    assertEquals(listOf(true, false), seen.map { it.fromServer })
+    assertTrue(seen.all { it.photos.isEmpty() })
+  }
+
+  @Test
   fun everyPhotoFailsWithTheFailureOrWhenNobodyIsSignedIn() = runTest {
     val error = IOException("offline")
     val failing = FakeHandoverRepository(failure = error)
