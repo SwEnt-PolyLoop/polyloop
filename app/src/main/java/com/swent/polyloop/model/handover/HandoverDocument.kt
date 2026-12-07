@@ -26,6 +26,12 @@ internal object HandoverFields {
       }
 }
 
+/**
+ * The message of the failure of a call with an invalid rental id, in both Handover repositories
+ * (Firestore and its fake).
+ */
+internal const val INVALID_RENTAL_ID = "Invalid rental id"
+
 /** Builds a [HandoverPhoto] from a Firestore document, or returns null if a field is wrong. */
 internal fun photoFromDocument(id: String, data: Map<String, Any?>): HandoverPhoto? =
     HandoverPhoto(

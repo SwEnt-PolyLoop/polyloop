@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
@@ -18,6 +19,7 @@ import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.refusalReason
 import com.swent.polyloop.model.firestore.snapshotsAsFlow
+import com.swent.polyloop.model.firestore.snapshotsWithMetadataAsFlow
 import com.swent.polyloop.model.firestore.withFirebaseErrors
 import java.io.File
 import java.time.Instant
@@ -76,12 +78,7 @@ class HandoverRepositoryFirestore(
     val uid = auth.currentUser?.uid ?: return flow { throw IllegalStateException(SIGNED_OUT) }
     if (!isValidDocumentId(rentalId)) return flowOf(emptyList())
     // Sorted here: sorting on a third field in Firestore would need a composite index.
-    val sent =
-        myPhotos(rentalId, uid, phase).snapshotsAsFlow { snapshot ->
-          snapshot.documents.mapNotNull { doc ->
-            doc.getData(ServerTimestampBehavior.ESTIMATE)?.let { photoFromDocument(doc.id, it) }
-          }
-        }
+    val sent = myPhotos(rentalId, uid, phase).snapshotsAsFlow { photosOf(it.documents) }
     return combine(sent, uploadQueue.observe(rentalId, phase)) { sentPhotos, queued ->
           val sentIds = sentPhotos.map { it.id }.toSet()
           val notSent =
@@ -102,6 +99,32 @@ class HandoverRepositoryFirestore(
         }
         .distinctUntilChanged()
   }
+
+  // Sorted here by takenAt, as observeMyPhotos; Firestore gives the documents by id, so photos
+  // taken at the same time stay in id order. A document this phone's upload queue is still writing
+  // is left out until the server accepts it: the rules may refuse it, and it would then vanish.
+  override fun observeRentalPhotos(rentalId: String): Flow<RentalPhotos> {
+    if (!isValidDocumentId(rentalId))
+        return flow { throw IllegalArgumentException(INVALID_RENTAL_ID) }
+    if (auth.currentUser == null) return flow { throw IllegalStateException(SIGNED_OUT) }
+    return photos(rentalId)
+        .snapshotsWithMetadataAsFlow { snapshot ->
+          RentalPhotos(
+              photosOf(snapshot.documents.filterNot { it.metadata.hasPendingWrites() }).sortedBy {
+                it.takenAt
+              },
+              fromServer = !snapshot.metadata.isFromCache,
+          )
+        }
+        .withoutUnknownEmptyLists()
+        .distinctUntilChanged()
+  }
+
+  /** The well-formed photos of [documents], with the server's estimate of pending times. */
+  private fun photosOf(documents: List<DocumentSnapshot>): List<HandoverPhoto> =
+      documents.mapNotNull { doc ->
+        doc.getData(ServerTimestampBehavior.ESTIMATE)?.let { photoFromDocument(doc.id, it) }
+      }
 
   override suspend fun addPhoto(
       rentalId: String,
@@ -256,8 +279,7 @@ class HandoverRepositoryFirestore(
     const val CONFIRM_HANDOVER = "confirmHandover"
     const val CONFIRM_RETURN_OK = "confirmReturnOk"
 
-    // The messages of the failures returned before anything is sent.
-    const val INVALID_RENTAL_ID = "Invalid rental id"
+    // The message of the failure returned before anything is sent while nobody is signed in.
     const val SIGNED_OUT = "Signed out"
 
     // The reason of a refusal by `confirmHandover` for a wrong code (see `refusalReason`).
