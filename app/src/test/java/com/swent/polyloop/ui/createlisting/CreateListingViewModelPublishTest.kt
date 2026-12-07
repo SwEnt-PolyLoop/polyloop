@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -117,6 +118,21 @@ class CreateListingViewModelPublishTest {
     gate.complete(Unit)
 
     assertEquals(photos, deleted)
+  }
+
+  @Test
+  fun publishingBlocksLeavingUntilItEnds() {
+    fillForm()
+    assertEquals(LeaveMode.ASK, state.leaveMode)
+    val gate = CompletableDeferred<Unit>()
+    listingRepository.gate = gate
+
+    viewModel.onPublish()
+    assertEquals(LeaveMode.WAIT, state.leaveMode)
+    gate.complete(Unit)
+
+    assertNotNull(state.publishedListingId)
+    assertNotEquals(LeaveMode.WAIT, state.leaveMode)
   }
 
   @Test
