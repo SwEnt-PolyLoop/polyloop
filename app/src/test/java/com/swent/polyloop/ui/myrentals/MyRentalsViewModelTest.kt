@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.myrentals
 import androidx.lifecycle.ViewModel
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
@@ -80,8 +81,10 @@ class MyRentalsViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun viewModel(repository: RentalRepository = rentals) =
-      MyRentalsViewModel(repository, auth)
+  private fun viewModel(
+      repository: RentalRepository = rentals,
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) = MyRentalsViewModel(repository, auth, connectivity)
 
   @Test
   fun initLoadsWhatIBorrowAndWhatILend() {
@@ -224,6 +227,41 @@ class MyRentalsViewModelTest {
 
     assertNull(vm.uiState.value.errorMsg)
     assertEquals(listOf("tent"), vm.uiState.value.borrowingRequests.map { it.rentalId })
+  }
+
+  @Test
+  fun isOfflineAtStartWhenThePhoneIsOffline() {
+    val vm = viewModel(connectivity = FakeConnectivityRepository(online = false))
+
+    assertTrue(vm.uiState.value.isOffline)
+  }
+
+  @Test
+  fun isOfflineFollowsTheConnection() {
+    val connectivity = FakeConnectivityRepository(online = true)
+    val vm = viewModel(connectivity = connectivity)
+    val loaded = vm.uiState.value
+    assertFalse(loaded.isOffline)
+
+    connectivity.setOnline(false)
+    assertTrue(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(true)
+    assertFalse(vm.uiState.value.isOffline)
+    assertEquals(listOf("tent"), loaded.borrowing.map { it.rentalId })
+    assertEquals(loaded, vm.uiState.value)
+  }
+
+  @Test
+  fun retryKeepsTheOfflineState() {
+    val connectivity = FakeConnectivityRepository(online = false)
+    val vm = viewModel(connectivity = connectivity)
+
+    vm.retry()
+    assertTrue(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(true)
+    assertFalse(vm.uiState.value.isOffline)
   }
 
   @Test
@@ -472,14 +510,17 @@ class MyRentalsViewModelTest {
 
   @Test
   fun factoryCreatesMyRentalsViewModel() {
-    val vm = MyRentalsViewModel.Factory(rentals, auth).create(MyRentalsViewModel::class.java)
+    val vm =
+        MyRentalsViewModel.Factory(rentals, auth, FakeConnectivityRepository())
+            .create(MyRentalsViewModel::class.java)
 
     assertEquals(listOf("tent"), vm.uiState.value.borrowing.map { it.rentalId })
   }
 
   @Test(expected = IllegalArgumentException::class)
   fun factoryRejectsOtherViewModels() {
-    MyRentalsViewModel.Factory(rentals, auth).create(OtherViewModel::class.java)
+    MyRentalsViewModel.Factory(rentals, auth, FakeConnectivityRepository())
+        .create(OtherViewModel::class.java)
   }
 
   private class OtherViewModel : ViewModel()

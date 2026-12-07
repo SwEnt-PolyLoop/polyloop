@@ -25,6 +25,8 @@ import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -79,6 +81,27 @@ class RentalDetailScreenTest {
           today = today,
           zone = ZoneOffset.UTC,
           // English is fixed so the expected dates pass on an emulator in any language.
+          locale = Locale.ENGLISH,
+      )
+    }
+  }
+
+  // For a test that changes the state after setContent; the screen follows it.
+  private fun setContent(state: () -> RentalDetailUiState) {
+    composeTestRule.setContent {
+      RentalDetailContent(
+          uiState = state(),
+          onRetry = { retries++ },
+          onChatClick = { chatClicks++ },
+          onPersonClick = { personClicks += it },
+          onStartPickupClick = {},
+          onStartReturnClick = {},
+          onViewDisputeClick = {},
+          onCheckItemClick = {},
+          onCancelClick = {},
+          onReviewRequestClick = { reviewRequestClicks++ },
+          today = today,
+          zone = ZoneOffset.UTC,
           locale = Locale.ENGLISH,
       )
     }
@@ -404,6 +427,19 @@ class RentalDetailScreenTest {
     uiState = uiState.copy(isOffline = true)
 
     assertPickupPlaceholderShown("Ecublens")
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    var uiState by mutableStateOf(requested.copy(isOffline = true))
+    setContent { uiState }
+
+    assertOfflineBannerAbove(composeTestRule, C.Tag.rental_detail_title)
+    assertShown(C.Tag.rental_detail_title, "Ski helmet, size M")
+
+    uiState = requested
+
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test

@@ -49,6 +49,8 @@ import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.utils.FakePhotoServerRule
 import com.swent.polyloop.utils.FakePhotos
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import com.swent.polyloop.utils.waitUntilCenterIs
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -120,6 +122,21 @@ class ListingDetailScreenTest {
     composeTestRule.setContent {
       ListingDetailContent(
           uiState = uiState,
+          onRequestDates = {},
+          onConfirmDates = { start, end -> confirmedDates += start to end },
+          onDismissDatePicker = {},
+          onLenderClick = {},
+          onRetry = {},
+          today = today,
+      )
+    }
+  }
+
+  // For a test that changes the state after setContent; the screen follows it.
+  private fun setContent(state: () -> ListingDetailUiState) {
+    composeTestRule.setContent {
+      ListingDetailContent(
+          uiState = state(),
           onRequestDates = {},
           onConfirmDates = { start, end -> confirmedDates += start to end },
           onDismissDatePicker = {},
@@ -392,6 +409,20 @@ class ListingDetailScreenTest {
     composeTestRule.waitForIdle()
 
     assertPickupPlaceholderShown("Ecublens")
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    val loaded = ListingDetailUiState(listing = listing, availableBalance = 120)
+    var uiState by mutableStateOf(loaded.copy(isOffline = true))
+    setContent { uiState }
+
+    assertOfflineBannerAbove(composeTestRule, C.Tag.listing_detail_photos)
+    assertSectionText(C.Tag.listing_detail_title, "Camping tent, 2 people")
+
+    uiState = loaded
+
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test

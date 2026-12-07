@@ -244,6 +244,7 @@ private fun PolyLoopScaffold(
                     MyRentalsViewModel.Factory(
                         rentalRepository = RepositoryProvider.rentalRepository,
                         authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
                     )
             )
         MyRentalsScreen(
@@ -262,6 +263,7 @@ private fun PolyLoopScaffold(
                     ChatListViewModel.Factory(
                         RepositoryProvider.chatRepository,
                         RepositoryProvider.authRepository,
+                        RepositoryProvider.connectivityRepository,
                     )
             )
         ChatListScreen(

@@ -50,6 +50,7 @@ import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.badgeColors
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
@@ -86,7 +87,8 @@ fun MyRentalsScreen(
  * Stateless My rentals content: the title and the Borrowing / Lending tabs, then a loading
  * indicator, an error with a Retry button, the empty state of the tab or its rows, depending on
  * [uiState]. Both tabs show their rows in two sections, REQUESTS and CURRENT, each only when it has
- * rows. [zone] turns the close date into a day; tests pass a fixed one.
+ * rows. [zone] turns the close date into a day; tests pass a fixed one. While [uiState] says the
+ * phone is offline, the offline banner shows at the top.
  */
 @Composable
 fun MyRentalsContent(
@@ -105,6 +107,7 @@ fun MyRentalsContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.my_rentals_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     Text(
         text = stringResource(R.string.my_rentals_title),
         style = MaterialTheme.typography.headlineMedium,

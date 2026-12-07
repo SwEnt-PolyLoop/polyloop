@@ -20,12 +20,15 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthRepository
 import com.swent.polyloop.model.auth.AuthResult
 import com.swent.polyloop.model.auth.AuthUser
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -215,6 +218,19 @@ class MyRentalsScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.my_rentals_error)
         .assertTextEquals(context.getString(R.string.my_rentals_error_fallback))
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    val setState = setMutableContent()
+    val loaded = borrowing(current = listOf(row("bike", status = RentalStatus.ACTIVE)))
+
+    setState(loaded.copy(isOffline = true))
+    assertOfflineBannerAbove(composeTestRule, C.Tag.my_rentals_title)
+    composeTestRule.onNodeWithTag(C.Tag.my_rentals_row_ + "bike").assertIsDisplayed()
+
+    setState(loaded)
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test
@@ -692,7 +708,8 @@ class MyRentalsScreenTest {
                     rental("drill", ownerId = "me", borrowerId = "loca"),
                 )
         )
-    val viewModel = MyRentalsViewModel(repository, SignedInAuthRepository(me))
+    val viewModel =
+        MyRentalsViewModel(repository, SignedInAuthRepository(me), FakeConnectivityRepository())
     composeTestRule.setContent { MyRentalsScreen(viewModel = viewModel) }
 
     composeTestRule.onNodeWithTag(C.Tag.my_rentals_row_ + "tent").assertIsDisplayed()
