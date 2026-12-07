@@ -12,6 +12,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.io.File
 import java.time.Instant
@@ -170,6 +171,88 @@ class HandoverRepositoryFirestoreEmulatorTest {
     assertTrue(flowError.exceptionOrNull() is IllegalStateException)
   }
 
+  // ---------- every photo of the rental ----------
+
+  @Test
+  fun everyPhotoOfBothPeopleAndPhasesIsObservedOldestFirst() = runBlocking {
+    val rentalId = seedRental()
+    seedPhoto(rentalId, "someone", "RETURN", seconds = 3_000, id = "d")
+    seedPhoto(rentalId, uid, "RETURN", seconds = 2_000, id = "c")
+    seedPhoto(rentalId, "someone", "PICKUP", seconds = 1_000, id = "b")
+    seedPhoto(rentalId, uid, "PICKUP", seconds = 1_000, id = "a") // same time: ordered by id
+
+    val photos = withTimeout(TIMEOUT_MS) { repository.observeRentalPhotos(rentalId).first() }.photos
+
+    assertEquals(
+        listOf(
+            Triple("a", uid, HandoverPhase.PICKUP),
+            Triple("b", "someone", HandoverPhase.PICKUP),
+            Triple("c", uid, HandoverPhase.RETURN),
+            Triple("d", "someone", HandoverPhase.RETURN),
+        ),
+        photos.map { Triple(it.id, it.takenBy, it.phase) },
+    )
+    assertTrue(photos.all { it.sync == PhotoSync.SENT })
+  }
+
+  @Test
+  fun aMalformedPhotoDocumentIsSkipped() = runBlocking {
+    val rentalId = seedRental()
+    seedPhoto(rentalId, uid, "PICKUP", seconds = 1_000, id = "valid")
+    seedPhoto(rentalId, uid, "IN_USE", seconds = 1_000, id = "unknown-phase")
+    FirebaseEmulator.createDocumentAsAdmin(
+        "rentals/$rentalId/photos/no-author",
+        mapOf("phase" to "PICKUP", "takenAt" to Timestamp(1_000, 0), "url" to "https://e.com"),
+    )
+
+    val photos = withTimeout(TIMEOUT_MS) { repository.observeRentalPhotos(rentalId).first() }.photos
+
+    assertEquals(listOf("valid"), photos.map { it.id })
+  }
+
+  @Test
+  fun photosStillInTheUploadQueueAreLeftOut() = runBlocking {
+    val rentalId = seedRental()
+    assertTrue(addPhoto(rentalId).isSuccess)
+    val photos = repository.observeRentalPhotos(rentalId)
+
+    assertEquals(emptyList<HandoverPhoto>(), withTimeout(TIMEOUT_MS) { photos.first() }.photos)
+
+    sendQueuedPhotos()
+    val sent = withTimeout(SEND_TIMEOUT_MS) { photos.first { it.photos.isNotEmpty() } }.photos
+    assertEquals(listOf("${uid}_PICKUP_0" to uid), sent.map { it.id to it.takenBy })
+  }
+
+  @Test
+  fun aNonParticipantIsRefused() = runBlocking {
+    val rentalId = "rental-${UUID.randomUUID()}"
+    FirebaseEmulator.createDocumentAsAdmin(
+        "rentals/$rentalId",
+        mapOf("participants" to listOf("someone", "someone-else"), "status" to "ACCEPTED"),
+    )
+    seedPhoto(rentalId, "someone", "PICKUP", seconds = 1_000)
+
+    val error =
+        withTimeout(TIMEOUT_MS) {
+          runCatching { repository.observeRentalPhotos(rentalId).first() }.exceptionOrNull()
+        }
+
+    assertEquals(
+        FirebaseFirestoreException.Code.PERMISSION_DENIED,
+        (error as? FirebaseFirestoreException)?.code,
+    )
+  }
+
+  @Test
+  fun everyPhotoFailsForAnInvalidIdOrWhenNobodyIsSignedIn() = runBlocking {
+    val invalid = runCatching { repository.observeRentalPhotos("a/b").first() }
+    assertTrue(invalid.exceptionOrNull() is IllegalArgumentException)
+
+    Firebase.auth.signOut()
+    val signedOut = runCatching { repository.observeRentalPhotos("r1").first() }
+    assertTrue(signedOut.exceptionOrNull() is IllegalStateException)
+  }
+
   private fun myPhotoIds(rentalId: String) = runBlocking {
     withTimeout(10_000) {
       repository.observeMyPhotos(rentalId, HandoverPhase.PICKUP).first().map { it.id }.sorted()
@@ -217,5 +300,11 @@ class HandoverRepositoryFirestoreEmulatorTest {
 
     assertTrue(results.all { it.isSuccess })
     assertEquals(List(3) { "${uid}_PICKUP_$it" }, myPhotoIds(rentalId))
+  }
+
+  private companion object {
+    // How long a read may take, and a send through the upload queue.
+    const val TIMEOUT_MS = 10_000L
+    const val SEND_TIMEOUT_MS = 20_000L
   }
 }
