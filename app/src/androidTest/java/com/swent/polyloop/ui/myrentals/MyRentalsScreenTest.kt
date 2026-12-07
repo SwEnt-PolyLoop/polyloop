@@ -28,6 +28,7 @@ import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,6 +55,7 @@ class MyRentalsScreenTest {
       person: String = "Loca",
       location: String = "Renens",
       returnDate: LocalDate = LocalDate.of(2026, 10, 22),
+      closedAt: Instant? = null,
   ) =
       RentalRow(
           rentalId = id,
@@ -63,6 +65,7 @@ class MyRentalsScreenTest {
           returnDate = returnDate,
           location = location,
           status = status,
+          closedAt = closedAt,
       )
 
   /** A pending request for "Camping tent" from Loca, 15 to 17 Oct 2026, 45 PP reserved. */
@@ -93,6 +96,7 @@ class MyRentalsScreenTest {
           onRetry = onRetry,
           onReviewRequest = onReviewRequest,
           today = TODAY,
+          zone = ZURICH,
       )
     }
   }
@@ -119,6 +123,7 @@ class MyRentalsScreenTest {
           onRentalClick = {},
           onRetry = {},
           today = TODAY,
+          zone = ZURICH,
       )
     }
     return {
@@ -283,6 +288,53 @@ class MyRentalsScreenTest {
 
   @Test
   fun closedBorrowingCardShowsTheDateWithoutTheArea() {
+    val closed =
+        row(
+            "tent",
+            status = RentalStatus.CLOSED,
+            returnDate = LocalDate.of(2026, 10, 2),
+            // 09:15 in Zurich on 3 Oct.
+            closedAt = Instant.parse("2026-10-03T07:15:00Z"),
+        )
+    setContent(borrowing(current = listOf(closed)))
+
+    inRow("tent", C.Tag.my_rentals_row_line)
+        .assertTextEquals("Closed ${formatDay(LocalDate.of(2026, 10, 3))}")
+  }
+
+  @Test
+  fun closedBorrowingCardInAnotherYearShowsTheYear() {
+    val closed =
+        row(
+            "tent",
+            status = RentalStatus.CLOSED,
+            returnDate = LocalDate.of(2025, 12, 29),
+            closedAt = Instant.parse("2025-12-30T10:00:00Z"),
+        )
+    setContent(borrowing(current = listOf(closed)))
+
+    inRow("tent", C.Tag.my_rentals_row_line)
+        .assertTextEquals("Closed ${formatDay(LocalDate.of(2025, 12, 30), withYear = true)}")
+  }
+
+  @Test
+  fun closedLendingCardShowsItsDate() {
+    val closed =
+        row(
+            "drill",
+            status = RentalStatus.CLOSED,
+            returnDate = LocalDate.of(2026, 10, 2),
+            closedAt = Instant.parse("2026-10-03T07:15:00Z"),
+        )
+    setContent(lending(current = listOf(closed)))
+
+    inRow("drill", C.Tag.my_rentals_row_person).assertTextEquals("Loca")
+    inRow("drill", C.Tag.my_rentals_row_line)
+        .assertTextEquals("Closed ${formatDay(LocalDate.of(2026, 10, 3))}")
+  }
+
+  @Test
+  fun closedCardWithoutCloseDateShowsTheLastDay() {
     val closed = row("tent", status = RentalStatus.CLOSED, returnDate = LocalDate.of(2026, 10, 2))
     setContent(borrowing(current = listOf(closed)))
 
@@ -291,23 +343,19 @@ class MyRentalsScreenTest {
   }
 
   @Test
-  fun closedBorrowingCardInAnotherYearShowsTheYear() {
-    val lastYear = LocalDate.of(2025, 12, 30)
-    val closed = row("tent", status = RentalStatus.CLOSED, returnDate = lastYear)
+  fun aCloseLateInTheEveningUtcShowsTheDayInZurich() {
+    val closed =
+        row(
+            "tent",
+            status = RentalStatus.CLOSED,
+            returnDate = LocalDate.of(2026, 10, 2),
+            // 23:30 UTC on 8 Oct is already 01:30 on 9 Oct in Zurich.
+            closedAt = Instant.parse("2026-10-08T23:30:00Z"),
+        )
     setContent(borrowing(current = listOf(closed)))
 
     inRow("tent", C.Tag.my_rentals_row_line)
-        .assertTextEquals("Closed ${formatDay(lastYear, withYear = true)}")
-  }
-
-  @Test
-  fun closedLendingCardShowsItsDate() {
-    val closed = row("drill", status = RentalStatus.CLOSED, returnDate = LocalDate.of(2026, 10, 2))
-    setContent(lending(current = listOf(closed)))
-
-    inRow("drill", C.Tag.my_rentals_row_person).assertTextEquals("Loca")
-    inRow("drill", C.Tag.my_rentals_row_line)
-        .assertTextEquals("Closed ${formatDay(LocalDate.of(2026, 10, 2))}")
+        .assertTextEquals("Closed ${formatDay(LocalDate.of(2026, 10, 9))}")
   }
 
   @Test
@@ -415,7 +463,7 @@ class MyRentalsScreenTest {
   fun problemCurrentCardShowsOnlyTheArea() {
     val setState = setMutableContent()
 
-    listOf(RentalStatus.DISPUTED, RentalStatus.FROZEN, RentalStatus.LOST).forEach { status ->
+    listOf(RentalStatus.DISPUTED, RentalStatus.LOST).forEach { status ->
       setState(lending(current = listOf(row("drill", status = status, location = "EPFL"))))
       inRow("drill", C.Tag.my_rentals_row_line).assertTextEquals("EPFL")
     }
@@ -690,5 +738,6 @@ class MyRentalsScreenTest {
 
   private companion object {
     val TODAY: LocalDate = LocalDate.of(2026, 10, 14)
+    val ZURICH: ZoneId = ZoneId.of("Europe/Zurich")
   }
 }

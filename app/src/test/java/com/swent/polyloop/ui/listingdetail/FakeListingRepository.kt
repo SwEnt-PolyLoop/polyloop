@@ -52,33 +52,50 @@ class FakeListingRepository(
   // any a test puts here.
   val createdAddresses = mutableMapOf<String, ListingAddresses>()
 
-  /** Stores the listing with the next "created-N" id and the photo URIs as its URLs. */
+  // The id of every createListing call, in order, as received (blank when none was given), also for
+  // the calls that failed.
+  val receivedIds = mutableListOf<String>()
+
+  /**
+   * Stores the listing at the id it is given, replacing a listing already saved there as the real
+   * repository does, or at the next "created-N" id when it is blank; the photo URIs are its URLs.
+   */
   override suspend fun createListing(
       listing: Listing,
       addresses: ListingAddresses,
       photos: List<Uri>,
   ): Result<String> {
+    receivedIds += listing.id
     gate?.await()
     failure?.let {
       return Result.failure(it)
     }
-    val saved =
-        listing.copy(id = "created-${createdAddresses.size}", photoUrls = photos.map(Uri::toString))
+    val id = listing.id.ifBlank { "created-${createdAddresses.size}" }
+    val saved = listing.copy(id = id, photoUrls = photos.map(Uri::toString))
     if (!saved.canPublish(addresses)) {
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
     }
-    listings = listings + saved
+    listings = listings.filter { it.id != saved.id } + saved
     createdAddresses[saved.id] = addresses
     return Result.success(saved.id)
   }
 
+  // When set, only getAddresses fails, with this error, so the listing itself still loads.
+  var addressesFailure: Throwable? = null
+
   override suspend fun getAddresses(id: String): Result<ListingAddresses?> {
     gate?.await()
-    return failure?.let { Result.failure(it) } ?: Result.success(createdAddresses[id])
+    return (failure ?: addressesFailure)?.let { Result.failure(it) }
+        ?: Result.success(createdAddresses[id])
   }
 
-  // The photos passed to each updateListing call, oldest first.
-  val updatedPhotos = mutableListOf<List<String>>()
+  // When set, only updateListing fails, with this error, so the listing still loads.
+  var updateFailure: Throwable? = null
+
+  // The listing the last updateListing call received, as the caller sent it, before the fake keeps
+  // the stored owner, status and booked ranges.
+  var lastUpdated: Listing? = null
+    private set
 
   /**
    * Replaces the stored listing with the same id by [listing] with [photos] as its URLs, keeping
@@ -90,7 +107,8 @@ class FakeListingRepository(
       photos: List<String>,
   ): Result<Unit> {
     gate?.await()
-    failure?.let {
+    lastUpdated = listing
+    (failure ?: updateFailure)?.let {
       return Result.failure(it)
     }
     val stored =
@@ -106,7 +124,6 @@ class FakeListingRepository(
     if (!saved.canPublish(addresses)) {
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
     }
-    updatedPhotos += photos
     listings = listings.map { if (it.id == saved.id) saved else it }
     createdAddresses[saved.id] = addresses
     return Result.success(Unit)

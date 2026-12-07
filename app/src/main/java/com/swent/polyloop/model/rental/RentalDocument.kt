@@ -82,9 +82,9 @@ internal fun rentalFromDocument(id: String, data: Map<String, Any?>): Rental? {
       // field existed have none, so missing reads as null: the screen then shows "Returned" with
       // no date.
       returnedAt = instantOrNull(data[RentalFields.RETURNED_AT]),
-      // Only Cloud Functions will write closedAt ("Item is fine" and the dispute settlement), and
-      // none does yet, so rentals closed before then have none: missing reads as null, and the
-      // screen then shows "Closed" with no date.
+      // Only Cloud Functions write closedAt ("Item is fine" and the dispute settlement), and
+      // rentals closed before it was stored have none, so missing reads as null: the screen then
+      // shows "Closed" with no date.
       closedAt = instantOrNull(data[RentalFields.CLOSED_AT]),
       createdAt = createdAt,
       lastMessage = data.stringOrEmpty(RentalFields.LAST_MESSAGE),

@@ -8,6 +8,11 @@
     <string name="browse_search_hint">Search items</string>
     <string name="browse_clear_search">Clear search</string>
     <string name="browse_category_all">All</string>
+    <!-- The Browse chip that opens the date picker, before any day is chosen -->
+    <string name="browse_dates">Dates</string>
+    <!-- The days chosen on Browse, e.g. "15 – 17 Oct" -->
+    <string name="browse_date_range">%1$s – %2$s</string>
+    <string name="browse_clear_dates">Clear dates</string>
     <string name="browse_map">Map</string>
     <string name="browse_list">List</string>
     <string name="browse_map_description">Map of the listings</string>
@@ -54,6 +59,8 @@
     <string name="listing_detail_retry">Retry</string>
     <string name="listing_detail_not_found">This listing is no longer available.</string>
     <string name="listing_detail_dates_taken">These dates are no longer available. Pick other dates.</string>
+    <string name="listing_detail_request_needs_connection">Connect to the internet to request dates.</string>
+    <string name="listing_detail_send_needs_connection">Connect to the internet to send the request.</string>
 
     <!-- Profile -->
     <string name="profile_name_placeholder">No name yet</string>
@@ -95,6 +102,8 @@
     <string name="edit_profile_take_photo">Take photo</string>
     <string name="edit_profile_name_label">Name</string>
     <string name="edit_profile_name_required">Enter your name</string>
+    <!-- Under a name field, on Edit profile and at sign-up: characters used / most allowed, e.g. "12 / 50" -->
+    <string name="name_character_count">%1$d / %2$d</string>
     <string name="edit_profile_save">Save</string>
     <string name="edit_profile_save_error">Your profile could not be saved. Check your connection and try again.</string>
     <string name="edit_profile_load_error">Could not load your profile</string>
@@ -152,6 +161,25 @@
     <string name="wallet_held_rentals">Held for rentals</string>
     <string name="wallet_pp_amount">%1$d PP</string>
     <string name="wallet_recharge">Recharge</string>
+    <string name="wallet_recharge_amount_label">Amount</string>
+    <string name="wallet_recharge_currency">CHF</string>
+    <string name="wallet_recharge_you_get">You get</string>
+    <string name="wallet_recharge_new_balance">New balance</string>
+    <plurals name="wallet_recharge_polypoints">
+        <item quantity="one">%d PolyPoint</item>
+        <item quantity="other">%d PolyPoints</item>
+    </plurals>
+    <string name="wallet_recharge_notice">Simulated payment: no money is charged.</string>
+    <!-- The button of the recharge sheet, e.g. "Recharge 50 CHF" -->
+    <string name="wallet_recharge_confirm">Recharge %1$d CHF</string>
+    <string name="wallet_recharge_error_empty">Enter an amount.</string>
+    <string name="wallet_recharge_error_not_whole">Enter a whole number of CHF.</string>
+    <string name="wallet_recharge_error_too_low">The minimum is %1$,d CHF.</string>
+    <string name="wallet_recharge_error_too_high">The maximum is %1$,d CHF.</string>
+    <string name="wallet_recharge_error_refused">The amount was refused. Enter a whole number from %1$,d to %2$,d CHF.</string>
+    <string name="wallet_recharge_error_overflow">Your balance would be too high. Try a smaller amount.</string>
+    <string name="wallet_recharge_failed">The recharge failed. Check your connection and try again.</string>
+    <string name="wallet_recharge_offline">Recharging needs a connection.</string>
     <string name="wallet_history_title">HISTORY</string>
     <string name="wallet_history_empty">No transactions yet.</string>
     <string name="wallet_amount_unknown">—</string>
@@ -186,7 +214,6 @@
     <string name="rental_status_overdue">Overdue</string>
     <string name="rental_status_lost">Lost</string>
     <string name="rental_status_disputed">Disputed</string>
-    <string name="rental_status_frozen">Frozen</string>
 
     <!-- Create listing -->
     <string name="create_listing_photos">Photos</string>
@@ -213,6 +240,7 @@
     <string name="create_listing_category_placeholder">Choose a category</string>
     <string name="create_listing_availability_placeholder">Choose dates</string>
     <string name="create_listing_publish">Publish</string>
+    <string name="create_listing_publish_needs_connection">Connect to the internet to publish.</string>
     <string name="create_listing_publish_error">Could not publish the listing. Please try again.</string>
     <string name="create_listing_headline">New listing</string>
     <string name="edit_listing_headline">Edit listing</string>
@@ -220,7 +248,6 @@
     <string name="edit_listing_save_error">Could not save the listing. Please try again.</string>
     <string name="edit_listing_load_error">Could not load the listing.</string>
     <string name="edit_listing_retry">Retry</string>
-    <string name="edit_listing_locked">You can\'t edit this listing while a rental of it is accepted or under way.</string>
     <string name="create_listing_category_label">Category</string>
     <string name="create_listing_category_required">Please choose a category.</string>
     <string name="create_listing_description_label">Description</string>
@@ -255,7 +282,6 @@
     <string name="date_picker_legend_booked">Booked</string>
     <string name="date_picker_legend_buffer">Buffer day</string>
     <string name="date_picker_legend_selected">Your dates</string>
-    <string name="date_picker_buffer_error">Leave 1 free day after your rental for the lender\'s buffer. Pick an earlier end date.</string>
     <plurals name="date_picker_summary_days">
         <item quantity="one">%1$d day × %2$d PP</item>
         <item quantity="other">%1$d days × %2$d PP</item>
@@ -280,8 +306,8 @@
     <string name="menu_admin_court_ruling">Court rulings</string>
     <string name="top_bar_menu">Menu</string>
     <string name="top_bar_profile">Profile</string>
+    <string name="top_bar_back">Back</string>
     <string name="drawer_admin_badge">Admin</string>
-    <string name="drawer_footer">Screens tied to one listing or rental open from inside the app.</string>
 
     <!-- Authentication -->
     <!-- The wordmark is split so each half can have its own color. -->
@@ -400,7 +426,6 @@
     <string name="rental_detail_error_fallback">Could not load the rental</string>
     <string name="rental_detail_retry">Retry</string>
     <string name="rental_detail_not_found">This rental no longer exists.</string>
-    <string name="rental_detail_unsupported">This rental\'s details aren\'t available yet.</string>
     <string name="rental_detail_stage_accepted">Accepted</string>
     <string name="rental_detail_stage_in_use">In use</string>
     <string name="rental_detail_stage_returned">Returned</string>
@@ -542,6 +567,10 @@
     <string name="dispute_item_deposit">%1$s · deposit %2$d PP</string>
     <!-- Used instead when the rental had late fees: the amount is the deposit left after them, e.g. "Bike pump · deposit 43 PP (late fees deducted)" -->
     <string name="dispute_item_deposit_after_late_fees">%1$s · deposit %2$d PP (late fees deducted)</string>
+    <!-- Used instead when the rental has no deposit stored (0), so it is not known, e.g. "Bike pump · deposit —" -->
+    <string name="dispute_item_deposit_unknown">%1$s · deposit —</string>
+    <!-- Read by screen readers instead of dispute_item_deposit_unknown, whose dash they would announce as "em dash" -->
+    <string name="dispute_item_deposit_unknown_description">%1$s · deposit unknown</string>
     <string name="dispute_step_settle">Settle</string>
     <string name="dispute_step_llm">LLM proposal</string>
     <string name="dispute_step_court">Court</string>
@@ -556,6 +585,10 @@
     <string name="dispute_you_get_back">You get back</string>
     <!-- A whole amount of PolyPoints, e.g. "18 PP" -->
     <string name="dispute_amount">%1$d PP</string>
+    <!-- Shown instead of an amount of PolyPoints when the deposit is not known -->
+    <string name="dispute_amount_unknown">—</string>
+    <!-- Read by screen readers instead of dispute_amount_unknown -->
+    <string name="dispute_amount_unknown_description">Unknown</string>
     <string name="dispute_percent_sign">%</string>
     <string name="dispute_counter">Counter</string>
     <string name="dispute_update">Update</string>

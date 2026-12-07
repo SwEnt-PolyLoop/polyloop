@@ -149,7 +149,6 @@ class RentalDetailViewModelClosedTest {
 
   /** Asserts what both roles see of [closed], apart from the other person and [closedBy]. */
   private fun assertClosed(state: RentalDetailUiState) {
-    assertTrue(state.isSupported)
     assertFalse(state.isLoading)
     assertNull(state.errorMsg)
     assertEquals(RentalStatus.CLOSED, state.status)
@@ -164,7 +163,7 @@ class RentalDetailViewModelClosedTest {
   }
 
   @Test
-  fun aClosedRentalWithNoDisputeIsSupportedForTheBorrowerAsReturnOk() {
+  fun aClosedRentalWithNoDisputeShowsForTheBorrowerAsReturnOk() {
     val state = viewModel(closed).uiState.value
 
     assertClosed(state)
@@ -177,7 +176,7 @@ class RentalDetailViewModelClosedTest {
   }
 
   @Test
-  fun aClosedRentalWithNoDisputeIsSupportedForTheLenderAsReturnOk() {
+  fun aClosedRentalWithNoDisputeShowsForTheLenderAsReturnOk() {
     val state = viewModel(closed, uid = "owner").uiState.value
 
     assertClosed(state)
@@ -190,10 +189,9 @@ class RentalDetailViewModelClosedTest {
   }
 
   @Test
-  fun aClosedRentalWithoutACloseDateIsSupportedWithNoDate() {
+  fun aClosedRentalWithoutACloseDateShowsNoDate() {
     val state = viewModel(closed.copy(closedAt = null)).uiState.value
 
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CLOSED, state.status)
     assertNull(state.closedAt)
   }
@@ -250,7 +248,6 @@ class RentalDetailViewModelClosedTest {
     rentals.setStatus(returned.id, RentalStatus.CLOSED, closedAt = closedAt)
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.CLOSED, state.status)
     assertEquals(closedAt, state.closedAt)
     assertEquals(ClosedBy.RETURN_OK, state.closedBy)
@@ -287,15 +284,6 @@ class RentalDetailViewModelClosedTest {
 
     val state = viewModel(returned.copy(status = RentalStatus.DISPUTED)).uiState.value
 
-    assertEquals(0, disputes.observeCalls)
-    assertNull(state.closedBy)
-  }
-
-  @Test
-  fun theDisputeIsNeverReadForAStatusNotBuiltYet() {
-    val state = viewModel(returned.copy(status = RentalStatus.FROZEN)).uiState.value
-
-    assertFalse(state.isSupported)
     assertEquals(0, disputes.observeCalls)
     assertNull(state.closedBy)
   }

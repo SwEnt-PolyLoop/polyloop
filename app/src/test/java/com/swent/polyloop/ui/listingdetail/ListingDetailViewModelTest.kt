@@ -390,13 +390,6 @@ class ListingDetailViewModelTest {
   }
 
   @Test
-  fun aListingBookedUntilTodayIsLocked() {
-    repository.listings = listOf(listing.copy(bookedRanges = listOf(BookedRange(today, today))))
-
-    assertTrue(viewModel().uiState.value.isLocked)
-  }
-
-  @Test
   fun invalidRangeSendsNothing() {
     val vm = openPickerOn()
 
@@ -432,9 +425,18 @@ class ListingDetailViewModelTest {
     val vm = viewModel().also { it.openDatePicker() }
 
     vm.sendRequest(oct8, oct10) // crosses a booked day
-    vm.sendRequest(oct8, listing.availableTo) // leaves no free day after it
+    vm.sendRequest(oct6, oct10.minusDays(1)) // ends on the buffer day before the booking
 
     assertTrue(rentalRepository.rentals.isEmpty())
+  }
+
+  @Test
+  fun rangeEndingOnTheLastAvailableDayIsSent() {
+    val vm = openPickerOn()
+
+    vm.sendRequest(oct8, listing.availableTo)
+
+    assertEquals(listing.availableTo, rentalRepository.rentals.single().endDate)
   }
 
   @Test
@@ -648,6 +650,99 @@ class ListingDetailViewModelTest {
     connectivityRepository.setOnline(true)
     assertFalse(vm.uiState.value.isOffline)
     assertEquals(listing, vm.uiState.value.listing)
+  }
+
+  @Test
+  fun openDatePickerIsIgnoredOffline() {
+    connectivityRepository.setOnline(false)
+    val vm = viewModel()
+
+    vm.openDatePicker()
+
+    assertFalse(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun openDatePickerWorksAgainOnceBackOnline() {
+    connectivityRepository.setOnline(false)
+    val vm = viewModel()
+    connectivityRepository.setOnline(true)
+
+    vm.openDatePicker()
+
+    assertTrue(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun sendRequestIsIgnoredOffline() {
+    val vm = openPickerOn()
+    connectivityRepository.setOnline(false)
+    // Reading the booked ranges would fail and set the generic error: nothing must be read.
+    repository.failure =
+        IllegalStateException("Failed to get document because the client is offline")
+
+    vm.sendRequest(oct6, oct8)
+
+    val state = vm.uiState.value
+    assertTrue(rentalRepository.rentals.isEmpty())
+    assertNull(state.sendError)
+    assertNull(state.refusal)
+    assertFalse(state.isSending)
+    assertTrue(state.isDatePickerOpen)
+  }
+
+  @Test
+  fun goingOfflineKeepsThePickerOpen() {
+    val vm = openPickerOn()
+
+    connectivityRepository.setOnline(false)
+
+    assertTrue(vm.uiState.value.isDatePickerOpen)
+  }
+
+  @Test
+  fun goingOfflineClearsAnEarlierSendError() {
+    val vm = openPickerOn()
+    rentalRepository.failure = IllegalStateException("Network down")
+    vm.sendRequest(oct6, oct8)
+    assertEquals("Network down", vm.uiState.value.sendError)
+
+    connectivityRepository.setOnline(false)
+    connectivityRepository.setOnline(true)
+
+    val state = vm.uiState.value
+    assertNull(state.sendError)
+    assertNull(state.refusal)
+    assertTrue(state.isDatePickerOpen)
+  }
+
+  @Test
+  fun goingOfflineClearsAnEarlierDatesTakenRefusal() {
+    val vm = openPickerOn()
+    repository.listings =
+        listOf(listing.copy(ownerId = "owner", bookedRanges = listOf(BookedRange(oct6, oct6))))
+    vm.sendRequest(oct6, oct8)
+    assertEquals(RequestRefusal.DATES_TAKEN, vm.uiState.value.refusal)
+
+    connectivityRepository.setOnline(false)
+    connectivityRepository.setOnline(true)
+
+    val state = vm.uiState.value
+    assertNull(state.refusal)
+    assertNull(state.sendError)
+    assertTrue(state.isDatePickerOpen)
+  }
+
+  @Test
+  fun sendRequestWorksAgainOnceBackOnline() {
+    val vm = openPickerOn()
+    connectivityRepository.setOnline(false)
+    connectivityRepository.setOnline(true)
+
+    vm.sendRequest(oct6, oct8)
+
+    val rental = rentalRepository.rentals.single()
+    assertEquals(rental.id, vm.uiState.value.sentRentalId)
   }
 
   @Test

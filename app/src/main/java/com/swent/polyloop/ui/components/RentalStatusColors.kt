@@ -20,8 +20,7 @@ fun RentalStatus.badgeColors(): Pair<Color, Color> {
     RentalStatus.ACTIVE -> colors.primaryContainer to colors.onPrimaryContainer
     RentalStatus.OVERDUE,
     RentalStatus.LOST,
-    RentalStatus.DISPUTED,
-    RentalStatus.FROZEN -> colors.errorContainer to colors.onErrorContainer
+    RentalStatus.DISPUTED -> colors.errorContainer to colors.onErrorContainer
     RentalStatus.RETURNED,
     RentalStatus.CLOSED,
     RentalStatus.DECLINED,

@@ -310,7 +310,6 @@ class MyRentalsViewModelTest {
         listOf(
             RentalStatus.OVERDUE,
             RentalStatus.DISPUTED,
-            RentalStatus.FROZEN,
             RentalStatus.LOST,
             RentalStatus.ACTIVE,
             RentalStatus.ACCEPTED,
@@ -330,7 +329,6 @@ class MyRentalsViewModelTest {
       listOf(
           "OVERDUE",
           "DISPUTED",
-          "FROZEN",
           "LOST",
           "ACTIVE-new",
           "ACTIVE",
@@ -416,6 +414,26 @@ class MyRentalsViewModelTest {
 
     assertEquals(45, row.totalPrice)
     assertEquals("https://example.com/drill.jpg", row.listingPhotoUrl)
+  }
+
+  @Test
+  fun rowCarriesTheCloseDate() {
+    val closedAt = Instant.parse("2026-10-09T07:15:00Z")
+    rentals =
+        FakeRentalRepository(listOf(lent.copy(status = RentalStatus.CLOSED, closedAt = closedAt)))
+
+    val row = viewModel().uiState.value.lendingCurrent.single()
+
+    assertEquals(closedAt, row.closedAt)
+  }
+
+  @Test
+  fun rowWithoutCloseDateHasNone() {
+    rentals = FakeRentalRepository(listOf(lent.copy(status = RentalStatus.CLOSED)))
+
+    val row = viewModel().uiState.value.lendingCurrent.single()
+
+    assertNull(row.closedAt)
   }
 
   @Test

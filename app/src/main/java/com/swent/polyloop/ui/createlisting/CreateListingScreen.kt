@@ -42,6 +42,7 @@ import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.DateRangePickerMode
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
@@ -159,6 +160,7 @@ fun CreateListingContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.create_listing_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     Column(
         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -172,14 +174,6 @@ fun CreateListingContent(
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.Bold,
       )
-      if (uiState.isLocked) {
-        Text(
-            text = stringResource(R.string.edit_listing_locked),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag(C.Tag.edit_listing_locked),
-        )
-      }
       PhotosCard(
           photos = uiState.photos,
           canAddPhoto = uiState.canAddPhoto,
@@ -363,13 +357,13 @@ fun CreateListingContent(
     }
     PublishBar(
         isPublishing = uiState.isPublishing,
+        isOffline = uiState.isOffline,
         onPublish = onPublish,
         label =
             stringResource(
                 if (uiState.isEditing) R.string.edit_listing_save
                 else R.string.create_listing_publish
             ),
-        enabled = !uiState.isLocked,
     )
     if (uiState.isDatePickerOpen) {
       PolyLoopDateRangePicker(

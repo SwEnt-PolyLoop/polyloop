@@ -4,6 +4,7 @@ package com.swent.polyloop.ui.createlisting
 
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
@@ -12,6 +13,8 @@ import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.io.IOException
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,6 +72,7 @@ class CreateListingViewModelEditTest {
       CreateListingViewModel(
           repository,
           FakeAuthRepository(signedInUser = me),
+          FakeConnectivityRepository(),
           deletePhoto = { deleted += it },
           fileScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
           listingId = listingId,
@@ -86,7 +90,20 @@ class CreateListingViewModelEditTest {
     assertEquals(stored.availableTo, state.availableTo)
     assertEquals(addresses.dropOff, state.dropOffAddress)
     assertEquals(uploaded, state.photos)
-    assertFalse(state.isLocked)
+    assertFalse(state.isWindowMissingBookings)
+  }
+
+  @Test
+  fun theFormCannotBeSavedWhileTheListingLoads() {
+    repository.gate = CompletableDeferred()
+    val vm = editing()
+
+    assertTrue(vm.uiState.value.isLoading)
+    assertFalse(vm.uiState.value.canPublish)
+
+    repository.gate?.complete(Unit)
+    assertFalse(vm.uiState.value.isLoading)
+    assertTrue(vm.uiState.value.canPublish)
   }
 
   @Test
@@ -114,14 +131,72 @@ class CreateListingViewModelEditTest {
   }
 
   @Test
-  fun aListingBookedUntilTodayIsLockedAndNothingIsSaved() {
-    repository.listings = listOf(stored.copy(bookedRanges = listOf(BookedRange(today, today))))
+  fun aListingWithoutAddressesLoadsEmptyOnesToFillIn() {
+    repository.createdAddresses.remove("l1")
+
+    val state = editing().uiState.value
+
+    assertFalse(state.loadFailed)
+    assertEquals("Camping tent", state.title)
+    assertEquals("", state.pickupAddress)
+    assertFalse(state.canPublish)
+  }
+
+  @Test
+  fun addressesThatCannotBeReadFailTheLoad() {
+    repository.addressesFailure = IOException("offline")
+
+    assertTrue(editing().uiState.value.loadFailed)
+  }
+
+  @Test
+  fun anOverLongTitleLoadsWholeAndCanOnlyBeShortened() {
+    val long = "Tent ".repeat(17) // 85 characters, stored before the 80-character limit
+    repository.listings = listOf(stored.copy(title = long))
+    val vm = editing()
+    assertEquals(long, vm.uiState.value.title)
+    assertTrue(vm.uiState.value.isTitleTooLong)
+    assertFalse(vm.uiState.value.canPublish)
+
+    vm.onTitleChange(long + "s")
+    assertEquals(long, vm.uiState.value.title)
+    vm.onTitleChange(long.dropLast(1))
+    assertEquals(long.dropLast(1), vm.uiState.value.title)
+    vm.onTitleChange(long.take(80))
+    assertTrue(vm.uiState.value.canPublish)
+  }
+
+  @Test
+  fun anOverLongDescriptionBlocksSaving() {
+    repository.listings = listOf(stored.copy(description = "a".repeat(2_001)))
+
+    val state = editing().uiState.value
+
+    assertTrue(state.isDescriptionTooLong)
+    assertFalse(state.canPublish)
+  }
+
+  @Test
+  fun aBookedListingIsSavedAsLongAsItsWindowHoldsTheBookingsNotOverYet() {
+    val over = BookedRange(LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 4))
+    val booking = BookedRange(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 22))
+    repository.listings = listOf(stored.copy(bookedRanges = listOf(over, booking)))
     val vm = editing()
 
+    // Ends on the booking's last day, and starts after the booking already over: allowed.
+    vm.selectDates(LocalDate.of(2026, 12, 15), booking.end)
+    assertTrue(vm.uiState.value.canPublish)
+    // One day short, either end: refused.
+    vm.selectDates(LocalDate.of(2026, 12, 15), booking.end.minusDays(1))
+    assertTrue(vm.uiState.value.isWindowMissingBookings)
+    vm.selectDates(booking.start.plusDays(1), LocalDate.of(2027, 2, 14))
+    assertTrue(vm.uiState.value.isWindowMissingBookings)
     vm.onPublish()
+    assertNull(repository.lastUpdated)
 
-    assertTrue(vm.uiState.value.isLocked)
-    assertTrue(repository.updatedPhotos.isEmpty())
+    vm.selectDates(LocalDate.of(2026, 12, 15), LocalDate.of(2027, 2, 14))
+    vm.onPublish()
+    assertEquals(LocalDate.of(2027, 2, 14), repository.listings.single().availableTo)
   }
 
   @Test
@@ -136,7 +211,8 @@ class CreateListingViewModelEditTest {
     val saved = repository.listings.single()
     assertEquals("l1", vm.uiState.value.publishedListingId)
     assertEquals("Bigger tent", saved.title)
-    assertEquals(ListingStatus.DRAFT, saved.status)
+    // What the ViewModel sent, not what the fake stored: the fake keeps the stored status anyway.
+    assertEquals(ListingStatus.DRAFT, repository.lastUpdated?.status)
     assertEquals(listOf(uploaded[2], uploaded[0], uploaded[1], "file:///new.jpg"), saved.photoUrls)
     // Only the photo taken on the phone is deleted once it is uploaded.
     assertEquals(listOf("file:///new.jpg"), deleted)
@@ -154,6 +230,22 @@ class CreateListingViewModelEditTest {
     assertNull(vm.uiState.value.publishedListingId)
     assertEquals(uploaded + "file:///new.jpg", vm.uiState.value.photos)
     assertTrue(deleted.isEmpty())
+  }
+
+  @Test
+  fun aSaveTheServerDidNotConfirmSaysItMayStillApply() {
+    val vm = editing()
+    repository.updateFailure = TimeoutException("not confirmed")
+
+    vm.onPublish()
+
+    assertTrue(vm.uiState.value.saveMayApplyLater)
+    assertFalse(vm.uiState.value.publishFailed)
+    assertFalse(vm.uiState.value.isPublishing)
+
+    repository.updateFailure = null
+    vm.onPublish()
+    assertFalse(vm.uiState.value.saveMayApplyLater)
   }
 
   @Test

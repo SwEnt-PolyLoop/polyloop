@@ -417,13 +417,13 @@ describe("respondToOffer: accepting", () => {
     expect((await rental(elsewhere))?.status).toBe("REQUESTED");
   });
 
-  it("refuses dates booked since the offer, and writes nothing", async () => {
+  it.each([
+    ["booked", { bookedRanges: [{ start: "2026-12-04", end: "2026-12-05" }] }],
+    ["left out of the window", { availableFrom: "2026-11-01", availableTo: "2026-12-02" }],
+  ])("refuses dates %s since the offer, and writes nothing", async (_, change) => {
     const listingId = await listing();
     const id = await offered(listingId);
-    await db
-      .collection("listings")
-      .doc(listingId)
-      .update({ bookedRanges: [{ start: "2026-12-04", end: "2026-12-05" }] });
+    await db.collection("listings").doc(listingId).update(change);
 
     await expect(
       respondToOffer(db, await borrowerOf(id), { rentalId: id, action: "ACCEPT" }, NOW),
