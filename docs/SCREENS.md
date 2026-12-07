@@ -110,7 +110,7 @@ Listing detail is where a borrower decides and sends a request. ViewModel: Listi
 - When the request is sent, the booked days are read again from the server. If the dates were booked meanwhile, nothing is sent: the picker greys out the new booked days and shows “These dates are no longer available”, until the user taps a new day. If the listing was deleted or unpublished meanwhile, the picker closes and the listing shows as not found.
 - Sending a request reserves the rental price from the borrower's balance.
 - The date picker compares the price to the user's available PolyPoints (held amounts excluded), read from the wallet. A missing wallet counts as 0. While the balance is unknown (loading, or the wallet cannot be read), “Request” is disabled. This check only guides the user: the server checks the balance again when it holds the price, and if it finds it too low (the wallet changed meanwhile), no request is created and the picker shows the same “Not enough balance for these dates. Recharge in Wallet.”, until the user taps a new day.
-- On your own listing: “Edit” and “Delete” instead of “Request”, locked while a rental is accepted or active.
+- On your own listing: “Edit” and “Delete” instead of “Request”. While a rental of it is accepted or active, it can still be edited (see Create / edit listing) but not deleted.
 
 ## Create / edit listing
 
@@ -123,7 +123,7 @@ This form puts an item up for rent, or changes an existing listing. ViewModel: C
 - The typed addresses are turned into map coordinates by geocoding.
 - “Publish” when creating, “Save” when editing. Uploads need a connection, so “Publish” is disabled offline: the offline banner shows at the top and “Connect to the internet to publish.” shows under the button, except while a publish runs. The form keeps what was typed. Going offline while a publish runs does not cancel it; its save simply ends in the error below once the server has not confirmed it after about 10 seconds (the photos are not given a time limit of their own yet).
 - Pressing “Publish” with every field valid uploads the photos, saves the listing as published (title and description trimmed) and opens the new listing's detail, replacing the form in the navigation history so Back cannot publish it twice. While it runs the button is disabled and shows a spinner; if it fails, or the server has not confirmed the save after about 10 seconds (offline, or the connection dropped), the error is shown above the button and the form keeps its content, photos included. The listing gets its id once per form, at the first “Publish”, and every retry saves at that id, so pressing “Publish” again, or a save that was queued and reaches the server later, never creates a second listing; the id is forgotten once the listing is published. If the user leaves the form after an error, the queued save can still reach the server later, so the listing can appear on their profile even though the form showed an error; a new form gets a new id, so publishing again from it would make a second listing.
-- Editing is locked while a rental of the item is accepted or active.
+- A listing with an accepted or active rental can still be edited, but its availability window must hold every booking not over yet; otherwise the form does not save it. A save the server has not confirmed (e.g. the phone went offline) may still be applied once the phone is back online.
 
 ## My rentals
 

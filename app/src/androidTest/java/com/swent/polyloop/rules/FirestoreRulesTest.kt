@@ -102,7 +102,13 @@ class FirestoreRulesTest {
       listing(ownerId).also {
         FirebaseEmulator.createDocumentAsAdmin(
             "listings/${it.id}",
-            listingToDocument(it) + bookedRanges(*ranges),
+            // A window around today, holding every booking of these tests.
+            listingToDocument(it) +
+                bookedRanges(*ranges) +
+                mapOf(
+                    "availableFrom" to "${today.minusDays(60)}",
+                    "availableTo" to "${today.plusDays(60)}",
+                ),
         )
         FirebaseEmulator.createDocumentAsAdmin(
             "listings/${it.id}/private/addresses",
@@ -748,7 +754,7 @@ class FirestoreRulesTest {
       }
 
   @Test
-  fun ownerCannotEditOrDeleteAListingOrItsAddressesWhileABookingEndsTodayOrLater() =
+  fun ownerEditsABookedListingButNeitherDeletesItNorEndsItsWindowBeforeTheLastBooking() =
       runBlocking<Unit> {
         val owner = newAccount()
         val over = today.minusDays(30) to today.minusDays(28)
@@ -757,17 +763,12 @@ class FirestoreRulesTest {
           val listing = seedBookedListing(owner.uid, over, it)
           val ref = listingRef(listing.id)
 
-          assertDenied { ref.update("title", "Bigger tent").await() }
+          ref.update("title", "Bigger tent").await()
+          addressesRef(listing.id).update("pickup", "Elsewhere").await()
+          ref.update("availableTo", "${it.second}").await()
+          assertDenied { ref.update("availableTo", "${it.second.minusDays(1)}").await() }
           assertDenied { ref.delete().await() }
-          assertDenied { addressesRef(listing.id).update("pickup", "Elsewhere").await() }
           assertDenied { addressesRef(listing.id).delete().await() }
-          // The owner still reads them.
-          assertEquals("Route 1", addressesRef(listing.id).get(Source.SERVER).await()["pickup"])
-          // Nor writes them again once they are gone.
-          FirebaseEmulator.deleteDocumentAsAdmin(addressesRef(listing.id).path)
-          assertDenied {
-            addressesRef(listing.id).set(mapOf("pickup" to "A", "dropOff" to "B")).await()
-          }
         }
       }
 
@@ -796,11 +797,10 @@ class FirestoreRulesTest {
         val over = today.minusDays(4) to today.minusDays(2)
         val listing = seedBookedListing(owner.uid, over, today.plusDays(5) to today.plusDays(7))
         val ref = listingRef(listing.id)
-        assertDenied { ref.update("title", "Bigger tent").await() }
+        assertDenied { addressesRef(listing.id).delete().await() }
 
         // Cancelling the rental removes its range, as cancelRental does.
         FirebaseEmulator.updateDocumentAsAdmin("listings/${listing.id}", bookedRanges(over))
-        ref.update("title", "Bigger tent").await()
         addressesRef(listing.id).delete().await()
         ref.delete().await()
       }
