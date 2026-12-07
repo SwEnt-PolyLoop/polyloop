@@ -24,7 +24,8 @@ import com.swent.polyloop.ui.theme.StarPale
 import kotlin.math.roundToInt
 
 // The gap of the stars in Figma frame 25 (Profile), whose colours are StarGold and StarPale in the
-// theme; the size is the caller's: 13 dp in the rows of a review, 15 dp in the header.
+// theme; the size is the caller's: 13 dp in the rows of a review, 15 dp in the header of the
+// profile and 12 dp in RatingLine.
 private val STAR_GAP = 2.dp
 
 /**

@@ -18,10 +18,10 @@ import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
 
 /**
- * A person's rating on a card: five stars of [starSize], as many gold as the average rounded to the
- * nearest whole star (see [toStarCount]), as on the Profile, then "4.6 · 5 reviews", or just "No
- * reviews yet" when [reviewCount] is 0. [modifier] goes on the text, so that a test tag finds the
- * node holding it. [textStyle] styles the text.
+ * A person's rating: five stars of [starSize], as many gold as the average rounded to the nearest
+ * whole star (see [toStarCount]), as on the Profile, then "4.6 · 5 reviews", or just "No reviews
+ * yet" when [reviewCount] is 0. [modifier] goes on the text, so that a test tag finds the node
+ * holding it. [textStyle] styles the text.
  */
 @Composable
 fun RatingLine(
