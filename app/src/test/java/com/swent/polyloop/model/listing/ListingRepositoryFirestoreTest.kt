@@ -964,4 +964,47 @@ class ListingRepositoryFirestoreTest {
     assertEquals(emptyList<Listing>(), repository.getListingsByOwner(" ").getOrThrow())
     verify(exactly = 0) { db.collection(any()) }
   }
+
+  /** The owner's profile as [getListingCount] reads it, server or cache: [profile]. */
+  private fun stubCountRead(profile: Task<DocumentSnapshot>) {
+    every { db.collection(ProfileFields.COLLECTION) } returns usersCollection
+    every { usersCollection.document("user1") } returns profileRef
+    every { profileRef.get() } returns profile
+  }
+
+  @Test
+  fun getListingCountReadsTheProfileWithoutForcingTheServer() = runTest {
+    // Offline, the default source answers from the cache, so the form can still say the limit.
+    stubCountRead(serverDocument(true, mapOf(ProfileFields.LISTING_COUNT to 7L)))
+
+    assertEquals(7, repository.getListingCount("user1").getOrThrow())
+    verify(exactly = 0) { profileRef.get(any<Source>()) }
+  }
+
+  @Test
+  fun getListingCountIsZeroForAProfileWithoutACount() = runTest {
+    stubCountRead(serverDocument(true))
+
+    assertEquals(0, repository.getListingCount("user1").getOrThrow())
+  }
+
+  @Test
+  fun getListingCountFailsWithoutAProfile() = runTest {
+    stubCountRead(serverDocument(false))
+
+    assertTrue(repository.getListingCount("user1").exceptionOrNull() is IllegalStateException)
+  }
+
+  @Test
+  fun getListingCountFailsWithTheCauseWhenTheProfileCannotBeRead() = runTest {
+    stubCountRead(Tasks.forException(firestoreError))
+
+    assertSame(firestoreError, repository.getListingCount("user1").exceptionOrNull())
+  }
+
+  @Test
+  fun getListingCountRefusesAnInvalidIdWithoutTouchingFirebase() = runTest {
+    assertTrue(repository.getListingCount("a/b").exceptionOrNull() is IllegalArgumentException)
+    verify(exactly = 0) { db.collection(any()) }
+  }
 }

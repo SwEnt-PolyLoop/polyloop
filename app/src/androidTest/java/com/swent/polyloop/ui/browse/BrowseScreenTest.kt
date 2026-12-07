@@ -126,6 +126,8 @@ class BrowseScreenTest {
   ): BrowseViewModel {
     val repository =
         object : ListingRepository {
+          override suspend fun getListingCount(ownerId: String) = Result.success(0)
+
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,
@@ -345,6 +347,8 @@ class BrowseScreenTest {
     val connectivity = FakeConnectivityRepository(online = true)
     val repository =
         object : ListingRepository {
+          override suspend fun getListingCount(ownerId: String) = Result.success(0)
+
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,
@@ -391,6 +395,8 @@ class BrowseScreenTest {
     var calls = 0
     val repository =
         object : ListingRepository {
+          override suspend fun getListingCount(ownerId: String) = Result.success(0)
+
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,
@@ -805,6 +811,8 @@ class BrowseScreenTest {
     var calls = 0
     val repository =
         object : ListingRepository {
+          override suspend fun getListingCount(ownerId: String) = Result.success(0)
+
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,

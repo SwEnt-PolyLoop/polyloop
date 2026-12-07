@@ -869,6 +869,8 @@ class ListingDetailScreenTest {
       readBookedRanges: (String) -> Result<List<BookedRange>?> = { Result.success(emptyList()) },
   ) =
       object : ListingRepository {
+        override suspend fun getListingCount(ownerId: String) = Result.success(0)
+
         override suspend fun getListingsByOwner(
             ownerId: String,
             fromServer: Boolean,

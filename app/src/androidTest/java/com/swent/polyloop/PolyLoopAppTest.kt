@@ -114,9 +114,14 @@ class PolyLoopAppTest {
           pickupArea = "Ecublens",
       )
 
+  /** How many listings the signed-in user has, as Create listing reads it. */
+  private var listingCount = 0
+
   /** In-memory listings, so screens wired to RepositoryProvider never reach Firestore. */
   private val listingRepository =
       object : ListingRepository {
+        override suspend fun getListingCount(ownerId: String) = Result.success(listingCount)
+
         override suspend fun getListingsByOwner(
             ownerId: String,
             fromServer: Boolean,

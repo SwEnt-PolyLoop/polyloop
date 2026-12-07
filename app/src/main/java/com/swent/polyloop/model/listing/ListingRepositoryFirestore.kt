@@ -120,6 +120,17 @@ class ListingRepositoryFirestore(
     }
   }
 
+  override suspend fun getListingCount(ownerId: String): Result<Int> {
+    if (!isValidDocumentId(ownerId)) {
+      return Result.failure(IllegalArgumentException("Invalid owner id \"$ownerId\""))
+    }
+    return withFirebaseErrors {
+      // The server when it can be reached, else the cache: the form only uses it as a guide.
+      val profile = db.collection(ProfileFields.COLLECTION).document(ownerId).get().await()
+      listingCountIn(profile, ownerId)
+    }
+  }
+
   override suspend fun getAddresses(id: String): Result<ListingAddresses?> {
     if (!isValidDocumentId(id)) return Result.success(null)
     return withFirebaseErrors {
@@ -186,15 +197,14 @@ class ListingRepositoryFirestore(
       isGivenId: Boolean,
   ): Result<Boolean> {
     if (isGivenId && listingRef.get(Source.SERVER).await().exists()) return Result.success(false)
-    val profile = profileRef.get(Source.SERVER).await()
-    if (!profile.exists()) {
-      return Result.failure(IllegalStateException("No profile for ${profileRef.id}"))
-    }
-    // Only the console could store such a count. The rules refuse to raise one that is not a
-    // number, and the app refuses the others here, before uploading any photo.
+    // From the server: the rules refuse the listing past the limit anyway, but a stale count from
+    // the cache would upload its photos for nothing, or, once the count can go down (#588), refuse
+    // a listing the owner made room for. A malformed count is refused here for the same reason:
+    // only the console could store one, and the rules refuse to raise one that is not a number.
     val count =
-        storedCount(profile)
-            ?: return Result.failure(IllegalStateException("Malformed count for ${profileRef.id}"))
+        listingCountIn(profileRef.get(Source.SERVER).await(), profileRef.id).getOrElse {
+          return Result.failure(it)
+        }
     if (count >= Listing.MAX_LISTINGS_PER_USER)
         return Result.failure(ListingLimitReachedException())
     return Result.success(true)
@@ -236,10 +246,20 @@ class ListingRepositoryFirestore(
   }
 
   /**
-   * The listing count stored in [profile]: 0 when missing, null when it is not stored as an integer
-   * from 0 up. [profile] is read from the server: the rules refuse the listing past the limit
-   * anyway, but a stale count from the cache would upload its photos for nothing, or, once the
-   * count can go down (#588), refuse a listing the owner made room for.
+   * The listing count of [ownerId] stored in their [profile]: fails with an IllegalStateException
+   * if there is no profile or its count is malformed (see [storedCount]).
+   */
+  private fun listingCountIn(profile: DocumentSnapshot, ownerId: String): Result<Int> {
+    if (!profile.exists()) return Result.failure(IllegalStateException("No profile for $ownerId"))
+    val count =
+        storedCount(profile)
+            ?: return Result.failure(IllegalStateException("Malformed count for $ownerId"))
+    return Result.success(count)
+  }
+
+  /**
+   * The listing count stored in [profile]: 0 when missing, null when it is not a whole number from
+   * 0 up.
    */
   private fun storedCount(profile: DocumentSnapshot): Int? {
     val count = profile.get(ProfileFields.LISTING_COUNT) ?: return 0

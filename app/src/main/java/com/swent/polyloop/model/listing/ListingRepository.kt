@@ -67,6 +67,17 @@ interface ListingRepository {
   ): Result<String>
 
   /**
+   * How many listings [ownerId] has created, as counted in their profile, to tell them before they
+   * fill in the form that they reached [Listing.MAX_LISTINGS_PER_USER]. Read from the server, or
+   * from the cache when the server cannot be reached, so it may be out of date: [createListing]
+   * checks the count again on the server. A missing count is 0. Fails with an
+   * IllegalArgumentException for a blank id or one containing "/", with an IllegalStateException if
+   * there is no profile or its count is not a whole number from 0 up, and with the cause if it
+   * cannot be read, e.g. offline with nothing in the cache.
+   */
+  suspend fun getListingCount(ownerId: String): Result<Int>
+
+  /**
    * The exact addresses of the listing with this [id], which only its owner can read. Null if it
    * has none, or for a blank id or one containing "/". Fails with the cause if they cannot be read,
    * e.g. for someone else's listing. Fails by default, for the test repositories that do not

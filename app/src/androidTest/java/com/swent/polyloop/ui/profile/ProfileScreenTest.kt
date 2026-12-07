@@ -888,6 +888,8 @@ class ProfileScreenTest {
    */
   private fun ownListings(onRead: () -> Unit = {}, failure: () -> Throwable? = { null }) =
       object : ListingRepository {
+        override suspend fun getListingCount(ownerId: String) = Result.success(0)
+
         override suspend fun getAllListings() = Result.success(emptyList<Listing>())
 
         override suspend fun getListing(id: String) = Result.success<Listing?>(null)
