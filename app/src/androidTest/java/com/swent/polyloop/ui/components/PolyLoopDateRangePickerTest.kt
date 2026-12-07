@@ -64,6 +64,7 @@ class PolyLoopDateRangePickerTest {
       mode: DateRangePickerMode = requestMode,
       today: LocalDate = this.today,
       isSending: Boolean = false,
+      canSend: Boolean = true,
       errorMsg: String? = null,
   ) {
     composeTestRule.setContent {
@@ -74,6 +75,7 @@ class PolyLoopDateRangePickerTest {
           onConfirm = { start, end -> confirmed += start to end },
           today = today,
           isSending = isSending,
+          canSend = canSend,
           errorMsg = errorMsg,
       )
     }
@@ -153,16 +155,13 @@ class PolyLoopDateRangePickerTest {
   }
 
   @Test
-  fun bufferViolationShowsErrorAndKeepsButtonDisabled() {
+  fun endingOnTheLastWindowDayEnablesSendRequest() {
     setBody(window = oct(1)..oct(10), disabledDates = setOf(oct(6), oct(7), oct(8)))
 
     tap(oct(10), oct(10))
-    node(C.Tag.date_picker_error)
-        .assertTextEquals(context.getString(R.string.date_picker_buffer_error))
-    node(C.Tag.date_picker_confirm_button).assertIsNotEnabled()
 
-    tap(oct(3), oct(4))
-    node(C.Tag.date_picker_error).assertDoesNotExist()
+    day(oct(10)).assertIsSelected()
+    node(C.Tag.date_picker_summary).assertIsDisplayed()
     node(C.Tag.date_picker_confirm_button).assertIsEnabled()
   }
 
@@ -332,6 +331,16 @@ class PolyLoopDateRangePickerTest {
 
     node(C.Tag.date_picker_confirm_button).assertIsNotEnabled()
     node(C.Tag.date_picker_sending).assertIsDisplayed()
+  }
+
+  @Test
+  fun sendButtonIsDisabledWhenItCannotSend() {
+    // The same range, which the balance covers, is enabled by default: see
+    // pickingRangeSelectsDaysAndShowsSummary.
+    setBody(canSend = false)
+    tap(oct(15), oct(17))
+
+    node(C.Tag.date_picker_confirm_button).assertIsNotEnabled()
   }
 
   @Test

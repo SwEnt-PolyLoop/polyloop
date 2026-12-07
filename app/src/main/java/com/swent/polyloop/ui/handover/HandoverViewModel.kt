@@ -852,7 +852,6 @@ class HandoverViewModel(
             RentalStatus.RETURNED,
             RentalStatus.OVERDUE,
             RentalStatus.DISPUTED,
-            RentalStatus.FROZEN,
             RentalStatus.LOST,
             RentalStatus.CLOSED,
         )

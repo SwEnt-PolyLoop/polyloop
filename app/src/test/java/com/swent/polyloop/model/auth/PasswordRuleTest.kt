@@ -39,7 +39,7 @@ class PasswordRuleTest {
 
   @Test
   fun otherSymbolsBreakSpecial() {
-    listOf(" ", "€", "😀", "é").forEach { assertFails("Secret12$it", PasswordRule.SPECIAL) }
+    listOf(" ", "-", "€", "😀", "é").forEach { assertFails("Secret12$it", PasswordRule.SPECIAL) }
   }
 
   @Test

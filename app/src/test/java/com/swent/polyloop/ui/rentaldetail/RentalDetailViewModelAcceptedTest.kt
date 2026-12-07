@@ -215,7 +215,6 @@ class RentalDetailViewModelAcceptedTest {
   fun anAcceptedRentalGivesItsDepositAndAddresses() {
     val state = viewModel(accepted).uiState.value
 
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.ACCEPTED, state.status)
     assertEquals(60, state.deposit)
     assertEquals("Route Cantonale 1", state.pickupAddress)
@@ -239,7 +238,6 @@ class RentalDetailViewModelAcceptedTest {
     rentals.acceptOffer("r1").getOrThrow()
 
     val state = vm.uiState.value
-    assertTrue(state.isSupported)
     assertEquals(RentalStatus.ACCEPTED, state.status)
     assertEquals(180, state.deposit)
     assertEquals("Route Cantonale 1", state.pickupAddress)

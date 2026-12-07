@@ -486,6 +486,53 @@ class ProfileViewModelTest {
     assertEquals(2, state.listings.size)
   }
 
+  // ---------- offline banner ----------
+
+  @Test
+  fun isOfflineAtStartWhenThePhoneIsOffline() {
+    connectivity.setOnline(false)
+
+    assertTrue(viewModel().uiState.value.isOffline)
+  }
+
+  @Test
+  fun isOfflineFollowsTheConnection() {
+    val vm = viewModel()
+    val loaded = vm.uiState.value
+    assertFalse(loaded.isOffline)
+
+    connectivity.setOnline(false)
+    assertTrue(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(true)
+    assertFalse(vm.uiState.value.isOffline)
+    assertEquals(me, vm.uiState.value.profile)
+    assertEquals(loaded.profile, vm.uiState.value.profile)
+    assertEquals(loaded.listings, vm.uiState.value.listings)
+  }
+
+  @Test
+  fun retryKeepsTheOfflineState() {
+    connectivity.setOnline(false)
+    val vm = viewModel()
+
+    vm.retry()
+    assertTrue(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(true)
+    assertFalse(vm.uiState.value.isOffline)
+  }
+
+  @Test
+  fun isOfflineIsSetOnSomeoneElsesProfile() {
+    connectivity.setOnline(false)
+
+    val state = viewModel(userId = "jane").uiState.value
+
+    assertTrue(state.isOffline)
+    assertTrue(state.listingsOffline)
+  }
+
   @Test
   fun otherProfileIsShownEvenWhenNobodyIsSignedIn() {
     auth.signedInUser = null

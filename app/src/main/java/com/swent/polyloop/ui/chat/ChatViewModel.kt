@@ -100,7 +100,7 @@ data class ChatOffer(
  * borrower writes a counteroffer, whose amount is [counterDraft]. [isAnswering] is true while an
  * answer is being sent. [offerError] is non-null when an answer failed; it is blank when the
  * failure carried no message. [isOffline] is true while the phone has no connection, which disables
- * Send and the answers.
+ * Send and the answers, and shows the offline banner.
  *
  * [pickupDate] is the rental's first day while it is accepted, and null otherwise. [serverToday] is
  * today by the server's clock, read only for an accepted rental, and null until it is read or when

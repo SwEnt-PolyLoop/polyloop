@@ -61,6 +61,8 @@ import kotlinx.coroutines.launch
  *   empty, which cannot be told from no review at all, so it is not shown as "No reviews yet"). The
  *   own reviews are still being collected, so the rows replace it by themselves.
  * @property isSignedOut true once the user signed out; the app then goes back to sign-in.
+ * @property isOffline true while the phone is offline, on the own profile and on someone else's;
+ *   the screen then shows the offline banner.
  */
 data class ProfileUiState(
     val isOwnProfile: Boolean = false,
@@ -78,6 +80,7 @@ data class ProfileUiState(
     val reviewsError: Boolean = false,
     val reviewsOffline: Boolean = false,
     val isSignedOut: Boolean = false,
+    val isOffline: Boolean = false,
 )
 
 /**
@@ -114,6 +117,12 @@ class ProfileViewModel(
   private var screenShown = false
 
   init {
+    // Apart from the jobs load() cancels and restarts, so that retry() never stops following it.
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
     load()
   }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swent.polyloop.R
+import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.ProfileAvatar
@@ -220,15 +222,28 @@ private fun EditProfileForm(
         singleLine = true,
         enabled = enabled,
         isError = uiState.nameError,
-        supportingText =
-            if (uiState.nameError) {
-              {
+        supportingText = {
+          // The error, if any, on the left, and the character counter on the right.
+          Row(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f)) {
+              if (uiState.nameError) {
                 Text(
                     text = stringResource(R.string.edit_profile_name_required),
                     modifier = Modifier.testTag(C.Tag.edit_profile_name_error),
                 )
               }
-            } else null,
+            }
+            Text(
+                text =
+                    stringResource(
+                        R.string.name_character_count,
+                        uiState.name.length,
+                        UserProfile.MAX_NAME_LENGTH,
+                    ),
+                modifier = Modifier.padding(start = 8.dp).testTag(C.Tag.edit_profile_name_counter),
+            )
+          }
+        },
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_profile_name_field),
     )
     if (uiState.saveFailed) {

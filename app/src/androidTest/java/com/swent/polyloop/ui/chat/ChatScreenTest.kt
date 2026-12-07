@@ -44,6 +44,8 @@ import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.chatlist.formatMessageTime
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
 import com.swent.polyloop.ui.theme.PolyLoopTheme
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -249,6 +251,18 @@ class ChatScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.chat_start_pickup_button).assertIsEnabled()
     assertTrue(bounds(C.Tag.chat_pickup_bar).top >= bounds(C.Tag.chat_header_item).bottom)
     assertTrue(bounds(C.Tag.chat_pickup_bar).bottom <= bounds(C.Tag.chat_messages).top)
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    setContent(loaded.copy(isOffline = true))
+
+    assertOfflineBannerAbove(composeTestRule, C.Tag.chat_header_name)
+    composeTestRule.onNodeWithTag(C.Tag.chat_messages).assertIsDisplayed()
+
+    shown = loaded
+
+    assertNoOfflineBanner(composeTestRule)
   }
 
   // ---------- states ----------

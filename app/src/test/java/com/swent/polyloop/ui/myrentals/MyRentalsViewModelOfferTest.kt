@@ -4,6 +4,7 @@ package com.swent.polyloop.ui.myrentals
 
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
@@ -72,6 +73,7 @@ class MyRentalsViewModelOfferTest {
           FakeAuthRepository(
               signedInUser = AuthUser(uid = uid, email = "$uid@epfl.ch", name = uid)
           ),
+          FakeConnectivityRepository(),
           clock,
       )
 

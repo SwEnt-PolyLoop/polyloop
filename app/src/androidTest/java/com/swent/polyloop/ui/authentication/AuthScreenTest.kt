@@ -95,6 +95,19 @@ class AuthScreenTest {
   }
 
   @Test
+  fun signUpNameStopsAtTheLimitWithACounter() {
+    tap(C.Tag.auth_signup_tab)
+    assertNameCounter(0)
+
+    type(C.Tag.auth_name_field, "a".repeat(UserProfile.MAX_NAME_LENGTH + 5))
+
+    assertNameCounter(UserProfile.MAX_NAME_LENGTH)
+    composeTestRule.runOnIdle {
+      assertEquals("a".repeat(UserProfile.MAX_NAME_LENGTH), viewModel.uiState.value.name)
+    }
+  }
+
+  @Test
   fun switchingBackToLoginHidesName() {
     tap(C.Tag.auth_signup_tab)
     tap(C.Tag.auth_login_tab)
@@ -184,6 +197,26 @@ class AuthScreenTest {
   }
 
   @Test
+  fun specialCharacterRuleListsTheAcceptedCharactersUntilItIsMet() {
+    tap(C.Tag.auth_signup_tab)
+    // "-" is not an accepted special character, so only that rule is broken.
+    type(C.Tag.auth_password_field, "Passw0rd-")
+
+    assertPasswordErrors(R.string.auth_password_rule_special)
+    composeTestRule
+        .onNodeWithTag(C.Tag.auth_password_special_characters)
+        .assertTextEquals(
+            context.getString(
+                R.string.auth_password_rule_special_accepted,
+                ACCEPTED_SPECIAL_CHARACTERS,
+            )
+        )
+
+    type(C.Tag.auth_password_field, "!")
+    composeTestRule.onNodeWithTag(C.Tag.auth_password_special_characters).assertDoesNotExist()
+  }
+
+  @Test
   fun loginDoesNotCheckPasswordRules() {
     type(C.Tag.auth_password_field, "abc")
     composeTestRule.onNodeWithTag(C.Tag.auth_password_rules_header).assertDoesNotExist()
@@ -244,6 +277,7 @@ class AuthScreenTest {
     composeTestRule.onNodeWithText(context.getString(R.string.auth_name_step_title)).assertExists()
     composeTestRule.onNodeWithTag(C.Tag.auth_name_field).assertExists()
     composeTestRule.onNodeWithTag(C.Tag.auth_name_continue_button).assertIsEnabled()
+    assertNameCounter(0)
     composeTestRule.onNodeWithTag(C.Tag.auth_login_tab).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.auth_email_field).assertDoesNotExist()
     composeTestRule.runOnIdle { assertFalse(viewModel.uiState.value.isSignedIn) }
@@ -334,6 +368,15 @@ class AuthScreenTest {
     composeTestRule.onNodeWithTag(tag).assertTextEquals(context.getString(messageRes))
   }
 
+  /** Checks that the name's counter shows [used] characters out of the limit. */
+  private fun assertNameCounter(used: Int) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.auth_name_counter)
+        .assertTextEquals(
+            context.getString(R.string.name_character_count, used, UserProfile.MAX_NAME_LENGTH)
+        )
+  }
+
   /** Checks the password messages shown, in order; none when [messageRes] is empty. */
   private fun assertPasswordErrors(vararg messageRes: Int) {
     val shown =
@@ -374,5 +417,8 @@ class AuthScreenTest {
     const val VALID_NAME = "John"
     const val VALID_EMAIL = "john@epfl.ch"
     const val VALID_PASSWORD = "Secret123!"
+    // Written out, as SCREENS.md lists them, so a change to the accepted list fails here.
+    const val ACCEPTED_SPECIAL_CHARACTERS =
+        "^ \$ * . [ ] { } ( ) ? \" ! @ # % & / \\ , > < ' : ; | _ ~ `"
   }
 }

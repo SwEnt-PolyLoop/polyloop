@@ -50,6 +50,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.chatlist.formatMessageTime
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.Instant
@@ -89,7 +90,8 @@ fun ChatScreen(
 /**
  * Stateless Chat content: the header, then a loading indicator, an error with a Retry button, the
  * empty state or the messages, and the bar to type and send a message. [today] decides which
- * messages are from today. The offer card, when there is an offer, sits above that bar.
+ * messages are from today. The offer card, when there is an offer, sits above that bar. While
+ * [uiState] says the phone is offline, the offline banner shows at the top.
  */
 @Composable
 fun ChatContent(
@@ -114,6 +116,7 @@ fun ChatContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.chat_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     uiState.header?.let {
       ChatHeaderBar(header = it, today = today, onRentalDetailsClick = onRentalDetailsClick)
       HorizontalDivider()
