@@ -3,7 +3,6 @@
 package com.swent.polyloop.ui.profile
 
 import android.Manifest
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,16 +46,15 @@ import com.swent.polyloop.ui.components.ProfileAvatar
 import com.swent.polyloop.ui.createlisting.CameraLens
 import com.swent.polyloop.ui.createlisting.CameraPermissionMessage
 import com.swent.polyloop.ui.createlisting.PolyLoopCamera
-import com.swent.polyloop.ui.navigation.GuardLeaving
-import com.swent.polyloop.ui.navigation.LeaveMode
+import com.swent.polyloop.ui.navigation.rememberLeaveConfirmation
 
 /**
  * The Edit profile screen, showing the form held by [viewModel].
  *
  * Once the form has changes, leaving asks first, with Back ([onNavigateBack] leaves) and with the
- * app's drawer and top bar (through [GuardLeaving]): "Discard" leaves and the changes are lost,
- * "Keep editing" stays. While a save or a password change runs, they do nothing until it ends, so
- * the user sees whether it worked and can try again if not.
+ * app's drawer and top bar (see [rememberLeaveConfirmation]): "Discard" leaves and the changes are
+ * lost, "Keep editing" stays. While a save or a password change runs, they do nothing until it
+ * ends, so the user sees whether it worked and can try again if not.
  *
  * @param onSaved called once the profile is saved, to go back to the profile.
  * @param onNavigateBack leaves the screen without saving, once the user agreed to discard.
@@ -70,15 +67,7 @@ fun EditProfileScreen(
     onNavigateBack: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  // The navigation waiting for the user's answer; the dialog shows while it is set.
-  var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
-  val guardsLeaving = uiState.leaveMode != LeaveMode.AT_ONCE
-  BackHandler(enabled = guardsLeaving) {
-    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = onNavigateBack
-  }
-  GuardLeaving(enabled = guardsLeaving) { leave ->
-    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = leave
-  }
+  val leaving = rememberLeaveConfirmation(uiState.leaveMode, onNavigateBack)
   var cameraPermissionGranted by rememberSaveable { mutableStateOf<Boolean?>(null) }
   val cameraPermissionLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -106,13 +95,9 @@ fun EditProfileScreen(
               onSend = viewModel::changePassword,
           ),
       modifier = modifier,
-      isConfirmingLeave = pendingLeave != null,
-      onKeepEditing = { pendingLeave = null },
-      onDiscard = {
-        val leave = pendingLeave
-        pendingLeave = null
-        leave?.invoke()
-      },
+      isConfirmingLeave = leaving.isAsking,
+      onKeepEditing = leaving::keepEditing,
+      onDiscard = leaving::discard,
   )
 }
 

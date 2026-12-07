@@ -3,7 +3,6 @@
 package com.swent.polyloop.ui.createlisting
 
 import android.Manifest
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -21,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,8 +41,7 @@ import com.swent.polyloop.ui.components.DiscardDialog
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
-import com.swent.polyloop.ui.navigation.GuardLeaving
-import com.swent.polyloop.ui.navigation.LeaveMode
+import com.swent.polyloop.ui.navigation.rememberLeaveConfirmation
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
 
@@ -54,8 +51,9 @@ private const val DESCRIPTION_MIN_LINES = 3
  * The Create listing screen, showing the form held by [viewModel].
  *
  * Once the form has changes, leaving asks first, with Back ([onNavigateBack] leaves) and with the
- * app's drawer and top bar (through [GuardLeaving]): "Discard" leaves and the form is lost, "Keep
- * editing" stays. While publishing, they do nothing until it ends, so the upload is never cut.
+ * app's drawer and top bar (see [rememberLeaveConfirmation]): "Discard" leaves and the form is
+ * lost, "Keep editing" stays. While publishing, they do nothing until it ends, so the upload is
+ * never cut.
  */
 @Composable
 fun CreateListingScreen(
@@ -65,15 +63,7 @@ fun CreateListingScreen(
     onNavigateBack: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  // The navigation waiting for the user's answer; the dialog shows while it is set.
-  var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
-  val guardsLeaving = uiState.leaveMode != LeaveMode.AT_ONCE
-  BackHandler(enabled = guardsLeaving) {
-    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = onNavigateBack
-  }
-  GuardLeaving(enabled = guardsLeaving) { leave ->
-    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = leave
-  }
+  val leaving = rememberLeaveConfirmation(uiState.leaveMode, onNavigateBack)
   var cameraPermissionGranted by rememberSaveable { mutableStateOf<Boolean?>(null) }
   val cameraPermissionLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -105,13 +95,9 @@ fun CreateListingScreen(
         viewModel.onPublishedHandled()
       },
       onMovePhoto = viewModel::movePhoto,
-      isConfirmingLeave = pendingLeave != null,
-      onKeepEditing = { pendingLeave = null },
-      onDiscard = {
-        val leave = pendingLeave
-        pendingLeave = null
-        leave?.invoke()
-      },
+      isConfirmingLeave = leaving.isAsking,
+      onKeepEditing = leaving::keepEditing,
+      onDiscard = leaving::discard,
   )
 }
 
