@@ -5,16 +5,24 @@ package com.swent.polyloop.model.listing
 import android.net.Uri
 import androidx.core.net.toUri
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseException
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageReference
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.model.firestore.confirmWrite
+import com.swent.polyloop.model.firestore.intOrNull
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.withFirebaseErrors
+import com.swent.polyloop.model.profile.ProfileFields
 import java.util.UUID
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.tasks.await
@@ -70,32 +78,45 @@ class ListingRepositoryFirestore(
     if (listing.id.isNotBlank() && !isValidDocumentId(listing.id)) {
       return Result.failure(IllegalArgumentException("Invalid listing id \"${listing.id}\""))
     }
+    if (!isValidDocumentId(listing.ownerId)) {
+      return Result.failure(IllegalArgumentException("Invalid owner id \"${listing.ownerId}\""))
+    }
     return withFirebaseErrors {
       // The given id makes a retry save the same listing and overwrite the same photos.
       val listings = db.collection(ListingFields.COLLECTION)
       val listingRef =
           if (listing.id.isBlank()) listings.document() else listings.document(listing.id)
+      val profileRef = db.collection(ProfileFields.COLLECTION).document(listing.ownerId)
+      val isNew =
+          checkBeforeUpload(listingRef, profileRef, isGivenId = listing.id.isNotBlank()).getOrElse {
+            return@withFirebaseErrors Result.failure(it)
+          }
       val photoUrls = photos.mapIndexed { index, uri ->
         uploadPhoto(listingRef.id, index.toString(), uri, listing.ownerId)
       }
       val saved = listing.copy(id = listingRef.id, photoUrls = photoUrls)
-      // Without the areas, and merged: if an earlier attempt reached the server, the geocoding
-      // function has set them since, and the rules refuse an update that changes them.
-      val document =
-          listingToDocument(saved) - listOf(ListingFields.PICKUP_AREA, ListingFields.DROP_OFF_AREA)
-      val batch =
-          db.batch()
-              .set(listingRef, document, SetOptions.merge())
-              .set(
-                  listingRef
-                      .collection(ListingAddressFields.COLLECTION)
-                      .document(ListingAddressFields.DOCUMENT),
-                  addressesToDocument(addresses),
-              )
+      val batch = saveBatch(listingRef, saved, addresses, profileRef.takeIf { isNew })
       // Offline, a write only completes once the server confirms it. Stop waiting after a while:
       // Firestore still sends it later, and the same id makes a retry overwrite it, not duplicate.
-      if (confirmWrite { batch.commit() }) Result.success(listingRef.id)
-      else Result.failure(TimeoutException("Listing not confirmed in time"))
+      val confirmed =
+          try {
+            confirmWrite { batch.commit() }
+          } catch (e: FirebaseException) {
+            val stored = orNull { listingRef.get(Source.SERVER).await() }
+            // A listing saved before keeps its photos and its count: nothing to undo, unless it
+            // was deleted meanwhile, leaving the photos just uploaded to its id.
+            if (!isNew && stored?.exists() != false) throw e
+            return@withFirebaseErrors refusedSave(
+                stored,
+                listingRef,
+                saved,
+                addresses,
+                profileRef,
+                photos.size,
+                e,
+            )
+          }
+      confirmedOrTimeout(listingRef.id, confirmed)
     }
   }
 
@@ -146,6 +167,136 @@ class ListingRepositoryFirestore(
           .collection(ListingAddressFields.COLLECTION)
           .document(ListingAddressFields.DOCUMENT)
 
+  /** Succeeds with [id] if the server [confirmed] the save, else fails with a TimeoutException. */
+  private fun confirmedOrTimeout(id: String, confirmed: Boolean): Result<String> =
+      if (confirmed) Result.success(id)
+      else Result.failure(TimeoutException("Listing not confirmed in time"))
+
+  /**
+   * Checks, before anything is uploaded, that the listing at [listingRef] may be saved, and returns
+   * whether it is new. A listing an earlier attempt already saved at a given id ([isGivenId]) is
+   * already counted. A new one fails if its owner's profile at [profileRef] is missing or holds a
+   * malformed count (IllegalStateException), or already counts [Listing.MAX_LISTINGS_PER_USER]
+   * listings ([ListingLimitReachedException]). Both are read from the server; a read that fails
+   * throws.
+   */
+  private suspend fun checkBeforeUpload(
+      listingRef: DocumentReference,
+      profileRef: DocumentReference,
+      isGivenId: Boolean,
+  ): Result<Boolean> {
+    if (isGivenId && listingRef.get(Source.SERVER).await().exists()) return Result.success(false)
+    val profile = profileRef.get(Source.SERVER).await()
+    if (!profile.exists()) {
+      return Result.failure(IllegalStateException("No profile for ${profileRef.id}"))
+    }
+    // Only the console could store such a count. The rules refuse to raise one that is not a
+    // number, and the app refuses the others here, before uploading any photo.
+    val count =
+        storedCount(profile)
+            ?: return Result.failure(IllegalStateException("Malformed count for ${profileRef.id}"))
+    if (count >= Listing.MAX_LISTINGS_PER_USER)
+        return Result.failure(ListingLimitReachedException())
+    return Result.success(true)
+  }
+
+  /**
+   * The batch that saves [saved] and its [addresses], and, for a new listing, raises the count in
+   * its owner's profile at [countedIn], which the rules require (#675).
+   */
+  private fun saveBatch(
+      listingRef: DocumentReference,
+      saved: Listing,
+      addresses: ListingAddresses,
+      countedIn: DocumentReference?,
+  ): WriteBatch {
+    // Without the areas, and merged: if an earlier attempt reached the server, the geocoding
+    // function has set them since, and the rules refuse an update that changes them.
+    val document =
+        listingToDocument(saved) - listOf(ListingFields.PICKUP_AREA, ListingFields.DROP_OFF_AREA)
+    val batch =
+        db.batch()
+            .set(listingRef, document, SetOptions.merge())
+            .set(
+                listingRef
+                    .collection(ListingAddressFields.COLLECTION)
+                    .document(ListingAddressFields.DOCUMENT),
+                addressesToDocument(addresses),
+            )
+    countedIn?.let {
+      batch.update(
+          it,
+          mapOf(
+              ProfileFields.LISTING_COUNT to FieldValue.increment(1),
+              ProfileFields.LAST_LISTING_ID to listingRef.id,
+          ),
+      )
+    }
+    return batch
+  }
+
+  /**
+   * The listing count stored in [profile]: 0 when missing, null when it is not stored as an integer
+   * from 0 up. [profile] is read from the server: the rules refuse the listing past the limit
+   * anyway, but a stale count from the cache would upload its photos for nothing, or, once the
+   * count can go down (#588), refuse a listing the owner made room for.
+   */
+  private fun storedCount(profile: DocumentSnapshot): Int? {
+    val count = profile.get(ProfileFields.LISTING_COUNT) ?: return 0
+    return intOrNull(count)?.takeIf { it >= 0 }
+  }
+
+  /**
+   * The result of the new listing [saved] at [listingRef], whose save the server refused with
+   * [error], read again from the server as [stored] (null if that read failed). If an earlier
+   * attempt queued offline saved it meanwhile, for the same owner, that attempt counted it, so
+   * [saved] and its [addresses] are saved over it again without raising the count, keeping the
+   * photos (they are its photos): succeeds with its id once the server confirms, fails with a
+   * TimeoutException if it does not in time, and with [error] if it refuses this save too.
+   * Otherwise deletes the [photoCount] photos uploaded for it, unless the listing could not be read
+   * or belongs to someone else, then fails with a [ListingLimitReachedException] if the owner at
+   * [profileRef] reached the limit meanwhile (another phone published at the same time), else with
+   * [error]. A read or a delete that fails is skipped, so [error] is never hidden by it; a photo
+   * left then stays in Storage.
+   */
+  private suspend fun refusedSave(
+      stored: DocumentSnapshot?,
+      listingRef: DocumentReference,
+      saved: Listing,
+      addresses: ListingAddresses,
+      profileRef: DocumentReference,
+      photoCount: Int,
+      error: Exception,
+  ): Result<String> {
+    if (stored?.exists() == true) {
+      if (stored.getString(ListingFields.OWNER_ID) == saved.ownerId) {
+        val confirmed =
+            orNull { confirmWrite { saveBatch(listingRef, saved, addresses, null).commit() } }
+                ?: return Result.failure(error)
+        return confirmedOrTimeout(saved.id, confirmed)
+      }
+    } else if (stored != null) {
+      repeat(photoCount) { index ->
+        orNull { photoRef(saved.id, index.toString()).delete().await() }
+      }
+    }
+    val profile = orNull { profileRef.get(Source.SERVER).await() }
+    val atLimit =
+        profile
+            ?.takeIf { it.exists() }
+            ?.let(::storedCount)
+            ?.let { it >= Listing.MAX_LISTINGS_PER_USER } == true
+    return Result.failure(if (atLimit) ListingLimitReachedException() else error)
+  }
+
+  /** Runs [block], or returns null if it fails (a cancellation still cancels). */
+  private suspend fun <T> orNull(block: suspend () -> T): T? =
+      try {
+        block()
+      } catch (e: FirebaseException) {
+        null
+      }
+
   override suspend fun getListingsByOwner(
       ownerId: String,
       fromServer: Boolean,
@@ -172,7 +323,7 @@ class ListingRepositoryFirestore(
       uri: Uri,
       uploader: String,
   ): String {
-    val ref = storage.reference.child("$PHOTOS_FOLDER/$listingId/$name.jpg")
+    val ref = photoRef(listingId, name)
     val metadata = storageMetadata {
       contentType = PHOTO_CONTENT_TYPE
       setCustomMetadata(UPLOADER_METADATA, uploader)
@@ -180,6 +331,10 @@ class ListingRepositoryFirestore(
     ref.putFile(uri, metadata).await()
     return ref.downloadUrl.await().toString()
   }
+
+  /** Where the photo named [name] of the listing [listingId] is stored. */
+  private fun photoRef(listingId: String, name: String): StorageReference =
+      storage.reference.child("$PHOTOS_FOLDER/$listingId/$name.jpg")
 
   internal companion object {
     // The Storage folder of listing photos, listings/{listingId}/ (see ARCHITECTURE.md).
