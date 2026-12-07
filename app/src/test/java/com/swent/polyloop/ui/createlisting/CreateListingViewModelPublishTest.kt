@@ -6,12 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.io.IOException
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,7 @@ class CreateListingViewModelPublishTest {
 
   private lateinit var listingRepository: FakeListingRepository
   private lateinit var authRepository: FakeAuthRepository
+  private lateinit var connectivityRepository: FakeConnectivityRepository
   private lateinit var viewModel: CreateListingViewModel
   private val deleted = mutableListOf<String>()
 
@@ -59,6 +62,7 @@ class CreateListingViewModelPublishTest {
     Dispatchers.setMain(UnconfinedTestDispatcher())
     listingRepository = FakeListingRepository()
     authRepository = FakeAuthRepository(signedInUser = me)
+    connectivityRepository = FakeConnectivityRepository()
     viewModel = storedViewModel()
   }
 
@@ -92,7 +96,13 @@ class CreateListingViewModelPublishTest {
       store: ViewModelStore = ViewModelStore(),
       fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
   ): CreateListingViewModel =
-      storedCreateListingViewModel(store, listingRepository, authRepository, fileScope) {
+      storedCreateListingViewModel(
+          store,
+          listingRepository,
+          authRepository,
+          connectivityRepository,
+          fileScope,
+      ) {
         deleted += it
       }
 
@@ -379,8 +389,127 @@ class CreateListingViewModelPublishTest {
   }
 
   @Test
+  fun offlineBlocksPublishAndComingBackOnlineEnablesIt() {
+    fillForm()
+    assertTrue(state.canPublish)
+
+    connectivityRepository.setOnline(false)
+    assertTrue(state.isOffline)
+    assertFalse(state.canPublish)
+    viewModel.onPublish()
+
+    assertTrue(listingRepository.receivedIds.isEmpty())
+    assertFalse(state.isPublishing)
+    assertFalse(state.publishFailed)
+    assertTrue(state.hasAttemptedPublish)
+    assertNull(state.publishedListingId)
+
+    connectivityRepository.setOnline(true)
+    assertFalse(state.isOffline)
+    assertTrue(state.canPublish)
+    viewModel.onPublish()
+    assertNotNull(state.publishedListingId)
+  }
+
+  @Test
+  fun offlineStillShowsTheErrorsOfEmptyFieldsWithoutPublishing() {
+    connectivityRepository.setOnline(false)
+
+    viewModel.onPublish()
+
+    assertTrue(state.hasAttemptedPublish)
+    assertTrue(listingRepository.receivedIds.isEmpty())
+  }
+
+  @Test
+  fun goingOfflineWhilePublishingKeepsThePublishAndTheForm() {
+    fillForm()
+    val gate = CompletableDeferred<Unit>()
+    listingRepository.gate = gate
+    viewModel.onPublish()
+
+    connectivityRepository.setOnline(false)
+
+    assertTrue(state.isPublishing)
+    assertEquals(photos, state.photos)
+    assertEquals("  Camping tent  ".take(80), state.title)
+    gate.complete(Unit)
+    assertNotNull(state.publishedListingId)
+    assertFalse(state.isPublishing)
+  }
+
+  @Test
+  fun aTimeoutKeepsTheWholeFormAndSetsPublishFailed() {
+    fillForm()
+    listingRepository.failure = TimeoutException("Listing not confirmed in time")
+
+    viewModel.onPublish()
+
+    assertTrue(state.publishFailed)
+    assertFalse(state.isPublishing)
+    assertNull(state.publishedListingId)
+    assertEquals(photos, state.photos)
+    assertEquals("  Camping tent  ", state.title)
+    assertEquals("  Light tent.  ", state.description)
+    assertEquals("15", state.pricePerDay)
+    assertEquals("180", state.itemValue)
+    assertEquals(from, state.availableFrom)
+    assertEquals("Route Cantonale 1, Ecublens", state.pickupAddress)
+    assertTrue(deleted.isEmpty())
+  }
+
+  @Test
+  fun aRetryAfterAFailureSavesAtTheSameId() {
+    fillForm()
+    listingRepository.failure = TimeoutException("Listing not confirmed in time")
+    viewModel.onPublish()
+    viewModel.onPublish()
+
+    listingRepository.failure = null
+    viewModel.onPublish()
+
+    val ids = listingRepository.receivedIds
+    assertEquals(3, ids.size)
+    assertTrue(ids.first().isNotBlank())
+    assertEquals(1, ids.toSet().size)
+    assertEquals(ids.first(), state.publishedListingId)
+    assertEquals(1, listingRepository.listings.size)
+  }
+
+  @Test
+  fun aSuccessfulPublishForgetsTheIdAndANewFormGetsAnotherOne() {
+    fillForm()
+    viewModel.onPublish()
+    val first = listingRepository.receivedIds.single()
+    val other = storedViewModel()
+    fillForm(other)
+
+    other.onPublish()
+    viewModel.onPublishedHandled()
+    fillForm()
+    viewModel.onPublish()
+
+    val ids = listingRepository.receivedIds
+    assertEquals(3, ids.size)
+    assertEquals(3, ids.toSet().size)
+    assertEquals(first, ids.first())
+  }
+
+  @Test
+  fun twoQuickTapsWhilePublishingStartOnlyOnePublish() {
+    fillForm()
+    listingRepository.gate = CompletableDeferred()
+
+    viewModel.onPublish()
+    viewModel.onPublish()
+
+    assertEquals(1, listingRepository.receivedIds.size)
+  }
+
+  @Test
   fun factoryBuildsTheViewModelAndRejectsOtherClasses() {
-    val factory = CreateListingViewModel.Factory(listingRepository, authRepository)
+    val factory =
+        CreateListingViewModel.Factory(listingRepository, authRepository, connectivityRepository)
 
     assertNotNull(factory.create(CreateListingViewModel::class.java))
     val rejected = runCatching { factory.create(OtherViewModel::class.java) }

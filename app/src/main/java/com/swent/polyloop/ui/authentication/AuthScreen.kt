@@ -55,6 +55,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthError
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
+import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.PasswordRuleList
 import com.swent.polyloop.ui.theme.PolyLoopTheme
@@ -144,6 +145,8 @@ fun AuthScreen(
           errorText = nameError?.let { stringResource(it) },
           testTag = C.Tag.auth_name_field,
           errorTestTag = C.Tag.auth_name_error,
+          maxLength = UserProfile.MAX_NAME_LENGTH,
+          counterTag = C.Tag.auth_name_counter,
       )
 
       Spacer(Modifier.height(4.dp))
@@ -253,6 +256,8 @@ private fun NameStep(
             },
         testTag = C.Tag.auth_name_field,
         errorTestTag = C.Tag.auth_name_error,
+        maxLength = UserProfile.MAX_NAME_LENGTH,
+        counterTag = C.Tag.auth_name_counter,
     )
 
     Spacer(Modifier.height(20.dp))
@@ -400,6 +405,9 @@ private fun RowScope.Tab(
  * @param isPassword whether to obscure the entered value.
  * @param errorContent error shown instead of [errorText], such as a list of messages; null when
  *   there is none.
+ * @param maxLength when set, a "used / max" character counter shows under the field, at the end.
+ *   The cap itself is applied by the ViewModel, which cuts the text it stores.
+ * @param counterTag the counter's test tag, used only with [maxLength].
  */
 @Composable
 internal fun AuthTextField(
@@ -413,6 +421,8 @@ internal fun AuthTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     isPassword: Boolean = false,
     errorContent: (@Composable () -> Unit)? = null,
+    maxLength: Int? = null,
+    counterTag: String = "",
 ) {
   val colors = MaterialTheme.colorScheme
 
@@ -461,17 +471,27 @@ internal fun AuthTextField(
   )
 
   // Keep a minimum height so the form does not jump when one error appears; several errors grow it.
-  Column(
-      modifier = Modifier.heightIn(min = 20.dp),
+  Row(
+      modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp),
   ) {
-    if (errorContent != null) {
-      errorContent()
-    } else if (errorText != null) {
+    Column(modifier = Modifier.weight(1f)) {
+      if (errorContent != null) {
+        errorContent()
+      } else if (errorText != null) {
+        Text(
+            text = errorText,
+            color = colors.error,
+            fontSize = 13.sp,
+            modifier = Modifier.testTag(errorTestTag),
+        )
+      }
+    }
+    if (maxLength != null) {
       Text(
-          text = errorText,
-          color = colors.error,
+          text = stringResource(R.string.name_character_count, value.length, maxLength),
+          color = colors.onSurfaceVariant,
           fontSize = 13.sp,
-          modifier = Modifier.testTag(errorTestTag),
+          modifier = Modifier.padding(start = 8.dp).testTag(counterTag),
       )
     }
   }

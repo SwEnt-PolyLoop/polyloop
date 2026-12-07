@@ -39,6 +39,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.myrentals.labelRes
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import com.swent.polyloop.ui.theme.PolyRed
@@ -62,7 +63,7 @@ fun ChatListScreen(viewModel: ChatListViewModel, onConversationClick: (String) -
 /**
  * Stateless Chat list content: the title, then a loading indicator, an error with a Retry button,
  * the empty state or the conversations, depending on [uiState]. [today] decides which messages are
- * from today.
+ * from today. While [uiState] says the phone is offline, the offline banner shows at the top.
  */
 @Composable
 fun ChatListContent(
@@ -77,6 +78,7 @@ fun ChatListContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.chat_list_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     Text(
         text = stringResource(R.string.chat_list_title),
         style = MaterialTheme.typography.headlineMedium,

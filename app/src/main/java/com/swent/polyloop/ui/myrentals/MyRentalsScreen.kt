@@ -50,6 +50,7 @@ import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.badgeColors
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.components.lastAnswerDay
@@ -87,7 +88,8 @@ fun MyRentalsScreen(
  * Stateless My rentals content: the title and the Borrowing / Lending tabs, then a loading
  * indicator, an error with a Retry button, the empty state of the tab or its rows, depending on
  * [uiState]. Both tabs show their rows in two sections, REQUESTS and CURRENT, each only when it has
- * rows.
+ * rows. [zone] turns the close date into a day; tests pass a fixed one. While [uiState] says the
+ * phone is offline, the offline banner shows at the top.
  */
 @Composable
 fun MyRentalsContent(
@@ -97,6 +99,7 @@ fun MyRentalsContent(
     onRetry: () -> Unit,
     onReviewRequest: (String) -> Unit = {},
     today: LocalDate = LocalToday.current,
+    zone: ZoneId = ZoneId.systemDefault(),
     onOpenChat: (String) -> Unit = {},
 ) {
   Column(
@@ -105,6 +108,7 @@ fun MyRentalsContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.my_rentals_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     Text(
         text = stringResource(R.string.my_rentals_title),
         style = MaterialTheme.typography.headlineMedium,
@@ -191,6 +195,7 @@ fun MyRentalsContent(
                     row = row,
                     personLine = row.personLine(tab),
                     today = today,
+                    zone = zone,
                     onClick = { onRentalClick(row.rentalId) },
                 )
               } else {
@@ -211,6 +216,7 @@ fun MyRentalsContent(
                   row = row,
                   personLine = row.personLine(tab),
                   today = today,
+                  zone = zone,
                   onClick = { onRentalClick(row.rentalId) },
               )
             }
@@ -356,7 +362,13 @@ private fun OfferRequestCard(
  * (see [currentLine]). Tapping it calls [onClick].
  */
 @Composable
-private fun RentalCard(row: RentalRow, personLine: String, today: LocalDate, onClick: () -> Unit) {
+private fun RentalCard(
+    row: RentalRow,
+    personLine: String,
+    today: LocalDate,
+    zone: ZoneId,
+    onClick: () -> Unit,
+) {
   OutlinedCard(
       onClick = onClick,
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.my_rentals_row_ + row.rentalId),
@@ -366,7 +378,7 @@ private fun RentalCard(row: RentalRow, personLine: String, today: LocalDate, onC
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       RentalCardTop(row = row, isNewRequest = false, personLine = personLine)
-      row.currentLine(today)?.let {
+      row.currentLine(today, zone)?.let {
         Text(
             text = it,
             style = MaterialTheme.typography.bodyMedium,
@@ -440,12 +452,12 @@ private fun RentalRow.personLine(tab: RentalsTab): String =
 /**
  * What comes next for a rental, on both tabs: the dates while requested, "Pickup 22 Oct · area"
  * once accepted, "Return by 9 Oct · area" while active or overdue, the drop-off area alone while
- * disputed, frozen or lost, "Closed 2 Oct" once closed, and null when returned, declined or
- * cancelled. "· area" is left out when the area is blank, and the line is null when nothing is
- * left.
+ * disputed or lost, "Closed 2 Oct" once closed (the close date in [zone], or the last day for
+ * rentals closed before it was stored), and null when returned, declined or cancelled. The area
+ * part is left out when the area is blank, and the line is null when nothing is left.
  */
 @Composable
-private fun RentalRow.currentLine(today: LocalDate): String? {
+private fun RentalRow.currentLine(today: LocalDate, zone: ZoneId): String? {
   val date =
       when (status) {
         RentalStatus.REQUESTED -> {
@@ -463,13 +475,14 @@ private fun RentalRow.currentLine(today: LocalDate): String? {
                 R.string.my_rentals_return_by,
                 formatDay(returnDate, withYear = returnDate.year != today.year),
             )
-        // Rental has no closing date, and adding one is a data model change, so the last day of
-        // the rental stands in for it for now.
-        RentalStatus.CLOSED ->
-            stringResource(
-                R.string.my_rentals_closed_on,
-                formatDay(returnDate, withYear = returnDate.year != today.year),
-            )
+        // Rentals closed before closedAt was stored have none, so their last day stands in for it.
+        RentalStatus.CLOSED -> {
+          val closedDay = closedAt?.atZone(zone)?.toLocalDate() ?: returnDate
+          stringResource(
+              R.string.my_rentals_closed_on,
+              formatDay(closedDay, withYear = closedDay.year != today.year),
+          )
+        }
         else -> null
       }
   // location is the pickup area while accepted and the drop-off area once picked up.
@@ -487,7 +500,6 @@ private val STATUSES_WITH_AREA =
         RentalStatus.ACTIVE,
         RentalStatus.OVERDUE,
         RentalStatus.DISPUTED,
-        RentalStatus.FROZEN,
         RentalStatus.LOST,
     )
 
@@ -585,7 +597,6 @@ internal val RentalStatus.labelRes: Int
         RentalStatus.OVERDUE -> R.string.rental_status_overdue
         RentalStatus.LOST -> R.string.rental_status_lost
         RentalStatus.DISPUTED -> R.string.rental_status_disputed
-        RentalStatus.FROZEN -> R.string.rental_status_frozen
       }
 
 @Preview(showBackground = true)

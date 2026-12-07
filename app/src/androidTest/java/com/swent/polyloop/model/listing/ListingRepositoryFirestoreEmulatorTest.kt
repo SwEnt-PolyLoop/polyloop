@@ -123,6 +123,34 @@ class ListingRepositoryFirestoreEmulatorTest {
   }
 
   @Test
+  fun anEditKeepsUploadedPhotosAndNeverReplacesAStoredOne() {
+    runBlocking {
+      val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()
+      val before = repository.getListing(id).getOrThrow()!!
+      val newPhoto = photos(1).single().toString()
+      val moved = ListingAddresses("Avenue Piccard 3, Lausanne", "Route Cantonale 2, Ecublens")
+      // The first photo is removed, but its file stays: a rental may show it as its cover.
+      val photos = before.photoUrls.drop(1) + newPhoto
+
+      repository.updateListing(before.copy(title = "Bigger tent"), moved, photos).getOrThrow()
+
+      val after = repository.getListing(id).getOrThrow()!!
+      assertEquals("Bigger tent", after.title)
+      assertEquals(listing.status, after.status)
+      assertEquals(before.photoUrls.drop(1), after.photoUrls.take(2))
+      // The new photo has a name of its own, and the removed one's file is still there.
+      assertTrue(after.photoUrls[2], after.photoUrls[2].contains("listings%2F$id%2F"))
+      assertTrue(
+          before.photoUrls.none {
+            it.substringBefore('?') == after.photoUrls[2].substringBefore('?')
+          }
+      )
+      Firebase.storage.reference.child("listings/$id/0.jpg").metadata.await()
+      assertEquals(moved, repository.getAddresses(id).getOrThrow())
+    }
+  }
+
+  @Test
   fun photosAreTaggedWithTheUidOfTheirUploader() {
     runBlocking {
       val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()
@@ -175,6 +203,49 @@ class ListingRepositoryFirestoreEmulatorTest {
       )
 
       assertEquals(MapPoint(46.52, 6.57), repository.getListing(id).getOrThrow()?.pickupPoint)
+    }
+  }
+
+  @Test
+  fun aRetryAfterTheCloudFunctionSetTheAreasSucceedsAndKeepsThem() {
+    runBlocking {
+      val id = "listing-${UUID.randomUUID()}"
+      repository
+          .createListing(listing.copy(id = id), addresses, photos(Listing.MIN_PHOTOS))
+          .onSuccess { createdIds += it }
+          .getOrThrow()
+      // What geocodeListingAddresses writes once the first attempt reached the server.
+      FirebaseEmulator.updateDocumentAsAdmin(
+          "${ListingFields.COLLECTION}/$id",
+          mapOf(
+              ListingFields.PICKUP_AREA to "Ecublens",
+              ListingFields.DROP_OFF_AREA to "Lausanne",
+              "pickupPoint" to GeoPoint(46.52, 6.57),
+          ),
+      )
+
+      val retried =
+          repository.createListing(listing.copy(id = id), addresses, photos(Listing.MIN_PHOTOS))
+
+      assertEquals(id, retried.getOrThrow())
+      assertEquals(1, listingCountForOwner())
+      val saved = repository.getListing(id).getOrThrow()!!
+      assertEquals("Ecublens", saved.pickupArea)
+      assertEquals("Lausanne", saved.dropOffArea)
+      assertEquals(MapPoint(46.52, 6.57), saved.pickupPoint)
+    }
+  }
+
+  @Test
+  fun theFirstCreateLeavesTheAreasOutAndTheyReadAsEmpty() {
+    runBlocking {
+      val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()
+
+      val raw = Firebase.firestore.collection(ListingFields.COLLECTION).document(id).get().await()
+
+      assertFalse(raw.contains(ListingFields.PICKUP_AREA))
+      assertFalse(raw.contains(ListingFields.DROP_OFF_AREA))
+      assertEquals("", repository.getListing(id).getOrThrow()!!.pickupArea)
     }
   }
 

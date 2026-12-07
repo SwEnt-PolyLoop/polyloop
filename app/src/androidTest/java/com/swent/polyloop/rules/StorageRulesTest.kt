@@ -99,11 +99,11 @@ class StorageRulesTest {
     Firebase.auth.signInWithEmailAndPassword(ownerEmail, PASSWORD).await()
   }
 
-  /** Runs [block] and fails unless the rules refuse it. */
-  private suspend fun assertDenied(block: suspend () -> Unit) {
+  /** Runs [block] and fails unless the rules refuse it, naming the request as [what]. */
+  private suspend fun assertDenied(what: String = "this request", block: suspend () -> Unit) {
     try {
       block()
-      fail("The rules should have refused this request")
+      fail("The rules should have refused $what")
     } catch (e: StorageException) {
       assertEquals(StorageException.ERROR_NOT_AUTHORIZED, e.errorCode)
     }
@@ -147,14 +147,14 @@ class StorageRulesTest {
       }
 
   @Test
-  fun ownerCannotChangeThePhotosOfAListingWhileABookingEndsTodayOrLater() =
+  fun ownerOnlyAddsNewPhotosToABookedListingWhileABookingEndsTodayOrLater() =
       runBlocking<Unit> {
         photo().putBytes(bytes, jpeg).await()
         publishListing()
         bookListing(today.minusDays(30) to today.minusDays(28), today.minusDays(2) to today)
 
-        assertDenied { photo().putBytes(bytes, jpeg).await() }
-        assertDenied { photo("1.jpg").putBytes(bytes, jpeg).await() }
+        photo(NEW_NAME).putBytes(bytes, jpeg).await()
+        assertDenied { photo().putBytes(byteArrayOf(9), jpeg).await() }
         assertDenied { photo().updateMetadata(jpeg).await() }
         assertDenied { photo().delete().await() }
         assertArrayEquals(bytes, photo().getBytes(MAX_BYTES).await())
@@ -171,7 +171,7 @@ class StorageRulesTest {
 
         // Cancelling a rental removes its range, as cancelRental does.
         bookListing(over)
-        photo("1.jpg").putBytes(bytes, jpeg).await()
+        photo().putBytes(bytes, jpeg).await()
         photo().delete().await()
       }
 
@@ -210,11 +210,14 @@ class StorageRulesTest {
       }
 
   @Test
-  fun onlyPhotosNamed0To9JpgAreAccepted() =
+  fun onlyPhotosNamed0To9JpgOrAUuidAreAccepted() =
       runBlocking<Unit> {
         photo("9.jpg").putBytes(bytes, jpeg).await()
+        photo(NEW_NAME).putBytes(bytes, jpeg).await()
 
         assertDenied { photo("10.jpg").putBytes(bytes, jpeg).await() }
+        assertDenied { photo(NEW_NAME.uppercase()).putBytes(bytes, jpeg).await() }
+        assertDenied { photo("01.jpg").putBytes(bytes, jpeg).await() }
         assertDenied { photo("tent.jpg").putBytes(bytes, jpeg).await() }
         assertDenied { photo("0.png").putBytes(bytes, jpeg).await() }
       }
@@ -286,6 +289,28 @@ class StorageRulesTest {
         val uid = Firebase.auth.createUserWithEmailAndPassword(email, PASSWORD).await().user!!.uid
 
         assertDenied { profilePhoto(uid).putBytes(bytes, jpeg).await() }
+      }
+
+  @Test
+  fun verifiedLookAlikeEpflDomainsAreRefusedButEpflChIsAccepted() =
+      runBlocking<Unit> {
+        profilePhoto().putBytes(bytes, jpeg).await()
+
+        // The address must end in exactly @epfl.ch: no subdomain, nothing after it.
+        for (domain in listOf("epfl.ch.evil.com", "sub.epfl.ch")) {
+          val uid =
+              FirebaseEmulator.signUpVerified("storage-${UUID.randomUUID()}@$domain", PASSWORD)
+          assertDenied("reading a profile photo as @$domain") {
+            profilePhoto().getBytes(MAX_BYTES).await()
+          }
+          assertDenied("uploading a profile photo as @$domain") {
+            profilePhoto(uid).putBytes(bytes, jpeg).await()
+          }
+        }
+
+        val uid = FirebaseEmulator.signUpVerified("storage-${UUID.randomUUID()}@epfl.ch", PASSWORD)
+        assertArrayEquals(bytes, profilePhoto().getBytes(MAX_BYTES).await())
+        profilePhoto(uid).putBytes(bytes, jpeg).await()
       }
 
   @Test
@@ -452,5 +477,8 @@ class StorageRulesTest {
     // The custom metadata holding the uid of the user who uploaded a listing photo.
     const val UPLOADER = "uploader"
     const val OTHER_UID = "someone-else"
+
+    // The name an edit gives a new photo: a random UUID.
+    const val NEW_NAME = "0f8fad5b-d9cb-469f-a165-70867728950e.jpg"
   }
 }

@@ -29,18 +29,57 @@ interface ListingRepository {
 
   /**
    * Uploads [photos] in order, then saves [listing] with their URLs and its exact [addresses], and
-   * returns the new listing's id. The listing's id and photoUrls are ignored; its ownerId and
-   * status are saved as given.
+   * returns the listing's id. The listing's photoUrls are ignored; its ownerId and status are saved
+   * as given.
+   *
+   * The listing is saved at [Listing.id] when it is given, so calling again with the same id (a
+   * retry) overwrites the same photos and documents instead of creating a second listing. A blank
+   * id gets a new one. An id that is not a valid document id fails with an
+   * IllegalArgumentException.
    *
    * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
    * published (see [Listing.canPublish]). Fails with the cause if a photo cannot be uploaded or the
-   * listing cannot be saved; nothing is saved then, but photos already uploaded stay in Storage.
+   * listing cannot be saved, and with a TimeoutException if the server has not confirmed the save
+   * in time (offline, or the connection dropped): Firestore still sends it later, so a retry must
+   * use the same id. Nothing is saved on the other failures, but photos already uploaded stay in
+   * Storage.
    */
   suspend fun createListing(
       listing: Listing,
       addresses: ListingAddresses,
       photos: List<Uri>,
   ): Result<String>
+
+  /**
+   * The exact addresses of the listing with this [id], which only its owner can read. Null if it
+   * has none, or for a blank id or one containing "/". Fails with the cause if they cannot be read,
+   * e.g. for someone else's listing. Fails by default, for the test repositories that do not
+   * implement it.
+   */
+  suspend fun getAddresses(id: String): Result<ListingAddresses?> =
+      Result.failure(UnsupportedOperationException("getAddresses"))
+
+  /**
+   * Saves the owner's changes to the existing [listing], found by its id, and its exact
+   * [addresses]. [photos] are its photos in order: those already uploaded (see [isUploadedPhoto])
+   * keep their URL, and those still on the phone are uploaded first, each under a new random name,
+   * so no file the stored listing or a rental still shows is ever replaced. Only the fields the
+   * owner may change are written: never the owner, the status, the areas, the points or the booked
+   * ranges.
+   *
+   * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
+   * published (see [Listing.canPublish]). Fails with the cause if a photo cannot be uploaded or the
+   * listing cannot be saved, e.g. when its window ends before its last booked day; nothing is saved
+   * then, but photos already uploaded stay in Storage. Fails with a `TimeoutException` when the
+   * server does not confirm the save in time (e.g. the connection dropped): the phone keeps it
+   * queued, so it may still be saved once it is back online. Fails by default, for the test
+   * repositories that do not implement it.
+   */
+  suspend fun updateListing(
+      listing: Listing,
+      addresses: ListingAddresses,
+      photos: List<String>,
+  ): Result<Unit> = Result.failure(UnsupportedOperationException("updateListing"))
 
   /**
    * The listings put up by [ownerId], whatever their status (their owner also sees drafts), in no

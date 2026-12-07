@@ -167,4 +167,11 @@ class ListingTest {
     assertEquals(setOf(oct(1), oct(2), oct(3), oct(8)), bookedDays(ranges))
     assertEquals(emptySet<LocalDate>(), bookedDays(emptyList()))
   }
+
+  @Test
+  fun onlyHttpUrlsAreUploadedPhotos() {
+    assertTrue(isUploadedPhoto("https://firebasestorage.googleapis.com/v0/b/x/o/a.jpg"))
+    assertTrue(isUploadedPhoto("http://10.0.2.2:9199/v0/b/x/o/a.jpg"))
+    assertFalse(isUploadedPhoto("file:///data/listing_photos/a.jpg"))
+  }
 }

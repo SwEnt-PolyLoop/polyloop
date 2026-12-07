@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
 import com.swent.polyloop.model.chat.ChatRepository
 import com.swent.polyloop.model.chat.Conversation
+import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import java.time.Instant
 import kotlinx.coroutines.Job
@@ -43,20 +44,26 @@ data class ChatListRow(
  * State of the Chat list screen. [rows] are newest first. On an error the last rows are kept.
  * [errorMsg] is non-null when the conversations cannot be loaded (or nobody is signed in); it is
  * blank when there is no message to show, and the screen then shows a generic text.
+ *
+ * @property isOffline true while the phone is offline; the screen then shows the offline banner.
  */
 data class ChatListUiState(
     val rows: List<ChatListRow> = emptyList(),
     val isLoading: Boolean = true,
     val errorMsg: String? = null,
+    val isOffline: Boolean = false,
 )
 
 /**
  * Shows the signed-in user's conversations, one per rental. The list follows the repository live,
  * so a new message moves its conversation to the top without reloading.
+ *
+ * @param connectivityRepository tells whether the phone is online, for the offline banner.
  */
 class ChatListViewModel(
     private val chatRepository: ChatRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(ChatListUiState())
@@ -65,6 +72,12 @@ class ChatListViewModel(
   private var observing: Job? = null
 
   init {
+    // Apart from observe(), so that retry() never stops following the connection.
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
     observe()
   }
 
@@ -90,17 +103,21 @@ class ChatListViewModel(
     }
   }
 
-  /** Builds the ViewModel with its dependencies (manual constructor injection). */
+  /**
+   * Builds the ViewModel with its dependencies (manual constructor injection), including the
+   * [connectivityRepository] it reads the offline banner from.
+   */
   class Factory(
       private val chatRepository: ChatRepository,
       private val authRepository: AuthRepository,
+      private val connectivityRepository: ConnectivityRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(ChatListViewModel::class.java)) {
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return ChatListViewModel(chatRepository, authRepository) as T
+      return ChatListViewModel(chatRepository, authRepository, connectivityRepository) as T
     }
   }
 

@@ -25,10 +25,8 @@ enum class ListingRentalState(val rentalStatus: RentalStatus?, val priority: Int
   OVERDUE(RentalStatus.OVERDUE, priority = 4),
   /** A dispute about a rental is open. */
   DISPUTED(RentalStatus.DISPUTED, priority = 5),
-  /** A dispute went to court: the deposit is frozen until an admin applies the ruling. */
-  FROZEN(RentalStatus.FROZEN, priority = 6),
   /** A borrower never gave the item back. */
-  LOST(RentalStatus.LOST, priority = 7),
+  LOST(RentalStatus.LOST, priority = 6),
 }
 
 /**

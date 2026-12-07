@@ -11,6 +11,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,6 +25,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
@@ -234,6 +237,29 @@ class CreateListingScreenTest {
   }
 
   @Test
+  fun offlineShowsTheBannerAndDisablesPublishWithItsReason() {
+    setContent(CreateListingUiState(isOffline = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_needs_connection)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.create_listing_publish_needs_connection))
+  }
+
+  @Test
+  fun onlineShowsNoBannerAndEnablesPublish() {
+    setContent(CreateListingUiState())
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_needs_connection)
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsEnabled()
+  }
+
+  @Test
   fun emptyFieldErrorsAreHiddenBeforePublishAttempt() {
     setContent(CreateListingUiState())
 
@@ -394,7 +420,7 @@ class CreateListingScreenTest {
           ): Result<String> = Result.success("new-listing")
         }
     val auth = FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me"))
-    val viewModel = CreateListingViewModel(repository, auth)
+    val viewModel = CreateListingViewModel(repository, auth, FakeConnectivityRepository())
     var opened: String? = null
     composeTestRule.setContent {
       CreateListingScreen(viewModel = viewModel, onListingPublished = { opened = it })
@@ -431,7 +457,12 @@ class CreateListingScreenTest {
 
   @Test
   fun screenSendsTypingAndPublishToTheViewModel() {
-    val viewModel = CreateListingViewModel(UnusedListingRepository(), FakeAuthRepository())
+    val viewModel =
+        CreateListingViewModel(
+            UnusedListingRepository(),
+            FakeAuthRepository(),
+            FakeConnectivityRepository(),
+        )
     composeTestRule.setContent {
       CreateListingScreen(viewModel = viewModel, onListingPublished = {})
     }
@@ -448,7 +479,12 @@ class CreateListingScreenTest {
     val today = LocalDate.of(2026, 10, 1)
     val from = today.plusDays(2)
     val to = today.plusDays(5)
-    val viewModel = CreateListingViewModel(UnusedListingRepository(), FakeAuthRepository())
+    val viewModel =
+        CreateListingViewModel(
+            UnusedListingRepository(),
+            FakeAuthRepository(),
+            FakeConnectivityRepository(),
+        )
     composeTestRule.setContent {
       val uiState by viewModel.uiState.collectAsState()
       CreateListingContent(

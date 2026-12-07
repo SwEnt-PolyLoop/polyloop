@@ -69,15 +69,30 @@ internal fun DisputeHeader(uiState: DisputeUiState) {
     }
     Text(
         text =
-            stringResource(
-                if (uiState.afterLateFees) R.string.dispute_item_deposit_after_late_fees
-                else R.string.dispute_item_deposit,
-                uiState.itemTitle,
-                uiState.deposit,
-            ),
+            when {
+              uiState.deposit == null ->
+                  stringResource(R.string.dispute_item_deposit_unknown, uiState.itemTitle)
+              uiState.afterLateFees ->
+                  stringResource(
+                      R.string.dispute_item_deposit_after_late_fees,
+                      uiState.itemTitle,
+                      uiState.deposit,
+                  )
+              else ->
+                  stringResource(R.string.dispute_item_deposit, uiState.itemTitle, uiState.deposit)
+            },
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag(C.Tag.dispute_item_deposit),
+        modifier =
+            Modifier.testTag(C.Tag.dispute_item_deposit)
+                .unknownAmountDescription(
+                    unknown = uiState.deposit == null,
+                    description =
+                        stringResource(
+                            R.string.dispute_item_deposit_unknown_description,
+                            uiState.itemTitle,
+                        ),
+                ),
     )
     DisputeStepper(
         stage = uiState.stage,

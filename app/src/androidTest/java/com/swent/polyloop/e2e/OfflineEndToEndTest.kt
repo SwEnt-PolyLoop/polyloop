@@ -58,6 +58,7 @@ class OfflineEndToEndTest : EndToEndTestBase() {
     assertRoute(Screen.MyRentals)
     composeTestRule.onNodeWithTag(C.Tag.my_rentals_tab_borrowing).performClick()
     waitForTag(row)
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
     openFromMenu(Screen.Wallet)
     waitForText(C.Tag.wallet_available, BALANCE.toString())
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()

@@ -459,6 +459,22 @@ class ChatViewModelTest {
   }
 
   @Test
+  fun isOfflineFollowsTheConnection() {
+    val connectivity = FakeConnectivityRepository(online = true)
+    val vm = viewModel(connectivity = connectivity)
+    val loaded = vm.uiState.value
+    assertFalse(loaded.isOffline)
+
+    connectivity.setOnline(false)
+    assertTrue(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(true)
+    assertFalse(vm.uiState.value.isOffline)
+    assertEquals(loaded.header, vm.uiState.value.header)
+    assertEquals(loaded.messages, vm.uiState.value.messages)
+  }
+
+  @Test
   fun reconnectingWithTheChatOpenMarksItAsRead() {
     val connectivity = FakeConnectivityRepository(online = false)
     viewModel(connectivity = connectivity).onStarted()
