@@ -67,9 +67,13 @@ fun CreateListingScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // The navigation waiting for the user's answer; the dialog shows while it is set.
   var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
-  val guardsLeaving = uiState.hasChanges || uiState.isPublishing
-  BackHandler(enabled = guardsLeaving) { if (!uiState.isPublishing) pendingLeave = onNavigateBack }
-  GuardLeaving(enabled = guardsLeaving) { leave -> if (!uiState.isPublishing) pendingLeave = leave }
+  val guardsLeaving = uiState.leaveMode != LeaveMode.AT_ONCE
+  BackHandler(enabled = guardsLeaving) {
+    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = onNavigateBack
+  }
+  GuardLeaving(enabled = guardsLeaving) { leave ->
+    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = leave
+  }
   var cameraPermissionGranted by rememberSaveable { mutableStateOf<Boolean?>(null) }
   val cameraPermissionLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

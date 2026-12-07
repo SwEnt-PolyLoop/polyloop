@@ -229,4 +229,20 @@ class CreateListingUiStateTest {
 
     assertFalse(flagsOnly.hasChanges)
   }
+
+  @Test
+  fun anUntouchedFormLeavesAtOnce() {
+    assertEquals(LeaveMode.AT_ONCE, CreateListingUiState().leaveMode)
+  }
+
+  @Test
+  fun aChangedFormAsksBeforeLeaving() {
+    assertEquals(LeaveMode.ASK, CreateListingUiState(title = complete.title).leaveMode)
+  }
+
+  @Test
+  fun publishingWaitsWithOrWithoutChanges() {
+    assertEquals(LeaveMode.WAIT, complete.copy(isPublishing = true).leaveMode)
+    assertEquals(LeaveMode.WAIT, CreateListingUiState(isPublishing = true).leaveMode)
+  }
 }

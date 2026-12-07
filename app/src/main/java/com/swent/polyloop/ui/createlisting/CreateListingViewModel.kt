@@ -123,7 +123,22 @@ data class CreateListingUiState(
   val hasChanges: Boolean
     get() = formFields() != EMPTY_FORM_FIELDS
 
-  /** The values the user fills in, in a fixed order, for [hasChanges]. */
+  /**
+   * What leaving the form does now: [LeaveMode.WAIT] while publishing, so the upload is never cut,
+   * [LeaveMode.ASK] once the form has changes, and [LeaveMode.AT_ONCE] otherwise.
+   */
+  val leaveMode: LeaveMode
+    get() =
+        when {
+          isPublishing -> LeaveMode.WAIT
+          hasChanges -> LeaveMode.ASK
+          else -> LeaveMode.AT_ONCE
+        }
+
+  /**
+   * The values the user fills in, in a fixed order, for [hasChanges]. A field added to the form
+   * must be added here too, or leaving would drop it without asking.
+   */
   private fun formFields(): List<Any?> =
       listOf(
           title,
@@ -160,6 +175,16 @@ data class CreateListingUiState(
   private companion object {
     val EMPTY_FORM_FIELDS = CreateListingUiState().formFields()
   }
+}
+
+/** What leaving the Create listing form does: see [CreateListingUiState.leaveMode]. */
+enum class LeaveMode {
+  /** Nothing would be lost: leave at once. */
+  AT_ONCE,
+  /** The form has changes: ask "Discard this listing?" first. */
+  ASK,
+  /** A publish is running: stay until it ends. */
+  WAIT,
 }
 
 /**
