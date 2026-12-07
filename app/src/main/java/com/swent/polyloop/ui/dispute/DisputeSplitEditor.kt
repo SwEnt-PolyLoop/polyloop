@@ -209,9 +209,12 @@ internal fun SplitBar(lenderPercent: Int, modifier: Modifier = Modifier) {
   }
 }
 
-/** [label] on the left, and [amount] PolyPoints in bold on the right. */
+/**
+ * [label] on the left, and [amount] PolyPoints in bold on the right; see [amountText] for a null
+ * [amount].
+ */
 @Composable
-internal fun GetBackRow(label: String, amount: Int, modifier: Modifier = Modifier) {
+internal fun GetBackRow(label: String, amount: Int?, modifier: Modifier = Modifier) {
   Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
     Text(
         text = label,
@@ -219,9 +222,10 @@ internal fun GetBackRow(label: String, amount: Int, modifier: Modifier = Modifie
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-        text = stringResource(R.string.dispute_amount, amount),
+        text = amountText(amount),
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Bold,
+        modifier = Modifier.unknownAmountDescription(amount == null),
     )
   }
 }

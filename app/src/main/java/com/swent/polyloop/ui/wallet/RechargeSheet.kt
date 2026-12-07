@@ -25,11 +25,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,7 +106,9 @@ internal fun rechargeAmount(text: String): Int? =
  *
  * @param available the available balance in PP, or null while unknown ("—").
  * @param status where the recharge stands: [RechargeStatus.SENDING] shows a spinner and blocks the
- *   button, [RechargeStatus.ERROR] shows the failure under the notice.
+ *   button and keeps the sheet open, [RechargeStatus.ERROR] shows the failure under the notice.
+ * @param failure why the recharge failed; each kind has its own translated text, and null shows the
+ *   generic one.
  * @param enabled whether a recharge can be sent; false while offline or unreachable.
  * @param onConfirm called with the valid amount when the user confirms.
  * @param onEdit called each time the user edits the amount, to hide an earlier failure.
@@ -115,6 +119,7 @@ internal fun rechargeAmount(text: String): Int? =
 fun RechargeSheet(
     available: Int?,
     status: RechargeStatus,
+    failure: RechargeFailure?,
     enabled: Boolean,
     onConfirm: (Int) -> Unit,
     onEdit: () -> Unit,
@@ -127,9 +132,18 @@ fun RechargeSheet(
   val canConfirm = amount != null && enabled && !sending
   val inputError = if (touched) rechargeInputError(text) else null
 
+  // Read when a drag ends, not when the state is made, so it must see the latest value.
+  val sendingNow by rememberUpdatedState(sending)
   ModalBottomSheet(
-      onDismissRequest = onDismiss,
-      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+      // The scrim and Back come here too: nothing closes the sheet while a recharge is sending,
+      // that is until the server answers or the call times out (70 s with the SDK's default
+      // callable timeout), so a longer timeout would also keep the sheet locked for longer.
+      onDismissRequest = { if (!sendingNow) onDismiss() },
+      sheetState =
+          rememberModalBottomSheetState(
+              skipPartiallyExpanded = true,
+              confirmValueChange = { !(sendingNow && it == SheetValue.Hidden) },
+          ),
       modifier = Modifier.testTag(C.Tag.wallet_recharge_sheet),
       contentWindowInsets = { WindowInsets.navigationBars },
   ) {
@@ -186,9 +200,10 @@ fun RechargeSheet(
             modifier = Modifier.testTag(C.Tag.wallet_recharge_offline),
         )
       }
-      if (status == RechargeStatus.ERROR) {
+      // Offline, the line above already says it.
+      if (status == RechargeStatus.ERROR && failure != RechargeFailure.OFFLINE) {
         Text(
-            text = stringResource(R.string.wallet_recharge_failed),
+            text = rechargeFailureText(failure),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.testTag(C.Tag.wallet_recharge_failed),
@@ -217,6 +232,22 @@ fun RechargeSheet(
     }
   }
 }
+
+/** The text for a failed recharge: one string per kind, the generic one for anything else. */
+@Composable
+private fun rechargeFailureText(failure: RechargeFailure?): String =
+    when (failure) {
+      RechargeFailure.OFFLINE -> stringResource(R.string.wallet_recharge_offline)
+      RechargeFailure.AMOUNT_REFUSED ->
+          stringResource(
+              R.string.wallet_recharge_error_refused,
+              WalletRepository.MIN_RECHARGE,
+              WalletRepository.MAX_RECHARGE,
+          )
+      RechargeFailure.OVERFLOW -> stringResource(R.string.wallet_recharge_error_overflow)
+      RechargeFailure.OTHER,
+      null -> stringResource(R.string.wallet_recharge_failed)
+    }
 
 /** The message under the amount field for [error]. */
 @Composable

@@ -2,77 +2,42 @@
 
 package com.swent.polyloop.ui.rentaldetail
 
-import com.swent.polyloop.model.auth.AuthUser
-import com.swent.polyloop.model.auth.FakeAuthRepository
-import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeRepository
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.dispute.Proposal
-import com.swent.polyloop.model.profile.FakeProfileRepository
-import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
-import com.swent.polyloop.model.rental.InMemoryServerClockStore
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
-import com.swent.polyloop.model.rental.ServerClock
-import com.swent.polyloop.ui.listingdetail.FakeListingRepository
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.closed
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.closedAt
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.newViewModel
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.rentalsWith
+import com.swent.polyloop.ui.rentaldetail.ClosedRentalFixtures.returned
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 /**
  * The Closed state of Rental detail: how the rental closed is read from its dispute, only for a
- * closed rental, and the server's day is never read.
+ * closed rental, and the server's day is never read. The rental and the people are in
+ * [ClosedRentalFixtures].
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class RentalDetailViewModelClosedTest {
 
-  private val now = Instant.parse("2026-10-10T10:00:00Z")
-  private val closedAt = Instant.parse("2026-10-09T09:15:00Z")
-
-  private val returned =
-      Rental(
-          id = "r1",
-          listingId = "l1",
-          listingTitle = "Ski helmet",
-          ownerId = "owner",
-          ownerName = "Mara",
-          borrowerId = "borrower",
-          borrowerName = "Loca",
-          startDate = LocalDate.of(2026, 10, 1),
-          endDate = LocalDate.of(2026, 10, 8),
-          status = RentalStatus.RETURNED,
-          pricePerDay = 15,
-          totalPrice = 120,
-          pickupArea = "Ecublens",
-          dropOffArea = "Renens",
-          pickupAddress = "Route Cantonale 1",
-          returnAddress = "Rue de Lausanne 10",
-          deposit = 60,
-          lateFees = 17,
-          returnedAt = Instant.parse("2026-10-08T16:40:00Z"),
-          createdAt = Instant.parse("2026-09-20T10:00:00Z"),
-      )
-
-  private val closed = returned.copy(status = RentalStatus.CLOSED, closedAt = closedAt)
+  // Unconfined, so the server clock's reads finish before each assertion too.
+  @get:Rule val mainDispatcher = MainDispatcherRule()
 
   /** A dispute settled by an agreed split, as `acceptSplit` leaves it. */
   private val settledDispute =
@@ -82,12 +47,6 @@ class RentalDetailViewModelClosedTest {
           proposals = listOf(Proposal("owner", 70, Instant.parse("2026-10-08T18:00:00Z"))),
           escalatesAt = Instant.parse("2026-11-07T18:00:00Z"),
           agreedAt = closedAt,
-      )
-
-  private val profiles =
-      listOf(
-          UserProfile("owner", "Mara Rossi", "m@epfl.ch", averageRating = 4.6, reviewCount = 5),
-          UserProfile("borrower", "Loca Meier", "l@epfl.ch", averageRating = 3.0, reviewCount = 2),
       )
 
   /**
@@ -109,41 +68,21 @@ class RentalDetailViewModelClosedTest {
   private lateinit var fakeDisputes: FakeDisputeRepository
   private lateinit var disputes: CountingDisputeRepository
 
-  // Also runs the server clock's reads, so they finish before each assertion.
-  private val testDispatcher = UnconfinedTestDispatcher()
-
   @Before
   fun setUp() {
-    Dispatchers.setMain(testDispatcher)
     fakeDisputes = FakeDisputeRepository(currentUid = { null })
     disputes = CountingDisputeRepository(fakeDisputes)
   }
 
-  @After
-  fun tearDown() {
-    Dispatchers.resetMain()
-  }
-
   /** The ViewModel for [rental] as [uid]; the server's day is set, so reading it would succeed. */
   private fun viewModel(rental: Rental, uid: String = "borrower"): RentalDetailViewModel {
-    rentals = FakeRentalRepository(rentals = listOf(rental), clock = { now })
-    rentals.serverNow =
-        LocalDate.of(2026, 10, 10).atTime(12, 0).atZone(ZoneId.of("Europe/Zurich")).toInstant()
-    return RentalDetailViewModel(
-        rental.id,
+    rentals = rentalsWith(rental)
+    return newViewModel(
         rentals,
-        FakeListingRepository(),
-        FakeProfileRepository(profiles),
-        disputes,
-        FakeAuthRepository(signedInUser = AuthUser(uid, "$uid@epfl.ch", uid)),
-        FakeConnectivityRepository(),
-        ServerClock(
-            rentals,
-            InMemoryServerClockStore(),
-            elapsedRealtime = { 0L },
-            bootCount = { 0 },
-            ioDispatcher = testDispatcher,
-        ),
+        rental.id,
+        uid,
+        mainDispatcher.dispatcher,
+        disputeRepository = disputes,
     )
   }
 
@@ -286,6 +225,18 @@ class RentalDetailViewModelClosedTest {
 
     assertEquals(0, disputes.observeCalls)
     assertNull(state.closedBy)
+  }
+
+  @Test
+  fun theDisputeIsNeverReadForARentalThatTurnsLostWhileTheScreenIsOpen() {
+    // A lost rental reads its review like a closed one, but not its dispute: it never closed.
+    val vm = viewModel(returned.copy(status = RentalStatus.OVERDUE, returnedAt = null))
+
+    rentals.setStatus(returned.id, RentalStatus.LOST)
+
+    assertEquals(RentalStatus.LOST, vm.uiState.value.status)
+    assertEquals(0, disputes.observeCalls)
+    assertNull(vm.uiState.value.closedBy)
   }
 
   @Test

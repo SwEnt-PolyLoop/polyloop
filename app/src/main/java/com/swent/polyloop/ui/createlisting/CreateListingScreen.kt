@@ -89,8 +89,7 @@ fun CreateListingScreen(
 
 /**
  * Stateless Create listing content: the photos card, the form, and a pinned "Publish" button. The
- * app's top bar is drawn by the navigation scaffold, not here. While [uiState] says the phone is
- * offline, the offline banner shows at the top, above the scrolling form.
+ * app's top bar is drawn by the navigation scaffold, not here.
  *
  * Like the Sign-up / login screen, an empty required field shows its error only once
  * [CreateListingUiState.hasAttemptedPublish] is true, while a price or item value that is not a
@@ -334,7 +333,11 @@ fun CreateListingContent(
                   .testTag(C.Tag.create_listing_publish_error),
       )
     }
-    PublishBar(isPublishing = uiState.isPublishing, onPublish = onPublish)
+    PublishBar(
+        isPublishing = uiState.isPublishing,
+        isOffline = uiState.isOffline,
+        onPublish = onPublish,
+    )
     if (uiState.isDatePickerOpen) {
       PolyLoopDateRangePicker(
           window = today..today.plusYears(1),

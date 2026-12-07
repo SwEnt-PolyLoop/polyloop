@@ -11,9 +11,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -67,31 +68,6 @@ class CreateListingScreenTest {
     composeTestRule.setContent {
       CreateListingContent(
           uiState = uiState,
-          onTitleChange = {},
-          onDescriptionChange = {},
-          onCategoryChange = {},
-          onPricePerDayChange = {},
-          onItemValueChange = {},
-          onPickupAddressChange = {},
-          onDropOffAddressChange = {},
-          onPickDates = {},
-          onConfirmDates = { _, _ -> },
-          onDismissDatePicker = {},
-          onAddPhoto = {},
-          onRemovePhoto = {},
-          onPhotoTaken = {},
-          onCloseCamera = {},
-          onCaptureFailed = {},
-          onPublish = { publishClicks++ },
-      )
-    }
-  }
-
-  // For a test that changes the state after setContent; the screen follows it.
-  private fun setContent(state: () -> CreateListingUiState) {
-    composeTestRule.setContent {
-      CreateListingContent(
-          uiState = state(),
           onTitleChange = {},
           onDescriptionChange = {},
           onCategoryChange = {},
@@ -184,27 +160,6 @@ class CreateListingScreenTest {
   }
 
   @Test
-  fun offlineBannerShowsOnlyWhileOffline() {
-    var uiState by mutableStateOf(filled.copy(isOffline = true))
-    setContent { uiState }
-
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
-    val under = node(C.Tag.create_listing_photos_counter).getBoundsInRoot()
-    assertTrue(banner.bottom <= under.top)
-    // The banner stays on screen while the form scrolls under it.
-    composeTestRule
-        .onNodeWithTag(C.Tag.create_listing_drop_off_field)
-        .performScrollTo()
-        .assertTextContains(filled.dropOffAddress)
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-
-    uiState = filled
-
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
-  }
-
-  @Test
   fun titleAndDescriptionShowTheirCharacterCounters() {
     setContent(CreateListingUiState(title = "Tent", description = "a".repeat(1_850)))
 
@@ -279,6 +234,29 @@ class CreateListingScreenTest {
         ),
         state,
     )
+  }
+
+  @Test
+  fun offlineShowsTheBannerAndDisablesPublishWithItsReason() {
+    setContent(CreateListingUiState(isOffline = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_needs_connection)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.create_listing_publish_needs_connection))
+  }
+
+  @Test
+  fun onlineShowsNoBannerAndEnablesPublish() {
+    setContent(CreateListingUiState())
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_needs_connection)
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertIsEnabled()
   }
 
   @Test

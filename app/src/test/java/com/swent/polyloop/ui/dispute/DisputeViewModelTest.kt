@@ -171,6 +171,18 @@ class DisputeViewModelTest {
   }
 
   @Test
+  fun aRentalWithoutDepositHasAnUnknownDeposit() {
+    // An accepted deposit is at least 1 PP, so 0 means it was never stored.
+    rentals = FakeRentalRepository(listOf(pump.copy(deposit = 0)))
+    disputes = fakeDisputes(open.copy(proposals = listOf(Proposal("lender", 50, now))))
+
+    val state = viewModel().uiState.value
+
+    assertNull(state.deposit)
+    assertNull(state.youGetBack)
+  }
+
+  @Test
   fun historyIsNewestFirstAndMarksMyProposals() {
     assertEquals(
         listOf(
@@ -882,6 +894,18 @@ class DisputeViewModelTest {
     assertEquals(33, state.llmLenderGets)
     assertEquals(27, state.llmBorrowerGets)
     assertTrue(state.canAcceptLlm)
+    assertTrue(state.canRejectLlm)
+    assertFalse(state.canRetryLlm)
+  }
+
+  @Test
+  fun aReadyProposalWithoutASplitCanOnlyBeRejected() {
+    disputes = fakeDisputes(atLlm(ready.copy(lenderPercent = null)))
+
+    val state = viewModel().uiState.value
+
+    assertEquals(false, state.llmProposal?.hasSplit)
+    assertFalse(state.canAcceptLlm)
     assertTrue(state.canRejectLlm)
     assertFalse(state.canRetryLlm)
   }

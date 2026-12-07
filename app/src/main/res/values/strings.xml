@@ -173,8 +173,10 @@
     <string name="wallet_recharge_confirm">Recharge %1$d CHF</string>
     <string name="wallet_recharge_error_empty">Enter an amount.</string>
     <string name="wallet_recharge_error_not_whole">Enter a whole number of CHF.</string>
-    <string name="wallet_recharge_error_too_low">The minimum is %1$d CHF.</string>
-    <string name="wallet_recharge_error_too_high">The maximum is %1$d CHF.</string>
+    <string name="wallet_recharge_error_too_low">The minimum is %1$,d CHF.</string>
+    <string name="wallet_recharge_error_too_high">The maximum is %1$,d CHF.</string>
+    <string name="wallet_recharge_error_refused">The amount was refused. Enter a whole number from %1$,d to %2$,d CHF.</string>
+    <string name="wallet_recharge_error_overflow">Your balance would be too high. Try a smaller amount.</string>
     <string name="wallet_recharge_failed">The recharge failed. Check your connection and try again.</string>
     <string name="wallet_recharge_offline">Recharging needs a connection.</string>
     <string name="wallet_history_title">HISTORY</string>
@@ -237,6 +239,7 @@
     <string name="create_listing_category_placeholder">Choose a category</string>
     <string name="create_listing_availability_placeholder">Choose dates</string>
     <string name="create_listing_publish">Publish</string>
+    <string name="create_listing_publish_needs_connection">Connect to the internet to publish.</string>
     <string name="create_listing_publish_error">Could not publish the listing. Please try again.</string>
     <string name="create_listing_headline">New listing</string>
     <string name="create_listing_category_label">Category</string>
@@ -326,6 +329,7 @@
     <string name="auth_password_rule_lowercase">At least one lowercase letter</string>
     <string name="auth_password_rule_digit">At least one number</string>
     <string name="auth_password_rule_special">At least one special character</string>
+    <string name="auth_password_rule_special_accepted">Accepted: %1$s</string>
     <string name="auth_error_wrong_credentials">The email or password is incorrect.</string>
     <string name="auth_error_weak_password">Your password is too weak.</string>
     <string name="auth_error_password_too_long">Your password is too long.</string>
@@ -544,6 +548,28 @@
     <string name="rental_detail_closed_body_released">The deposit was released.</string>
     <!-- The body of a rental closed by a dispute agreement, the same for both roles -->
     <string name="rental_detail_closed_body_settled">The dispute was settled.</string>
+    <!-- The review prompt's title for the borrower, e.g. "How was renting from Mara?" -->
+    <string name="rental_detail_review_title_borrower">How was renting from %1$s?</string>
+    <!-- The review prompt's title for the lender, e.g. "How was lending to Loca?" -->
+    <string name="rental_detail_review_title_lender">How was lending to %1$s?</string>
+    <!-- Stands for the lender's name in the review prompt when it is not known -->
+    <string name="rental_detail_review_unknown_lender">the lender</string>
+    <!-- Stands for the borrower's name in the review prompt when it is not known -->
+    <string name="rental_detail_review_unknown_borrower">the borrower</string>
+    <!-- Under the review prompt's title, e.g. "Ski helmet · rental closed" -->
+    <string name="rental_detail_review_closed">%1$s · rental closed</string>
+    <!-- Under the review prompt's title on a lost rental, e.g. "Ski helmet · item lost" -->
+    <string name="rental_detail_review_lost">%1$s · item lost</string>
+    <!-- Read out by screen readers for each star of the review prompt, e.g. "3 stars" -->
+    <plurals name="rental_detail_review_star">
+        <item quantity="one">%d star</item>
+        <item quantity="other">%d stars</item>
+    </plurals>
+    <string name="rental_detail_review_later">Later</string>
+    <string name="rental_detail_review_submit">Submit</string>
+    <string name="rental_detail_review_error">Could not send your rating. Try again.</string>
+    <!-- In the status card of a closed or lost rental after "Later", e.g. "Rate Mara" -->
+    <string name="rental_detail_review_rate">Rate %1$s</string>
     <!-- The deposit of a rental closed by a dispute agreement, e.g. "43 PP · split" -->
     <string name="rental_detail_deposit_split">%1$d PP · split</string>
     <!-- The deposit of a closed rental while it is not known yet how it closed, e.g. "43 PP" -->
@@ -558,6 +584,10 @@
     <string name="dispute_item_deposit">%1$s · deposit %2$d PP</string>
     <!-- Used instead when the rental had late fees: the amount is the deposit left after them, e.g. "Bike pump · deposit 43 PP (late fees deducted)" -->
     <string name="dispute_item_deposit_after_late_fees">%1$s · deposit %2$d PP (late fees deducted)</string>
+    <!-- Used instead when the rental has no deposit stored (0), so it is not known, e.g. "Bike pump · deposit —" -->
+    <string name="dispute_item_deposit_unknown">%1$s · deposit —</string>
+    <!-- Read by screen readers instead of dispute_item_deposit_unknown, whose dash they would announce as "em dash" -->
+    <string name="dispute_item_deposit_unknown_description">%1$s · deposit unknown</string>
     <string name="dispute_step_settle">Settle</string>
     <string name="dispute_step_llm">LLM proposal</string>
     <string name="dispute_step_court">Court</string>
@@ -572,6 +602,10 @@
     <string name="dispute_you_get_back">You get back</string>
     <!-- A whole amount of PolyPoints, e.g. "18 PP" -->
     <string name="dispute_amount">%1$d PP</string>
+    <!-- Shown instead of an amount of PolyPoints when the deposit is not known -->
+    <string name="dispute_amount_unknown">—</string>
+    <!-- Read by screen readers instead of dispute_amount_unknown -->
+    <string name="dispute_amount_unknown_description">Unknown</string>
     <string name="dispute_percent_sign">%</string>
     <string name="dispute_counter">Counter</string>
     <string name="dispute_update">Update</string>

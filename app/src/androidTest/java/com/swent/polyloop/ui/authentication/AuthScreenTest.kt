@@ -197,6 +197,26 @@ class AuthScreenTest {
   }
 
   @Test
+  fun specialCharacterRuleListsTheAcceptedCharactersUntilItIsMet() {
+    tap(C.Tag.auth_signup_tab)
+    // "-" is not an accepted special character, so only that rule is broken.
+    type(C.Tag.auth_password_field, "Passw0rd-")
+
+    assertPasswordErrors(R.string.auth_password_rule_special)
+    composeTestRule
+        .onNodeWithTag(C.Tag.auth_password_special_characters)
+        .assertTextEquals(
+            context.getString(
+                R.string.auth_password_rule_special_accepted,
+                ACCEPTED_SPECIAL_CHARACTERS,
+            )
+        )
+
+    type(C.Tag.auth_password_field, "!")
+    composeTestRule.onNodeWithTag(C.Tag.auth_password_special_characters).assertDoesNotExist()
+  }
+
+  @Test
   fun loginDoesNotCheckPasswordRules() {
     type(C.Tag.auth_password_field, "abc")
     composeTestRule.onNodeWithTag(C.Tag.auth_password_rules_header).assertDoesNotExist()
@@ -397,5 +417,8 @@ class AuthScreenTest {
     const val VALID_NAME = "John"
     const val VALID_EMAIL = "john@epfl.ch"
     const val VALID_PASSWORD = "Secret123!"
+    // Written out, as SCREENS.md lists them, so a change to the accepted list fails here.
+    const val ACCEPTED_SPECIAL_CHARACTERS =
+        "^ \$ * . [ ] { } ( ) ? \" ! @ # % & / \\ , > < ' : ; | _ ~ `"
   }
 }

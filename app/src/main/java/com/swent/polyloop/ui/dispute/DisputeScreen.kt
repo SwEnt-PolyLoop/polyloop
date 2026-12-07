@@ -150,7 +150,7 @@ fun DisputeContent(
                   // answer refused because a new attempt started is not silently lost.
                   if (!showsLlmAnswers(uiState)) LlmError(uiState.actionError)
                   val llm = uiState.llmProposal
-                  if (llm?.status == LlmProposalStatus.READY) {
+                  if (llm?.hasSplit == true) {
                     LlmAnswersCard(llm, otherName(uiState))
                   }
                   if (!uiState.isSettled) LlmFootnote()
