@@ -148,6 +148,9 @@ export async function createRentalRequest(
       listingId: listingRef.id,
       listingTitle,
       listingPhotoUrl: firstPhoto(listing.photoUrls),
+      // The item as the borrower chose it, for a dispute: the owner may edit the listing later.
+      listingDescription: textOf(listing.description),
+      itemValue: typeof listing.itemValue === "number" ? listing.itemValue : null,
       ownerId,
       ownerName: textOf(owner.get("name")),
       borrowerId,

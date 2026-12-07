@@ -3,6 +3,7 @@
 import {
   DocumentData,
   DocumentReference,
+  FieldValue,
   Firestore,
   Timestamp,
   Transaction,
@@ -353,13 +354,13 @@ function moveToLlmProposal(
 }
 
 /**
- * Ends a dispute on the split [lenderPercent], accepted last by [seenBy]: `agreedAt` on the dispute,
- * the rental CLOSED and the shares in the chat (only the agreed percentage when nothing moved
- * because no deposit was held). The shares are those of the deposit left after the
- * late fees (`depositToSettle`), which the late-fee job already paid to the lender, and the held
- * deposit moves to the two wallets (`writeDepositSettlement`), in the same transaction. A rental
- * with no held deposit (from before deposits were held) moves no money. All reads come before the
- * first write.
+ * Ends a dispute on the split [lenderPercent], accepted last by [seenBy]: `agreedAt` on the
+ * dispute, the rental CLOSED with `closedAt` at the server time and the shares in the chat (only
+ * the agreed percentage when nothing moved because no deposit was held). The shares are those of
+ * the deposit left after the late fees (`depositToSettle`), which the late-fee job already paid to
+ * the lender, and the held deposit moves to the two wallets (`writeDepositSettlement`), in the same
+ * transaction. A rental with no held deposit (from before deposits were held) moves no money. All
+ * reads come before the first write.
  *
  * @param tx the transaction of the acceptance, after the dispute and rental were read.
  * @param db the Firestore database.
@@ -394,7 +395,14 @@ export async function settle(
     ? `Dispute settled · ${lenderPercent}% to the lender`
     : `Dispute settled · ${lender} PP to the lender, ${borrower} PP back to the borrower`;
   tx.update(open.disputeRef, { ...disputeFields, agreedAt: Timestamp.fromDate(now) });
-  writeWithSystemMessage(tx, open.rentalRef, text, { status: CLOSED }, seenBy);
+  writeWithSystemMessage(
+    tx,
+    open.rentalRef,
+    text,
+    // Not `now`, which tests set: the server's time, like cancelledAt and returnedAt.
+    { status: CLOSED, closedAt: FieldValue.serverTimestamp() },
+    seenBy,
+  );
 }
 
 /**

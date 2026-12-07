@@ -45,22 +45,24 @@ import com.swent.polyloop.ui.theme.Stone
  * reasoning and a note that an AI wrote it. Titled "Agreed split" once both parties accepted it.
  */
 @Composable
-internal fun LlmProposalCard(uiState: DisputeUiState) {
+internal fun LlmProposalCard(uiState: DisputeUiState, modifier: Modifier = Modifier) {
   val llm = uiState.llmProposal
-  val ready = llm?.takeIf { it.status == LlmProposalStatus.READY }
+  val split = llm?.lenderPercent?.takeIf { llm.hasSplit }
   DisputeCard(
       title =
           stringResource(
               if (uiState.isSettled) R.string.dispute_agreed else R.string.dispute_llm_title
           ),
-      modifier = Modifier.testTag(C.Tag.dispute_llm_card),
+      modifier = modifier.testTag(C.Tag.dispute_llm_card),
       titleModifier = Modifier.testTag(C.Tag.dispute_llm_title),
       leading = { ScaleIcon() },
   ) {
     when {
       llm == null || llm.status == LlmProposalStatus.PENDING -> LlmPending()
       llm.status == LlmProposalStatus.FAILED -> LlmFailed(llm.canRetry)
-      ready?.lenderPercent != null -> LlmSplit(uiState, ready.lenderPercent, ready.reasoning)
+      split != null -> LlmSplit(uiState, split, llm.reasoning)
+      // Ready without a split: shown as failed, and only rejecting is left.
+      else -> LlmFailed(canRetry = false)
     }
   }
 }
@@ -121,16 +123,20 @@ private fun LlmSplit(uiState: DisputeUiState, lenderPercent: Int, reasoning: Str
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
       Text(
-          text = stringResource(R.string.dispute_amount, uiState.llmLenderGets ?: 0),
+          text = amountText(uiState.llmLenderGets),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.dispute_llm_lender_gets),
+          modifier =
+              Modifier.testTag(C.Tag.dispute_llm_lender_gets)
+                  .unknownAmountDescription(uiState.llmLenderGets == null),
       )
       Text(
-          text = stringResource(R.string.dispute_amount, uiState.llmBorrowerGets ?: 0),
+          text = amountText(uiState.llmBorrowerGets),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.dispute_llm_borrower_gets),
+          modifier =
+              Modifier.testTag(C.Tag.dispute_llm_borrower_gets)
+                  .unknownAmountDescription(uiState.llmBorrowerGets == null),
       )
     }
   }
@@ -159,10 +165,14 @@ private fun LlmSplit(uiState: DisputeUiState, lenderPercent: Int, reasoning: Str
 
 /** Who accepted the ready proposal: the other person first, then the user. */
 @Composable
-internal fun LlmAnswersCard(row: LlmProposalRow, otherName: String) {
+internal fun LlmAnswersCard(
+    row: LlmProposalRow,
+    otherName: String,
+    modifier: Modifier = Modifier,
+) {
   DisputeCard(
       title = stringResource(R.string.dispute_llm_answers),
-      modifier = Modifier.testTag(C.Tag.dispute_llm_answers),
+      modifier = modifier.testTag(C.Tag.dispute_llm_answers),
   ) {
     AnswerRow(otherName, row.acceptedByOther, Modifier.testTag(C.Tag.dispute_llm_answer_other))
     HorizontalDivider()
@@ -196,12 +206,12 @@ private fun AnswerRow(name: String, accepted: Boolean, modifier: Modifier = Modi
 
 /** The reminder that rejecting freezes the deposit until a court ruling. */
 @Composable
-internal fun LlmFootnote() {
+internal fun LlmFootnote(modifier: Modifier = Modifier) {
   Text(
       text = stringResource(R.string.dispute_llm_footnote),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.testTag(C.Tag.dispute_llm_footnote),
+      modifier = modifier.testTag(C.Tag.dispute_llm_footnote),
   )
 }
 
@@ -216,11 +226,15 @@ internal fun LlmBottomBar(
     onAccept: () -> Unit,
     onAskReject: () -> Unit,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   val llm = uiState.llmProposal ?: return
-  val showsAccept = llm.status == LlmProposalStatus.READY && !llm.acceptedByMe
+  val showsAccept = llm.hasSplit && !llm.acceptedByMe
   val showsRetry = llm.status == LlmProposalStatus.FAILED && llm.canRetry
-  Surface(shadowElevation = dimensionResource(R.dimen.dispute_header_spacing)) {
+  Surface(
+      shadowElevation = dimensionResource(R.dimen.dispute_bottom_bar_elevation),
+      modifier = modifier,
+  ) {
     Column(
         modifier =
             Modifier.fillMaxWidth().padding(dimensionResource(R.dimen.dispute_screen_padding)),
@@ -263,7 +277,7 @@ internal fun LlmBottomBar(
 
 /** The error of a failed answer to the LLM proposal, if [error] is one. */
 @Composable
-internal fun LlmError(error: DisputeActionError?) {
+internal fun LlmError(error: DisputeActionError?, modifier: Modifier = Modifier) {
   val text =
       when (error) {
         DisputeActionError.LLM_ACCEPT -> R.string.dispute_accept_failed
@@ -277,7 +291,7 @@ internal fun LlmError(error: DisputeActionError?) {
         DisputeActionError.ESCALATE,
         null -> return
       }
-  ErrorText(stringResource(text), Modifier.testTag(C.Tag.dispute_llm_error))
+  ErrorText(stringResource(text), modifier.testTag(C.Tag.dispute_llm_error))
 }
 
 /** The other person's name, or a placeholder when it is missing. */

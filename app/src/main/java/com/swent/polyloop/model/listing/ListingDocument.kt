@@ -48,7 +48,7 @@ internal object ListingAddressFields {
  * so [listingFromDocument] reads more than this writes. Do not save an edit with this map: the
  * security rules refuse a plain `set()`, which would remove those fields, and an `update()` or
  * `SetOptions.merge()` that carries an out-of-date area. An edit must write only the fields the
- * owner may change.
+ * owner may change: [editableFields].
  */
 internal fun listingToDocument(listing: Listing): Map<String, Any> =
     mapOf(
@@ -66,12 +66,33 @@ internal fun listingToDocument(listing: Listing): Map<String, Any> =
         ListingFields.DROP_OFF_AREA to listing.dropOffArea,
     )
 
+/**
+ * The fields of [listing] its owner may change, for an `update()` of an existing listing. The
+ * owner, the status, the areas, the points and the booked ranges are left out: an edit never
+ * changes them, and the security rules refuse an edit that changes the areas or the points.
+ */
+internal fun editableFields(listing: Listing): Map<String, Any> =
+    listingToDocument(listing) -
+        listOf(
+            ListingFields.OWNER_ID,
+            ListingFields.STATUS,
+            ListingFields.PICKUP_AREA,
+            ListingFields.DROP_OFF_AREA,
+        )
+
 /** The Firestore fields of [addresses]. */
 internal fun addressesToDocument(addresses: ListingAddresses): Map<String, Any> =
     mapOf(
         ListingAddressFields.PICKUP to addresses.pickup,
         ListingAddressFields.DROP_OFF to addresses.dropOff,
     )
+
+/** The addresses in a `private/addresses` document's [data], or null if either is not a string. */
+internal fun addressesFromDocument(data: Map<String, Any?>): ListingAddresses? {
+  val pickup = data[ListingAddressFields.PICKUP] as? String ?: return null
+  val dropOff = data[ListingAddressFields.DROP_OFF] as? String ?: return null
+  return ListingAddresses(pickup, dropOff)
+}
 
 /**
  * Builds a [Listing] from a Firestore document, or returns null if a required field is missing or

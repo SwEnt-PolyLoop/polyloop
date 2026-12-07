@@ -268,7 +268,7 @@ class FakeRentalRepository(
    * so that whoever follows the rental sees it change. Does nothing for an unknown id. A non-null
    * [returnedAt] is set on the rental too, as the return scan's Cloud Function does when it makes
    * the rental RETURNED; null leaves the rental's own [Rental.returnedAt] as it is. Likewise, a
-   * non-null [closedAt] is set on the rental, as the Cloud Functions that close a rental will; null
+   * non-null [closedAt] is set on the rental, as the Cloud Functions that close a rental do; null
    * leaves [Rental.closedAt] as it is.
    */
   fun setStatus(

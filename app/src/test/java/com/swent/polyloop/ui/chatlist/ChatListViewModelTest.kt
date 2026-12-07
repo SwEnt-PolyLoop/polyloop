@@ -8,6 +8,7 @@ import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.chat.ChatRepository
 import com.swent.polyloop.model.chat.Conversation
 import com.swent.polyloop.model.chat.FakeChatRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import java.io.IOException
 import java.time.Instant
@@ -76,7 +77,10 @@ class ChatListViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun viewModel(repository: ChatRepository = chat) = ChatListViewModel(repository, auth)
+  private fun viewModel(
+      repository: ChatRepository = chat,
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) = ChatListViewModel(repository, auth, connectivity)
 
   @Test
   fun initShowsMyConversationsNewestFirst() {
@@ -224,6 +228,43 @@ class ChatListViewModelTest {
     assertEquals(listOf("tent", "drill"), vm.uiState.value.rows.map { it.rentalId })
   }
 
+  // ---------- offline ----------
+
+  @Test
+  fun isOfflineAtStartWhenThePhoneIsOffline() {
+    val vm = viewModel(connectivity = FakeConnectivityRepository(online = false))
+
+    assertTrue(vm.uiState.value.isOffline)
+  }
+
+  @Test
+  fun isOfflineFollowsTheConnection() {
+    val connectivity = FakeConnectivityRepository(online = true)
+    val vm = viewModel(connectivity = connectivity)
+    val rows = vm.uiState.value.rows
+    assertFalse(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(false)
+    assertTrue(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(true)
+    assertFalse(vm.uiState.value.isOffline)
+    assertEquals(listOf("tent", "drill"), rows.map { it.rentalId })
+    assertEquals(rows, vm.uiState.value.rows)
+  }
+
+  @Test
+  fun retryKeepsTheOfflineState() {
+    val connectivity = FakeConnectivityRepository(online = false)
+    val vm = viewModel(connectivity = connectivity)
+
+    vm.retry()
+    assertTrue(vm.uiState.value.isOffline)
+
+    connectivity.setOnline(true)
+    assertFalse(vm.uiState.value.isOffline)
+  }
+
   @Test
   fun errorAfterLoadingKeepsTheLastRows() {
     val breaksLater =
@@ -242,14 +283,17 @@ class ChatListViewModelTest {
 
   @Test
   fun factoryCreatesTheViewModel() {
-    val vm = ChatListViewModel.Factory(chat, auth).create(ChatListViewModel::class.java)
+    val vm =
+        ChatListViewModel.Factory(chat, auth, FakeConnectivityRepository())
+            .create(ChatListViewModel::class.java)
 
     assertEquals(listOf("tent", "drill"), vm.uiState.value.rows.map { it.rentalId })
   }
 
   @Test(expected = IllegalArgumentException::class)
   fun factoryRejectsOtherViewModels() {
-    ChatListViewModel.Factory(chat, auth).create(OtherViewModel::class.java)
+    ChatListViewModel.Factory(chat, auth, FakeConnectivityRepository())
+        .create(OtherViewModel::class.java)
   }
 
   private class OtherViewModel : ViewModel()

@@ -110,5 +110,12 @@ fun conflictsWithBuffer(a: BookedRange, b: BookedRange): Boolean {
   return bookedDays(listOf(a)).any { it in blockedByB }
 }
 
+/**
+ * True if [photo] is the URL of a photo already uploaded to Storage, false if it is a photo still
+ * on the phone (a `file:` URI from the in-app camera), which is uploaded when the listing is saved.
+ */
+fun isUploadedPhoto(photo: String): Boolean =
+    photo.startsWith("https://") || photo.startsWith("http://")
+
 /** Exact addresses, kept out of the public listing document. */
 data class ListingAddresses(val pickup: String, val dropOff: String)

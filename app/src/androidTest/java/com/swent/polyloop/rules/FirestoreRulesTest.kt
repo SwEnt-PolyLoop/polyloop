@@ -16,6 +16,7 @@ import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.listing.listingToDocument
+import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.time.LocalDate
 import java.time.ZoneId
@@ -101,7 +102,13 @@ class FirestoreRulesTest {
       listing(ownerId).also {
         FirebaseEmulator.createDocumentAsAdmin(
             "listings/${it.id}",
-            listingToDocument(it) + bookedRanges(*ranges),
+            // A window around today, holding every booking of these tests.
+            listingToDocument(it) +
+                bookedRanges(*ranges) +
+                mapOf(
+                    "availableFrom" to "${today.minusDays(60)}",
+                    "availableTo" to "${today.plusDays(60)}",
+                ),
         )
         FirebaseEmulator.createDocumentAsAdmin(
             "listings/${it.id}/private/addresses",
@@ -187,11 +194,11 @@ class FirestoreRulesTest {
       "$host/v0/b/$bucket/o/users%2F$uid%2Fprofile.jpg" +
           "?alt=media&token=0a1b2c3d-4e5f-6789-abcd-ef0123456789"
 
-  /** Runs [block] and fails unless the rules refuse it. */
-  private suspend fun assertDenied(block: suspend () -> Unit) {
+  /** Runs [block] and fails unless the rules refuse it, naming the request as [what]. */
+  private suspend fun assertDenied(what: String = "this request", block: suspend () -> Unit) {
     try {
       block()
-      fail("The rules should have refused this request")
+      fail("The rules should have refused $what")
     } catch (e: FirebaseFirestoreException) {
       assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
     }
@@ -220,6 +227,32 @@ class FirestoreRulesTest {
         FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@gmail.com", PASSWORD)
 
         assertDenied { listingRef(listing.id).get(Source.SERVER).await() }
+      }
+
+  @Test
+  fun verifiedLookAlikeEpflDomainsAreRefusedButEpflChIsAccepted() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        val listing = seedListing(owner.uid)
+        val profile = mapOf("name" to "Ben", "photoUrl" to "")
+
+        // The address must end in exactly @epfl.ch: no subdomain, nothing after it.
+        for (domain in listOf("epfl.ch.evil.com", "sub.epfl.ch")) {
+          val uid = FirebaseEmulator.signUpVerified("rules-${UUID.randomUUID()}@$domain", PASSWORD)
+          assertDenied("reading a listing as @$domain") {
+            listingRef(listing.id).get(Source.SERVER).await()
+          }
+          assertDenied("creating a profile as @$domain") {
+            db.collection("users").document(uid).set(profile).await()
+          }
+        }
+
+        val me = newAccount()
+        assertEquals(
+            listing.title,
+            listingRef(listing.id).get(Source.SERVER).await().getString("title"),
+        )
+        db.collection("users").document(me.uid).set(profile).await()
       }
 
   // ---------- users ----------
@@ -377,6 +410,57 @@ class FirestoreRulesTest {
 
         profile.update("name", "Benji").await()
         assertDenied { profile.update("photoUrl", "https://example.com/new.jpg").await() }
+      }
+
+  @Test
+  fun profileNameCannotBeBlankOrTooLong() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        val profile = db.collection("users").document(me.uid)
+        val invalidNames = listOf("", "   ", "a".repeat(UserProfile.MAX_NAME_LENGTH + 1))
+
+        invalidNames.forEach { name ->
+          assertDenied { profile.set(mapOf("name" to name, "photoUrl" to "")).await() }
+        }
+        profile
+            .set(mapOf("name" to "a".repeat(UserProfile.MAX_NAME_LENGTH), "photoUrl" to ""))
+            .await()
+
+        invalidNames.forEach { name -> assertDenied { profile.update("name", name).await() } }
+        profile.update("name", "Ben").await()
+      }
+
+  @Test
+  fun nameLongerThanTheLimitStaysReadableButMustBeShortenedToChangeTheProfile() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        val long = "a".repeat(UserProfile.MAX_NAME_LENGTH + 10)
+        FirebaseEmulator.createDocumentAsAdmin(
+            "users/${me.uid}",
+            mapOf("name" to long, "photoUrl" to ""),
+        )
+        val profile = db.collection("users").document(me.uid)
+
+        newAccount() // someone else
+        assertEquals(long, profile.get(Source.SERVER).await().getString("name"))
+
+        signInAs(me)
+        assertDenied { profile.update("photoUrl", ownPhotoUrl(me.uid)).await() }
+        profile.update(mapOf("name" to "Ben", "photoUrl" to ownPhotoUrl(me.uid))).await()
+      }
+
+  @Test
+  fun aNameTheAppAcceptsIsNotRefusedBecauseOfItsBytes() =
+      runBlocking<Unit> {
+        val me = newAccount()
+        val profile = db.collection("users").document(me.uid)
+
+        // 50 accented letters: 50 UTF-16 units, 100 bytes in UTF-8.
+        profile
+            .set(mapOf("name" to "é".repeat(UserProfile.MAX_NAME_LENGTH), "photoUrl" to ""))
+            .await()
+        // 25 emojis: 50 UTF-16 units, the most cutTo keeps.
+        profile.update("name", "😀".repeat(UserProfile.MAX_NAME_LENGTH / 2)).await()
       }
 
   // ---------- reviews ----------
@@ -670,7 +754,7 @@ class FirestoreRulesTest {
       }
 
   @Test
-  fun ownerCannotEditOrDeleteAListingOrItsAddressesWhileABookingEndsTodayOrLater() =
+  fun ownerEditsABookedListingButNeitherDeletesItNorEndsItsWindowBeforeTheLastBooking() =
       runBlocking<Unit> {
         val owner = newAccount()
         val over = today.minusDays(30) to today.minusDays(28)
@@ -679,17 +763,12 @@ class FirestoreRulesTest {
           val listing = seedBookedListing(owner.uid, over, it)
           val ref = listingRef(listing.id)
 
-          assertDenied { ref.update("title", "Bigger tent").await() }
+          ref.update("title", "Bigger tent").await()
+          addressesRef(listing.id).update("pickup", "Elsewhere").await()
+          ref.update("availableTo", "${it.second}").await()
+          assertDenied { ref.update("availableTo", "${it.second.minusDays(1)}").await() }
           assertDenied { ref.delete().await() }
-          assertDenied { addressesRef(listing.id).update("pickup", "Elsewhere").await() }
           assertDenied { addressesRef(listing.id).delete().await() }
-          // The owner still reads them.
-          assertEquals("Route 1", addressesRef(listing.id).get(Source.SERVER).await()["pickup"])
-          // Nor writes them again once they are gone.
-          FirebaseEmulator.deleteDocumentAsAdmin(addressesRef(listing.id).path)
-          assertDenied {
-            addressesRef(listing.id).set(mapOf("pickup" to "A", "dropOff" to "B")).await()
-          }
         }
       }
 
@@ -718,11 +797,10 @@ class FirestoreRulesTest {
         val over = today.minusDays(4) to today.minusDays(2)
         val listing = seedBookedListing(owner.uid, over, today.plusDays(5) to today.plusDays(7))
         val ref = listingRef(listing.id)
-        assertDenied { ref.update("title", "Bigger tent").await() }
+        assertDenied { addressesRef(listing.id).delete().await() }
 
         // Cancelling the rental removes its range, as cancelRental does.
         FirebaseEmulator.updateDocumentAsAdmin("listings/${listing.id}", bookedRanges(over))
-        ref.update("title", "Bigger tent").await()
         addressesRef(listing.id).delete().await()
         ref.delete().await()
       }

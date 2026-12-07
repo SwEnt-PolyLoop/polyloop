@@ -57,6 +57,7 @@ import com.swent.polyloop.ui.components.DateRangePickerMode
 import com.swent.polyloop.ui.components.ExpandableText
 import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PickupMap
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
 import com.swent.polyloop.ui.components.PriceText
@@ -73,14 +74,16 @@ private val PICKUP_AREA_HEIGHT = 120.dp
 private const val TITLE_COLLAPSED_LINES = 2
 
 /**
- * The Listing detail screen, showing the listing loaded by [viewModel]. Once a request is sent,
- * [onRequestSent] opens the new rental's chat. The app's top bar is drawn by the navigation
- * scaffold, not here.
+ * The Listing detail screen, showing the listing loaded by [viewModel]. The owner card calls
+ * [onLenderClick] with the owner's id, or [onOwnProfileClick] on the user's own listing. Once a
+ * request is sent, [onRequestSent] opens the new rental's chat. The app's top bar is drawn by the
+ * navigation scaffold, not here.
  */
 @Composable
 fun ListingDetailScreen(
     viewModel: ListingDetailViewModel,
     onLenderClick: (ownerId: String) -> Unit,
+    onOwnProfileClick: () -> Unit,
     onRequestSent: (rentalId: String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +94,7 @@ fun ListingDetailScreen(
       onDismissDatePicker = viewModel::dismissDatePicker,
       onLenderClick = onLenderClick,
       onRetry = viewModel::retry,
+      onOwnProfileClick = onOwnProfileClick,
       onDayPicked = viewModel::clearSendError,
       onRequestSent = { rentalId ->
         onRequestSent(rentalId)
@@ -101,10 +105,13 @@ fun ListingDetailScreen(
 
 /**
  * Stateless Listing detail content: a loading indicator, an error with a Retry button, a not-found
- * message or the loaded listing, depending on [uiState]. While the date picker is open, its sheet
- * is shown over the loaded listing, with [today] as the current date, and [onDayPicked] is called
- * on each tap on a day. When a request has been sent, the sheet closes and [onRequestSent] is
- * called with the new rental's id.
+ * message or the loaded listing, depending on [uiState]. While [ListingDetailUiState.isOffline] is
+ * true, the offline banner shows above everything. While the date picker is open, its sheet is
+ * shown over the loaded listing, with [today] as the current date, and [onDayPicked] is called on
+ * each tap on a day. Offline, "Request dates" and the sheet's "Send request" are disabled, each
+ * with a line saying a connection is needed. When a request has been sent, the sheet closes and
+ * [onRequestSent] is called with the new rental's id. The owner card calls [onOwnProfileClick]
+ * instead of [onLenderClick] on the user's own listing.
  */
 @Composable
 fun ListingDetailContent(
@@ -116,6 +123,7 @@ fun ListingDetailContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalToday.current,
+    onOwnProfileClick: () -> Unit = {},
     onDayPicked: () -> Unit = {},
     onRequestSent: (rentalId: String) -> Unit = {},
 ) {
@@ -128,6 +136,7 @@ fun ListingDetailContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.listing_detail_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     when {
       uiState.isLoading ->
           Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -151,11 +160,14 @@ fun ListingDetailContent(
             listing = listing,
             owner = uiState.owner,
             showRequestButton = !uiState.isOwnListing,
-            requestEnabled = uiState.availableBalance != null,
+            requestEnabled = uiState.availableBalance != null && !uiState.isOffline,
+            needsConnection = uiState.isOffline,
             showMap = !uiState.isOffline,
             today = today,
             onRequestDates = onRequestDates,
-            onLenderClick = { onLenderClick(listing.ownerId) },
+            onLenderClick = {
+              if (uiState.isOwnListing) onOwnProfileClick() else onLenderClick(listing.ownerId)
+            },
         )
         val balance = uiState.availableBalance
         if (balance != null && uiState.isDatePickerOpen && uiState.sentRentalId == null) {
@@ -172,13 +184,16 @@ fun ListingDetailContent(
               onDismiss = onDismissDatePicker,
               today = today,
               isSending = uiState.isSending,
+              canSend = !uiState.isOffline,
               errorMsg =
-                  when (uiState.refusal) {
-                    RequestRefusal.DATES_TAKEN ->
+                  when {
+                    uiState.isOffline ->
+                        stringResource(R.string.listing_detail_send_needs_connection)
+                    uiState.refusal == RequestRefusal.DATES_TAKEN ->
                         stringResource(R.string.listing_detail_dates_taken)
                     // Shown by the picker's own balance line, so it never shows twice.
-                    RequestRefusal.NOT_ENOUGH_BALANCE -> null
-                    null -> uiState.sendError
+                    uiState.refusal == RequestRefusal.NOT_ENOUGH_BALANCE -> null
+                    else -> uiState.sendError
                   },
               onDayPicked = onDayPicked,
           )
@@ -212,9 +227,10 @@ private fun ListingDetailError(errorMsg: String, onRetry: () -> Unit) {
  * The loaded listing for a borrower: photos, title, price, description, the lender, the suggested
  * deposit and availability, the pickup area, and a pinned "Request dates" button unless
  * [showRequestButton] is false (the user's own listing). The button is disabled unless
- * [requestEnabled], i.e. while the user's balance is not known. The pickup area is a map only if
- * [showMap] is true (the phone is online) and the listing has a pickup point; see [PickupArea].
- * [today] decides whether the availability window's year is written.
+ * [requestEnabled], i.e. while the user's balance is not known or the phone is offline; while
+ * [needsConnection] (offline), a line under it says why. The pickup area is a map only if [showMap]
+ * is true (the phone is online) and the listing has a pickup point; see [PickupArea]. [today]
+ * decides whether the availability window's year is written.
  */
 @Composable
 private fun ListingDetailLoaded(
@@ -222,6 +238,7 @@ private fun ListingDetailLoaded(
     owner: UserProfile?,
     showRequestButton: Boolean,
     requestEnabled: Boolean,
+    needsConnection: Boolean,
     showMap: Boolean,
     today: LocalDate,
     onRequestDates: () -> Unit,
@@ -257,7 +274,13 @@ private fun ListingDetailLoaded(
       InfoCard(listing = listing, today = today)
       PickupArea(area = listing.pickupArea, point = listing.pickupPoint, showMap = showMap)
     }
-    if (showRequestButton) RequestBar(enabled = requestEnabled, onRequestDates = onRequestDates)
+    if (showRequestButton) {
+      RequestBar(
+          enabled = requestEnabled,
+          needsConnection = needsConnection,
+          onRequestDates = onRequestDates,
+      )
+    }
   }
 }
 
@@ -437,29 +460,44 @@ private fun PickupArea(area: String, point: MapPoint?, showMap: Boolean) {
   }
 }
 
-/** The pinned bottom bar with the full-width "Request dates" button. */
+/**
+ * The pinned bottom bar with the full-width "Request dates" button. While [needsConnection] (the
+ * phone is offline), a line under the button says that requesting needs a connection.
+ */
 @Composable
-private fun RequestBar(enabled: Boolean, onRequestDates: () -> Unit) {
+private fun RequestBar(enabled: Boolean, needsConnection: Boolean, onRequestDates: () -> Unit) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
       HorizontalDivider()
-      Button(
-          onClick = onRequestDates,
-          enabled = enabled,
-          shape = MaterialTheme.shapes.medium,
-          modifier =
-              Modifier.fillMaxWidth()
-                  .padding(16.dp)
-                  .height(48.dp)
-                  .testTag(C.Tag.listing_detail_request_button),
+      Column(
+          modifier = Modifier.padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Icon(
-            Icons.Default.Add,
-            contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.IconSize),
-        )
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(R.string.listing_detail_request_dates))
+        Button(
+            onClick = onRequestDates,
+            enabled = enabled,
+            shape = MaterialTheme.shapes.medium,
+            modifier =
+                Modifier.fillMaxWidth().height(48.dp).testTag(C.Tag.listing_detail_request_button),
+        ) {
+          Icon(
+              Icons.Default.Add,
+              contentDescription = null,
+              modifier = Modifier.size(ButtonDefaults.IconSize),
+          )
+          Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+          Text(stringResource(R.string.listing_detail_request_dates))
+        }
+        if (needsConnection) {
+          Text(
+              text = stringResource(R.string.listing_detail_request_needs_connection),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              textAlign = TextAlign.Center,
+              modifier =
+                  Modifier.fillMaxWidth().testTag(C.Tag.listing_detail_request_needs_connection),
+          )
+        }
       }
     }
   }

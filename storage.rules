@@ -15,32 +15,43 @@ service firebase.storage {
           && request.auth.token.email.lower().matches('^[a-z0-9._-]+@epfl[.]ch$');
     }
 
-    // Listing photos, uploaded by ListingRepositoryFirestore as 0.jpg to 9.jpg (a listing has at
-    // most 10), each tagged with the uid of the user who uploaded it.
+    // Listing photos, uploaded by ListingRepositoryFirestore, each tagged with the uid of the user
+    // who uploaded it: a new listing's as 0.jpg to 9.jpg, and each photo an edit adds under a new
+    // random name (a UUID), so an edit never replaces a file the listing or a rental still shows.
     match /listings/{listingId}/{photo} {
       allow read: if isVerifiedEpfl();
 
       // In Storage rules, create covers every upload, even over a photo already stored here, and
-      // update covers only metadata changes. Only the user who uploaded a photo may replace it,
-      // change its metadata or delete it, even once its listing is deleted and its folder is open
-      // again.
+      // update covers only metadata changes. Only the user who uploaded a photo may replace it
+      // (a new listing's retry uploads its photos again), change its metadata or delete it, even
+      // once its listing is deleted and its folder is open again; never while the listing is
+      // locked, as rentals keep its cover's URL.
       allow create: if canChangePhotos(listingId)
-          && (resource == null || isUploader())
+          && (resource == null || (isUploader() && !isListingLocked(listingId)))
           && isValidPhoto(photo);
 
-      allow update: if canChangePhotos(listingId) && isUploader() && isValidPhoto(photo);
+      allow update: if canChangePhotos(listingId)
+          && isUploader()
+          && !isListingLocked(listingId)
+          && isValidPhoto(photo);
 
-      allow delete: if canChangePhotos(listingId) && isUploader();
+      // A photo is never deleted while the listing is locked: rentals keep its cover's URL.
+      allow delete: if canChangePhotos(listingId) && isUploader() && !isListingLocked(listingId);
 
       // The photos are uploaded before the listing document is written, so a folder whose listing
       // does not exist yet is open to any verified user (its random id is not public yet). Once the
-      // listing exists, only its owner may change its photos, and not while it is locked.
+      // listing exists, only its owner may change its photos. While it is booked, they may only
+      // add new ones, which an edit does under new names.
       function canChangePhotos(listingId) {
         let listing = /databases/(default)/documents/listings/$(listingId);
         return isVerifiedEpfl()
             && (!firestore.exists(listing)
-                || (firestore.get(listing).data.ownerId == request.auth.uid
-                    && !isLocked(firestore.get(listing).data)));
+                || firestore.get(listing).data.ownerId == request.auth.uid);
+      }
+
+      function isListingLocked(listingId) {
+        let listing = /databases/(default)/documents/listings/$(listingId);
+        return firestore.exists(listing) && isLocked(firestore.get(listing).data);
       }
 
       // The same lock as in firestore.rules (#341): an accepted rental of the listing ends today or
@@ -66,11 +77,13 @@ service firebase.storage {
         return resource.metadata.uploader == request.auth.uid;
       }
 
-      // The photo being written: named 0.jpg to 9.jpg, tagged with the uid of the user writing it,
-      // and an image. The in-app camera takes about 1440 x 1080 JPEGs at quality 80, far under this
+      // The photo being written: named 0.jpg to 9.jpg or a lowercase UUID (e.g.
+      // 0f8fad5b-d9cb-469f-a165-70867728950e.jpg), tagged with the uid of the user writing it, and
+      // an image. The in-app camera takes about 1440 x 1080 JPEGs at quality 80, far under this
       // limit.
       function isValidPhoto(name) {
-        return name.matches('[0-9][.]jpg')
+        return (name.matches('[0-9][.]jpg')
+                || name.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg'))
             && request.resource.metadata.uploader == request.auth.uid
             && request.resource.size < 10 * 1024 * 1024
             && request.resource.contentType.matches('image/.*');

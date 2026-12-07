@@ -38,6 +38,7 @@ export async function listing(ownerId: string, fields: object = {}): Promise<str
     .set({
       ownerId,
       title: "Camping tent",
+      description: "Light 2-person tent.",
       photoUrls: ["https://photos/0.jpg", "https://photos/1.jpg"],
       pricePerDay: 12,
       itemValue: 200,

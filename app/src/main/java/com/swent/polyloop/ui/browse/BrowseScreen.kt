@@ -54,8 +54,13 @@ import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.location.hasCoarseLocationPermission
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.DateRangePickerMode
+import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.OfflineBanner
+import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
+import com.swent.polyloop.ui.components.firstRequestDay
 import com.swent.polyloop.ui.theme.PolyLoopTheme
+import java.time.LocalDate
 
 /** Space around the row of cards under the map. */
 private val PIN_CARDS_PADDING = 16.dp
@@ -101,6 +106,10 @@ fun BrowseScreen(
     viewModel.refreshLocation()
     onPauseOrDispose {}
   }
+  // Leave out the listings that ended and check the days against today's date each time it changes
+  // (at midnight, or when the app comes back after one) and each time Browse comes back on screen.
+  val today = LocalToday.current
+  LaunchedEffect(today) { viewModel.refreshToday() }
   BrowseContent(
       uiState = uiState,
       onListingClick = onListingClick,
@@ -114,19 +123,29 @@ fun BrowseScreen(
       onShowList = viewModel::showList,
       onPinClick = viewModel::selectPin,
       onMapClick = viewModel::clearSelection,
+      onDatesClick = viewModel::openDatePicker,
+      onClearDates = viewModel::clearDates,
+      onDatesPicked = viewModel::setDates,
+      onDismissDatePicker = viewModel::dismissDatePicker,
+      today = today,
   )
 }
 
 /**
- * Stateless Browse content: the header with the search bar, category chips, distance chips (only
- * once the position is known, calling [onRadiusClick]) and Map | List toggle, then a loading
- * indicator, an error with a Retry button, an empty state, or the listings passing the filter as a
- * list or on a map, depending on [uiState]. The toggle calls [onShowMap] and [onShowList]. Offline,
- * browsing needs a connection: the offline banner, the title and the offline state replace the
- * rest, so the map never shows offline.
+ * Stateless Browse content: the header with the search bar, category chips, dates chip, distance
+ * chips (only once the position is known, calling [onRadiusClick]) and Map | List toggle, then a
+ * loading indicator, an error with a Retry button, an empty state, or the listings passing the
+ * filter and the dates as a list or on a map, depending on [uiState]. The toggle calls [onShowMap]
+ * and [onShowList]. Offline, browsing needs a connection: the offline banner, the title and the
+ * offline state replace the rest, so the map never shows offline.
  *
  * On the map, tapping a pin calls [onPinClick] with its point and tapping elsewhere calls
  * [onMapClick]; the listings of [BrowseUiState.selectedPin] show as cards under the map.
+ *
+ * The dates chip calls [onDatesClick] and its cross [onClearDates]. While
+ * [BrowseUiState.isDatePickerOpen] and online, the date picker offers the days from the day after
+ * [today] to a year from [today]; it calls [onDatesPicked] with the days chosen, or
+ * [onDismissDatePicker] when closed without them.
  */
 @Composable
 fun BrowseContent(
@@ -142,6 +161,11 @@ fun BrowseContent(
     onShowList: () -> Unit = {},
     onPinClick: (MapPoint) -> Unit = {},
     onMapClick: () -> Unit = {},
+    onDatesClick: () -> Unit = {},
+    onClearDates: () -> Unit = {},
+    onDatesPicked: (start: LocalDate, end: LocalDate) -> Unit = { _, _ -> },
+    onDismissDatePicker: () -> Unit = {},
+    today: LocalDate = LocalToday.current,
 ) {
   Column(
       modifier =
@@ -166,6 +190,10 @@ fun BrowseContent(
             onQueryChange = onQueryChange,
             onCategoryClick = onCategoryClick,
             onAllClick = onAllClick,
+            dates = uiState.dates,
+            onDatesClick = onDatesClick,
+            onClearDates = onClearDates,
+            today = today,
             radius = uiState.radius,
             showDistance = uiState.hasPosition,
             onRadiusClick = onRadiusClick,
@@ -229,6 +257,20 @@ fun BrowseContent(
             }
           }
     }
+  }
+  // Hidden offline, like the dates chip; it stays open in the ViewModel, so it comes back with the
+  // connection.
+  if (uiState.isDatePickerOpen && !uiState.isOffline) {
+    // No booked day: any day from tomorrow, the first one a rental can start, to a year from today,
+    // the end of the longest window Create listing offers.
+    PolyLoopDateRangePicker(
+        window = firstRequestDay(today)..today.plusYears(1),
+        disabledDates = emptySet(),
+        mode = DateRangePickerMode.Availability,
+        onConfirm = onDatesPicked,
+        onDismiss = onDismissDatePicker,
+        today = today,
+    )
   }
 }
 

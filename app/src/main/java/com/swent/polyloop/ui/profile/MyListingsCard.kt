@@ -245,7 +245,6 @@ private fun StatusPill(state: ListingRentalState, listingId: String) {
         ListingRentalState.ON_LOAN -> R.string.profile_listing_status_on_loan
         ListingRentalState.OVERDUE -> R.string.rental_status_overdue
         ListingRentalState.DISPUTED -> R.string.rental_status_disputed
-        ListingRentalState.FROZEN -> R.string.rental_status_frozen
         ListingRentalState.LOST -> R.string.rental_status_lost
       }
   val (background, text) = (state.rentalStatus ?: RentalStatus.CLOSED).badgeColors()
