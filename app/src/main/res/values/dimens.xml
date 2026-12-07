@@ -9,6 +9,7 @@
     <dimen name="dispute_card_padding">16dp</dimen>
     <dimen name="dispute_card_spacing">12dp</dimen>
     <dimen name="dispute_header_spacing">8dp</dimen>
+    <dimen name="dispute_bottom_bar_elevation">8dp</dimen>
     <dimen name="dispute_pill_gap">12dp</dimen>
     <dimen name="dispute_pill_padding_horizontal">12dp</dimen>
     <dimen name="dispute_pill_padding_vertical">4dp</dimen>

@@ -406,6 +406,9 @@ class EditProfileScreenTest {
         .onNodeWithTag(C.Tag.auth_password_rules_header, useUnmergedTree = true)
         .assertExists()
     composeTestRule
+        .onNodeWithTag(C.Tag.auth_password_special_characters, useUnmergedTree = true)
+        .assertExists()
+    composeTestRule
         .onNodeWithTag(C.Tag.edit_profile_password_mismatch, useUnmergedTree = true)
         .assertTextEquals(context.getString(R.string.edit_profile_password_mismatch))
     shown(C.Tag.edit_profile_password_send_button).assertIsNotEnabled()

@@ -123,6 +123,34 @@ class ListingRepositoryFirestoreEmulatorTest {
   }
 
   @Test
+  fun anEditKeepsUploadedPhotosAndNeverReplacesAStoredOne() {
+    runBlocking {
+      val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()
+      val before = repository.getListing(id).getOrThrow()!!
+      val newPhoto = photos(1).single().toString()
+      val moved = ListingAddresses("Avenue Piccard 3, Lausanne", "Route Cantonale 2, Ecublens")
+      // The first photo is removed, but its file stays: a rental may show it as its cover.
+      val photos = before.photoUrls.drop(1) + newPhoto
+
+      repository.updateListing(before.copy(title = "Bigger tent"), moved, photos).getOrThrow()
+
+      val after = repository.getListing(id).getOrThrow()!!
+      assertEquals("Bigger tent", after.title)
+      assertEquals(listing.status, after.status)
+      assertEquals(before.photoUrls.drop(1), after.photoUrls.take(2))
+      // The new photo has a name of its own, and the removed one's file is still there.
+      assertTrue(after.photoUrls[2], after.photoUrls[2].contains("listings%2F$id%2F"))
+      assertTrue(
+          before.photoUrls.none {
+            it.substringBefore('?') == after.photoUrls[2].substringBefore('?')
+          }
+      )
+      Firebase.storage.reference.child("listings/$id/0.jpg").metadata.await()
+      assertEquals(moved, repository.getAddresses(id).getOrThrow())
+    }
+  }
+
+  @Test
   fun photosAreTaggedWithTheUidOfTheirUploader() {
     runBlocking {
       val id = create(photos(Listing.MIN_PHOTOS)).getOrThrow()

@@ -139,8 +139,10 @@ function startedAttempt(
 
 /**
  * The request for the dispute of [rentalId], from its rental, its listing and its condition
- * photos, or null when the rental is missing or not DISPUTED. A deleted listing leaves the item's
- * description and value unknown; its title is copied on the rental.
+ * photos, or null when the rental is missing or not DISPUTED. The item's description and value are
+ * the copies made on the rental when it was requested, so a later edit of the listing changes
+ * nothing; a rental requested before those copies existed reads them from the listing, and a
+ * deleted listing then leaves them unknown. Its title is copied on the rental too.
  */
 async function gatherEvidence(db: Firestore, rentalId: string): Promise<Evidence | null> {
   const rentalRef = db.collection(RENTALS).doc(rentalId);
@@ -154,14 +156,17 @@ async function gatherEvidence(db: Firestore, rentalId: string): Promise<Evidence
     return null;
   }
   const listingId = rental.listingId;
+  const copied = "listingDescription" in rental;
   const listing =
-    typeof listingId === "string" && listingId !== ""
+    !copied && typeof listingId === "string" && listingId !== ""
       ? (await db.collection(LISTINGS).doc(listingId).get()).data()
       : undefined;
+  const description = copied ? rental.listingDescription : listing?.description;
+  const itemValue = copied ? rental.itemValue : listing?.itemValue;
   const facts: RentalFacts = {
     itemTitle: listingTitleOf(rental),
-    itemDescription: typeof listing?.description === "string" ? listing.description : "",
-    itemValue: typeof listing?.itemValue === "number" ? listing.itemValue : null,
+    itemDescription: typeof description === "string" ? description : "",
+    itemValue: typeof itemValue === "number" ? itemValue : null,
     deposit: depositToSettle(rental),
     startDate: typeof rental.startDate === "string" ? rental.startDate : "",
     endDate: typeof rental.endDate === "string" ? rental.endDate : "",

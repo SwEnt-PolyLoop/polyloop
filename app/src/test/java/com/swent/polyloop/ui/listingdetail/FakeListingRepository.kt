@@ -48,7 +48,8 @@ class FakeListingRepository(
         )
   }
 
-  // The addresses of each created listing, by listing id.
+  // The addresses of each listing, by listing id: those created or updated through the fake, and
+  // any a test puts here.
   val createdAddresses = mutableMapOf<String, ListingAddresses>()
 
   // The id of every createListing call, in order, as received (blank when none was given), also for
@@ -77,6 +78,55 @@ class FakeListingRepository(
     listings = listings.filter { it.id != saved.id } + saved
     createdAddresses[saved.id] = addresses
     return Result.success(saved.id)
+  }
+
+  // When set, only getAddresses fails, with this error, so the listing itself still loads.
+  var addressesFailure: Throwable? = null
+
+  override suspend fun getAddresses(id: String): Result<ListingAddresses?> {
+    gate?.await()
+    return (failure ?: addressesFailure)?.let { Result.failure(it) }
+        ?: Result.success(createdAddresses[id])
+  }
+
+  // When set, only updateListing fails, with this error, so the listing still loads.
+  var updateFailure: Throwable? = null
+
+  // The listing the last updateListing call received, as the caller sent it, before the fake keeps
+  // the stored owner, status and booked ranges.
+  var lastUpdated: Listing? = null
+    private set
+
+  /**
+   * Replaces the stored listing with the same id by [listing] with [photos] as its URLs, keeping
+   * its owner, status and booked ranges, as the real repository does.
+   */
+  override suspend fun updateListing(
+      listing: Listing,
+      addresses: ListingAddresses,
+      photos: List<String>,
+  ): Result<Unit> {
+    gate?.await()
+    lastUpdated = listing
+    (failure ?: updateFailure)?.let {
+      return Result.failure(it)
+    }
+    val stored =
+        listings.find { it.id == listing.id }
+            ?: return Result.failure(NoSuchElementException("No listing ${listing.id}"))
+    val saved =
+        listing.copy(
+            ownerId = stored.ownerId,
+            status = stored.status,
+            bookedRanges = stored.bookedRanges,
+            photoUrls = photos,
+        )
+    if (!saved.canPublish(addresses)) {
+      return Result.failure(IllegalArgumentException("This listing cannot be published"))
+    }
+    listings = listings.map { if (it.id == saved.id) saved else it }
+    createdAddresses[saved.id] = addresses
+    return Result.success(Unit)
   }
 
   override suspend fun getListingsByOwner(

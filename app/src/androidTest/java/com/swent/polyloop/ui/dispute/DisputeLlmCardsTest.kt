@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -35,6 +36,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -137,6 +139,22 @@ class DisputeLlmCardsTest {
         .assertIsDisplayed()
     textIn(C.Tag.dispute_llm_answer_me, string(R.string.dispute_history_you)).assertIsDisplayed()
     textIn(C.Tag.dispute_llm_answer_me, string(R.string.dispute_llm_waiting)).assertIsDisplayed()
+    val otherTop = node(C.Tag.dispute_llm_answer_other).getUnclippedBoundsInRoot().top
+    val meTop = node(C.Tag.dispute_llm_answer_me).getUnclippedBoundsInRoot().top
+    assertTrue("the other person comes before the user", otherTop < meTop)
+  }
+
+  @Test
+  fun aReadyProposalWithoutASplitShowsAsFailedWithOnlyReject() {
+    setContent(atLlm.copy(llmProposal = ready.copy(lenderPercent = null)))
+
+    node(C.Tag.dispute_llm_failed).assertIsDisplayed()
+    textIn(C.Tag.dispute_llm_failed, string(R.string.dispute_llm_no_retry)).assertIsDisplayed()
+    node(C.Tag.dispute_llm_shares).assertDoesNotExist()
+    node(C.Tag.dispute_llm_answers).assertDoesNotExist()
+    node(C.Tag.dispute_llm_accept).assertDoesNotExist()
+    node(C.Tag.dispute_llm_retry).assertDoesNotExist()
+    node(C.Tag.dispute_llm_reject).assertIsEnabled()
   }
 
   @Test
@@ -272,6 +290,7 @@ class DisputeLlmCardsTest {
   fun offlineShowsTheBannerAndDisablesEveryAnswer() {
     setContent(atLlm.copy(isOnline = false))
 
+    node(C.Tag.offline_banner).assertIsDisplayed()
     node(C.Tag.dispute_llm_accept).assertIsNotEnabled()
     node(C.Tag.dispute_llm_reject).assertIsNotEnabled()
   }

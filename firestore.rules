@@ -145,13 +145,22 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/listings/$(listingId)/private/addresses)
           && isValidListing(request.resource.data);
 
+      // Editing is allowed while the listing is booked: each rental keeps its own copy of what it
+      // needs. Only the window must still end on the last booked day or later, so it never drops a
+      // booking (the app also checks the first day of the bookings not over yet).
       allow update: if isUser(resource.data.ownerId)
-          && !isLocked(resource.data)
+          && windowCoversLastBooking(request.resource.data)
           && !changedKeys().hasAny(['ownerId', 'bookedRanges', 'pickupArea', 'dropOffArea',
               'pickupPoint', 'dropOffPoint'])
           && isValidListing(request.resource.data);
 
       allow delete: if isUser(resource.data.ownerId) && !isLocked(resource.data);
+
+      // bookedRanges is sorted by first day and never overlaps, so its last range ends last.
+      function windowCoversLastBooking(listing) {
+        let ranges = listing.get('bookedRanges', []);
+        return ranges.size() == 0 || listing.availableTo >= ranges[ranges.size() - 1].end;
+      }
 
       // The same checks as Listing.canPublish in the app, for every status.
       function isValidListing(listing) {
@@ -186,15 +195,15 @@ service cloud.firestore {
       }
 
       // Exact addresses, readable only by the owner. getAfter() lets the owner write them in the
-      // same batch that creates the listing; get() lets them be deleted with it. They are locked
-      // with their listing.
+      // same batch that creates the listing; get() lets them be deleted with it. They can be changed
+      // while the listing is booked (each accepted rental has its own copy), but not deleted while
+      // it is locked.
       match /private/{docId} {
         allow read: if docId == 'addresses'
             && isUser(get(listingPath(listingId)).data.ownerId);
 
         allow create, update: if docId == 'addresses'
             && isOwnerBeforeOrAfter(listingId)
-            && !isListingLocked(listingId)
             && request.resource.data.keys().hasOnly(['pickup', 'dropOff'])
             && isNonBlankString(request.resource.data.pickup)
             && isNonBlankString(request.resource.data.dropOff);
