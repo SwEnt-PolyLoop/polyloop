@@ -27,6 +27,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
@@ -175,6 +176,35 @@ class CreateListingScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.edit_listing_retry_button).performClick()
 
     composeTestRule.runOnIdle { assertEquals(1, retryClicks) }
+  }
+
+  @Test
+  fun editModeSaysWhatBlocksOrDelaysTheSave() {
+    val booking = BookedRange(LocalDate.of(2026, 10, 18), LocalDate.of(2026, 10, 22))
+    setContent(
+        filled.copy(
+            isEditing = true,
+            title = "a".repeat(Listing.MAX_TITLE_LENGTH + 1),
+            description = "a".repeat(Listing.MAX_DESCRIPTION_LENGTH + 1),
+            bookedRanges = listOf(booking),
+            saveMayApplyLater = true,
+        )
+    )
+
+    assertErrorText(C.Tag.create_listing_title_error, R.string.edit_listing_text_too_long)
+    assertErrorText(C.Tag.create_listing_description_error, R.string.edit_listing_text_too_long)
+    assertErrorText(
+        C.Tag.create_listing_availability_error,
+        R.string.edit_listing_window_missing_bookings,
+    )
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.edit_listing_window_hint))
+        .performScrollTo()
+        .assertIsDisplayed()
+    // The save message sits above the bar, outside the scrolling form.
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_error)
+        .assertTextEquals(context.getString(R.string.edit_listing_save_may_apply_later))
   }
 
   @Test

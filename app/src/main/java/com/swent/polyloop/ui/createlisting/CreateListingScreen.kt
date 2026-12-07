@@ -217,11 +217,13 @@ fun CreateListingContent(
       LabelledField(
           label = titleLabel,
           errorRes =
-              requiredError(
-                  uiState.isTitleBlank,
-                  attempted,
-                  R.string.create_listing_title_required,
-              ),
+              if (uiState.isTitleTooLong) R.string.edit_listing_text_too_long
+              else
+                  requiredError(
+                      uiState.isTitleBlank,
+                      attempted,
+                      R.string.create_listing_title_required,
+                  ),
           errorTag = C.Tag.create_listing_title_error,
       ) { isError ->
         FormTextField(
@@ -254,11 +256,13 @@ fun CreateListingContent(
       LabelledField(
           label = descriptionLabel,
           errorRes =
-              requiredError(
-                  uiState.isDescriptionBlank,
-                  attempted,
-                  R.string.create_listing_description_required,
-              ),
+              if (uiState.isDescriptionTooLong) R.string.edit_listing_text_too_long
+              else
+                  requiredError(
+                      uiState.isDescriptionBlank,
+                      attempted,
+                      R.string.create_listing_description_required,
+                  ),
           errorTag = C.Tag.create_listing_description_error,
       ) { isError ->
         FormTextField(
@@ -320,6 +324,8 @@ fun CreateListingContent(
           label = availabilityLabel,
           errorRes = availabilityError(uiState),
           errorTag = C.Tag.create_listing_availability_error,
+          helperText =
+              if (uiState.isEditing) stringResource(R.string.edit_listing_window_hint) else null,
       ) { isError ->
         AvailabilityField(
             from = uiState.availableFrom,
@@ -370,12 +376,15 @@ fun CreateListingContent(
         )
       }
     }
-    if (uiState.publishFailed) {
+    if (uiState.publishFailed || uiState.saveMayApplyLater) {
       Text(
           text =
               stringResource(
-                  if (uiState.isEditing) R.string.edit_listing_save_error
-                  else R.string.create_listing_publish_error
+                  when {
+                    uiState.saveMayApplyLater -> R.string.edit_listing_save_may_apply_later
+                    uiState.isEditing -> R.string.edit_listing_save_error
+                    else -> R.string.create_listing_publish_error
+                  }
               ),
           color = MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodyMedium,
@@ -544,12 +553,13 @@ private fun priceError(uiState: CreateListingUiState): Int? =
         )
 
 /**
- * Dates in the wrong order or on the same day show their error right away, missing dates only after
- * "Publish".
+ * Dates in the wrong order or on the same day, or an edited window that leaves out a booking not
+ * over yet, show their error right away, missing dates only after "Publish".
  */
 @StringRes
 private fun availabilityError(uiState: CreateListingUiState): Int? =
     when {
+      uiState.isWindowMissingBookings -> R.string.edit_listing_window_missing_bookings
       uiState.isAvailabilityValid -> null
       uiState.availableFrom != null && uiState.availableTo != null ->
           R.string.create_listing_availability_invalid

@@ -252,6 +252,10 @@
     <string name="edit_listing_headline">Edit listing</string>
     <string name="edit_listing_save">Save</string>
     <string name="edit_listing_save_error">Could not save the listing. Please try again.</string>
+    <string name="edit_listing_save_may_apply_later">Your changes aren\'t confirmed yet. They will be saved once your phone is back online.</string>
+    <string name="edit_listing_text_too_long">Too long: shorten it to save the listing.</string>
+    <string name="edit_listing_window_missing_bookings">The dates must still include every booking that isn\'t over yet.</string>
+    <string name="edit_listing_window_hint">Pending requests for days you remove are declined.</string>
     <string name="edit_listing_load_error">Could not load the listing.</string>
     <string name="edit_listing_retry">Retry</string>
     <string name="create_listing_category_label">Category</string>
