@@ -33,8 +33,8 @@ class FakeHandoverRepository(
     var scanFailure: Throwable? = null,
 ) : HandoverRepository {
 
-  /** A photo of the rental [rentalId], taken by [takenBy]. */
-  data class StoredPhoto(val rentalId: String, val takenBy: String, val photo: HandoverPhoto)
+  /** A photo of the rental [rentalId]. */
+  data class StoredPhoto(val rentalId: String, val photo: HandoverPhoto)
 
   private val stored = MutableStateFlow<List<StoredPhoto>>(emptyList())
 
@@ -56,7 +56,9 @@ class FakeHandoverRepository(
     val error = failure ?: IllegalStateException(NOT_SIGNED_IN).takeIf { currentUid == null }
     if (error != null) return flow { throw error }
     return stored.map { all ->
-      all.filter { it.rentalId == rentalId && it.takenBy == currentUid && it.photo.phase == phase }
+      all.filter {
+            it.rentalId == rentalId && it.photo.takenBy == currentUid && it.photo.phase == phase
+          }
           .map { it.photo }
           .sortedBy { it.takenAt }
     }
@@ -85,7 +87,9 @@ class FakeHandoverRepository(
           lowestFreeSlot(
               uid,
               phase,
-              all.filter { it.rentalId == rentalId && it.takenBy == uid && it.photo.phase == phase }
+              all.filter {
+                    it.rentalId == rentalId && it.photo.takenBy == uid && it.photo.phase == phase
+                  }
                   .map { it.photo.id },
           )
       full = slot == null
@@ -94,8 +98,7 @@ class FakeHandoverRepository(
           all +
               StoredPhoto(
                   rentalId,
-                  uid,
-                  HandoverPhoto(photoSlotId(uid, phase, slot), phase, takenAt, photoUri),
+                  HandoverPhoto(photoSlotId(uid, phase, slot), uid, phase, takenAt, photoUri),
               )
     }
     if (full) {

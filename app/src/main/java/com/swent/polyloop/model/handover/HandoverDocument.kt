@@ -30,6 +30,8 @@ internal object HandoverFields {
 internal fun photoFromDocument(id: String, data: Map<String, Any?>): HandoverPhoto? =
     HandoverPhoto(
         id = id,
+        takenBy =
+            (data[HandoverFields.TAKEN_BY] as? String)?.takeIf { it.isNotBlank() } ?: return null,
         phase = enumOrNull<HandoverPhase>(data[HandoverFields.PHASE]) ?: return null,
         takenAt = instantOrNull(data[HandoverFields.TAKEN_AT]) ?: return null,
         url = (data[HandoverFields.URL] as? String)?.takeIf { it.isNotBlank() } ?: return null,

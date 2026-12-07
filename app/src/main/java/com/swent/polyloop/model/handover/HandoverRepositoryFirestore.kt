@@ -89,7 +89,14 @@ class HandoverRepositoryFirestore(
                   .filter { it.slotId !in sentIds }
                   .map {
                     val sync = if (it.refused) PhotoSync.REFUSED else PhotoSync.WAITING
-                    HandoverPhoto(it.slotId, phase, it.takenAt, it.file.toUri().toString(), sync)
+                    HandoverPhoto(
+                        it.slotId,
+                        uid,
+                        phase,
+                        it.takenAt,
+                        it.file.toUri().toString(),
+                        sync,
+                    )
                   }
           (sentPhotos + notSent).sortedBy { it.takenAt }
         }

@@ -26,11 +26,13 @@ enum class HandoverPhase {
 }
 
 /**
- * A condition photo, stored at `rentals/{rentalId}/photos/{id}`; [url] is its download URL, or the
- * phone's copy while it waits in the upload queue. [sync] tells where it stands.
+ * A condition photo, stored at `rentals/{rentalId}/photos/{id}`, taken by the user [takenBy] (their
+ * uid); [url] is its download URL, or the phone's copy while it waits in the upload queue. [sync]
+ * tells where it stands.
  */
 data class HandoverPhoto(
     val id: String,
+    val takenBy: String,
     val phase: HandoverPhase,
     val takenAt: Instant,
     val url: String,

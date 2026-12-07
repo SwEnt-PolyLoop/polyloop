@@ -62,8 +62,7 @@ class FakeHandoverRepositoryTest {
         listOf(
             FakeHandoverRepository.StoredPhoto(
                 "r1",
-                "u1",
-                HandoverPhoto("random-id", HandoverPhase.PICKUP, NOW, "file://old"),
+                HandoverPhoto("random-id", "u1", HandoverPhase.PICKUP, NOW, "file://old"),
             )
         )
 

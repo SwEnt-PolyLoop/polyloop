@@ -847,7 +847,7 @@ internal fun DepositFooter(deposit: Int, held: Int, isLender: Boolean, released:
 private fun HandoverPreview() {
   val photos =
       List(2) {
-        HandoverPhoto("p$it", HandoverPhase.PICKUP, Instant.parse("2026-10-06T12:02:00Z"), "")
+        HandoverPhoto("p$it", "u1", HandoverPhase.PICKUP, Instant.parse("2026-10-06T12:02:00Z"), "")
       }
   PolyLoopTheme {
     HandoverContent(
