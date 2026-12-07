@@ -337,7 +337,8 @@ class PolyLoopAppTest {
         when (screen) {
           Screen.Auth -> C.Tag.auth_login_button
           Screen.Browse -> C.Tag.browse_screen
-          Screen.CreateListing -> C.Tag.create_listing_screen
+          Screen.CreateListing,
+          Screen.EditListing -> C.Tag.create_listing_screen
           Screen.MyRentals -> C.Tag.my_rentals_screen
           Screen.ChatList -> C.Tag.chat_list_screen
           Screen.Chat -> C.Tag.chat_screen
