@@ -38,12 +38,13 @@ import kotlinx.coroutines.launch
  * was: the picked dates are no longer available (booked by someone else, or their start day
  * passed), or the available balance cannot cover the price. [isOffline] is true while the phone has
  * no connection; the screen then shows the pickup area as text, since the map tiles need a
- * connection, and disables requesting dates and sending the request; going offline clears an
- * earlier send error or refusal. [owner] is the lender's profile, or null when it is missing or
- * could not be read (the listing still shows, without the lender's details). [availableBalance] is
- * the signed-in user's spendable balance in whole PP (`Wallet.available`, held amounts excluded),
- * or null until the wallet has been read, or when it cannot be read or nobody is signed in; the
- * screen then disables "Request" instead of guessing. A missing wallet is a real balance of 0.
+ * connection, disables requesting dates and sending the request, and shows the offline banner;
+ * going offline clears an earlier send error or refusal. [owner] is the lender's profile, or null
+ * when it is missing or could not be read (the listing still shows, without the lender's details).
+ * [availableBalance] is the signed-in user's spendable balance in whole PP (`Wallet.available`,
+ * held amounts excluded), or null until the wallet has been read, or when it cannot be read or
+ * nobody is signed in; the screen then disables "Request" instead of guessing. A missing wallet is
+ * a real balance of 0.
  */
 data class ListingDetailUiState(
     val listing: Listing? = null,

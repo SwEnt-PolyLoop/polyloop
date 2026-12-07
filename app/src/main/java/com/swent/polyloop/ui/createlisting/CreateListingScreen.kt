@@ -3,6 +3,7 @@
 package com.swent.polyloop.ui.createlisting
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -14,14 +15,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +48,7 @@ import com.swent.polyloop.ui.components.DateRangePickerMode
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
+import com.swent.polyloop.ui.navigation.GuardLeaving
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
 
@@ -53,14 +58,28 @@ private const val DESCRIPTION_MIN_LINES = 3
  * The Create listing screen, showing the form held by [viewModel]: a new listing, or, when the
  * ViewModel edits one, the Edit listing form. [onListingPublished] gets the listing's id once it is
  * published or saved.
+ *
+ * Once the form has changes, leaving asks first, with Back ([onNavigateBack] leaves) and with the
+ * app's drawer and top bar (through [GuardLeaving]): "Discard" leaves and the form is lost, "Keep
+ * editing" stays. While publishing, they do nothing until it ends, so the upload is never cut.
  */
 @Composable
 fun CreateListingScreen(
     viewModel: CreateListingViewModel,
     onListingPublished: (listingId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateBack: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  // The navigation waiting for the user's answer; the dialog shows while it is set.
+  var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+  val guardsLeaving = uiState.leaveMode != LeaveMode.AT_ONCE
+  BackHandler(enabled = guardsLeaving) {
+    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = onNavigateBack
+  }
+  GuardLeaving(enabled = guardsLeaving) { leave ->
+    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = leave
+  }
   var cameraPermissionGranted by rememberSaveable { mutableStateOf<Boolean?>(null) }
   val cameraPermissionLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -93,6 +112,13 @@ fun CreateListingScreen(
       },
       onMovePhoto = viewModel::movePhoto,
       onRetry = viewModel::retry,
+      isConfirmingLeave = pendingLeave != null,
+      onKeepEditing = { pendingLeave = null },
+      onDiscard = {
+        val leave = pendingLeave
+        pendingLeave = null
+        leave?.invoke()
+      },
   )
 }
 
@@ -136,6 +162,9 @@ fun CreateListingContent(
     onListingPublished: (listingId: String) -> Unit = {},
     onMovePhoto: (from: Int, to: Int) -> Unit = { _, _ -> },
     onRetry: () -> Unit = {},
+    isConfirmingLeave: Boolean = false,
+    onKeepEditing: () -> Unit = {},
+    onDiscard: () -> Unit = {},
 ) {
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
   if (uiState.isLoading || uiState.loadFailed) {
@@ -392,6 +421,13 @@ fun CreateListingContent(
         )
       }
     }
+    if (isConfirmingLeave) {
+      DiscardDialog(
+          isEditing = uiState.isEditing,
+          onKeepEditing = onKeepEditing,
+          onDiscard = onDiscard,
+      )
+    }
   }
 }
 
@@ -425,6 +461,50 @@ private fun EditListingNotLoaded(loadFailed: Boolean, onRetry: () -> Unit, modif
       }
     }
   }
+}
+
+/**
+ * Asks before leaving a changed form: "Discard" loses it, "Keep editing" stays. When [isEditing],
+ * it asks about the changes to the saved listing instead of the whole listing.
+ */
+@Composable
+private fun DiscardDialog(isEditing: Boolean, onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
+  AlertDialog(
+      onDismissRequest = onKeepEditing,
+      title = {
+        Text(
+            stringResource(
+                if (isEditing) R.string.edit_listing_discard_title
+                else R.string.create_listing_discard_title
+            )
+        )
+      },
+      text = {
+        Text(
+            stringResource(
+                if (isEditing) R.string.edit_listing_discard_text
+                else R.string.create_listing_discard_text
+            )
+        )
+      },
+      confirmButton = {
+        TextButton(
+            onClick = onDiscard,
+            modifier = Modifier.testTag(C.Tag.create_listing_discard_confirm),
+        ) {
+          Text(stringResource(R.string.create_listing_discard))
+        }
+      },
+      dismissButton = {
+        TextButton(
+            onClick = onKeepEditing,
+            modifier = Modifier.testTag(C.Tag.create_listing_discard_keep_editing),
+        ) {
+          Text(stringResource(R.string.create_listing_keep_editing))
+        }
+      },
+      modifier = Modifier.testTag(C.Tag.create_listing_discard_dialog),
+  )
 }
 
 /** The error of a required field: shown only once the user has pressed "Publish". */

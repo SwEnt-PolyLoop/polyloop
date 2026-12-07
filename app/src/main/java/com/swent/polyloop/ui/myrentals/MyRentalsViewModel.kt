@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
+import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
@@ -76,6 +77,7 @@ data class RentalRow(
  * @property borrowingCurrent every other rental the user borrows.
  * @property lendingRequests the pending requests on the user's own listings.
  * @property lendingCurrent every other rental the user lends.
+ * @property isOffline true while the phone is offline; the screen then shows the offline banner.
  */
 data class MyRentalsUiState(
     val selectedTab: RentalsTab = RentalsTab.BORROWING,
@@ -85,6 +87,7 @@ data class MyRentalsUiState(
     val lendingCurrent: List<RentalRow> = emptyList(),
     val isLoading: Boolean = true,
     val errorMsg: String? = null,
+    val isOffline: Boolean = false,
 ) {
   /** Everything the user borrows: the requests, then the current rentals. */
   val borrowing: List<RentalRow>
@@ -102,10 +105,13 @@ data class MyRentalsUiState(
 /**
  * Shows what the signed-in user borrows and lends. Both lists follow the repository live, so a new
  * request appears without reloading, and an offer shows as expired once it expires by [clock].
+ *
+ * @param connectivityRepository tells whether the phone is online, for the offline banner.
  */
 class MyRentalsViewModel(
     private val rentalRepository: RentalRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val clock: () -> Instant = Instant::now,
 ) : ViewModel() {
 
@@ -118,6 +124,12 @@ class MyRentalsViewModel(
   private val offerRechecks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
   init {
+    // Apart from observe(), so that retry() never stops following the connection.
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
     observe()
   }
 
@@ -186,17 +198,21 @@ class MyRentalsViewModel(
     }
   }
 
-  /** Builds the ViewModel with its dependencies (manual constructor injection). */
+  /**
+   * Builds the ViewModel with its dependencies (manual constructor injection), including the
+   * [connectivityRepository] it reads the offline banner from.
+   */
   class Factory(
       private val rentalRepository: RentalRepository,
       private val authRepository: AuthRepository,
+      private val connectivityRepository: ConnectivityRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(MyRentalsViewModel::class.java)) {
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return MyRentalsViewModel(rentalRepository, authRepository) as T
+      return MyRentalsViewModel(rentalRepository, authRepository, connectivityRepository) as T
     }
   }
 

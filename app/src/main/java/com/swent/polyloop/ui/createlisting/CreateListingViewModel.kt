@@ -64,6 +64,8 @@ import kotlinx.coroutines.launch
  *   its availability window must still hold them all (see [isWindowMissingBookings]).
  * @property isOffline true while the phone is offline: "Publish" is disabled then, with the offline
  *   banner. A publish already running is not cancelled; its write times out by itself.
+ * @property openedFields the form's fields as the listing being edited loaded them, which
+ *   [hasChanges] compares with; null for a new listing, compared with the empty form.
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -88,6 +90,7 @@ data class CreateListingUiState(
     val loadFailed: Boolean = false,
     val bookedRanges: List<BookedRange> = emptyList(),
     val isOffline: Boolean = false,
+    val openedFields: List<Any?>? = null,
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
@@ -147,6 +150,49 @@ data class CreateListingUiState(
     get() = availableFrom != null && availableTo != null && availableFrom.isBefore(availableTo)
 
   /**
+   * True when the form differs from what it opened with: the empty form for a new listing, the
+   * saved listing once it is loaded for editing ([openedFields]). A field typed or picked, or a
+   * photo kept, added or removed, counts; leaving then asks first, since it would be lost. The
+   * screen's own flags (an open picker or camera, a publish attempt or failure, loading, offline)
+   * do not count, so a listing still loading, or that failed to load, leaves at once.
+   */
+  val hasChanges: Boolean
+    get() = formFields() != (openedFields ?: EMPTY_FORM_FIELDS)
+
+  /** This state with its current fields kept as the ones it opened with, for [hasChanges]. */
+  internal fun openedAsIs(): CreateListingUiState = copy(openedFields = formFields())
+
+  /**
+   * What leaving the form does now: [LeaveMode.WAIT] while publishing, so the upload is never cut,
+   * [LeaveMode.ASK] once the form has changes, and [LeaveMode.AT_ONCE] otherwise.
+   */
+  val leaveMode: LeaveMode
+    get() =
+        when {
+          isPublishing -> LeaveMode.WAIT
+          hasChanges -> LeaveMode.ASK
+          else -> LeaveMode.AT_ONCE
+        }
+
+  /**
+   * The values the user fills in, in a fixed order, for [hasChanges]. A field added to the form
+   * must be added here too, or leaving would drop it without asking.
+   */
+  private fun formFields(): List<Any?> =
+      listOf(
+          title,
+          description,
+          category,
+          pricePerDay,
+          itemValue,
+          availableFrom,
+          availableTo,
+          pickupAddress,
+          dropOffAddress,
+          photos,
+      )
+
+  /**
    * True when the window is set but leaves out a day of [bookedRanges]: an edit may move or shorten
    * the window, but never drop an accepted rental.
    */
@@ -180,6 +226,20 @@ data class CreateListingUiState(
             !isWindowMissingBookings &&
             !isPickupAddressBlank &&
             !isDropOffAddressBlank
+
+  private companion object {
+    val EMPTY_FORM_FIELDS = CreateListingUiState().formFields()
+  }
+}
+
+/** What leaving the Create listing form does: see [CreateListingUiState.leaveMode]. */
+enum class LeaveMode {
+  /** Nothing would be lost: leave at once. */
+  AT_ONCE,
+  /** The form has changes: ask "Discard this listing?" first. */
+  ASK,
+  /** A publish is running: stay until it ends. */
+  WAIT,
 }
 
 /**
@@ -271,19 +331,20 @@ class CreateListingViewModel(
       edited = listing
       _uiState.update {
         it.copy(
-            title = listing.title,
-            description = listing.description,
-            category = listing.category,
-            pricePerDay = listing.pricePerDay.toString(),
-            itemValue = listing.itemValue.toString(),
-            availableFrom = listing.availableFrom,
-            availableTo = listing.availableTo,
-            pickupAddress = addresses.pickup,
-            dropOffAddress = addresses.dropOff,
-            photos = listing.photoUrls,
-            isLoading = false,
-            bookedRanges = listing.bookedRanges.filter { range -> range.end >= today() },
-        )
+                title = listing.title,
+                description = listing.description,
+                category = listing.category,
+                pricePerDay = listing.pricePerDay.toString(),
+                itemValue = listing.itemValue.toString(),
+                availableFrom = listing.availableFrom,
+                availableTo = listing.availableTo,
+                pickupAddress = addresses.pickup,
+                dropOffAddress = addresses.dropOff,
+                photos = listing.photoUrls,
+                isLoading = false,
+                bookedRanges = listing.bookedRanges.filter { range -> range.end >= today() },
+            )
+            .openedAsIs()
       }
     }
   }

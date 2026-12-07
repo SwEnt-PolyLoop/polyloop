@@ -3,6 +3,7 @@
 package com.swent.polyloop.ui.components
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -17,9 +18,14 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.resources.C
 
+/** The accepted special characters, spaced so that each one reads on its own. */
+private val SHOWN_SPECIAL_CHARACTERS =
+    PasswordRule.SPECIAL_CHARACTERS.asIterable().joinToString(" ")
+
 /**
  * Lists the password rules still broken, as bullet points under a header. Shown under a new
- * password, on sign-up and on Edit profile.
+ * password, on sign-up and on Edit profile. The special character rule lists the accepted
+ * characters on a line under it, since other symbols do not count.
  *
  * @param rules the broken rules, in display order; not empty.
  */
@@ -46,13 +52,28 @@ fun PasswordRuleList(rules: List<PasswordRule>) {
           lineHeight = lineHeight,
           modifier = Modifier.padding(start = 4.dp, end = 6.dp),
       )
-      Text(
-          text = stringResource(rule.messageRes()),
-          color = color,
-          fontSize = 13.sp,
-          lineHeight = lineHeight,
-          modifier = Modifier.testTag(C.Tag.auth_password_rule),
-      )
+      Column {
+        Text(
+            text = stringResource(rule.messageRes()),
+            color = color,
+            fontSize = 13.sp,
+            lineHeight = lineHeight,
+            modifier = Modifier.testTag(C.Tag.auth_password_rule),
+        )
+        if (rule == PasswordRule.SPECIAL) {
+          Text(
+              text =
+                  stringResource(
+                      R.string.auth_password_rule_special_accepted,
+                      SHOWN_SPECIAL_CHARACTERS,
+                  ),
+              color = color,
+              fontSize = 13.sp,
+              lineHeight = lineHeight,
+              modifier = Modifier.testTag(C.Tag.auth_password_special_characters),
+          )
+        }
+      }
     }
   }
 }
