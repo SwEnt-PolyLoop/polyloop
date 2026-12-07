@@ -13,17 +13,24 @@ import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.firestore
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.io.File
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -244,6 +251,127 @@ class HandoverRepositoryFirestoreEmulatorTest {
   }
 
   @Test
+  fun aPhotoIsLeftOutUntilTheServerAcceptsIt() = runBlocking {
+    val rentalId = seedRental()
+    seedPhoto(rentalId, "someone", "PICKUP", seconds = 1_000, id = "a")
+    // Read once online, so the cache holds it.
+    val online = withTimeout(TIMEOUT_MS) { repository.observeRentalPhotos(rentalId).first() }
+    assertTrue(online.fromServer)
+
+    Firebase.firestore.disableNetwork().await()
+    val write =
+        try {
+          // Written as the upload queue's job does, offline so the server cannot accept it yet.
+          // Taken 5 minutes ago, so the rules accept it once it is sent.
+          val write =
+              Firebase.firestore
+                  .document("rentals/$rentalId/photos/${uid}_PICKUP_0")
+                  .set(
+                      mapOf(
+                          "takenBy" to uid,
+                          "phase" to "PICKUP",
+                          "takenAt" to Timestamp(Instant.now().minusSeconds(300).epochSecond, 0),
+                          "url" to "https://example.com/mine.jpg",
+                      )
+                  )
+          val offline = withTimeout(TIMEOUT_MS) { repository.observeRentalPhotos(rentalId).first() }
+          assertEquals(RentalPhotos(online.photos, fromServer = false), offline)
+          write
+        } finally {
+          Firebase.firestore.enableNetwork().await()
+        }
+
+    withTimeout(SEND_TIMEOUT_MS) { write.await() }
+    val accepted =
+        withTimeout(TIMEOUT_MS) {
+          repository.observeRentalPhotos(rentalId).first { it.fromServer && it.photos.size == 2 }
+        }
+    assertEquals(listOf("a", "${uid}_PICKUP_0"), accepted.photos.map { it.id })
+  }
+
+  /**
+   * Collects the photos of [rentalId] once, and returns what that one collection gives first
+   * online, then once the network is gone.
+   */
+  private fun onlineThenOffline(rentalId: String) = runBlocking {
+    val seen = Channel<RentalPhotos>(Channel.UNLIMITED)
+    val collecting = launch { repository.observeRentalPhotos(rentalId).collect { seen.send(it) } }
+    try {
+      val online = withTimeout(TIMEOUT_MS) { seen.receive() }
+      Firebase.firestore.disableNetwork().await()
+      online to withTimeout(TIMEOUT_MS) { seen.receive() }
+    } finally {
+      Firebase.firestore.enableNetwork().await()
+      collecting.cancel()
+    }
+  }
+
+  @Test
+  fun aFlowAlreadyCollectedIsFlaggedOnceTheConnectionIsLost() {
+    val rentalId = seedRental()
+    seedPhoto(rentalId, "someone", "PICKUP", seconds = 1_000, id = "a")
+
+    val (online, offline) = onlineThenOffline(rentalId)
+
+    assertEquals(listOf("a"), online.photos.map { it.id })
+    assertTrue(online.fromServer)
+    assertEquals(RentalPhotos(online.photos, fromServer = false), offline)
+  }
+
+  @Test
+  fun anEmptyListTheServerGaveIsFlaggedOnceTheConnectionIsLost() {
+    val rentalId = seedRental()
+
+    val (online, offline) = onlineThenOffline(rentalId)
+
+    assertEquals(RentalPhotos(emptyList(), fromServer = true), online)
+    assertEquals(RentalPhotos(emptyList(), fromServer = false), offline)
+  }
+
+  @Test
+  fun anEmptyCacheGivesNothingUntilTheServerAnswers() = runBlocking {
+    val rentalId = seedRental()
+    seedPhoto(rentalId, "someone", "PICKUP", seconds = 1_000, id = "a")
+
+    Firebase.firestore.disableNetwork().await()
+    val first = async { repository.observeRentalPhotos(rentalId).first() }
+    try {
+      // Never read on this phone: the empty cache is not taken for "no photos".
+      assertNull(withTimeoutOrNull(OFFLINE_WAIT_MS) { first.await() })
+    } finally {
+      Firebase.firestore.enableNetwork().await()
+    }
+    val photos = withTimeout(TIMEOUT_MS) { first.await() }
+
+    assertEquals(listOf("a"), photos.photos.map { it.id })
+    assertTrue(photos.fromServer)
+  }
+
+  @Test
+  fun aCacheHoldingOnlyTheUsersOwnPhotosIsFlaggedUntilTheServerGivesEveryPhoto() = runBlocking {
+    val rentalId = seedRental()
+    seedPhoto(rentalId, uid, "PICKUP", seconds = 1_000, id = "mine")
+    seedPhoto(rentalId, "someone", "PICKUP", seconds = 2_000, id = "theirs")
+    // Handover read the user's own photos, so the cache holds them and not the other person's.
+    assertEquals(listOf("mine"), myPhotoIds(rentalId))
+
+    Firebase.firestore.disableNetwork().await()
+    val confirmed = async { repository.observeRentalPhotos(rentalId).first { it.fromServer } }
+    try {
+      val offline = withTimeout(TIMEOUT_MS) { repository.observeRentalPhotos(rentalId).first() }
+      // Only some of the photos, flagged as not confirmed by the server.
+      assertEquals(listOf("mine"), offline.photos.map { it.id })
+      assertFalse(offline.fromServer)
+    } finally {
+      Firebase.firestore.enableNetwork().await()
+    }
+
+    // The same flow gives every photo once the server answers.
+    val online = withTimeout(TIMEOUT_MS) { confirmed.await() }
+    assertEquals(listOf("mine", "theirs"), online.photos.map { it.id })
+  }
+
+  @Test
   fun everyPhotoFailsForAnInvalidIdOrWhenNobodyIsSignedIn() = runBlocking {
     val invalid = runCatching { repository.observeRentalPhotos("a/b").first() }
     assertTrue(invalid.exceptionOrNull() is IllegalArgumentException)
@@ -306,5 +434,8 @@ class HandoverRepositoryFirestoreEmulatorTest {
     // How long a read may take, and a send through the upload queue.
     const val TIMEOUT_MS = 10_000L
     const val SEND_TIMEOUT_MS = 20_000L
+
+    // How long an offline read is watched to check that it gives nothing.
+    const val OFFLINE_WAIT_MS = 2_000L
   }
 }
