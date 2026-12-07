@@ -11,6 +11,8 @@ import com.swent.polyloop.model.auth.AuthResult
 import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.profile.ProfileRepository
+import com.swent.polyloop.model.profile.UserProfile
+import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.createlisting.deletePhotoFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +28,8 @@ import kotlinx.coroutines.withContext
 /**
  * State of the Edit profile screen, where the signed-in user changes their name and photo.
  *
- * @property name the name as typed; trimmed when saved.
+ * @property name the name as typed, at most [UserProfile.MAX_NAME_LENGTH] characters; trimmed when
+ *   saved.
  * @property photoUrl the saved photo's URL, "" when there is none.
  * @property newPhotoUri the photo just taken with the in-app camera, not uploaded yet; null when
  *   the photo is not being changed. The screen shows it instead of [photoUrl].
@@ -139,8 +142,12 @@ class EditProfileViewModel(
     if (_uiState.value.loadFailed) load()
   }
 
+  /**
+   * Sets the name as typed, cut to [UserProfile.MAX_NAME_LENGTH] characters, so typing or pasting
+   * stops there.
+   */
   fun onNameChange(name: String) = _uiState.update {
-    it.copy(name = name, nameError = false, saveFailed = false)
+    it.copy(name = name.cutTo(UserProfile.MAX_NAME_LENGTH), nameError = false, saveFailed = false)
   }
 
   fun openCamera() = _uiState.update { if (it.canSave) it.copy(isCameraOpen = true) else it }
@@ -279,9 +286,16 @@ class EditProfileViewModel(
     }
     viewModelScope.launch {
       val profile = profileRepository.getProfile(uid).getOrNull()
+      // A name saved before the limit may be longer: the field shows it cut, as the Security Rules
+      // refuse to save it whole.
       _uiState.update {
         if (profile == null) it.copy(isLoading = false, loadFailed = true)
-        else it.copy(name = profile.name, photoUrl = profile.photoUrl, isLoading = false)
+        else
+            it.copy(
+                name = profile.name.cutTo(UserProfile.MAX_NAME_LENGTH),
+                photoUrl = profile.photoUrl,
+                isLoading = false,
+            )
       }
     }
   }

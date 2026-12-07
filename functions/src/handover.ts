@@ -37,7 +37,7 @@ export const WRONG_CODE = "WRONG_CODE";
  * The statuses a rental reaches only once its item is back: a return scan on one of them was
  * already confirmed, so it succeeds and changes nothing.
  */
-export const ALREADY_RETURNED_STATUSES = ["RETURNED", "CLOSED", "DISPUTED", "FROZEN"];
+export const ALREADY_RETURNED_STATUSES = ["RETURNED", "CLOSED", "DISPUTED"];
 
 /** The statuses in which the item can be given back: out, late or not. */
 export const RETURNABLE_STATUSES = ["ACTIVE", "OVERDUE"];
@@ -254,12 +254,12 @@ export async function confirmReturn(
 /**
  * Answers "Item is fine" for [rentalId], sent by [callerId], in one transaction: the deposit left
  * after the late fees goes back to the borrower (`writeDepositSettlement`, a release), the rental
- * becomes CLOSED, and a SYSTEM message, seen by the lender, says how much came back ("Item is fine
- * · N PP back to the borrower"), or only that the rental closed when nothing moved (a deposit of 0,
- * or one that was never held). The checks run in this order: the rental exists, the caller is its
- * lender, then, if the rental is CLOSED and has no dispute, the call succeeds and changes nothing
- * (the same answer sent twice); otherwise the rental must be RETURNED. All reads come before the
- * first write.
+ * becomes CLOSED with `closedAt` at the server time, and a SYSTEM message, seen by the lender,
+ * says how much came back ("Item is fine · N PP back to the borrower"), or only that the rental
+ * closed when nothing moved (a deposit of 0, or one that was never held). The checks run in this
+ * order: the rental exists, the caller is its lender, then, if the rental is CLOSED and has no
+ * dispute, the call succeeds and changes nothing (the same answer sent twice, which keeps the
+ * first `closedAt`); otherwise the rental must be RETURNED. All reads come before the first write.
  *
  * @param db the Firestore database.
  * @param callerId the user answering, who must be the rental's lender.
@@ -302,6 +302,12 @@ export async function confirmReturnOk(
       shares.borrower > 0
         ? `Item is fine · ${shares.borrower} PP back to the borrower`
         : "Item is fine · rental closed";
-    writeWithSystemMessage(tx, rentalRef, text, { status: "CLOSED" }, callerId);
+    writeWithSystemMessage(
+      tx,
+      rentalRef,
+      text,
+      { status: "CLOSED", closedAt: FieldValue.serverTimestamp() },
+      callerId,
+    );
   });
 }

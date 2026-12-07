@@ -33,6 +33,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.resources.C
 import java.io.File
@@ -59,7 +60,12 @@ class CreateListingCameraTest {
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-  private val viewModel = CreateListingViewModel(UnusedListingRepository(), FakeAuthRepository())
+  private val viewModel =
+      CreateListingViewModel(
+          UnusedListingRepository(),
+          FakeAuthRepository(),
+          FakeConnectivityRepository(),
+      )
 
   private fun setContent() {
     composeTestRule.setContent {
@@ -434,6 +440,7 @@ class CreateListingCameraTest {
             ViewModelStore(),
             UnusedListingRepository(),
             FakeAuthRepository(),
+            FakeConnectivityRepository(),
         )
     val file = takePhotoInto(vm)
 
@@ -446,7 +453,13 @@ class CreateListingCameraTest {
   @Test
   fun clearingTheViewModelWithoutPublishingDeletesTheTakenPhotoFile() {
     val store = ViewModelStore()
-    val vm = storedCreateListingViewModel(store, UnusedListingRepository(), FakeAuthRepository())
+    val vm =
+        storedCreateListingViewModel(
+            store,
+            UnusedListingRepository(),
+            FakeAuthRepository(),
+            FakeConnectivityRepository(),
+        )
     val file = takePhotoInto(vm)
 
     store.clear()

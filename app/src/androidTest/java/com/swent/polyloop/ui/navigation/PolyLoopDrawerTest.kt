@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -156,14 +162,37 @@ class PolyLoopDrawerTest {
     node(C.Tag.drawer_rating).assertTextEquals(context.getString(R.string.profile_no_reviews))
   }
 
+  @Test
+  fun aLongNameIsCutOnOneLine() {
+    val long = "Jean-Baptiste Emmanuel de la Fontaine-Dubois Zorg"
+    setDrawer(profile = john.copy(name = long))
+
+    val layouts = mutableListOf<TextLayoutResult>()
+    node(C.Tag.drawer_name)
+        .fetchSemanticsNode()
+        .config[SemanticsActions.GetTextLayoutResult]
+        .action
+        ?.invoke(layouts)
+    assertEquals(1, layouts.single().lineCount)
+    assertTrue(layouts.single().hasVisualOverflow)
+    node(C.Tag.drawer_name).assertTextEquals(long)
+  }
+
   // ---------- items ----------
 
   @Test
-  fun drawerListsEveryDestinationAndTheFooter() {
+  fun drawerListsEveryDestinationWithNoFooter() {
     setDrawer()
 
-    Screen.topLevelDestinations(isAdmin = false).forEach { item(it).assertIsDisplayed() }
-    node(C.Tag.drawer_footer).performScrollTo().assertIsDisplayed()
+    val destinations = Screen.topLevelDestinations(isAdmin = false)
+    destinations.forEach { item(it).assertIsDisplayed() }
+    // The header's initial, name and rating, then one label per destination, and no other text.
+    composeTestRule
+        .onAllNodes(
+            hasAnyAncestor(hasTestTag(C.Tag.drawer)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
+        )
+        .assertCountEquals(3 + destinations.size)
   }
 
   @Test

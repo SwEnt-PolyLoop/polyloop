@@ -5,6 +5,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, Firestore, Timestamp, getFirestore } from "firebase-admin/firestore";
 import { MAX_PROPOSALS, acceptSplit, escalateDispute, proposeSplit } from "./dispute";
 import { hasSeenLastMessage } from "./testing/readTimes";
+import { expectServerTimeSince } from "./testing/serverTime";
 import { People, fund, people, rows, wallet } from "./testing/walletFixtures";
 
 // The transactions are tested on the emulator; the pure rules are in disputeRules.test.ts.
@@ -167,10 +168,12 @@ describe("acceptSplit", () => {
       .collection(`wallets/${BORROWER}/transactions`)
       .doc(`deposit_held_${id}`)
       .set({ type: "DEPOSIT_HELD", amount: -33, itemTitle: "" });
+    const before = Date.now();
 
     await acceptSplit(db, BORROWER, { rentalId: id, lenderPercent: 50 }, NOW);
 
     expect((await dispute(id))?.agreedAt.toDate()).toEqual(NOW);
+    expectServerTimeSince((await rental(id))?.closedAt, before);
     expect(await rental(id)).toMatchObject({
       status: "CLOSED",
       // The rental keeps its deposit amount; the money moves in the wallets.
@@ -211,6 +214,9 @@ describe("acceptSplit", () => {
   it("refuses a dispute already settled, so it is never settled twice", async () => {
     const id = await disputed({ proposals: [proposal(LENDER, 50)] });
     await acceptSplit(db, BORROWER, { rentalId: id, lenderPercent: 50 }, NOW);
+    const firstClosedAt = (await rental(id))?.closedAt;
+    // Long enough for a second server timestamp to differ from the first.
+    await new Promise((resolve) => setTimeout(resolve, 20));
 
     await expect(
       acceptSplit(db, BORROWER, { rentalId: id, lenderPercent: 50 }, NOW),
@@ -218,6 +224,7 @@ describe("acceptSplit", () => {
       code: "failed-precondition",
       details: { reason: "STAGE_CHANGED" },
     });
+    expect((await rental(id))?.closedAt.isEqual(firstClosedAt)).toBe(true);
     expect(await systemMessages(id)).toHaveLength(1);
   });
 
@@ -412,6 +419,7 @@ describe("acceptSplit and the held deposit", () => {
     expect(await moved(who, id)).toMatchObject({ borrower: [10, 5], lender: [5, 0] });
     expect((await dispute(id))?.agreedAt).toBeNull();
     expect((await rental(id))?.status).toBe("DISPUTED");
+    expect((await rental(id))?.closedAt).toBeUndefined();
   });
 });
 

@@ -125,6 +125,13 @@ class AuthViewModelTest {
   }
 
   @Test
+  fun nameIsCutToTheLimitWhenTypedOrPasted() {
+    viewModel.onNameChange("a".repeat(UserProfile.MAX_NAME_LENGTH + 5))
+
+    assertEquals("a".repeat(UserProfile.MAX_NAME_LENGTH), state.name)
+  }
+
+  @Test
   fun passwordRulesShowOnlyWhenSigningUpWithATypedPassword() {
     viewModel.onPasswordChange("abc")
     assertEquals(emptyList<PasswordRule>(), state.shownPasswordRules)
@@ -1007,6 +1014,22 @@ class AuthViewModelTest {
     viewModel.submit()
 
     assertEquals(listOf(existing), profileRepository.profiles)
+    assertTrue(state.isSignedIn)
+  }
+
+  @Test
+  fun logInCutsAnAccountNameLongerThanTheLimit() {
+    val long = "a".repeat(UserProfile.MAX_NAME_LENGTH + 5)
+    repository.signInResult =
+        AuthResult.Success(AuthUser(uid = "uid1", email = "john@epfl.ch", name = long))
+    fillLogIn()
+
+    viewModel.submit()
+
+    assertEquals(
+        listOf(UserProfile("uid1", long.take(UserProfile.MAX_NAME_LENGTH))),
+        profileRepository.profiles,
+    )
     assertTrue(state.isSignedIn)
   }
 

@@ -46,6 +46,8 @@ import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import com.swent.polyloop.utils.FakePhotoServerRule
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -676,6 +678,28 @@ class ProfileScreenTest {
 
     node(C.Tag.profile_loading).assertIsDisplayed()
     node(C.Tag.profile_name).assertDoesNotExist()
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    var state by mutableStateOf(ownProfile.copy(isOffline = true))
+    setContent { state }
+
+    assertOfflineBannerAbove(composeTestRule, C.Tag.profile_avatar)
+    node(C.Tag.profile_name).assertTextEquals("John")
+    node(C.Tag.profile_listing_ + "tent").assertIsDisplayed()
+
+    state = ownProfile
+
+    assertNoOfflineBanner(composeTestRule)
+  }
+
+  @Test
+  fun loadingShowsTheSpinnerUnderTheOfflineBanner() {
+    setContent(ProfileUiState(isLoading = true, isOffline = true))
+
+    node(C.Tag.profile_loading).assertIsDisplayed()
+    assertOfflineBannerAbove(composeTestRule, C.Tag.profile_loading)
   }
 
   @Test
