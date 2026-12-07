@@ -365,6 +365,18 @@ class PolyLoopAppTest {
   }
 
   @Test
+  fun createListingAtTheLimitOpensMyListingsFromItsCard() {
+    listingCount = Listing.MAX_LISTINGS_PER_USER
+    setAppSignedIn()
+
+    openFromMenu(Screen.CreateListing)
+    waitForTag(C.Tag.create_listing_limit_card)
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_limit_button).performClick()
+
+    assertCurrentScreen(Screen.Profile)
+  }
+
+  @Test
   fun startsOnSignInWithoutTopBar() {
     setApp()
 

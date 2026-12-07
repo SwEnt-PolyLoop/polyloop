@@ -14,6 +14,7 @@ import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.model.listing.ListingLimitReachedException
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.listing.isUploadedPhoto
@@ -66,6 +67,14 @@ import kotlinx.coroutines.launch
  *   banner. A publish already running is not cancelled; its write times out by itself.
  * @property openedFields the form's fields as the listing being edited loaded them, which
  *   [hasChanges] compares with; null for a new listing, compared with the empty form.
+ * @property isCountLoading true while a new listing's form reads how many listings the user has;
+ *   the screen shows a spinner instead of the form.
+ * @property isAtListingLimit true when that count says the user already has
+ *   [Listing.MAX_LISTINGS_PER_USER] listings: the screen shows the limit card instead of the form.
+ *   False when the count could not be read, as the server checks it again on "Publish".
+ * @property publishRefusedAtLimit true when "Publish" failed because the user has reached
+ *   [Listing.MAX_LISTINGS_PER_USER] listings meanwhile (e.g. from another phone): the screen says
+ *   so instead of the generic error, and keeps the form. Reset like [publishFailed].
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -91,6 +100,9 @@ data class CreateListingUiState(
     val bookedRanges: List<BookedRange> = emptyList(),
     val isOffline: Boolean = false,
     val openedFields: List<Any?>? = null,
+    val isCountLoading: Boolean = false,
+    val isAtListingLimit: Boolean = false,
+    val publishRefusedAtLimit: Boolean = false,
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
@@ -245,7 +257,8 @@ enum class LeaveMode {
 /**
  * Holds the Create listing form while the user fills it in, and publishes the listing. Given a
  * [listingId], it edits that listing instead: it loads it into the form, and "Save" stores the
- * changes.
+ * changes. A new listing's form first reads how many listings the user has, and says so instead of
+ * showing the form once they have [Listing.MAX_LISTINGS_PER_USER].
  *
  * The photo files are deleted through [deletePhoto] when a photo is removed, when the form is
  * closed without publishing, and after a successful publish; they are kept when publishing fails,
@@ -285,7 +298,7 @@ class CreateListingViewModel(
   private var edited: Listing? = null
 
   init {
-    if (listingId != null) load(listingId)
+    if (listingId != null) load(listingId) else loadListingCount()
   }
 
   /** Loads the listing being edited again, after it failed to load. Ignored otherwise. */
@@ -304,6 +317,25 @@ class CreateListingViewModel(
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
+  }
+
+  /**
+   * Reads how many listings the signed-in user has, to show the limit card instead of the form once
+   * they have [Listing.MAX_LISTINGS_PER_USER]. A count that cannot be read (or nobody signed in)
+   * shows the form: the server checks the count again on "Publish".
+   */
+  private fun loadListingCount() {
+    val owner = authRepository.getCurrentUser()?.uid ?: return
+    _uiState.update { it.copy(isCountLoading = true) }
+    viewModelScope.launch {
+      val count = listingRepository.getListingCount(owner).getOrNull()
+      _uiState.update {
+        it.copy(
+            isCountLoading = false,
+            isAtListingLimit = count != null && count >= Listing.MAX_LISTINGS_PER_USER,
+        )
       }
     }
   }
@@ -468,8 +500,11 @@ class CreateListingViewModel(
    * trimmed. When editing, the changes are saved on the listing, which keeps its id, owner and
    * status. On success it sets the listing's id; on failure (or when the write is not confirmed in
    * time), the error, keeping the whole form; an edit not confirmed in time sets
-   * [CreateListingUiState.saveMayApplyLater] instead. Never starts while offline, and is ignored
-   * while a publish is running. A retry of a new listing saves at the same id as the first attempt.
+   * [CreateListingUiState.saveMayApplyLater] instead, and a new listing refused because the user
+   * reached [Listing.MAX_LISTINGS_PER_USER] listings sets
+   * [CreateListingUiState.publishRefusedAtLimit] instead. Never starts while offline, and is
+   * ignored while a publish is running. A retry of a new listing saves at the same id as the first
+   * attempt.
    */
   fun onPublish() {
     if (_uiState.value.isPublishing) return
@@ -500,7 +535,12 @@ class CreateListingViewModel(
         )
     val addresses = ListingAddresses(form.pickupAddress, form.dropOffAddress)
     _uiState.update {
-      it.copy(isPublishing = true, publishFailed = false, saveMayApplyLater = false)
+      it.copy(
+          isPublishing = true,
+          publishFailed = false,
+          saveMayApplyLater = false,
+          publishRefusedAtLimit = false,
+      )
     }
     viewModelScope.launch {
       val saved =
@@ -520,8 +560,14 @@ class CreateListingViewModel(
             // A new listing shows the error and is retried at the same id; an edit says it may
             // still be saved, as the queued update has nothing to retry.
             val queued = base != null && e is TimeoutException
+            val atLimit = e is ListingLimitReachedException
             _uiState.update {
-              it.copy(isPublishing = false, publishFailed = !queued, saveMayApplyLater = queued)
+              it.copy(
+                  isPublishing = false,
+                  publishFailed = !queued && !atLimit,
+                  saveMayApplyLater = queued,
+                  publishRefusedAtLimit = atLimit,
+              )
             }
           }
     }

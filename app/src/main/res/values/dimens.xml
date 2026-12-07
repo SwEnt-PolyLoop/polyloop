@@ -56,4 +56,10 @@
     <dimen name="handover_slide_knob_corner">6dp</dimen>
     <dimen name="handover_slide_padding">6dp</dimen>
     <dimen name="handover_slide_divider_height">32dp</dimen>
+    <!-- Create listing at the limit of listings per user (Figma frame 09b) -->
+    <dimen name="create_listing_limit_padding">20dp</dimen>
+    <dimen name="create_listing_limit_spacing">12dp</dimen>
+    <dimen name="create_listing_limit_icon_circle">56dp</dimen>
+    <dimen name="create_listing_limit_icon_size">28dp</dimen>
+    <dimen name="create_listing_limit_button_height">48dp</dimen>
 </resources>

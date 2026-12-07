@@ -63,6 +63,7 @@ fun CreateListingScreen(
     onListingPublished: (listingId: String) -> Unit,
     modifier: Modifier = Modifier,
     onNavigateBack: () -> Unit = {},
+    onGoToMyListings: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // The navigation waiting for the user's answer; the dialog shows while it is set.
@@ -112,6 +113,7 @@ fun CreateListingScreen(
         pendingLeave = null
         leave?.invoke()
       },
+      onGoToMyListings = onGoToMyListings,
   )
 }
 
@@ -128,7 +130,9 @@ fun CreateListingScreen(
  * and the top bar; Back closes it. [cameraPermissionGranted] is the answer to the last camera
  * permission request, null if it was never asked; a refusal shows how to allow the camera.
  * [onCaptureFailed] receives the file of a shot that failed, to delete it. [onMovePhoto] receives
- * the index of a photo whose arrow was tapped and its new index.
+ * the index of a photo whose arrow was tapped and its new index. While the user's listing count is
+ * read, and once they have Listing.MAX_LISTINGS_PER_USER listings, [ListingLimitContent] shows
+ * instead of the form, its button calling [onGoToMyListings].
  */
 @Composable
 fun CreateListingContent(
@@ -157,7 +161,17 @@ fun CreateListingContent(
     isConfirmingLeave: Boolean = false,
     onKeepEditing: () -> Unit = {},
     onDiscard: () -> Unit = {},
+    onGoToMyListings: () -> Unit = {},
 ) {
+  if (uiState.isCountLoading || uiState.isAtListingLimit) {
+    ListingLimitContent(
+        isCountLoading = uiState.isCountLoading,
+        isOffline = uiState.isOffline,
+        onGoToMyListings = onGoToMyListings,
+        modifier = modifier,
+    )
+    return
+  }
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
   val attempted = uiState.hasAttemptedPublish
   val addressPlaceholder = stringResource(R.string.create_listing_address_placeholder)
@@ -355,13 +369,19 @@ fun CreateListingContent(
       }
     }
     if (uiState.publishFailed) {
-      Text(
+      PublishError(
           text = stringResource(R.string.create_listing_publish_error),
-          color = MaterialTheme.colorScheme.error,
-          style = MaterialTheme.typography.bodyMedium,
-          modifier =
-              Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                  .testTag(C.Tag.create_listing_publish_error),
+          tag = C.Tag.create_listing_publish_error,
+      )
+    }
+    if (uiState.publishRefusedAtLimit) {
+      PublishError(
+          text =
+              stringResource(
+                  R.string.create_listing_publish_limit_error,
+                  Listing.MAX_LISTINGS_PER_USER,
+              ),
+          tag = C.Tag.create_listing_publish_limit_error,
       )
     }
     PublishBar(
@@ -447,6 +467,17 @@ private fun DiscardDialog(isEditing: Boolean, onKeepEditing: () -> Unit, onDisca
         }
       },
       modifier = Modifier.testTag(C.Tag.create_listing_discard_dialog),
+  )
+}
+
+/** An error above the "Publish" button, found by [tag]. */
+@Composable
+private fun PublishError(text: String, tag: String) {
+  Text(
+      text = text,
+      color = MaterialTheme.colorScheme.error,
+      style = MaterialTheme.typography.bodyMedium,
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
   )
 }
 

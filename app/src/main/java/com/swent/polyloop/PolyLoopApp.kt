@@ -249,6 +249,7 @@ private fun PolyLoopScaffold(
               }
             },
             onNavigateBack = { navController.popBackStack() },
+            onGoToMyListings = { navigationActions.navigateTo(Screen.Profile) },
         )
       }
       composable(Screen.MyRentals.route) {
