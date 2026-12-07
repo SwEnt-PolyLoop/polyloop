@@ -366,7 +366,6 @@ private fun LenderCard(owner: UserProfile?, onClick: () -> Unit) {
               averageRating = owner.averageRating,
               reviewCount = owner.reviewCount,
               modifier = Modifier.testTag(C.Tag.listing_detail_lender_rating),
-              starSize = 12.dp,
           )
         }
       }

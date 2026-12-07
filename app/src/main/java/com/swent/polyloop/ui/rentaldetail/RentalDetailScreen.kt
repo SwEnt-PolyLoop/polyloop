@@ -1087,7 +1087,6 @@ internal fun PersonCard(person: OtherPerson, onClick: () -> Unit, onChatClick: (
               averageRating = person.averageRating,
               reviewCount = person.reviewCount,
               modifier = Modifier.testTag(C.Tag.rental_detail_person_rating),
-              starSize = 12.dp,
           )
         }
       }

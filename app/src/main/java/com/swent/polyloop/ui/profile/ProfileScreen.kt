@@ -38,9 +38,10 @@ import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.ProfileAvatar
+import com.swent.polyloop.ui.components.Stars
+import com.swent.polyloop.ui.components.toStarCount
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.roundToInt
 
 /** The size of the stars of the rating in the header. */
 private val HEADER_STAR_SIZE = 15.dp
@@ -280,7 +281,7 @@ private fun ProfileHeader(profile: UserProfile) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (profile.reviewCount > 0) {
         Stars(
-            stars = profile.averageRating.roundToInt().coerceIn(0, 5),
+            stars = profile.averageRating.toStarCount(),
             starSize = HEADER_STAR_SIZE,
             modifier = Modifier.testTag(C.Tag.profile_rating_stars),
         )

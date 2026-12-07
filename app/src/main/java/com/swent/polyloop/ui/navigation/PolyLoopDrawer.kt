@@ -156,7 +156,6 @@ private fun DrawerHeader(profile: UserProfile?) {
           averageRating = profile?.averageRating ?: 0.0,
           reviewCount = profile?.reviewCount ?: 0,
           modifier = Modifier.testTag(C.Tag.drawer_rating),
-          starSize = 12.dp,
           textStyle = MaterialTheme.typography.bodyMedium,
       )
     }

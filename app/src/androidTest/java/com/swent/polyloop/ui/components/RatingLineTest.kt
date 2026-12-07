@@ -4,12 +4,15 @@ package com.swent.polyloop.ui.components
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
+import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +47,43 @@ class RatingLineTest {
     composeTestRule
         .onNodeWithTag(TAG)
         .assertTextEquals(context.getString(R.string.profile_no_reviews))
+  }
+
+  private fun assertStars(filled: Int, empty: Int) {
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_filled, useUnmergedTree = true)
+        .assertCountEquals(filled)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_empty, useUnmergedTree = true)
+        .assertCountEquals(empty)
+  }
+
+  @Test
+  fun showsFiveStarsAsManyGoldAsTheRoundedAverage() {
+    setContent(averageRating = 4.6, reviewCount = 5)
+
+    assertStars(filled = 5, empty = 0)
+  }
+
+  @Test
+  fun noReviewsShowsNoStars() {
+    setContent(averageRating = 0.0, reviewCount = 0)
+
+    assertStars(filled = 0, empty = 0)
+  }
+
+  @Test
+  fun anAverageThatIsNotANumberShowsFiveEmptyStarsWithoutCrashing() {
+    setContent(averageRating = Double.NaN, reviewCount = 3)
+
+    assertStars(filled = 0, empty = 5)
+  }
+
+  @Test
+  fun anInfiniteAverageShowsFiveEmptyStarsWithoutCrashing() {
+    setContent(averageRating = Double.POSITIVE_INFINITY, reviewCount = 3)
+
+    assertStars(filled = 0, empty = 5)
   }
 
   private companion object {
