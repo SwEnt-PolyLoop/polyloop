@@ -10,6 +10,7 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.GeoPoint
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.swent.polyloop.model.listing.Listing
@@ -71,6 +72,40 @@ class FirestoreRulesTest {
   private suspend fun signInAs(account: Account) {
     Firebase.auth.signInWithEmailAndPassword(account.email, PASSWORD).await()
   }
+
+  /**
+   * Signs up a new account with a profile, written as an admin, holding [listingCount] if given,
+   * and leaves it signed in: creating a listing raises the count on the owner's profile.
+   */
+  private suspend fun newOwner(listingCount: Int? = null): Account =
+      newAccount().also {
+        FirebaseEmulator.createDocumentAsAdmin(
+            "users/${it.uid}",
+            mapOf("name" to "Ana") + listOfNotNull(listingCount?.let { n -> "listingCount" to n }),
+        )
+      }
+
+  private fun profileRef(uid: String) = db.collection("users").document(uid)
+
+  /** The signed-in user's profile change that counts the new listing [listingId], by [step]. */
+  private fun countChange(listingId: String, step: Long = 1) =
+      mapOf("listingCount" to FieldValue.increment(step), "lastListingId" to listingId)
+
+  /**
+   * Creates [document] at [listingId] as the app does: in one batch with the signed-in user's
+   * profile change counting it.
+   */
+  private suspend fun createCounted(listingId: String, document: Map<String, Any>) {
+    db.batch()
+        .set(listingRef(listingId), document)
+        .update(profileRef(Firebase.auth.currentUser!!.uid), countChange(listingId))
+        .commit()
+        .await()
+  }
+
+  /** The listing count stored on [uid]'s profile, as the server has it. */
+  private suspend fun listingCountOf(uid: String) =
+      profileRef(uid).get(Source.SERVER).await().getLong("listingCount")
 
   /** A listing as the app creates it: its areas stay empty until geocodeListingAddresses runs. */
   private fun listing(ownerId: String, id: String = "listing-${UUID.randomUUID()}") =
@@ -543,12 +578,13 @@ class FirestoreRulesTest {
   @Test
   fun ownerCreatesAListingWithItsAddressesInOneBatch() =
       runBlocking<Unit> {
-        val owner = newAccount()
+        val owner = newOwner()
         val listing = listing(owner.uid)
 
         db.batch()
             .set(listingRef(listing.id), listingToDocument(listing))
             .set(addressesRef(listing.id), mapOf("pickup" to "Route 1", "dropOff" to "Avenue 2"))
+            .update(profileRef(owner.uid), countChange(listing.id))
             .commit()
             .await()
 
@@ -556,6 +592,7 @@ class FirestoreRulesTest {
             "Route 1",
             addressesRef(listing.id).get(Source.SERVER).await().getString("pickup"),
         )
+        assertEquals(1L, listingCountOf(owner.uid))
       }
 
   @Test
@@ -568,10 +605,10 @@ class FirestoreRulesTest {
             "listings/${listing.id}/private/addresses",
             mapOf("pickup" to "Route 1", "dropOff" to "Avenue 2"),
         )
-        val other = newAccount()
+        val other = newOwner()
 
         val claimed = listing.copy(ownerId = other.uid)
-        assertDenied { listingRef(listing.id).set(listingToDocument(claimed)).await() }
+        assertDenied { createCounted(listing.id, listingToDocument(claimed)) }
         assertDenied { addressesRef(listing.id).get(Source.SERVER).await() }
       }
 
@@ -579,16 +616,16 @@ class FirestoreRulesTest {
   fun listingCannotBeCreatedForSomeoneElse() =
       runBlocking<Unit> {
         val other = newAccount()
-        newAccount()
+        newOwner()
         val listing = listing(other.uid)
 
-        assertDenied { listingRef(listing.id).set(listingToDocument(listing)).await() }
+        assertDenied { createCounted(listing.id, listingToDocument(listing)) }
       }
 
   @Test
   fun listingThatTheAppCouldNotPublishIsRefused() =
       runBlocking<Unit> {
-        val owner = newAccount()
+        val owner = newOwner()
         val valid = listing(owner.uid)
         val invalid =
             listOf(
@@ -602,31 +639,30 @@ class FirestoreRulesTest {
             )
 
         invalid.forEach { listing ->
-          assertDenied { listingRef(listing.id).set(listingToDocument(listing)).await() }
+          assertDenied { createCounted(listing.id, listingToDocument(listing)) }
         }
         val document = listingToDocument(valid)
-        assertDenied { listingRef(valid.id).set(document + ("category" to "WEAPONS")).await() }
-        assertDenied { listingRef(valid.id).set(document + ("status" to "SOLD")).await() }
-        assertDenied { listingRef(valid.id).set(document + ("unknownField" to 1)).await() }
+        assertDenied { createCounted(valid.id, document + ("category" to "WEAPONS")) }
+        assertDenied { createCounted(valid.id, document + ("status" to "SOLD")) }
+        assertDenied { createCounted(valid.id, document + ("unknownField" to 1)) }
         // Photo URLs that are not strings, first and last of 10.
         listOf(listOf<Any>(1, "b", "c"), List<Any>(9) { "url$it" } + 10).forEach { photoUrls ->
-          assertDenied { listingRef(valid.id).set(document + ("photoUrls" to photoUrls)).await() }
+          assertDenied { createCounted(valid.id, document + ("photoUrls" to photoUrls)) }
         }
         assertDenied {
-          listingRef(valid.id)
-              .set(document + ("bookedRanges" to listOf(mapOf("start" to "a", "end" to "b"))))
-              .await()
+          createCounted(
+              valid.id,
+              document + ("bookedRanges" to listOf(mapOf("start" to "a", "end" to "b"))),
+          )
         }
         // The most photos, all strings, is accepted.
-        listingRef(valid.id)
-            .set(document + ("photoUrls" to List(Listing.MAX_PHOTOS) { "url$it" }))
-            .await()
+        createCounted(valid.id, document + ("photoUrls" to List(Listing.MAX_PHOTOS) { "url$it" }))
       }
 
   @Test
   fun listingTextsAreCappedOnCreateAndEdit() =
       runBlocking<Unit> {
-        val owner = newAccount()
+        val owner = newOwner()
         val atTheCaps =
             listing(owner.uid)
                 .copy(
@@ -639,10 +675,10 @@ class FirestoreRulesTest {
                 atTheCaps.copy(description = "d".repeat(Listing.MAX_DESCRIPTION_LENGTH + 1)),
             )
             .forEach { listing ->
-              assertDenied { listingRef(listing.id).set(listingToDocument(listing)).await() }
+              assertDenied { createCounted(listing.id, listingToDocument(listing)) }
             }
         val ref = listingRef(atTheCaps.id)
-        ref.set(listingToDocument(atTheCaps)).await()
+        createCounted(atTheCaps.id, listingToDocument(atTheCaps))
         assertDenied { ref.update("title", "t".repeat(Listing.MAX_TITLE_LENGTH + 1)).await() }
         assertDenied {
           ref.update("description", "d".repeat(Listing.MAX_DESCRIPTION_LENGTH + 1)).await()
@@ -652,13 +688,13 @@ class FirestoreRulesTest {
   @Test
   fun priceAboveTheItemValueIsRefusedOnCreateAndEdit() =
       runBlocking<Unit> {
-        val owner = newAccount()
+        val owner = newOwner()
         val atTheValue = listing(owner.uid).copy(pricePerDay = 120, itemValue = 120)
         val above = listing(owner.uid).copy(pricePerDay = 121, itemValue = 120)
 
-        assertDenied { listingRef(above.id).set(listingToDocument(above)).await() }
+        assertDenied { createCounted(above.id, listingToDocument(above)) }
         val ref = listingRef(atTheValue.id)
-        ref.set(listingToDocument(atTheValue)).await()
+        createCounted(atTheValue.id, listingToDocument(atTheValue))
         assertDenied { ref.update("pricePerDay", 121).await() }
         assertDenied { ref.update("itemValue", 119).await() }
         ref.update("pricePerDay", 119).await()
@@ -694,7 +730,7 @@ class FirestoreRulesTest {
   @Test
   fun onlyCloudFunctionsWriteTheAreasAndPoints() =
       runBlocking<Unit> {
-        val owner = newAccount()
+        val owner = newOwner()
         val listing = listing(owner.uid)
         val document = listingToDocument(listing)
         val ecublens = GeoPoint(46.52, 6.57)
@@ -707,9 +743,7 @@ class FirestoreRulesTest {
                 "dropOffPoint" to ecublens,
             )
             .forEach { field ->
-              assertDenied {
-                listingRef("listing-${UUID.randomUUID()}").set(document + field).await()
-              }
+              assertDenied { createCounted("listing-${UUID.randomUUID()}", document + field) }
             }
 
         // Once geocoded, the owner still edits the listing, but not its areas or points.
@@ -803,6 +837,122 @@ class FirestoreRulesTest {
         FirebaseEmulator.updateDocumentAsAdmin("listings/${listing.id}", bookedRanges(over))
         addressesRef(listing.id).delete().await()
         ref.delete().await()
+      }
+
+  // ---------- listing count ----------
+
+  @Test
+  fun aListingIsCreatedOnlyWithItsOwnersCountRaisedByOne() =
+      runBlocking<Unit> {
+        val owner = newOwner() // no count yet: it reads as 0
+        val listing = listing(owner.uid)
+        val document = listingToDocument(listing)
+
+        assertDenied("a listing without its count") { listingRef(listing.id).set(document).await() }
+        assertDenied("a count raised by 2") {
+          db.batch()
+              .set(listingRef(listing.id), document)
+              .update(profileRef(owner.uid), countChange(listing.id, step = 2))
+              .commit()
+              .await()
+        }
+        assertDenied("a count naming another listing") {
+          db.batch()
+              .set(listingRef(listing.id), document)
+              .update(profileRef(owner.uid), countChange("listing-${UUID.randomUUID()}"))
+              .commit()
+              .await()
+        }
+        val second = listing(owner.uid)
+        assertDenied("two listings counted once") {
+          db.batch()
+              .set(listingRef(listing.id), document)
+              .set(listingRef(second.id), listingToDocument(second))
+              .update(profileRef(owner.uid), countChange(listing.id))
+              .commit()
+              .await()
+        }
+        createCounted(listing.id, document)
+
+        assertEquals(1L, listingCountOf(owner.uid))
+        assertEquals(listing.id, profileRef(owner.uid).get(Source.SERVER).await()["lastListingId"])
+      }
+
+  @Test
+  fun aListingCannotBeCreatedWithoutAProfile() =
+      runBlocking<Unit> {
+        val owner = newAccount() // no profile
+        val listing = listing(owner.uid)
+        val document = listingToDocument(listing)
+
+        // Merged, as an update of a missing profile could fail before the rules are checked.
+        assertDenied("a listing counted on a missing profile") {
+          db.batch()
+              .set(listingRef(listing.id), document)
+              .set(profileRef(owner.uid), countChange(listing.id), SetOptions.merge())
+              .commit()
+              .await()
+        }
+        assertDenied("a listing with the profile created in its batch") {
+          db.batch()
+              .set(profileRef(owner.uid), mapOf("name" to "Ana"))
+              .set(listingRef(listing.id), document)
+              .commit()
+              .await()
+        }
+      }
+
+  @Test
+  fun theTenthListingIsAcceptedAndTheEleventhRefused() =
+      runBlocking<Unit> {
+        val owner = newOwner(listingCount = Listing.MAX_LISTINGS_PER_USER - 1)
+        val tenth = listing(owner.uid)
+        val eleventh = listing(owner.uid)
+
+        createCounted(tenth.id, listingToDocument(tenth))
+        assertDenied("the 11th listing") { createCounted(eleventh.id, listingToDocument(eleventh)) }
+
+        assertEquals(Listing.MAX_LISTINGS_PER_USER.toLong(), listingCountOf(owner.uid))
+      }
+
+  @Test
+  fun theCountChangesOnlyWithANewListingOfItsOwner() =
+      runBlocking<Unit> {
+        val other = newOwner()
+        val othersNew = listing(other.uid)
+        val me = newOwner(listingCount = 3)
+        val mine = seedListing(me.uid)
+        val profile = profileRef(me.uid)
+
+        assertDenied("raising it with no listing") {
+          profile.update(countChange("listing-${UUID.randomUUID()}")).await()
+        }
+        assertDenied("raising it for a listing that exists") {
+          profile.update(countChange(mine.id)).await()
+        }
+        assertDenied("lowering it") { profile.update("listingCount", 2).await() }
+        assertDenied("resetting it") { profile.update("listingCount", FieldValue.delete()).await() }
+        // The two cases below are also refused by other rules (only the owner creates a listing,
+        // only the user changes their profile); they document the intent of the ownerId check,
+        // kept as defence in depth.
+        assertDenied("raising it for someone else's new listing") {
+          db.batch()
+              .set(listingRef(othersNew.id), listingToDocument(othersNew))
+              .update(profile, countChange(othersNew.id))
+              .commit()
+              .await()
+        }
+        assertDenied("raising someone else's count") {
+          db.batch()
+              .set(listingRef(othersNew.id), listingToDocument(othersNew))
+              .update(profileRef(other.uid), countChange(othersNew.id))
+              .commit()
+              .await()
+        }
+        // The name and photo are still edited as before.
+        profile.update("name", "Benji").await()
+
+        assertEquals(3L, listingCountOf(me.uid))
       }
 
   // ---------- rentals ----------
