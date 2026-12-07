@@ -91,6 +91,66 @@ class FakeHandoverRepositoryTest {
     assertEquals(HandoverPhoto.MAX_PHOTOS, photoIds().size)
   }
 
+  // ---------- every photo of a rental ----------
+
+  /** A photo [id] of [rentalId] by [takenBy], taken [minutes] after [NOW]. */
+  private fun stored(
+      id: String,
+      takenBy: String,
+      phase: HandoverPhase,
+      minutes: Long,
+      rentalId: String = "r1",
+      sync: PhotoSync = PhotoSync.SENT,
+  ) =
+      FakeHandoverRepository.StoredPhoto(
+          rentalId,
+          HandoverPhoto(id, takenBy, phase, NOW.plusSeconds(60 * minutes), "url-$id", sync),
+      )
+
+  @Test
+  fun everySentPhotoOfTheRentalIsObservedOldestFirst() = runTest {
+    repository.photos =
+        listOf(
+            stored("b-return", "u2", HandoverPhase.RETURN, 5),
+            stored("b-pickup", "u2", HandoverPhase.PICKUP, 1),
+            stored("a-pickup", "u1", HandoverPhase.PICKUP, 0),
+            stored("other-rental", "u1", HandoverPhase.PICKUP, 0, rentalId = "r2"),
+            stored("waiting", "u1", HandoverPhase.RETURN, 2, sync = PhotoSync.WAITING),
+            stored("refused", "u2", HandoverPhase.RETURN, 3, sync = PhotoSync.REFUSED),
+        )
+
+    val photos = repository.observeRentalPhotos("r1").first().photos
+
+    assertEquals(listOf("a-pickup", "b-pickup", "b-return"), photos.map { it.id })
+    assertEquals(listOf("u1", "u2", "u2"), photos.map { it.takenBy })
+  }
+
+  @Test
+  fun aRentalWithoutPhotosGivesAnEmptyList() = runTest {
+    assertEquals(
+        RentalPhotos(emptyList(), fromServer = true),
+        repository.observeRentalPhotos("r1").first(),
+    )
+  }
+
+  @Test
+  fun everyPhotoFailsWithTheFailureOrWhenNobodyIsSignedIn() = runTest {
+    val error = IOException("offline")
+    val failing = FakeHandoverRepository(failure = error)
+    assertEquals(error, runCatching { failing.observeRentalPhotos("r1").first() }.exceptionOrNull())
+    val signedOut = FakeHandoverRepository(currentUid = null)
+    assertTrue(
+        runCatching { signedOut.observeRentalPhotos("r1").first() }.exceptionOrNull()
+            is IllegalStateException
+    )
+  }
+
+  @Test
+  fun everyPhotoFailsForAnInvalidRentalId() = runTest {
+    val error = runCatching { repository.observeRentalPhotos("a/b").first() }.exceptionOrNull()
+    assertTrue(error is IllegalArgumentException)
+  }
+
   private val phase = HandoverPhase.PICKUP
 
   @Test
