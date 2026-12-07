@@ -1803,6 +1803,18 @@ class PolyLoopAppTest {
   }
 
   @Test
+  fun theCreateListingDrawerItemOnAChangedFormAsksNothingAndKeepsIt() {
+    setAppSignedIn()
+    openCreateListingAndTypeATitle()
+
+    openFromMenu(Screen.CreateListing)
+
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    assertCurrentScreen(Screen.CreateListing)
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_title_field).assertTextContains("Tent")
+  }
+
+  @Test
   fun theProfileButtonOnAChangedCreateListingStaysOnKeepEditing() {
     setAppSignedIn()
     openCreateListingAndTypeATitle()

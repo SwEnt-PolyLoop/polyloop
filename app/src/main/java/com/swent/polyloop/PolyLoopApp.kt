@@ -125,7 +125,10 @@ fun PolyLoopApp(navController: NavHostController = rememberNavController()) {
             currentRoute = currentRoute,
             onDestinationClick = { screen ->
               scope.launch { drawerState.close() }
-              leaveGuard.leave { navigationActions.navigateTo(screen) }
+              // The current screen's own item goes nowhere, so it has nothing to ask about.
+              if (screen.route != currentRoute) {
+                leaveGuard.leave { navigationActions.navigateTo(screen) }
+              }
             },
         )
       },
