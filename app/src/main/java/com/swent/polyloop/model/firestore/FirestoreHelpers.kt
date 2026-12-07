@@ -135,6 +135,18 @@ internal fun <T> Query.snapshotsAsFlow(transform: (QuerySnapshot) -> T): Flow<T>
     listenAsFlow({ listener -> addSnapshotListener { s, e -> listener(s, e) } }, transform)
 
 /**
+ * Like [snapshotsAsFlow], but also emits when only a snapshot's metadata changes, such as whether
+ * it comes from the cache ([MetadataChanges.INCLUDE]), for a collector that tells the two apart.
+ * Every snapshot is emitted, an empty one from the cache included. Metadata-only events can repeat
+ * a value, so collectors should apply `distinctUntilChanged()`.
+ */
+internal fun <T> Query.snapshotsWithMetadataAsFlow(transform: (QuerySnapshot) -> T): Flow<T> =
+    listenAsFlow(
+        { listener -> addSnapshotListener(MetadataChanges.INCLUDE) { s, e -> listener(s, e) } },
+        transform,
+    )
+
+/**
  * Listens to this document and emits [transform] of every snapshot. A read error closes the flow
  * with that error, so the collector's `catch` sees it, as with [snapshotsAsFlow].
  */
