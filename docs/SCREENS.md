@@ -235,4 +235,3 @@ On this admin-only screen, an admin decides the split of a dispute that reached 
 - A split editor like the Dispute screen's: a whole percentage for either party (the other follows) or the bar, with what each gets in whole PolyPoints, the borrower's share rounded down. It starts empty, and “Apply split” stays disabled until a split is set.
 - “Apply split” behind a confirmation step, since the decision is final and cannot be undone. Applying it splits the deposit, closes the rental and leaves the queue. If another admin decided the dispute meanwhile, nothing is applied and the screen says so.
 - Disabled offline, like every action that sends something.
-- “Reject” for an invalid or unreadable document; the uploader is notified and can upload again.
