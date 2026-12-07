@@ -327,6 +327,17 @@ object C {
     const val rental_detail_overdue_day = "rental_detail_overdue_day"
     const val rental_detail_overdue_lost_after = "rental_detail_overdue_lost_after"
     const val rental_detail_lost_end = "rental_detail_lost_end"
+    const val rental_detail_review_dialog = "rental_detail_review_dialog"
+    const val rental_detail_review_title = "rental_detail_review_title"
+    const val rental_detail_review_item = "rental_detail_review_item"
+    const val rental_detail_review_later = "rental_detail_review_later"
+    const val rental_detail_review_submit = "rental_detail_review_submit"
+    const val rental_detail_review_sending = "rental_detail_review_sending"
+    const val rental_detail_review_error = "rental_detail_review_error"
+    const val rental_detail_review_rate_button = "rental_detail_review_rate_button"
+
+    /** The star of the review prompt that gives [stars] stars, from 1 to 5. */
+    fun rentalDetailReviewStar(stars: Int) = "rental_detail_review_star_$stars"
 
     const val review_request_screen = "review_request_screen"
     const val review_request_loading = "review_request_loading"
