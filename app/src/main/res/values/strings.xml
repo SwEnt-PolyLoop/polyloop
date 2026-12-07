@@ -70,6 +70,8 @@
     </plurals>
     <string name="profile_no_reviews">No reviews yet</string>
     <string name="profile_my_listings">My listings</string>
+    <!-- The number of own listings out of the most one person can have, e.g. "3 / 10" (#675) -->
+    <string name="profile_my_listings_count">%1$d / %2$d</string>
     <string name="profile_no_listings">You haven\'t listed anything yet</string>
     <string name="profile_listings_error">Could not load your listings</string>
     <string name="profile_listings_stale">Could not refresh your listings. These are the last ones loaded.</string>

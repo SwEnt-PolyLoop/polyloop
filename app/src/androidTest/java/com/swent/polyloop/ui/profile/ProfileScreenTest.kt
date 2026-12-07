@@ -177,9 +177,21 @@ class ProfileScreenTest {
     fun pillOf(id: String) =
         composeTestRule.onNodeWithTag(C.Tag.profile_listing_status_ + id, useUnmergedTree = true)
 
-    node(C.Tag.profile_listings_count).assertTextEquals("2")
+    node(C.Tag.profile_listings_count).assertTextEquals("2 / ${Listing.MAX_LISTINGS_PER_USER}")
     pillOf("tent").assertTextEquals(context.getString(R.string.profile_listing_status_on_loan))
     pillOf("bike").assertTextEquals(context.getString(R.string.rental_status_requested))
+  }
+
+  @Test
+  fun ownListingsAtTheLimitReadTheMostOutOfTheMost() {
+    val max = Listing.MAX_LISTINGS_PER_USER
+    setContent(
+        ownProfile.copy(
+            listings = List(max) { MyListing(listing("item$it"), ListingRentalState.AVAILABLE) }
+        )
+    )
+
+    node(C.Tag.profile_listings_count).assertTextEquals("$max / $max")
   }
 
   @Test
