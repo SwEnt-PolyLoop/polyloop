@@ -9,7 +9,6 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -28,6 +27,8 @@ import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -225,14 +226,11 @@ class MyRentalsScreenTest {
     val loaded = borrowing(current = listOf(row("bike", status = RentalStatus.ACTIVE)))
 
     setState(loaded.copy(isOffline = true))
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
-    val under = composeTestRule.onNodeWithTag(C.Tag.my_rentals_title).getBoundsInRoot()
-    assertTrue(banner.bottom <= under.top)
+    assertOfflineBannerAbove(composeTestRule, C.Tag.my_rentals_title)
     composeTestRule.onNodeWithTag(C.Tag.my_rentals_row_ + "bike").assertIsDisplayed()
 
     setState(loaded)
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test

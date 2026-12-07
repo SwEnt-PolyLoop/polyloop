@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -44,6 +43,8 @@ import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.chatlist.formatMessageTime
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
 import com.swent.polyloop.ui.theme.PolyLoopTheme
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -255,15 +256,12 @@ class ChatScreenTest {
   fun offlineBannerShowsOnlyWhileOffline() {
     setContent(loaded.copy(isOffline = true))
 
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
-    val under = composeTestRule.onNodeWithTag(C.Tag.chat_header_name).getBoundsInRoot()
-    assertTrue(banner.bottom <= under.top)
+    assertOfflineBannerAbove(composeTestRule, C.Tag.chat_header_name)
     composeTestRule.onNodeWithTag(C.Tag.chat_messages).assertIsDisplayed()
 
     shown = loaded
 
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
+    assertNoOfflineBanner(composeTestRule)
   }
 
   // ---------- states ----------

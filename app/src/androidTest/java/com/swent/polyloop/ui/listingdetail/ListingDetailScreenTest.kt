@@ -19,7 +19,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -50,10 +49,11 @@ import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.utils.FakePhotoServerRule
 import com.swent.polyloop.utils.FakePhotos
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import com.swent.polyloop.utils.waitUntilCenterIs
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -417,15 +417,12 @@ class ListingDetailScreenTest {
     var uiState by mutableStateOf(loaded.copy(isOffline = true))
     setContent { uiState }
 
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
-    val under = composeTestRule.onNodeWithTag(C.Tag.listing_detail_photos).getBoundsInRoot()
-    assertTrue(banner.bottom <= under.top)
+    assertOfflineBannerAbove(composeTestRule, C.Tag.listing_detail_photos)
     assertSectionText(C.Tag.listing_detail_title, "Camping tent, 2 people")
 
     uiState = loaded
 
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test

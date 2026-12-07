@@ -11,7 +11,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -47,6 +46,8 @@ import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import com.swent.polyloop.utils.FakePhotoServerRule
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -684,28 +685,21 @@ class ProfileScreenTest {
     var state by mutableStateOf(ownProfile.copy(isOffline = true))
     setContent { state }
 
-    node(C.Tag.offline_banner).assertIsDisplayed()
-    val banner = node(C.Tag.offline_banner).getBoundsInRoot()
-    val under = node(C.Tag.profile_avatar).getBoundsInRoot()
-    assertTrue(banner.bottom <= under.top)
+    assertOfflineBannerAbove(composeTestRule, C.Tag.profile_avatar)
     node(C.Tag.profile_name).assertTextEquals("John")
     node(C.Tag.profile_listing_ + "tent").assertIsDisplayed()
 
     state = ownProfile
 
-    node(C.Tag.offline_banner).assertDoesNotExist()
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test
   fun loadingShowsTheSpinnerUnderTheOfflineBanner() {
     setContent(ProfileUiState(isLoading = true, isOffline = true))
 
-    node(C.Tag.offline_banner).assertIsDisplayed()
     node(C.Tag.profile_loading).assertIsDisplayed()
-    assertTrue(
-        node(C.Tag.profile_loading).getBoundsInRoot().top >=
-            node(C.Tag.offline_banner).getBoundsInRoot().bottom
-    )
+    assertOfflineBannerAbove(composeTestRule, C.Tag.profile_loading)
   }
 
   @Test

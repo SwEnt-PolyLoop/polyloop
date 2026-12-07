@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -26,12 +25,13 @@ import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -434,15 +434,12 @@ class RentalDetailScreenTest {
     var uiState by mutableStateOf(requested.copy(isOffline = true))
     setContent { uiState }
 
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
-    val banner = composeTestRule.onNodeWithTag(C.Tag.offline_banner).getBoundsInRoot()
-    val under = composeTestRule.onNodeWithTag(C.Tag.rental_detail_title).getBoundsInRoot()
-    assertTrue(banner.bottom <= under.top)
+    assertOfflineBannerAbove(composeTestRule, C.Tag.rental_detail_title)
     assertShown(C.Tag.rental_detail_title, "Ski helmet, size M")
 
     uiState = requested
 
-    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertDoesNotExist()
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test
