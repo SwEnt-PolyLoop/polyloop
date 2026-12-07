@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
@@ -17,6 +18,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
@@ -215,5 +218,39 @@ class CreateListingLeaveTest {
 
     assertTrue(left())
     node(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+  }
+
+  @Test
+  fun anEditAsksAboutItsChangesRatherThanTheListing() {
+    composeTestRule.setContent {
+      CreateListingContent(
+          uiState = CreateListingUiState(title = "Tent", isEditing = true),
+          onTitleChange = {},
+          onDescriptionChange = {},
+          onCategoryChange = {},
+          onPricePerDayChange = {},
+          onItemValueChange = {},
+          onPickupAddressChange = {},
+          onDropOffAddressChange = {},
+          onPickDates = {},
+          onConfirmDates = { _, _ -> },
+          onDismissDatePicker = {},
+          onAddPhoto = {},
+          onRemovePhoto = {},
+          onPhotoTaken = {},
+          onCloseCamera = {},
+          onCaptureFailed = {},
+          onPublish = {},
+          isConfirmingLeave = true,
+      )
+    }
+
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.edit_listing_discard_title))
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.edit_listing_discard_text))
+        .assertIsDisplayed()
   }
 }

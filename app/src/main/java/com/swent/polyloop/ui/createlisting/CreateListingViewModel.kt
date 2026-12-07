@@ -64,6 +64,8 @@ import kotlinx.coroutines.launch
  *   its availability window must still hold them all (see [isWindowMissingBookings]).
  * @property isOffline true while the phone is offline: "Publish" is disabled then, with the offline
  *   banner. A publish already running is not cancelled; its write times out by itself.
+ * @property openedFields the form's fields as the listing being edited loaded them, which
+ *   [hasChanges] compares with; null for a new listing, compared with the empty form.
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -88,6 +90,7 @@ data class CreateListingUiState(
     val loadFailed: Boolean = false,
     val bookedRanges: List<BookedRange> = emptyList(),
     val isOffline: Boolean = false,
+    val openedFields: List<Any?>? = null,
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
@@ -147,12 +150,17 @@ data class CreateListingUiState(
     get() = availableFrom != null && availableTo != null && availableFrom.isBefore(availableTo)
 
   /**
-   * True when the form differs from the empty one it opened with: a field typed or picked, or a
-   * photo kept. Leaving it then asks first, since everything would be lost. The screen's own flags
-   * (an open picker or camera, a publish attempt or failure) do not count.
+   * True when the form differs from what it opened with: the empty form for a new listing, the
+   * saved listing once it is loaded for editing ([openedFields]). A field typed or picked, or a
+   * photo kept, added or removed, counts; leaving then asks first, since it would be lost. The
+   * screen's own flags (an open picker or camera, a publish attempt or failure, loading, offline)
+   * do not count, so a listing still loading, or that failed to load, leaves at once.
    */
   val hasChanges: Boolean
-    get() = formFields() != EMPTY_FORM_FIELDS
+    get() = formFields() != (openedFields ?: EMPTY_FORM_FIELDS)
+
+  /** This state with its current fields kept as the ones it opened with, for [hasChanges]. */
+  internal fun openedAsIs(): CreateListingUiState = copy(openedFields = formFields())
 
   /**
    * What leaving the form does now: [LeaveMode.WAIT] while publishing, so the upload is never cut,
@@ -336,6 +344,7 @@ class CreateListingViewModel(
                 isLoading = false,
                 bookedRanges = listing.bookedRanges.filter { range -> range.end >= today() },
             )
+            .openedAsIs()
       }
     }
   }

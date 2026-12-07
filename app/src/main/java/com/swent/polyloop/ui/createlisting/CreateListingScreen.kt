@@ -396,17 +396,40 @@ fun CreateListingContent(
         )
       }
     }
-    if (isConfirmingLeave) DiscardDialog(onKeepEditing = onKeepEditing, onDiscard = onDiscard)
+    if (isConfirmingLeave) {
+      DiscardDialog(
+          isEditing = uiState.isEditing,
+          onKeepEditing = onKeepEditing,
+          onDiscard = onDiscard,
+      )
+    }
   }
 }
 
-/** Asks before leaving a changed form: "Discard" loses it, "Keep editing" stays. */
+/**
+ * Asks before leaving a changed form: "Discard" loses it, "Keep editing" stays. When [isEditing],
+ * it asks about the changes to the saved listing instead of the whole listing.
+ */
 @Composable
-private fun DiscardDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
+private fun DiscardDialog(isEditing: Boolean, onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
   AlertDialog(
       onDismissRequest = onKeepEditing,
-      title = { Text(stringResource(R.string.create_listing_discard_title)) },
-      text = { Text(stringResource(R.string.create_listing_discard_text)) },
+      title = {
+        Text(
+            stringResource(
+                if (isEditing) R.string.edit_listing_discard_title
+                else R.string.create_listing_discard_title
+            )
+        )
+      },
+      text = {
+        Text(
+            stringResource(
+                if (isEditing) R.string.edit_listing_discard_text
+                else R.string.create_listing_discard_text
+            )
+        )
+      },
       confirmButton = {
         TextButton(
             onClick = onDiscard,
