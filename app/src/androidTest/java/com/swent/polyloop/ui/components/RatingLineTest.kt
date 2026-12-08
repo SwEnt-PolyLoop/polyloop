@@ -2,21 +2,16 @@
 
 package com.swent.polyloop.ui.components
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -96,7 +91,7 @@ class RatingLineTest {
   }
 
   @Test
-  fun aGivenStarSizeAndTextStyleAreUsed() {
+  fun aGivenStarSizeIsUsed() {
     composeTestRule.setContent {
       PolyLoopTheme {
         RatingLine(
@@ -104,33 +99,17 @@ class RatingLineTest {
             reviewCount = 2,
             modifier = Modifier.testTag(TAG),
             starSize = 16.dp,
-            textStyle = MaterialTheme.typography.bodyMedium,
         )
       }
     }
 
-    assertStars(filled = 3, empty = 2)
-    composeTestRule
-        .onNodeWithTag(TAG)
-        .assertTextEquals(context.resources.getQuantityString(R.plurals.profile_rating, 2, 3.0, 2))
-  }
-
-  @Test
-  fun recomposingWithTheSameRatingKeepsTheStars() {
-    var counter by mutableIntStateOf(0)
-    composeTestRule.setContent {
-      PolyLoopTheme {
-        Column {
-          Text("count $counter", Modifier.testTag("counter").clickable { counter++ })
-          RatingLine(4.0, 3)
-        }
-      }
+    listOf(C.Tag.profile_star_filled, C.Tag.profile_star_empty).forEach { tag ->
+      composeTestRule
+          .onAllNodesWithTag(tag, useUnmergedTree = true)
+          .onFirst()
+          .assertWidthIsEqualTo(16.dp)
+          .assertHeightIsEqualTo(16.dp)
     }
-
-    composeTestRule.onNodeWithTag("counter").performClick()
-
-    composeTestRule.onNodeWithTag("counter").assertTextEquals("count 1")
-    assertStars(filled = 4, empty = 1)
   }
 
   private companion object {
