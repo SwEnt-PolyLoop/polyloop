@@ -45,8 +45,8 @@ enum class DisputeStage {
   SETTLE,
   /** Gemini proposes a split from the pickup and return photos. */
   LLM_PROPOSAL,
-  /** A court ruling, uploaded as a PDF, is reviewed by an admin. */
-  COURT,
+  /** An admin decides the split from the pickup and return photos. */
+  ADMIN_REVIEW,
 }
 
 /**

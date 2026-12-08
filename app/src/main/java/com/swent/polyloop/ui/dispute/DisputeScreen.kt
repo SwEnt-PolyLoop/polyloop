@@ -90,10 +90,10 @@ fun DisputeScreen(viewModel: DisputeViewModel) {
  * Stateless Dispute content: the offline banner, then a loading indicator, an error with a Retry
  * button, or the header and the current stage. The settle stage shows the evidence, the proposal
  * and the history. The LLM proposal stage shows the proposal, who accepted it and what rejecting
- * does, with its answers pinned at the bottom until the dispute is settled. The court stage shows
- * "Coming soon" for now. Both later stages then tell how the dispute got there when the user did
- * not move it on. A failed refresh is told under the header. [today] decides which dates show their
- * year.
+ * does, with its answers pinned at the bottom until the dispute is settled. The admin review stage
+ * shows "Coming soon" for now. Both later stages then tell how the dispute got there when the user
+ * did not move it on. A failed refresh is told under the header. [today] decides which dates show
+ * their year.
  */
 @Composable
 fun DisputeContent(
@@ -155,7 +155,7 @@ fun DisputeContent(
                   }
                   if (!uiState.isSettled) LlmFootnote()
                 }
-                DisputeStage.COURT -> {
+                DisputeStage.ADMIN_REVIEW -> {
                   ComingSoonCard()
                   EscalationNoticeText(uiState)
                 }
@@ -234,8 +234,8 @@ private fun EscalationNoticeText(uiState: DisputeUiState) {
 }
 
 /**
- * Asks to confirm rejecting the LLM proposal, which sends the dispute to court and keeps the
- * deposit frozen.
+ * Asks to confirm rejecting the LLM proposal, which sends the dispute to admin review and keeps the
+ * deposit held.
  */
 @Composable
 private fun RejectDialog(uiState: DisputeUiState, actions: DisputeActions) {

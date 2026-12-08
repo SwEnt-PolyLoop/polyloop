@@ -9,7 +9,7 @@ import { RequestError, asFields, parseText } from "./rentalRules";
 /** The stages of a dispute, as stored in `disputes/{rentalId}.stage`. */
 export const SETTLE = "SETTLE";
 export const LLM_PROPOSAL = "LLM_PROPOSAL";
-export const COURT = "COURT";
+export const ADMIN_REVIEW = "ADMIN_REVIEW";
 
 /** The most attempts at the LLM proposal: the first one, then up to two retries. */
 export const MAX_LLM_ATTEMPTS = 3;

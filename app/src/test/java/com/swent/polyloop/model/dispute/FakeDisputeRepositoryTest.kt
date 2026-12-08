@@ -280,7 +280,7 @@ class FakeDisputeRepositoryTest {
   }
 
   @Test
-  fun rejectingAReadyOrFailedProposalGoesToCourt() = runTest {
+  fun rejectingAReadyOrFailedProposalGoesToAdminReview() = runTest {
     listOf(
             ready.copy(acceptedBy = setOf("borrower")),
             LlmProposal(LlmProposalStatus.FAILED, attempt = 3),
@@ -292,7 +292,7 @@ class FakeDisputeRepositoryTest {
           assertTrue(repository.rejectLlmProposal("rental").isSuccess)
 
           val dispute = repository.current()
-          assertEquals(DisputeStage.COURT, dispute.stage)
+          assertEquals(DisputeStage.ADMIN_REVIEW, dispute.stage)
           assertEquals("borrower", dispute.escalatedBy)
           assertNull(dispute.agreedAt)
         }
@@ -352,18 +352,18 @@ class FakeDisputeRepositoryTest {
 
   @Test
   fun answeringOutsideTheLlmStageOrOnceSettledIsAStageChange() = runTest {
-    listOf(open, atLlm().copy(stage = DisputeStage.COURT), atLlm().copy(agreedAt = now)).forEach {
-        dispute ->
-      val repository = repository(dispute)
+    listOf(open, atLlm().copy(stage = DisputeStage.ADMIN_REVIEW), atLlm().copy(agreedAt = now))
+        .forEach { dispute ->
+          val repository = repository(dispute)
 
-      listOf(
-              repository.acceptLlmProposal("rental", 2),
-              repository.rejectLlmProposal("rental"),
-              repository.retryLlmProposal("rental"),
-          )
-          .forEach { assertTrue(it.exceptionOrNull() is StageChangedException) }
-      assertEquals(dispute, repository.current())
-    }
+          listOf(
+                  repository.acceptLlmProposal("rental", 2),
+                  repository.rejectLlmProposal("rental"),
+                  repository.retryLlmProposal("rental"),
+              )
+              .forEach { assertTrue(it.exceptionOrNull() is StageChangedException) }
+          assertEquals(dispute, repository.current())
+        }
   }
 
   @Test
