@@ -68,11 +68,14 @@ class CreateListingViewModelEditTest {
     Dispatchers.resetMain()
   }
 
-  private fun editing(listingId: String = "l1") =
+  private fun editing(
+      listingId: String = "l1",
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) =
       CreateListingViewModel(
           repository,
           FakeAuthRepository(signedInUser = me),
-          FakeConnectivityRepository(),
+          connectivity,
           deletePhoto = { deleted += it },
           fileScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
           listingId = listingId,
@@ -127,6 +130,19 @@ class CreateListingViewModelEditTest {
     vm.retry()
 
     assertFalse(vm.uiState.value.loadFailed)
+    assertEquals("Camping tent", vm.uiState.value.title)
+  }
+
+  @Test
+  fun aListingThatFailedToLoadOfflineLoadsAgainWithTheConnection() {
+    val connectivity = FakeConnectivityRepository(online = false)
+    repository.failure = IOException("offline")
+    val vm = editing(connectivity = connectivity)
+    assertTrue(vm.uiState.value.loadFailed)
+
+    repository.failure = null
+    connectivity.setOnline(true)
+
     assertEquals("Camping tent", vm.uiState.value.title)
   }
 
@@ -200,6 +216,19 @@ class CreateListingViewModelEditTest {
   }
 
   @Test
+  fun aBookingUnderWayOnlyNeedsItsDaysFromTodayInTheWindow() {
+    // Dec 5 to 15, today Dec 10: the picker cannot go back to Dec 5, so the window may start today.
+    val underWay = BookedRange(LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 15))
+    repository.listings = listOf(stored.copy(bookedRanges = listOf(underWay)))
+    val vm = editing()
+
+    vm.selectDates(today, LocalDate.of(2027, 2, 14))
+    assertTrue(vm.uiState.value.canPublish)
+    vm.selectDates(today.plusDays(1), LocalDate.of(2027, 2, 14))
+    assertTrue(vm.uiState.value.isWindowMissingBookings)
+  }
+
+  @Test
   fun savingStoresTheChangesOnTheSameListing() {
     val vm = editing()
     vm.onTitleChange("  Bigger tent  ")
@@ -235,6 +264,7 @@ class CreateListingViewModelEditTest {
   @Test
   fun aSaveTheServerDidNotConfirmSaysItMayStillApply() {
     val vm = editing()
+    vm.onTitleChange("Bigger tent")
     repository.updateFailure = TimeoutException("not confirmed")
 
     vm.onPublish()
@@ -242,6 +272,11 @@ class CreateListingViewModelEditTest {
     assertTrue(vm.uiState.value.saveMayApplyLater)
     assertFalse(vm.uiState.value.publishFailed)
     assertFalse(vm.uiState.value.isPublishing)
+    // Discard could not cancel the queued save, so leaving does not ask about it, only about
+    // changes made after it.
+    assertEquals(LeaveMode.AT_ONCE, vm.uiState.value.leaveMode)
+    vm.onTitleChange("Biggest tent")
+    assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
 
     repository.updateFailure = null
     vm.onPublish()

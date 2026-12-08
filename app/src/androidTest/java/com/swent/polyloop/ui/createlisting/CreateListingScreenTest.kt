@@ -169,9 +169,10 @@ class CreateListingScreenTest {
   }
 
   @Test
-  fun aListingThatCannotBeLoadedShowsAnErrorWithRetry() {
-    setContent(CreateListingUiState(isEditing = true, loadFailed = true))
+  fun aListingThatCannotBeLoadedShowsAnErrorWithRetryAndTheOfflineBanner() {
+    setContent(CreateListingUiState(isEditing = true, loadFailed = true, isOffline = true))
 
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_listing_load_error).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_listing_retry_button).performClick()
 

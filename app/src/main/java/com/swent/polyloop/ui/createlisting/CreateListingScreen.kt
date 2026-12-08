@@ -168,7 +168,12 @@ fun CreateListingContent(
 ) {
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
   if (uiState.isLoading || uiState.loadFailed) {
-    EditListingNotLoaded(loadFailed = uiState.loadFailed, onRetry = onRetry, modifier = modifier)
+    EditListingNotLoaded(
+        loadFailed = uiState.loadFailed,
+        isOffline = uiState.isOffline,
+        onRetry = onRetry,
+        modifier = modifier,
+    )
     return
   }
   val attempted = uiState.hasAttemptedPublish
@@ -442,17 +447,31 @@ fun CreateListingContent(
 
 /**
  * The Edit listing form before its listing is loaded: a spinner while it loads, or, if it could not
- * be loaded, an error with "Retry".
+ * be loaded, an error with "Retry". The offline banner shows above it while offline.
  */
 @Composable
-private fun EditListingNotLoaded(loadFailed: Boolean, onRetry: () -> Unit, modifier: Modifier) {
+private fun EditListingNotLoaded(
+    loadFailed: Boolean,
+    isOffline: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
   Column(
       modifier =
           modifier
               .fillMaxSize()
               .background(MaterialTheme.colorScheme.background)
-              .padding(16.dp)
-              .testTag(C.Tag.create_listing_screen),
+              .testTag(C.Tag.create_listing_screen)
+  ) {
+    if (isOffline) OfflineBanner()
+    EditListingLoadState(loadFailed = loadFailed, onRetry = onRetry)
+  }
+}
+
+@Composable
+private fun EditListingLoadState(loadFailed: Boolean, onRetry: () -> Unit) {
+  Column(
+      modifier = Modifier.fillMaxSize().padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {

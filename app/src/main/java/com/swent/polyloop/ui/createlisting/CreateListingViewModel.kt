@@ -304,6 +304,8 @@ class CreateListingViewModel(
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOffline = !online) }
+        // A listing that failed to load, e.g. opened offline, loads again with the connection.
+        if (online) retry()
       }
     }
   }
@@ -342,7 +344,7 @@ class CreateListingViewModel(
                 dropOffAddress = addresses.dropOff,
                 photos = listing.photoUrls,
                 isLoading = false,
-                bookedRanges = listing.bookedRanges.filter { range -> range.end >= today() },
+                bookedRanges = bookingsLeft(listing.bookedRanges, today()),
             )
             .openedAsIs()
       }
@@ -518,10 +520,13 @@ class CreateListingViewModel(
           }
           .onFailure { e ->
             // A new listing shows the error and is retried at the same id; an edit says it may
-            // still be saved, as the queued update has nothing to retry.
+            // still be saved, as the queued update has nothing to retry. Discard cannot cancel
+            // that update, so its fields count as saved: leaving asks only about later changes.
             val queued = base != null && e is TimeoutException
             _uiState.update {
-              it.copy(isPublishing = false, publishFailed = !queued, saveMayApplyLater = queued)
+              val failed =
+                  it.copy(isPublishing = false, publishFailed = !queued, saveMayApplyLater = queued)
+              if (queued) failed.openedAsIs() else failed
             }
           }
     }
@@ -614,3 +619,11 @@ internal fun storedCreateListingViewModel(
 /** Only the digits 0-9 ("007" is 7), from 1 to [Listing.MAX_AMOUNT]. */
 internal fun String.isWholeNumberAboveZero(): Boolean =
     isNotEmpty() && all { it in '0'..'9' } && (toIntOrNull() ?: 0) in 1..Listing.MAX_AMOUNT
+
+/**
+ * The days of [ranges] still to come on [today]: a booking over is dropped, and one under way keeps
+ * only its days from [today] on, so the window must still hold them but may start after its first
+ * day (the picker cannot pick a past day).
+ */
+internal fun bookingsLeft(ranges: List<BookedRange>, today: LocalDate): List<BookedRange> =
+    ranges.filter { it.end >= today }.map { it.copy(start = maxOf(it.start, today)) }
