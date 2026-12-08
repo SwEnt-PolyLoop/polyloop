@@ -36,7 +36,7 @@ sealed class Screen(val route: String) {
    */
   data object EditProfile : Screen("edit_profile")
 
-  data object AdminCourtRuling : TopLevel("admin_court_ruling", R.string.menu_admin_court_ruling)
+  data object AdminReview : TopLevel("admin_review", R.string.menu_admin_review)
 
   data object ListingDetail : Screen("listing_detail/{$ARG_LISTING_ID}") {
     fun createRoute(listingId: String) = "listing_detail/$listingId"
@@ -90,7 +90,7 @@ sealed class Screen(val route: String) {
             ChatList,
             Wallet,
             Profile,
-            AdminCourtRuling.takeIf { isAdmin },
+            AdminReview.takeIf { isAdmin },
         )
   }
 }

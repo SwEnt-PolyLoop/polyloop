@@ -19,10 +19,10 @@ import kotlinx.coroutines.flow.map
  * attempt), and opening one starts it in direct settlement. The answers to the LLM proposal follow
  * `llmProposalAnswers.ts`: accepting it settles the dispute once two different users accepted it
  * (the fake does not read rentals, so it cannot tell who the participants are), rejecting it moves
- * the dispute to court, and trying again starts the next attempt; the LLM itself is played by
- * [put]. Each call acts as the user [currentUid] gives at that moment (tests usually read it from a
- * `FakeAuthRepository`), and fails when it gives null. Like the Functions, a call made once a
- * dispute's [Dispute.escalatesAt] has passed moves it on as if by itself, then fails with
+ * the dispute to admin review, and trying again starts the next attempt; the LLM itself is played
+ * by [put]. Each call acts as the user [currentUid] gives at that moment (tests usually read it
+ * from a `FakeAuthRepository`), and fails when it gives null. Like the Functions, a call made once
+ * a dispute's [Dispute.escalatesAt] has passed moves it on as if by itself, then fails with
  * [StageChangedException]. Like `acceptSplit`, accepting checks that the split is still the one on
  * the table before checking its author, so a split the user replaced meanwhile, even with their
  * own, fails with [ProposalChangedException]. Unlike the Functions, it does not check that the user
@@ -101,7 +101,7 @@ class FakeDisputeRepository(
   override suspend fun rejectLlmProposal(rentalId: String) =
       changeLlm(rentalId) { dispute, proposal, uid ->
         if (proposal.status == LlmProposalStatus.PENDING) throw LlmProposalChangedException()
-        dispute.copy(stage = DisputeStage.COURT, escalatedBy = uid, llmProposal = null)
+        dispute.copy(stage = DisputeStage.ADMIN_REVIEW, escalatedBy = uid, llmProposal = null)
       }
 
   override suspend fun retryLlmProposal(rentalId: String) =

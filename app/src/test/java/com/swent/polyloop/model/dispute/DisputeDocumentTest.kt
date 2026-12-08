@@ -118,7 +118,7 @@ class DisputeDocumentTest {
 
   @Test
   fun theLlmProposalIsReadOnlyInTheLlmProposalStage() {
-    listOf("SETTLE", "COURT").forEach { stage ->
+    listOf("SETTLE", "ADMIN_REVIEW").forEach { stage ->
       assertNull(disputeFromDocument("r1", stored(DisputeFields.STAGE to stage)).llmProposal)
     }
   }

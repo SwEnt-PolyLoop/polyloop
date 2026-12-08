@@ -100,7 +100,7 @@ class PolyLoopDrawerTest {
 
   private fun notAvailableYet() =
       composeTestRule.onNodeWithTag(
-          C.Tag.drawer_court_rulings_not_available,
+          C.Tag.drawer_admin_review_not_available,
           useUnmergedTree = true,
       )
 
@@ -222,27 +222,27 @@ class PolyLoopDrawerTest {
   // ---------- admin ----------
 
   @Test
-  fun courtRulingsIsHiddenFromNonAdmins() {
+  fun disputesToReviewIsHiddenFromNonAdmins() {
     setDrawer(isAdmin = false)
 
-    item(Screen.AdminCourtRuling).assertDoesNotExist()
+    item(Screen.AdminReview).assertDoesNotExist()
     badge().assertDoesNotExist()
     notAvailableYet().assertDoesNotExist()
   }
 
   @Test
-  fun courtRulingsIsShownToAdminsWithTheAdminBadge() {
+  fun disputesToReviewIsShownToAdminsWithTheAdminBadge() {
     setDrawer(isAdmin = true)
 
-    item(Screen.AdminCourtRuling).performScrollTo().assertIsDisplayed()
+    item(Screen.AdminReview).performScrollTo().assertIsDisplayed()
     badge().assertIsDisplayed()
   }
 
   @Test
-  fun onlyCourtRulingsSaysItIsNotAvailableYet() {
+  fun onlyDisputesToReviewSaysItIsNotAvailableYet() {
     setDrawer(isAdmin = true)
 
-    item(Screen.AdminCourtRuling).performScrollTo()
+    item(Screen.AdminReview).performScrollTo()
     notAvailableYet()
         .assertIsDisplayed()
         .assertTextEquals(context.getString(R.string.not_available_yet))

@@ -363,7 +363,7 @@ internal fun HistoryCard(uiState: DisputeUiState, today: LocalDate) {
   }
 }
 
-/** What the LLM proposal and court stages show until they are built. */
+/** What the admin review stage shows until it is built. */
 @Composable
 internal fun ComingSoonCard() {
   DisputeCard(

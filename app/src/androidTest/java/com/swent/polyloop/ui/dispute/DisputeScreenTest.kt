@@ -293,7 +293,7 @@ class DisputeScreenTest {
 
     node(C.Tag.dispute_step_ + DisputeStage.SETTLE.name).assertIsNotSelected()
     node(C.Tag.dispute_step_ + DisputeStage.LLM_PROPOSAL.name).assertIsSelected()
-    node(C.Tag.dispute_step_ + DisputeStage.COURT.name).assertIsNotSelected()
+    node(C.Tag.dispute_step_ + DisputeStage.ADMIN_REVIEW.name).assertIsNotSelected()
   }
 
   @Test
@@ -341,10 +341,10 @@ class DisputeScreenTest {
   }
 
   @Test
-  fun courtStageShowsComingSoonWithoutCountdownOrEscalation() {
-    setContent(open.copy(stage = DisputeStage.COURT))
+  fun adminReviewStageShowsComingSoonWithoutCountdownOrEscalation() {
+    setContent(open.copy(stage = DisputeStage.ADMIN_REVIEW))
 
-    node(C.Tag.dispute_step_ + DisputeStage.COURT.name).assertIsSelected()
+    node(C.Tag.dispute_step_ + DisputeStage.ADMIN_REVIEW.name).assertIsSelected()
     node(C.Tag.dispute_coming_soon).assertIsDisplayed()
     node(C.Tag.dispute_proposal_card).assertDoesNotExist()
     node(C.Tag.dispute_escalation).assertDoesNotExist()

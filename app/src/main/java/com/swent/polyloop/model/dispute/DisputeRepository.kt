@@ -73,9 +73,9 @@ interface DisputeRepository {
 
   /**
    * Rejects, as the signed-in user, the LLM proposal of the dispute, which moves it to
-   * [DisputeStage.COURT] with the user as [Dispute.escalatedBy]; the deposit stays held. A ready
-   * proposal can be rejected even after an acceptance, and a failed one too (the way out once no
-   * attempt is left). Fails with [LlmProposalChangedException] if the proposal is
+   * [DisputeStage.ADMIN_REVIEW] with the user as [Dispute.escalatedBy]; the deposit stays held. A
+   * ready proposal can be rejected even after an acceptance, and a failed one too (the way out once
+   * no attempt is left). Fails with [LlmProposalChangedException] if the proposal is
    * [LlmProposalStatus.PENDING] (a new attempt started meanwhile), and with [StageChangedException]
    * like [acceptLlmProposal]. Also fails if nobody is signed in, the user does not take part in the
    * rental, the dispute does not exist, or it cannot be sent.

@@ -58,7 +58,7 @@ import com.swent.polyloop.ui.components.NotAvailableYet
 /**
  * The navigation drawer opened by the top bar's menu button (Figma frame 03): a header with the
  * signed-in user's [profile] (placeholders while it is null), one item per destination with the
- * [currentRoute]'s item highlighted, then, after a divider, Admin court ruling with an "Admin"
+ * [currentRoute]'s item highlighted, then, after a divider, Disputes to review with an "Admin"
  * badge when it is in [destinations].
  */
 @Composable
@@ -74,7 +74,7 @@ fun PolyLoopDrawerContent(
       DrawerHeader(profile)
       HorizontalDivider()
       Spacer(Modifier.size(8.dp))
-      val (adminItems, items) = destinations.partition { it == Screen.AdminCourtRuling }
+      val (adminItems, items) = destinations.partition { it == Screen.AdminReview }
       items.forEach { DrawerItem(it, currentRoute == it.route, onDestinationClick) }
       if (adminItems.isNotEmpty()) {
         HorizontalDivider(modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
@@ -195,9 +195,9 @@ private fun DrawerItem(
       label = {
         Column {
           Text(stringResource(screen.labelRes))
-          // Opens a placeholder until the Admin court ruling screen is built.
-          if (screen == Screen.AdminCourtRuling) {
-            NotAvailableYet(C.Tag.drawer_court_rulings_not_available)
+          // Opens a placeholder until the Admin review screen is built.
+          if (screen == Screen.AdminReview) {
+            NotAvailableYet(C.Tag.drawer_admin_review_not_available)
           }
         }
       },
@@ -225,7 +225,7 @@ private fun Screen.TopLevel.iconPainter(): Painter =
       Screen.ChatList -> painterResource(R.drawable.ic_chat)
       Screen.Wallet -> painterResource(R.drawable.ic_wallet)
       Screen.Profile -> rememberVectorPainter(Icons.Default.Person)
-      Screen.AdminCourtRuling -> painterResource(R.drawable.ic_gavel)
+      Screen.AdminReview -> painterResource(R.drawable.ic_gavel)
     }
 
 @Preview(showBackground = true)

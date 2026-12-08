@@ -25,7 +25,7 @@ class ScreenTest {
   @Test
   fun topLevelDestinationsEndWithAdminScreenForAdmins() {
     assertEquals(
-        Screen.topLevelDestinations(isAdmin = false) + Screen.AdminCourtRuling,
+        Screen.topLevelDestinations(isAdmin = false) + Screen.AdminReview,
         Screen.topLevelDestinations(isAdmin = true),
     )
   }

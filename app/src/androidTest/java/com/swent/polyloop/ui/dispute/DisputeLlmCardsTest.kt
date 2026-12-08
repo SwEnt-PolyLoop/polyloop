@@ -243,7 +243,7 @@ class DisputeLlmCardsTest {
   // ---------- reject confirmation, errors and offline ----------
 
   @Test
-  fun theRejectConfirmationNamesTheCourtAndRejectsOrDismisses() {
+  fun theRejectConfirmationNamesTheAdminAndRejectsOrDismisses() {
     setContent(atLlm.copy(isConfirmingReject = true))
 
     textIn(C.Tag.dispute_reject_dialog, string(R.string.dispute_reject_title)).assertIsDisplayed()
@@ -380,7 +380,7 @@ class DisputeLlmCardsTest {
   }
 
   @Test
-  fun borrowerConfirmsARejectAndTheDisputeGoesToCourt() {
+  fun borrowerConfirmsARejectAndTheDisputeGoesToAdminReview() {
     setScreen()
 
     node(C.Tag.dispute_llm_reject).performClick()
