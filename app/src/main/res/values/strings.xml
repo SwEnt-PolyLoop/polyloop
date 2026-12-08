@@ -196,6 +196,7 @@
     <!-- The type, then the item or the date, e.g. "Deposit held · Camping tent", "Recharge · 3 Oct" -->
     <string name="wallet_row_title">%1$s · %2$s</string>
     <string name="wallet_type_recharge">Recharge</string>
+    <string name="wallet_starting_balance">Starting balance</string>
     <string name="wallet_type_rental_payment">Rental payment</string>
     <string name="wallet_type_rental_price_released">Rental price returned</string>
     <string name="wallet_type_late_fee">Late fee received</string>
