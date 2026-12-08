@@ -14,6 +14,7 @@ import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
+import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.components.isOfferExpired
 import com.swent.polyloop.ui.components.withNowAtExpiries
 import com.swent.polyloop.ui.createlisting.isWholeNumberAboveZero
@@ -237,8 +238,13 @@ class ChatViewModel(
   /** Loads the chat again, e.g. after an error. */
   fun retry() = observe()
 
-  /** Updates the text being typed; typing again hides the "not sent" error. */
-  fun onDraftChange(text: String) = _uiState.update { it.copy(draft = text, sendFailed = false) }
+  /**
+   * Updates the text being typed, cut to [Message.MAX_TEXT_LENGTH] characters so typing or pasting
+   * stops there; typing again hides the "not sent" error.
+   */
+  fun onDraftChange(text: String) = _uiState.update {
+    it.copy(draft = text.cutTo(Message.MAX_TEXT_LENGTH), sendFailed = false)
+  }
 
   /**
    * Sends the text being typed, unless it is blank. The field is cleared right away: Firestore
