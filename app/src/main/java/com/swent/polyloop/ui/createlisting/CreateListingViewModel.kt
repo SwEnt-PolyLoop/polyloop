@@ -404,9 +404,18 @@ class CreateListingViewModel(
   /** Closes the date picker and keeps the dates already chosen. */
   fun dismissDatePicker() = _uiState.update { it.copy(isDatePickerOpen = false) }
 
-  /** Sets the availability window to [start]..[end] and closes the date picker. */
+  /**
+   * Sets the availability window to [start]..[end] and closes the date picker. The bookings it must
+   * hold are worked out again for today, in case the form stayed open past midnight: the picker
+   * greys out the day before, so a booking under way must not still start on it.
+   */
   fun selectDates(start: LocalDate, end: LocalDate) = _uiState.update {
-    it.copy(availableFrom = start, availableTo = end, isDatePickerOpen = false)
+    it.copy(
+        availableFrom = start,
+        availableTo = end,
+        isDatePickerOpen = false,
+        bookedRanges = bookingsLeft(edited?.bookedRanges.orEmpty(), today()),
+    )
   }
 
   /**
