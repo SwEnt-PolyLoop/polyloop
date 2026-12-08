@@ -13,12 +13,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -177,6 +179,38 @@ class CreateListingPhotosTest {
 
     tile(C.Tag.create_listing_move_photo_right_ + 0).assertIsNotEnabled()
     tile(C.Tag.create_listing_move_photo_left_ + 2).assertIsNotEnabled()
+  }
+
+  @Test
+  fun removeButtonIsDrawnAt24DpButTakesTapsWithin48Dp() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    tile(C.Tag.create_listing_remove_photo_ + 1)
+        .assertWidthIsEqualTo(24.dp)
+        .assertHeightIsEqualTo(24.dp)
+        .assertTouchWidthIsEqualTo(48.dp)
+        .assertTouchHeightIsEqualTo(48.dp)
+  }
+
+  @Test
+  fun removeButtonTakesATapJustOutsideItsDrawnCircle() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    // 6 dp left of the 24 dp circle, inside the 48 dp square around it.
+    tile(C.Tag.create_listing_remove_photo_ + 1).performTouchInput {
+      click(Offset(-6.dp.toPx(), centerY))
+    }
+
+    assertEquals(listOf(1), removedIndexes)
+  }
+
+  @Test
+  fun arrowsAreDrawnAt24Dp() {
+    setContent(CreateListingUiState(photos = photos(3)))
+
+    tile(C.Tag.create_listing_move_photo_right_ + 1)
+        .assertWidthIsEqualTo(24.dp)
+        .assertHeightIsEqualTo(24.dp)
   }
 
   @Test
