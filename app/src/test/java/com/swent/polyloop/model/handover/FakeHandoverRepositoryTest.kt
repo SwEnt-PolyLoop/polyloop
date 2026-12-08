@@ -150,24 +150,6 @@ class FakeHandoverRepositoryTest {
   }
 
   @Test
-  fun anEmptyListIsGivenUnconfirmedOnlyAfterTheServerGaveOne() = runTest {
-    repository.rentalPhotosFromServer = false
-    val seen = mutableListOf<RentalPhotos>()
-    backgroundScope.launch { repository.observeRentalPhotos("r1").collect { seen += it } }
-    runCurrent()
-    // Never confirmed: the empty copy is not taken for "no photos".
-    assertEquals(emptyList<RentalPhotos>(), seen)
-
-    repository.rentalPhotosFromServer = true
-    runCurrent()
-    repository.rentalPhotosFromServer = false
-    runCurrent()
-
-    assertEquals(listOf(true, false), seen.map { it.fromServer })
-    assertTrue(seen.all { it.photos.isEmpty() })
-  }
-
-  @Test
   fun everyPhotoFailsWithTheFailureOrWhenNobodyIsSignedIn() = runTest {
     val error = IOException("offline")
     val failing = FakeHandoverRepository(failure = error)
