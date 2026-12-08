@@ -42,26 +42,32 @@ const DECLINED_TEXT = "Listing deleted · request declined";
 /** A listing of [lender] booked on [bookedRanges], with its exact addresses; returns its id. */
 async function listing(lender: string, bookedRanges: object[] = []): Promise<string> {
   const id = randomUUID();
-  await db.doc(`listings/${id}`).set({ ownerId: lender, bookedRanges });
+  // The window holds every request's days, as makeOffer checks.
+  const window = { availableFrom: "2026-11-01", availableTo: "2026-12-31" };
+  await db.doc(`listings/${id}`).set({ ownerId: lender, bookedRanges, ...window });
   await db.doc(`listings/${id}/private/addresses`).set({ pickup: "Route Cantonale 1, Ecublens" });
   return id;
 }
 
 /** A REQUESTED rental of [listingId] whose 36 PP price was held. */
-const heldRequest = (who: People, listingId: string, startDate = "2026-12-01") =>
-  heldRental(who, "REQUESTED", { listingId, startDate, endDate: "2026-12-03", totalPrice: PRICE });
+const heldRequest = (
+  who: People,
+  listingId: string,
+  startDate = "2026-12-01",
+  endDate = "2026-12-03",
+) =>
+  heldRental(who, "REQUESTED", { listingId, startDate, endDate, totalPrice: PRICE });
 
 const exists = async (path: string) => (await db.doc(path).get()).exists;
 const rentalData = async (id: string) => (await db.doc(`rentals/${id}`).get()).data();
-const remove = (who: string, listingId: string) =>
-  deleteListingInTransaction(db, who, listingId, NOW);
+const remove = (who: string, listingId: string) => deleteListingInTransaction(db, who, listingId);
 
 describe("deleteListing", () => {
   it("declines each waiting request, offer or not, and gives each price back", async () => {
     const who = people();
     const id = await listing(who.lender);
     const noOffer = await heldRequest(who, id);
-    const withOffer = await heldRequest(who, id, "2026-12-10");
+    const withOffer = await heldRequest(who, id, "2026-12-10", "2026-12-12");
     // The same borrower, so the second price must go back on the balances the first one left.
     await fund(who.borrower, { available: 28, heldAsDeposits: 0, heldForRentals: 2 * PRICE });
     await makeOffer(
@@ -96,38 +102,36 @@ describe("deleteListing", () => {
     const who = people();
     const id = await listing(who.lender, [{ start: "2026-10-01", end: "2026-10-03" }]);
     const closed = await rental(who, "CLOSED", { listingId: id });
+    const lost = await rental(who, "LOST", { listingId: id });
     const otherListing = await heldRequest(who, await listing(who.lender));
     await fund(who.borrower, { available: 0, heldAsDeposits: 0, heldForRentals: PRICE });
 
     await remove(who.lender, id);
 
     expect((await rentalData(closed))?.status).toBe("CLOSED");
+    expect((await rentalData(lost))?.status).toBe("LOST");
     expect((await rentalData(otherListing))?.status).toBe("REQUESTED");
     expect((await wallet(who.borrower))?.heldForRentals).toBe(PRICE);
     expect(await exists(`listings/${id}`)).toBe(false);
   });
 
-  it("refuses while the last booking ends today in Zurich, and writes nothing", async () => {
-    const who = people();
-    const id = await listing(who.lender, [{ start: "2026-11-02", end: "2026-11-04" }]);
-    const request = await heldRequest(who, id);
+  it.each(["ACCEPTED", "ACTIVE", "OVERDUE", "RETURNED", "DISPUTED"])(
+    "refuses while a rental of it is %s, even past its booked days, and writes nothing",
+    async (status) => {
+      const who = people();
+      // No booked range left: an item returned late is still out after its last booked day.
+      const id = await listing(who.lender);
+      await rental(who, status, { listingId: id });
+      const request = await heldRequest(who, id);
 
-    await expect(remove(who.lender, id)).rejects.toMatchObject({
-      code: "failed-precondition",
-      details: { reason: "LISTING_LOCKED" },
-    });
-    expect(await exists(`listings/${id}`)).toBe(true);
-    expect((await rentalData(request))?.status).toBe("REQUESTED");
-  });
-
-  it("deletes once the last booking ended yesterday", async () => {
-    const who = people();
-    const id = await listing(who.lender, [{ start: "2026-11-01", end: "2026-11-03" }]);
-
-    await remove(who.lender, id);
-
-    expect(await exists(`listings/${id}`)).toBe(false);
-  });
+      await expect(remove(who.lender, id)).rejects.toMatchObject({
+        code: "failed-precondition",
+        details: { reason: "RENTAL_IN_PROGRESS" },
+      });
+      expect(await exists(`listings/${id}`)).toBe(true);
+      expect((await rentalData(request))?.status).toBe("REQUESTED");
+    },
+  );
 
   it("refuses someone else's listing, and writes nothing", async () => {
     const who = people();
