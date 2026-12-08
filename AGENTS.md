@@ -27,7 +27,7 @@ Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is th
 - **Rental status, reserved amounts, deposits, wallet balances and dispute outcomes change only in Cloud Functions.** The client never writes them, and the Firestore Security Rules block it.
 - The EPFL domain and email verification are enforced in the Security Rules too, not only in the app.
 - A rental's chat and exact pickup location are visible only to its two participants, and the location only once the rental is accepted. Browsing shows approximate areas only.
-- A listing can be edited or deleted only by its owner. While a rental of it is accepted or active, it cannot be deleted, and an edit must keep every booked day inside its availability window.
+- A listing can be edited, unpublished or deleted only by its owner. While a rental of it is accepted, active, overdue, returned or disputed, it cannot be deleted, and an edit must keep every booked day inside its availability window.
 - All photos (listing and condition photos) come only from the in-app camera, never from the gallery.
 - Offline mode: current rentals, lent items, own listings, the wallet and recent chats stay readable; photos and QR scans are stored in the local upload queue and synced later; show the offline banner; disable browsing, recharging, payments and messaging while offline.
 
