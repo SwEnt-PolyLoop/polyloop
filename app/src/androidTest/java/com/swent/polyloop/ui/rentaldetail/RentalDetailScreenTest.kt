@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -320,6 +322,36 @@ class RentalDetailScreenTest {
         C.Tag.rental_detail_person_rating,
         context.resources.getQuantityString(R.plurals.profile_rating, 5, 4.6, 5),
     )
+  }
+
+  private fun assertPersonStars(filled: Int, empty: Int) {
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_filled, useUnmergedTree = true)
+        .assertCountEquals(filled)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_empty, useUnmergedTree = true)
+        .assertCountEquals(empty)
+  }
+
+  @Test
+  fun ratingShowsFiveGoldStarsFor4Point8() {
+    setContent(withPerson(averageRating = 4.8, reviewCount = 12))
+
+    assertPersonStars(filled = 5, empty = 0)
+  }
+
+  @Test
+  fun noReviewsShowNoStars() {
+    setContent(withPerson(averageRating = 0.0, reviewCount = 0))
+
+    assertPersonStars(filled = 0, empty = 0)
+  }
+
+  @Test
+  fun anUnknownRatingShowsNoStars() {
+    setContent(withPerson(averageRating = null, reviewCount = null))
+
+    assertPersonStars(filled = 0, empty = 0)
   }
 
   @Test
