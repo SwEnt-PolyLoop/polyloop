@@ -115,11 +115,14 @@ class HandoverScreenTest {
   private fun assertAbsent(tag: String) = composeTestRule.onNodeWithTag(tag).assertDoesNotExist()
 
   @Test
-  fun showsASpinnerWhileLoading() {
+  fun showsASpinnerInTheMiddleWhileLoading() {
     setContent(HandoverUiState())
 
     assertShown(C.Tag.handover_loading)
     assertAbsent(C.Tag.handover_error)
+    val screen = composeTestRule.onNodeWithTag(C.Tag.handover_screen).fetchSemanticsNode()
+    val spinner = composeTestRule.onNodeWithTag(C.Tag.handover_loading).fetchSemanticsNode()
+    assertEquals(screen.boundsInRoot.center.x, spinner.boundsInRoot.center.x, 1f)
   }
 
   @Test

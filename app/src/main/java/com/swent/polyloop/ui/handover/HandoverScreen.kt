@@ -170,7 +170,7 @@ fun HandoverContent(
               .testTag(C.Tag.handover_screen)
   ) {
     if (uiState.isOffline) OfflineBanner()
-    Box(modifier = Modifier.weight(1f)) {
+    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
       when {
         uiState.isLoading ->
             CircularProgressIndicator(
