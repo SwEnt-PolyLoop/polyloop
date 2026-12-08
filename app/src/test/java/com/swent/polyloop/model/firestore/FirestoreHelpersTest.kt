@@ -277,6 +277,22 @@ class FirestoreHelpersTest {
       }
 
   @Test
+  fun snapshotsWithMetadataAsFlowGivesEverySnapshotTheCacheIncluded() = runTest {
+    listenToQueryWithMetadata()
+
+    val seen = async {
+      query.snapshotsWithMetadataAsFlow { it.size() to it.metadata.isFromCache }.take(3).toList()
+    }
+    runCurrent()
+    listener.captured.onEvent(querySnapshot(0, fromCache = true), null)
+    listener.captured.onEvent(querySnapshot(1, fromCache = false), null)
+    listener.captured.onEvent(querySnapshot(1, fromCache = true), null)
+
+    // Unlike the server-confirmed flows, an empty result from the cache is given too.
+    assertEquals(listOf(0 to true, 1 to false, 1 to true), seen.await())
+  }
+
+  @Test
   fun serverOnlySnapshotsAsFlowSkipsCachedResultsAndStopsListeningAfterwards() = runTest {
     listenToQueryWithMetadata()
 

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -390,6 +391,14 @@ class ChatScreenTest {
     setContent(loaded.copy(draft = "   "))
 
     composeTestRule.onNodeWithTag(C.Tag.chat_send_button).assertIsNotEnabled()
+  }
+
+  @Test
+  fun sendIsDisabledOfflineAndTheDraftStaysInTheField() {
+    setContent(loaded.copy(draft = "Hello", isOffline = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.chat_send_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.chat_input).assertTextContains("Hello")
   }
 
   @Test

@@ -427,15 +427,7 @@ class CreateListingScreenTest {
     }
 
     composeTestRule.runOnUiThread {
-      viewModel.onTitleChange("Tent")
-      viewModel.onDescriptionChange("Light tent.")
-      viewModel.onCategoryChange(ListingCategory.SPORTS_OUTDOOR)
-      viewModel.onPricePerDayChange("15")
-      viewModel.onItemValueChange("180")
-      viewModel.selectDates(LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 16))
-      viewModel.onPickupAddressChange("Route Cantonale 1, Ecublens")
-      viewModel.onDropOffAddressChange("Avenue Piccard 2, Lausanne")
-      repeat(Listing.MIN_PHOTOS) { viewModel.onPhotoTaken("file:///photo$it.jpg") }
+      viewModel.fillCompleteForm()
       viewModel.onPublish()
     }
     composeTestRule.waitUntil(timeoutMillis = 5_000) { opened != null }

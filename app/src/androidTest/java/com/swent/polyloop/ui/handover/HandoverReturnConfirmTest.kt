@@ -100,10 +100,11 @@ class HandoverReturnConfirmTest {
   }
 
   /** [count] photos of [phase], one minute apart from 16:31 UTC. */
-  private fun photos(count: Int, phase: HandoverPhase) =
+  private fun photos(count: Int, phase: HandoverPhase, takenBy: String = "u1") =
       List(count) {
         HandoverPhoto(
             "$phase$it",
+            takenBy,
             phase,
             Instant.parse("2026-10-08T16:31:00Z").plusSeconds(60L * it),
             "https://example.com/$phase$it.jpg",
@@ -424,8 +425,8 @@ class HandoverReturnConfirmTest {
   fun aReturnedRentalOpensTheLendersCheckFromTheViewModel() {
     val handovers = FakeHandoverRepository(currentUid = "owner")
     handovers.photos =
-        photos(3, HandoverPhase.PICKUP).map { StoredPhoto(rental.id, "owner", it) } +
-            photos(2, HandoverPhase.RETURN).map { StoredPhoto(rental.id, "borrower", it) }
+        photos(3, HandoverPhase.PICKUP, "owner").map { StoredPhoto(rental.id, it) } +
+            photos(2, HandoverPhase.RETURN, "borrower").map { StoredPhoto(rental.id, it) }
     val viewModel = lenderViewModel(handovers)
     composeTestRule.setContent { HandoverScreen(viewModel) }
 
@@ -452,7 +453,7 @@ class HandoverReturnConfirmTest {
   fun theLenderRetriesAnAnswerWhoseReplyWasLostThenSeesItSentAndTheDepositReleased() {
     val handovers =
         FakeHandoverRepository(currentUid = "owner", confirmFailure = RuntimeException("lost"))
-    handovers.photos = photos(3, HandoverPhase.PICKUP).map { StoredPhoto(rental.id, "owner", it) }
+    handovers.photos = photos(3, HandoverPhase.PICKUP, "owner").map { StoredPhoto(rental.id, it) }
     val rentals = LiveRental(rental, FakeRentalRepository(listOf(rental)))
     composeTestRule.setContent { HandoverScreen(lenderViewModel(handovers, rentals)) }
     composeTestRule.onAllNodesWithTag(C.Tag.handover_before_photo).assertCountEquals(3)

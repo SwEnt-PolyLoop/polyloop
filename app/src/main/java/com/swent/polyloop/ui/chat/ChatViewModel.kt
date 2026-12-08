@@ -16,6 +16,7 @@ import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.model.wallet.WalletRepository
+import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.components.isOfferExpired
 import com.swent.polyloop.ui.components.withNowAtExpiries
 import com.swent.polyloop.ui.createlisting.isWholeNumberAboveZero
@@ -112,7 +113,7 @@ enum class CounterError {
  * unknown (loading, or the wallet cannot be read); the server checks it anyway. [isAnswering] is
  * true while an answer is being sent. [offerError] is non-null when an answer failed; it is blank
  * when the failure carried no message. [isOffline] is true while the phone has no connection, which
- * disables the answers and shows the offline banner.
+ * disables Send and the answers, and shows the offline banner.
  *
  * [pickupDate] is the rental's first day while it is accepted, and null otherwise. [serverToday] is
  * today by the server's clock, read only for an accepted rental, and null until it is read or when
@@ -146,9 +147,13 @@ data class ChatUiState(
   val isPickupDay: Boolean
     get() = pickupDate != null && pickupDate == serverToday
 
-  /** True when Send can be pressed: there is some text. */
+  /**
+   * True when Send can be pressed: there is some text and the phone is online. Offline, the draft
+   * is kept until the connection is back: a message queued offline would be written with the
+   * server's time only once it syncs, which would also mark as read the replies received meanwhile.
+   */
   val canSend: Boolean
-    get() = draft.isNotBlank()
+    get() = draft.isNotBlank() && !isOffline
 
   /** True when the offer can be accepted, declined or countered. */
   val canAnswerOffer: Boolean
@@ -286,18 +291,25 @@ class ChatViewModel(
   /** Loads the chat again, e.g. after an error. */
   fun retry() = observe()
 
-  /** Updates the text being typed; typing again hides the "not sent" error. */
-  fun onDraftChange(text: String) = _uiState.update { it.copy(draft = text, sendFailed = false) }
+  /**
+   * Updates the text being typed, cut to [Message.MAX_TEXT_LENGTH] characters so typing or pasting
+   * stops there; typing again hides the "not sent" error.
+   */
+  fun onDraftChange(text: String) = _uiState.update {
+    it.copy(draft = text.cutTo(Message.MAX_TEXT_LENGTH), sendFailed = false)
+  }
 
   /**
-   * Sends the text being typed, unless it is blank. The field is cleared right away: Firestore
-   * shows the message at once but only confirms it when the server answers, which never happens
-   * offline, so waiting would leave the text in the field and block the next message. If sending
-   * fails, the text comes back, unless the user has started typing a new one.
+   * Sends the text being typed; does nothing unless [ChatUiState.canSend] is true. The field is
+   * cleared right away: Firestore shows the message at once but only confirms it when the server
+   * answers, which may take long on a slow network, so waiting would leave the text in the field
+   * and block the next message. If sending fails, the text comes back, unless the user has started
+   * typing a new one.
    */
   fun send() {
-    val text = _uiState.value.draft
-    if (text.isBlank()) return
+    val state = _uiState.value
+    if (!state.canSend) return
+    val text = state.draft
     _uiState.update { it.copy(draft = "", sendFailed = false) }
     viewModelScope.launch {
       if (chatRepository.sendMessage(rentalId, text).isFailure) {

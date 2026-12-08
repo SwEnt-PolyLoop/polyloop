@@ -443,7 +443,7 @@ private fun CheckButtonContent(
 @Composable
 private fun ReturnCheckPreview() {
   fun photos(phase: HandoverPhase) =
-      List(3) { HandoverPhoto("$phase$it", phase, Instant.parse("2026-10-06T12:02:00Z"), "") }
+      List(3) { HandoverPhoto("$phase$it", "u1", phase, Instant.parse("2026-10-06T12:02:00Z"), "") }
   PolyLoopTheme {
     HandoverContent(
         uiState =

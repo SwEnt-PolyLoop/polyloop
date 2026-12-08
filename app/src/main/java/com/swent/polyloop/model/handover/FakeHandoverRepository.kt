@@ -2,23 +2,26 @@
 
 package com.swent.polyloop.model.handover
 
+import com.swent.polyloop.model.firestore.isValidDocumentId
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
  * In-memory [HandoverRepository] for tests and previews; the app itself never uses it. Tests set
- * [photos] to make [observeMyPhotos] emit, like Firestore would, and read [confirmedReturns] to see
- * what the lender confirmed.
+ * [photos] to make [observeMyPhotos] and [observeRentalPhotos] emit, like Firestore would, and read
+ * [confirmedReturns] to see what the lender confirmed.
  */
 class FakeHandoverRepository(
     // The signed-in user; null when nobody is signed in.
     var currentUid: String? = "u1",
-    // When set, the flow and addPhoto fail with this error.
+    // When set, the photo flows and addPhoto fail with this error.
     var failure: Throwable? = null,
     // When set, addPhoto, confirmScan and confirmReturnOk wait until it is completed, so tests can
     // see them run.
@@ -33,16 +36,27 @@ class FakeHandoverRepository(
     var scanFailure: Throwable? = null,
 ) : HandoverRepository {
 
-  /** A photo of the rental [rentalId], taken by [takenBy]. */
-  data class StoredPhoto(val rentalId: String, val takenBy: String, val photo: HandoverPhoto)
+  /** A photo of the rental [rentalId]. */
+  data class StoredPhoto(val rentalId: String, val photo: HandoverPhoto)
 
   private val stored = MutableStateFlow<List<StoredPhoto>>(emptyList())
 
-  // Every photo of every rental. Setting it makes observeMyPhotos emit.
+  // Every photo of every rental. Setting it makes observeMyPhotos and observeRentalPhotos emit.
   var photos: List<StoredPhoto>
     get() = stored.value
     set(value) {
       stored.value = value
+    }
+
+  private val fromServer = MutableStateFlow(true)
+
+  // Whether observeRentalPhotos gives its list as confirmed by the server; setting it emits again,
+  // so tests can give a partial list from the phone's copy, then the server's. As in Firestore, an
+  // empty list not confirmed is left out until a confirmed one was given.
+  var rentalPhotosFromServer: Boolean
+    get() = fromServer.value
+    set(value) {
+      fromServer.value = value
     }
 
   // How many times addPhoto was called, including the calls that failed.
@@ -52,15 +66,40 @@ class FakeHandoverRepository(
   // The rentals confirmReturnOk succeeded for, in order.
   val confirmedReturns = mutableListOf<String>()
 
-  override fun observeMyPhotos(rentalId: String, phase: HandoverPhase): Flow<List<HandoverPhoto>> {
-    val error = failure ?: IllegalStateException(NOT_SIGNED_IN).takeIf { currentUid == null }
-    if (error != null) return flow { throw error }
-    return stored.map { all ->
-      all.filter { it.rentalId == rentalId && it.takenBy == currentUid && it.photo.phase == phase }
-          .map { it.photo }
-          .sortedBy { it.takenAt }
+  override fun observeMyPhotos(rentalId: String, phase: HandoverPhase): Flow<List<HandoverPhoto>> =
+      observeStored {
+        it.rentalId == rentalId && it.photo.takenBy == currentUid && it.photo.phase == phase
+      }
+
+  // Like Firestore, only the photos sent: those waiting in the queue or refused are left out.
+  override fun observeRentalPhotos(rentalId: String): Flow<RentalPhotos> {
+    if (!isValidDocumentId(rentalId))
+        return flow { throw IllegalArgumentException(INVALID_RENTAL_ID) }
+    // Failed before combine, which would hand on a copy of the failure.
+    photoFailure()?.let {
+      return flow { throw it }
     }
+    return observeStored { it.rentalId == rentalId && it.photo.sync == PhotoSync.SENT }
+        .combine(fromServer, ::RentalPhotos)
+        .withoutUnknownEmptyLists()
   }
+
+  /**
+   * The stored photos that [keep] selects, oldest first, emitted again when they change; fails with
+   * [failure], or when nobody is signed in.
+   */
+  private fun observeStored(keep: (StoredPhoto) -> Boolean): Flow<List<HandoverPhoto>> {
+    photoFailure()?.let {
+      return flow { throw it }
+    }
+    return stored
+        .map { all -> all.filter(keep).map { it.photo }.sortedBy { it.takenAt } }
+        .distinctUntilChanged()
+  }
+
+  /** The failure the photo flows end with: [failure], or nobody signed in; null otherwise. */
+  private fun photoFailure(): Throwable? =
+      failure ?: IllegalStateException(NOT_SIGNED_IN).takeIf { currentUid == null }
 
   override suspend fun addPhoto(
       rentalId: String,
@@ -74,6 +113,7 @@ class FakeHandoverRepository(
       return Result.failure(it)
     }
     val uid = currentUid ?: return Result.failure(IllegalStateException(NOT_SIGNED_IN))
+    // This fake has no upload queue: an added photo is sent at once, as SENT.
     // As the real repository: the id is the lowest free slot of the user, and nothing is added
     // when all are used. A photo with another id, such as a random one, uses no slot. The slot is
     // picked inside update, which retries on a concurrent change, so two calls at once never get
@@ -85,7 +125,9 @@ class FakeHandoverRepository(
           lowestFreeSlot(
               uid,
               phase,
-              all.filter { it.rentalId == rentalId && it.takenBy == uid && it.photo.phase == phase }
+              all.filter {
+                    it.rentalId == rentalId && it.photo.takenBy == uid && it.photo.phase == phase
+                  }
                   .map { it.photo.id },
           )
       full = slot == null
@@ -94,8 +136,7 @@ class FakeHandoverRepository(
           all +
               StoredPhoto(
                   rentalId,
-                  uid,
-                  HandoverPhoto(photoSlotId(uid, phase, slot), phase, takenAt, photoUri),
+                  HandoverPhoto(photoSlotId(uid, phase, slot), uid, phase, takenAt, photoUri),
               )
     }
     if (full) {

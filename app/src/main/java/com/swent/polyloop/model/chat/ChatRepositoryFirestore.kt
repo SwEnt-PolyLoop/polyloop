@@ -44,7 +44,10 @@ class ChatRepositoryFirestore(
     if (!isValidDocumentId(rentalId)) return Result.success(null)
     return withFirebaseErrors {
       val snapshot = rental(rentalId).get().await()
-      Result.success(snapshot.data?.let { conversationFromDocument(rentalId, it) })
+      // Estimated, as in the listeners: a message not synced yet leaves lastMessageAt pending,
+      // which would otherwise read as null and the chat as missing.
+      val data = snapshot.getData(ServerTimestampBehavior.ESTIMATE)
+      Result.success(data?.let { conversationFromDocument(rentalId, it) })
     }
   }
 

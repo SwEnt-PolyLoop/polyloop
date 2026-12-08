@@ -257,4 +257,46 @@ class CreateListingViewModelEditTest {
     assertEquals(uploaded.drop(1), vm.uiState.value.photos)
     assertTrue(deleted.isEmpty())
   }
+
+  // ---------- leaving ----------
+
+  @Test
+  fun anUntouchedEditLeavesAtOnce() {
+    val state = editing().uiState.value
+
+    assertFalse(state.hasChanges)
+    assertEquals(LeaveMode.AT_ONCE, state.leaveMode)
+  }
+
+  @Test
+  fun anEditedFieldAsksAndChangingItBackLeavesAtOnce() {
+    val vm = editing()
+
+    vm.onTitleChange("Camping tent, 3 people")
+    assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
+
+    vm.onTitleChange(stored.title)
+    assertEquals(LeaveMode.AT_ONCE, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun removingASavedPhotoAsks() {
+    val vm = editing()
+
+    vm.onRemovePhoto(0)
+
+    assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun anEditStillLoadingOrThatFailedToLoadLeavesAtOnce() {
+    repository.gate = CompletableDeferred()
+    val loading = editing()
+    assertEquals(LeaveMode.AT_ONCE, loading.uiState.value.leaveMode)
+    repository.gate?.complete(Unit)
+
+    val failed = editing(listingId = "missing")
+    assertTrue(failed.uiState.value.loadFailed)
+    assertEquals(LeaveMode.AT_ONCE, failed.uiState.value.leaveMode)
+  }
 }
