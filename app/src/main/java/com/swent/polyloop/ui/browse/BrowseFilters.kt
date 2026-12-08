@@ -50,8 +50,9 @@ import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
 
 /**
- * The search bar, the category chips and the dates chip of the Browse screen. Stateless: it only
- * draws [filter] and [dates] and reports the user's actions, the ViewModel decides what they do.
+ * The search bar, the category chips, the dates chip and the distance chips of the Browse screen.
+ * Stateless: it only draws [filter], [dates] and [radius] and reports the user's actions, the
+ * ViewModel decides what they do.
  *
  * "All" is selected when no category is selected, matching [ListingFilter.categories] being empty.
  * The dates chip calls [onDatesClick], and its cross, shown once [dates] are chosen,
