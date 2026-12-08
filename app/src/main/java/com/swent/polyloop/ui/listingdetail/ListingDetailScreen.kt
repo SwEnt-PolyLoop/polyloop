@@ -91,8 +91,8 @@ fun ListingDetailScreen(
     onLenderClick: (ownerId: String) -> Unit,
     onOwnProfileClick: () -> Unit,
     onRequestSent: (rentalId: String) -> Unit,
-    onEdit: (listingId: String) -> Unit = {},
-    onDeleted: () -> Unit = {},
+    onEdit: (listingId: String) -> Unit,
+    onDeleted: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   ListingDetailContent(
@@ -264,15 +264,15 @@ private fun ListingDetailError(errorMsg: String, onRetry: () -> Unit) {
 }
 
 /**
- * The loaded listing for a borrower: photos, title, price, description, the lender, the suggested
- * deposit and availability, the pickup area, and a pinned "Request dates" button, or "Delete",
- * "Unpublish" (or "Publish" on a draft) and "Edit" in a row on the user's own listing
- * ([isOwnListing]), with [notes] above them. "Request dates" is disabled unless [requestEnabled],
- * i.e. while the user's balance is not known or the phone is offline; while [needsConnection]
- * (offline), a line under it says why. "Delete" is disabled unless [deleteEnabled], and "Unpublish"
- * unless [statusEnabled] (both also offline). The pickup area is a map only if [showMap] is true
- * (the phone is online) and the listing has a pickup point; see [PickupArea]. [today] decides
- * whether the availability window's year is written.
+ * The loaded listing: photos, title, price, description, the lender, the suggested deposit and
+ * availability, the pickup area, and a pinned "Request dates" button, or "Delete", "Unpublish" (or
+ * "Publish" on a draft) and "Edit" in a row on the user's own listing ([isOwnListing]), with
+ * [notes] above them. "Request dates" is disabled unless [requestEnabled], i.e. while the user's
+ * balance is not known or the phone is offline; while [needsConnection] (offline), a line under it
+ * says why. "Delete" is disabled unless [deleteEnabled], and "Unpublish" unless [statusEnabled]
+ * (both also offline). The pickup area is a map only if [showMap] is true (the phone is online) and
+ * the listing has a pickup point; see [PickupArea]. [today] decides whether the availability
+ * window's year is written.
  */
 @Composable
 private fun ListingDetailLoaded(

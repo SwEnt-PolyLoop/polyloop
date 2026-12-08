@@ -123,8 +123,10 @@ fun CreateListingScreen(
 }
 
 /**
- * Stateless Create listing content: the photos card, the form, and a pinned "Publish" button. The
- * app's top bar is drawn by the navigation scaffold, not here.
+ * Stateless Create listing content: the photos card, the form, and a pinned "Publish" button
+ * ("Save" when editing). The app's top bar is drawn by the navigation scaffold, not here. When
+ * editing, only a spinner shows while the listing loads, and an error with "Retry" ([onRetry]) if
+ * it could not be loaded.
  *
  * Like the Sign-up / login screen, an empty required field shows its error only once
  * [CreateListingUiState.hasAttemptedPublish] is true, while a price or item value that is not a

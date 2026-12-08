@@ -439,6 +439,16 @@ class CreateListingScreenTest {
   }
 
   @Test
+  fun aFailedSaveInEditModeShowsTheSaveError() {
+    setContent(filled.copy(isEditing = true, publishFailed = true))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_error)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.edit_listing_save_error))
+  }
+
+  @Test
   fun noPublishErrorShowsNoMessage() {
     setContent(filled)
 

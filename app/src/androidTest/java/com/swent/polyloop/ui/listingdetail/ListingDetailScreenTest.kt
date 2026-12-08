@@ -311,6 +311,8 @@ class ListingDetailScreenTest {
           onLenderClick = {},
           onOwnProfileClick = {},
           onRequestSent = {},
+          onEdit = {},
+          onDeleted = {},
       )
     }
 
@@ -396,6 +398,8 @@ class ListingDetailScreenTest {
           onLenderClick = {},
           onOwnProfileClick = {},
           onRequestSent = {},
+          onEdit = {},
+          onDeleted = {},
       )
     }
     waitForTag(C.Tag.listing_detail_pickup_area)
@@ -875,6 +879,8 @@ class ListingDetailScreenTest {
           onLenderClick = { clickedOwnerId = it },
           onOwnProfileClick = {},
           onRequestSent = {},
+          onEdit = {},
+          onDeleted = {},
       )
     }
 
@@ -900,6 +906,7 @@ class ListingDetailScreenTest {
           onRetry = {},
           today = today,
           onEdit = { edited += it },
+          onDeleted = {},
       )
     }
 
@@ -942,6 +949,8 @@ class ListingDetailScreenTest {
           onRetry = {},
           today = today,
           onRequestSent = { sent += it },
+          onEdit = {},
+          onDeleted = {},
       )
     }
     composeTestRule.waitForIdle()
@@ -1091,6 +1100,8 @@ class ListingDetailScreenTest {
             onLenderClick = {},
             onOwnProfileClick = {},
             onRequestSent = { sent += it },
+            onEdit = {},
+            onDeleted = {},
         )
       }
     }
@@ -1140,6 +1151,8 @@ class ListingDetailScreenTest {
             onLenderClick = {},
             onOwnProfileClick = {},
             onRequestSent = {},
+            onEdit = {},
+            onDeleted = {},
         )
       }
     }

@@ -71,6 +71,7 @@ class CreateListingViewModelEditTest {
   private fun editing(
       listingId: String = "l1",
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+      today: () -> LocalDate = { this.today },
   ) =
       CreateListingViewModel(
           repository,
@@ -79,7 +80,7 @@ class CreateListingViewModelEditTest {
           deletePhoto = { deleted += it },
           fileScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
           listingId = listingId,
-          today = { today },
+          today = today,
       )
 
   @Test
@@ -226,6 +227,20 @@ class CreateListingViewModelEditTest {
     assertTrue(vm.uiState.value.canPublish)
     vm.selectDates(today.plusDays(1), LocalDate.of(2027, 2, 14))
     assertTrue(vm.uiState.value.isWindowMissingBookings)
+  }
+
+  @Test
+  fun aFormLeftOpenPastMidnightNeedsOnlyTheNewTodayOfABookingUnderWay() {
+    val underWay = BookedRange(LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 15))
+    repository.listings = listOf(stored.copy(bookedRanges = listOf(underWay)))
+    var now = today
+    val vm = editing(today = { now })
+
+    // Midnight passes while the form is open: the picker can no longer pick the 10th.
+    now = today.plusDays(1)
+    vm.selectDates(now, LocalDate.of(2027, 2, 14))
+
+    assertFalse(vm.uiState.value.isWindowMissingBookings)
   }
 
   @Test
