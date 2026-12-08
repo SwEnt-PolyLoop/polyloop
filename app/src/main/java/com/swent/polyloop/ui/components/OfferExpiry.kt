@@ -57,14 +57,18 @@ private fun <T> Flow<T>.nowAtExpiries(
 fun isOfferExpired(expiresAt: Instant, now: Instant): Boolean = !expiresAt.isAfter(now)
 
 /**
- * The last day in [zone] on which an offer expiring at [expiresAt] can still be answered: the day
- * of its last moment before it expires. An offer that expires at midnight in Zurich on 28 Nov gives
- * 27 Nov in Zurich, and the day it still is elsewhere at that moment on a phone in another time
- * zone.
+ * The last whole day in [zone] on which an offer expiring at [expiresAt] can still be answered: the
+ * day before the day it expires. An offer expires at midnight in Zurich at the start of the
+ * rental's first day, or 7 days after it was sent at the same time of day if that comes sooner
+ * (`offerExpiry` in `functions/src/rentalRules.ts`), so the day it expires is never one it lasts
+ * all of. An offer that expires at midnight in Zurich on 28 Nov gives 27 Nov in Zurich, and one
+ * that expires on 22 Oct at 14:30 gives 21 Oct: the morning of 22 Oct is not shown, but the day
+ * shown is always one the offer lasts until its end. A phone in another time zone reads the day
+ * there the same way.
  *
  * @param expiresAt when the offer expires, the first moment it can no longer be answered.
  * @param zone the time zone the day is shown in, the phone's.
- * @return the last day the offer can be answered.
+ * @return the last day the offer can be answered all day long.
  */
 fun lastAnswerDay(expiresAt: Instant, zone: ZoneId): LocalDate =
-    expiresAt.minusNanos(1).atZone(zone).toLocalDate()
+    expiresAt.atZone(zone).toLocalDate().minusDays(1)

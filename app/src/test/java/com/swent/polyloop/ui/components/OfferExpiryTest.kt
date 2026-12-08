@@ -108,22 +108,32 @@ class OfferExpiryTest {
   }
 
   @Test
-  fun anOfferExpiringInTheEveningCanBeAnsweredThatSameDay() {
-    val evening = Instant.parse("2026-11-27T19:30:00Z")
+  fun anOfferExpiringSevenDaysAfterItWasSentShowsTheDayBefore() {
+    // Sent on 15 Oct at 14:30 in Zurich, so gone from 14:30 on 22 Oct: 22 Oct is not a whole day.
+    val sevenDaysLater = Instant.parse("2026-10-22T12:30:00Z")
 
-    assertEquals(LocalDate.of(2026, 11, 27), lastAnswerDay(evening, ZoneOffset.UTC))
-    assertEquals(LocalDate.of(2026, 11, 27), lastAnswerDay(evening, zurich))
+    assertEquals(LocalDate.of(2026, 10, 21), lastAnswerDay(sevenDaysLater, zurich))
+    assertEquals(LocalDate.of(2026, 10, 21), lastAnswerDay(sevenDaysLater, ZoneOffset.UTC))
   }
 
   @Test
-  fun aPhoneInAnotherTimeZoneShowsTheDayItStillIsThereBeforeTheExpiry() {
-    // 22:59:59 on 27 Nov in London, but already 07:59:59 on 28 Nov in Tokyo.
+  fun anOfferExpiringJustAfterMidnightStillShowsTheDayBefore() {
+    // Gone from 00:00:01 on 28 Nov in Zurich.
     assertEquals(
         LocalDate.of(2026, 11, 27),
+        lastAnswerDay(midnightInZurich.plusSeconds(1), zurich),
+    )
+  }
+
+  @Test
+  fun aPhoneInAnotherTimeZoneShowsTheDayBeforeTheExpiryThere() {
+    // 23:00 on 27 Nov in London, so 26 Nov is the last whole day there; 08:00 on 28 Nov in Tokyo.
+    assertEquals(
+        LocalDate.of(2026, 11, 26),
         lastAnswerDay(midnightInZurich, ZoneId.of("Europe/London")),
     )
     assertEquals(
-        LocalDate.of(2026, 11, 28),
+        LocalDate.of(2026, 11, 27),
         lastAnswerDay(midnightInZurich, ZoneId.of("Asia/Tokyo")),
     )
   }
