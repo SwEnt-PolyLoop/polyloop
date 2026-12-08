@@ -117,6 +117,14 @@ class DisputeDocumentTest {
   }
 
   @Test
+  fun aDisputeStillStoredInTheOldCourtStageIsAnError() {
+    // The app does not read COURT: renameCourtStage moves those disputes to ADMIN_REVIEW.
+    assertThrows(IllegalStateException::class.java) {
+      disputeFromDocument("r1", stored(DisputeFields.STAGE to "COURT"))
+    }
+  }
+
+  @Test
   fun theLlmProposalIsReadOnlyInTheLlmProposalStage() {
     listOf("SETTLE", "ADMIN_REVIEW").forEach { stage ->
       assertNull(disputeFromDocument("r1", stored(DisputeFields.STAGE to stage)).llmProposal)

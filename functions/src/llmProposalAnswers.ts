@@ -80,9 +80,9 @@ export async function acceptLlmProposal(
 
 /**
  * Rejects the LLM proposal of the dispute of [rentalId], in one transaction: the dispute moves to
- * `ADMIN_REVIEW` at once, with the caller as `escalatedBy`, and a SYSTEM message in the chat. A `READY`
- * proposal can be rejected even after the other party, or the caller, accepted it; a `FAILED` one
- * too, which is the way out once no attempt is left. The deposit stays held.
+ * `ADMIN_REVIEW` at once, with the caller as `escalatedBy`, and a SYSTEM message in the chat. A
+ * `READY` proposal can be rejected even after the other party, or the caller, accepted it; a
+ * `FAILED` one too, which is the way out once no attempt is left. The deposit stays held.
  *
  * @param db the Firestore database.
  * @param callerId the participant rejecting, stored as `escalatedBy`.
