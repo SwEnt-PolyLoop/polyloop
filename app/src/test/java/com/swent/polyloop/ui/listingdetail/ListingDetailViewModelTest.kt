@@ -815,10 +815,34 @@ class ListingDetailViewModelTest {
           createdAt = Instant.EPOCH,
       )
 
-  /** A view model on the listing owned by "me", with [bookedRanges]. */
-  private fun myListing(bookedRanges: List<BookedRange> = emptyList()): ListingDetailViewModel {
-    repository.listings = listOf(listing.copy(ownerId = me.uid, bookedRanges = bookedRanges))
+  /** A view model on the listing owned by "me". */
+  private fun myListing(): ListingDetailViewModel {
+    repository.listings = listOf(listing.copy(ownerId = me.uid))
     return viewModel()
+  }
+
+  @Test
+  fun aRentalInProgressBlocksDeleteButNotAFinishedOneAnotherListingsOrAFailedRead() {
+    fun canDeleteWith(rentals: FakeRentalRepository): Boolean {
+      rentalRepository = rentals
+      return myListing().uiState.value.canDelete
+    }
+    val blocking =
+        listOf(
+            RentalStatus.ACCEPTED,
+            RentalStatus.ACTIVE,
+            RentalStatus.OVERDUE,
+            RentalStatus.RETURNED,
+            RentalStatus.DISPUTED,
+        )
+
+    for (status in RentalStatus.entries) {
+      val rentals = FakeRentalRepository(listOf(myRental("r", listing.id, status)))
+      assertEquals(status.name, status !in blocking, canDeleteWith(rentals))
+    }
+    val elsewhere = listOf(myRental("r", "otherListing", RentalStatus.ACTIVE))
+    assertTrue(canDeleteWith(FakeRentalRepository(elsewhere)))
+    assertTrue(canDeleteWith(FakeRentalRepository(failure = IllegalStateException("offline"))))
   }
 
   @Test
@@ -852,15 +876,17 @@ class ListingDetailViewModelTest {
   }
 
   @Test
-  fun deleteConfirmDoesNotOpenOnSomeoneElsesLockedOrOfflineListing() {
-    // Online, so someone else's and the locked listing are each refused for their own reason.
+  fun deleteConfirmDoesNotOpenOnSomeoneElsesInProgressOrOfflineListing() {
+    // Online, so someone else's and the listing in progress are each refused for their own reason.
     val othersVm = viewModel().also { it.openDeleteConfirm() }
-    val lockedVm = myListing(listOf(BookedRange(today, today))).also { it.openDeleteConfirm() }
+    rentalRepository = FakeRentalRepository(listOf(myRental("r", listing.id, RentalStatus.ACTIVE)))
+    val inProgressVm = myListing().also { it.openDeleteConfirm() }
+    rentalRepository = FakeRentalRepository()
     val offlineVm = myListing()
     connectivityRepository.setOnline(false)
     offlineVm.openDeleteConfirm()
 
-    for (vm in listOf(othersVm, lockedVm, offlineVm)) {
+    for (vm in listOf(othersVm, inProgressVm, offlineVm)) {
       assertFalse(vm.uiState.value.isDeleteConfirmOpen)
     }
   }

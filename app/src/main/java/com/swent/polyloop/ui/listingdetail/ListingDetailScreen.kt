@@ -184,7 +184,7 @@ fun ListingDetailContent(
             isOwnListing = uiState.isOwnListing,
             requestEnabled = uiState.availableBalance != null && !uiState.isOffline,
             needsConnection = uiState.isOffline,
-            isBooked = uiState.isBooked,
+            hasRentalInProgress = uiState.hasRentalInProgress,
             deleteEnabled = uiState.canDelete,
             showMap = !uiState.isOffline,
             today = today,
@@ -265,9 +265,9 @@ private fun ListingDetailError(errorMsg: String, onRetry: () -> Unit) {
  * "Edit" side by side on the user's own listing ([isOwnListing]). "Request dates" is disabled
  * unless [requestEnabled], i.e. while the user's balance is not known or the phone is offline;
  * while [needsConnection] (offline), a line under it says why. "Delete" is disabled unless
- * [deleteEnabled] (also offline), with the reason above it while the listing [isBooked]. The pickup
- * area is a map only if [showMap] is true (the phone is online) and the listing has a pickup point;
- * see [PickupArea]. [today] decides whether the availability window's year is written.
+ * [deleteEnabled] (also offline), with the reason above it while it [hasRentalInProgress]. The
+ * pickup area is a map only if [showMap] is true (the phone is online) and the listing has a pickup
+ * point; see [PickupArea]. [today] decides whether the availability window's year is written.
  */
 @Composable
 private fun ListingDetailLoaded(
@@ -276,7 +276,7 @@ private fun ListingDetailLoaded(
     isOwnListing: Boolean,
     requestEnabled: Boolean,
     needsConnection: Boolean,
-    isBooked: Boolean,
+    hasRentalInProgress: Boolean,
     deleteEnabled: Boolean,
     showMap: Boolean,
     today: LocalDate,
@@ -321,7 +321,9 @@ private fun ListingDetailLoaded(
           icon = Icons.Default.Edit,
           tag = C.Tag.listing_detail_edit_button,
           onClick = onEdit,
-          note = if (isBooked) stringResource(R.string.listing_detail_delete_blocked) else null,
+          note =
+              if (hasRentalInProgress) stringResource(R.string.listing_detail_delete_blocked)
+              else null,
           leading = { DeleteButton(enabled = deleteEnabled, onClick = onDelete) },
       )
     } else {

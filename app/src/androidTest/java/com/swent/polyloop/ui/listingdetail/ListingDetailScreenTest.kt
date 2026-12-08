@@ -910,9 +910,10 @@ class ListingDetailScreenTest {
   }
 
   @Test
-  fun aBookedOwnListingDisablesDeleteAndSaysWhyWhileEditStays() {
+  fun anOwnListingWithARentalInProgressDisablesDeleteAndSaysWhyWhileEditStays() {
     setContent(
-        uiState = ListingDetailUiState(listing = listing, isOwnListing = true, isBooked = true)
+        uiState =
+            ListingDetailUiState(listing = listing, isOwnListing = true, hasRentalInProgress = true)
     )
 
     composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).assertIsEnabled()

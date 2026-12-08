@@ -47,8 +47,9 @@ import kotlinx.coroutines.launch
  * [availableBalance] is the signed-in user's spendable balance in whole PP (`Wallet.available`,
  * held amounts excluded), or null until the wallet has been read, or when it cannot be read or
  * nobody is signed in; the screen then disables "Request" instead of guessing. A missing wallet is
- * a real balance of 0. [isBooked] is true while an accepted rental of the listing ends today or
- * later: `deleteListing` refuses to delete it then.
+ * a real balance of 0. [hasRentalInProgress] is true while a rental of the user's own listing is
+ * accepted, active, overdue, returned or disputed: `deleteListing` refuses to delete it then. It
+ * stays false when those rentals cannot be read, and the server decides.
  *
  * Deleting the own listing: [isDeleteConfirmOpen] while its confirm sheet shows, with
  * [pendingRequestCount], the requests waiting on the listing that deleting declines, null until
@@ -72,16 +73,18 @@ data class ListingDetailUiState(
     val refusal: RequestRefusal? = null,
     val isOffline: Boolean = false,
     val availableBalance: Int? = null,
-    val isBooked: Boolean = false,
+    val hasRentalInProgress: Boolean = false,
     val isDeleteConfirmOpen: Boolean = false,
     val pendingRequestCount: Int? = null,
     val isDeleting: Boolean = false,
     val deleteFailed: Boolean = false,
     val isDeleted: Boolean = false,
 ) {
-  /** True when "Delete" works: on the user's own loaded listing, not booked, and online. */
+  /**
+   * True when "Delete" works: on the user's own loaded listing, with no rental in progress, online.
+   */
   val canDelete: Boolean
-    get() = listing != null && isOwnListing && !isBooked && !isOffline
+    get() = listing != null && isOwnListing && !hasRentalInProgress && !isOffline
 }
 
 /** Why a request was refused, each shown with its own message in the date picker. */
@@ -156,15 +159,16 @@ class ListingDetailViewModel(
             // Only the listing is required: a missing or unreadable profile must not fail the
             // screen. It is read before isLoading turns false, so the card does not fill in late.
             val owner = published?.let { profileRepository.getProfile(it.ownerId).getOrNull() }
+            val isOwn = uid != null && published?.ownerId == uid
             _uiState.update {
               it.copy(
                   isLoading = false,
                   listing = published,
                   owner = owner,
                   listingNotFound = published == null,
-                  isOwnListing = uid != null && published?.ownerId == uid,
+                  isOwnListing = isOwn,
                   disabledDates = bookedDays(published?.bookedRanges.orEmpty()),
-                  isBooked = published?.bookedRanges.orEmpty().any { it.end >= today() },
+                  hasRentalInProgress = isOwn && uid != null && hasRentalInProgress(uid),
               )
             }
           }
@@ -351,6 +355,17 @@ class ListingDetailViewModel(
     }
   }
 
+  /**
+   * Whether a rental of this listing, lent by [uid], is in one of [IN_PROGRESS]; false when the
+   * rentals cannot be read, so that a failed read never blocks "Delete" (the server checks again).
+   */
+  private suspend fun hasRentalInProgress(uid: String): Boolean =
+      rentalRepository
+          .observeRentalsAsLender(uid)
+          .map { rentals -> rentals.any { it.listingId == listingId && it.status in IN_PROGRESS } }
+          .catch { emit(false) }
+          .first()
+
   /** Closes the confirm sheet of "Delete" and its error. Ignored while the delete is sent. */
   fun dismissDeleteConfirm() {
     if (_uiState.value.isDeleting) return
@@ -377,6 +392,18 @@ class ListingDetailViewModel(
           }
           .onFailure { _uiState.update { it.copy(isDeleting = false, deleteFailed = true) } }
     }
+  }
+
+  private companion object {
+    /** The statuses of a rental whose item is promised, out or not settled yet. */
+    val IN_PROGRESS =
+        setOf(
+            RentalStatus.ACCEPTED,
+            RentalStatus.ACTIVE,
+            RentalStatus.OVERDUE,
+            RentalStatus.RETURNED,
+            RentalStatus.DISPUTED,
+        )
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
