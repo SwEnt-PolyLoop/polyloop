@@ -338,11 +338,21 @@ class ChatRepositoryFirestoreTest {
 
   // ---------- getConversation ----------
 
+  /** A rental read with its server times estimated, as the repository must read it. */
   private fun rentalSnapshot(data: Map<String, Any?>?): DocumentSnapshot {
     val snapshot = mockk<DocumentSnapshot>()
-    every { snapshot.data } returns data
+    every { snapshot.getData(ServerTimestampBehavior.ESTIMATE) } returns data
     every { rental.get() } returns Tasks.forResult(snapshot)
     return snapshot
+  }
+
+  @Test
+  fun getConversationReadsARentalWhoseLastMessageIsNotSyncedYet() = runTest {
+    // A message sent offline leaves lastMessageAt pending: null unless its time is estimated.
+    val snapshot = rentalSnapshot(rentalData)
+    every { snapshot.data } returns rentalData + ("lastMessageAt" to null)
+
+    assertEquals("Camping tent", repository.getConversation("r1").getOrThrow()?.listingTitle)
   }
 
   @Test

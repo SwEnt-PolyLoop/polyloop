@@ -163,4 +163,19 @@ class ChatRepositoryFirestoreEmulatorTest {
 
     assertEquals(null, repository.getConversation("rental-${UUID.randomUUID()}").getOrThrow())
   }
+
+  @Test
+  fun getConversationReadsTheRentalWhileAMessageSentOfflineWaitsToSync() = runBlocking {
+    val rentalId = createRental(owner = uid, borrower = "someone", lastMessageAt = 1_000)
+    repository.getConversation(rentalId).getOrThrow() // cached, as when the chat opened online
+    Firebase.firestore.disableNetwork().await()
+    try {
+      // Queued until the network is back, which leaves lastMessageAt pending in the cache.
+      assertTrue(repository.sendMessage(rentalId, "Hi").isSuccess)
+
+      assertEquals("Hi", repository.getConversation(rentalId).getOrThrow()?.lastMessage)
+    } finally {
+      Firebase.firestore.enableNetwork().await()
+    }
+  }
 }
