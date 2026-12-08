@@ -24,7 +24,10 @@ internal fun profileFromDocument(uid: String, data: Map<String, Any?>): UserProf
         uid = uid,
         name = data[ProfileFields.NAME] as? String ?: "",
         photoUrl = data[ProfileFields.PHOTO_URL] as? String ?: "",
-        // Firestore returns whole numbers as Long and others as Double, so accept any number.
-        averageRating = (data[ProfileFields.AVERAGE_RATING] as? Number)?.toDouble() ?: 0.0,
+        // Firestore returns whole numbers as Long and others as Double, so accept any number, but
+        // not NaN or infinity, which are no rating.
+        averageRating =
+            (data[ProfileFields.AVERAGE_RATING] as? Number)?.toDouble()?.takeIf { it.isFinite() }
+                ?: 0.0,
         reviewCount = (data[ProfileFields.REVIEW_COUNT] as? Number)?.toInt() ?: 0,
     )
