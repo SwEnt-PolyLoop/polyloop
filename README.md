@@ -17,7 +17,7 @@ We target budget-conscious university students:
 PolyLoop turns every campus into a shared closet.
 
 ## Designs 
-[Figma mockups](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=0-1&t=kkSRvAukBZsD3PTr-1)
+[Figma mockups, page M3](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=914-260): the current design, which the app follows. Earlier milestones keep their own pages in the same file: M1 (“Page 1”) and M2.
 
 ## Google Maps key
 
