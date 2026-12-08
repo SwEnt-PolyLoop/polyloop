@@ -15,6 +15,7 @@ export { requestRental } from "./requestRental";
 export { makeOffer } from "./makeOffer";
 export { respondToOffer } from "./respondToOffer";
 export { declineRequest } from "./declineRequest";
+export { declineRequestsOutsideWindow } from "./declineRequestsOutsideWindow";
 export { cancelRental } from "./cancelRental";
 export { expireOffers } from "./expireOffers";
 export { autoCancelRentals } from "./autoCancelRentals";

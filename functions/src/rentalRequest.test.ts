@@ -67,6 +67,8 @@ describe("createRentalRequest", () => {
       listingId,
       listingTitle: "Camping tent",
       listingPhotoUrl: "https://photos/0.jpg",
+      listingDescription: "Light 2-person tent.",
+      itemValue: 200,
       ownerId: lender,
       ownerName: "Alice Martin",
       borrowerId: borrower,
@@ -85,13 +87,18 @@ describe("createRentalRequest", () => {
     });
     expect(data?.createdAt).toBeInstanceOf(Timestamp);
     expect(data?.lastMessageAt).toEqual(data?.createdAt);
-    expect(Object.keys(data ?? {})).toHaveLength(20);
+    expect(Object.keys(data ?? {})).toHaveLength(22);
   });
 
   it("copies empty texts when the listing has no photo or areas and a profile is missing", async () => {
     const lender = `lender-${randomUUID()}`;
     const { borrower } = await people();
-    const listingId = await listing(lender, { photoUrls: [], pickupArea: null });
+    const listingId = await listing(lender, {
+      photoUrls: [],
+      pickupArea: null,
+      description: null,
+      itemValue: "200",
+    });
     await db.collection("listings").doc(listingId).update({ dropOffArea: null });
 
     const id = await createRentalRequest(
@@ -103,6 +110,8 @@ describe("createRentalRequest", () => {
 
     expect(await rental(id)).toMatchObject({
       listingPhotoUrl: "",
+      listingDescription: "",
+      itemValue: null,
       ownerName: "",
       pickupArea: "",
       dropOffArea: "",

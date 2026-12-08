@@ -61,6 +61,14 @@ data class LlmProposalRow(
   /** The percentage of the deposit proposed for the borrower, or null until it is ready. */
   val borrowerPercent: Int?
     get() = lenderPercent?.let { 100 - it }
+
+  /**
+   * True when the proposal is ready and carries a split. A ready one without a split, which no
+   * Cloud Function writes, is shown as failed with no retry, so nobody accepts a split they never
+   * saw.
+   */
+  val hasSplit: Boolean
+    get() = status == LlmProposalStatus.READY && lenderPercent != null
 }
 
 /** What the user tried and could not do; the screen shows it next to the part concerned. */
@@ -112,8 +120,10 @@ enum class EscalationNotice {
  * the dispute on to the LLM proposal.
  *
  * [deposit] is what is left of the rental's deposit after its late fees, never below 0: the amount
- * a split shares out, as the server settles it. [afterLateFees] is true when late fees were taken
- * from it, so the header says why it is below the deposit agreed.
+ * a split shares out, as the server settles it. It is null while it is not known: before the rental
+ * is read, or when the rental has no deposit, since an accepted deposit is at least 1 PP (0 left
+ * after late fees is known). [afterLateFees] is true when late fees were taken from it, so the
+ * header says why it is below the deposit agreed.
  *
  * [llmProposal] is the LLM proposal while the dispute is in [DisputeStage.LLM_PROPOSAL], with who
  * accepted it, and null at the other stages. [isConfirmingReject] is true while the user is asked
@@ -130,7 +140,7 @@ data class DisputeUiState(
     val itemTitle: String = "",
     val otherPersonName: String = "",
     val isLender: Boolean = false,
-    val deposit: Int = 0,
+    val deposit: Int? = null,
     val afterLateFees: Boolean = false,
     val stage: DisputeStage = DisputeStage.SETTLE,
     val history: List<ProposalRow> = emptyList(),
@@ -156,10 +166,10 @@ data class DisputeUiState(
 
   /**
    * What the user would get back from the deposit if [latestProposal] were applied, in PolyPoints,
-   * or null without a proposal. See [splitDeposit].
+   * or null without a proposal or while [deposit] is not known. See [splitDeposit].
    */
   val youGetBack: Int?
-    get() = latestProposal?.let { splitDeposit(deposit, it.lenderPercent, isLender) }
+    get() = latestProposal?.let { shareOf(it.lenderPercent, isLender) }
 
   /** True when the user can send a proposal: loaded, online, not sending, still settling. */
   val canPropose: Boolean
@@ -169,9 +179,12 @@ data class DisputeUiState(
   val isEditing: Boolean
     get() = draftLenderPercent != null
 
-  /** What the user would get back if the draft were applied, in PolyPoints. */
+  /**
+   * What the user would get back if the draft were applied, in PolyPoints, or null while [deposit]
+   * is not known.
+   */
   val draftGetBack: Int?
-    get() = draftLenderPercent?.let { splitDeposit(deposit, it, isLender) }
+    get() = draftLenderPercent?.let { shareOf(it, isLender) }
 
   /** True when the draft can be sent: the user can propose and it is not the split on the table. */
   val canSend: Boolean
@@ -200,19 +213,18 @@ data class DisputeUiState(
 
   /**
    * What the lender would get from the deposit if the LLM proposal were applied, in PolyPoints, or
-   * null until it is ready. See [splitDeposit].
+   * null until it is ready or while [deposit] is not known. See [splitDeposit].
    */
   val llmLenderGets: Int?
-    get() = llmProposal?.lenderPercent?.let { splitDeposit(deposit, it, toLender = true) }
+    get() = llmProposal?.lenderPercent?.let { shareOf(it, toLender = true) }
 
   /** What the borrower would get back if the LLM proposal were applied; see [llmLenderGets]. */
   val llmBorrowerGets: Int?
-    get() = llmProposal?.lenderPercent?.let { splitDeposit(deposit, it, toLender = false) }
+    get() = llmProposal?.lenderPercent?.let { shareOf(it, toLender = false) }
 
   /** True when the user can accept the LLM proposal: it is ready and they have not accepted it. */
   val canAcceptLlm: Boolean
-    get() =
-        canAnswerLlm && llmProposal?.status == LlmProposalStatus.READY && !llmProposal.acceptedByMe
+    get() = canAnswerLlm && llmProposal?.hasSplit == true && !llmProposal.acceptedByMe
 
   /**
    * True when the user can reject the LLM proposal: ready (even once accepted) or failed, the way
@@ -237,6 +249,11 @@ data class DisputeUiState(
             !isSettled &&
             stage == DisputeStage.LLM_PROPOSAL &&
             llmProposal != null
+
+  /** The share of [deposit] given by [splitDeposit], or null while [deposit] is not known. */
+  private fun shareOf(lenderPercent: Int, toLender: Boolean): Int? = deposit?.let {
+    splitDeposit(it, lenderPercent, toLender)
+  }
 
   /** True once a dispute is shown: not while it first loads, nor when that load failed. */
   private val isLoaded: Boolean
@@ -495,7 +512,7 @@ class DisputeViewModel(
             itemTitle = rental.listingTitle,
             otherPersonName = rental.otherPersonName(uid),
             isLender = uid == rental.ownerId,
-            deposit = rental.depositLeft,
+            deposit = rental.depositLeft.takeIf { rental.deposit > 0 },
             afterLateFees = rental.lateFees > 0,
         )
       }

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -43,6 +44,8 @@ import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.chatlist.formatMessageTime
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
 import com.swent.polyloop.ui.theme.PolyLoopTheme
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -250,6 +253,18 @@ class ChatScreenTest {
     assertTrue(bounds(C.Tag.chat_pickup_bar).bottom <= bounds(C.Tag.chat_messages).top)
   }
 
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    setContent(loaded.copy(isOffline = true))
+
+    assertOfflineBannerAbove(composeTestRule, C.Tag.chat_header_name)
+    composeTestRule.onNodeWithTag(C.Tag.chat_messages).assertIsDisplayed()
+
+    shown = loaded
+
+    assertNoOfflineBanner(composeTestRule)
+  }
+
   // ---------- states ----------
 
   @Test
@@ -375,6 +390,14 @@ class ChatScreenTest {
     setContent(loaded.copy(draft = "   "))
 
     composeTestRule.onNodeWithTag(C.Tag.chat_send_button).assertIsNotEnabled()
+  }
+
+  @Test
+  fun sendIsDisabledOfflineAndTheDraftStaysInTheField() {
+    setContent(loaded.copy(draft = "Hello", isOffline = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.chat_send_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.chat_input).assertTextContains("Hello")
   }
 
   @Test

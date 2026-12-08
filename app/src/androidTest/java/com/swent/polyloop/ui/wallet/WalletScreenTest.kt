@@ -3,6 +3,7 @@
 package com.swent.polyloop.ui.wallet
 
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +22,7 @@ import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.wallet.FakeWalletRepository
+import com.swent.polyloop.model.wallet.STARTING_BALANCE_ROW_ID
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.model.wallet.WalletTransaction
 import com.swent.polyloop.model.wallet.WalletTransactionType
@@ -27,7 +30,6 @@ import com.swent.polyloop.resources.C
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -119,6 +121,33 @@ class WalletScreenTest {
     )
 
     inRow("1", C.Tag.wallet_row_title).assertTextEquals("Deposit held · Camping tent")
+  }
+
+  @Test
+  fun theStartingBalanceRowIsLabelledAndOtherRechargesKeepTheirLabel() {
+    setContent(
+        state(
+            history =
+                listOf(
+                    tx(STARTING_BALANCE_ROW_ID, WalletTransactionType.RECHARGE, 120),
+                    tx("recharge_abc", WalletTransactionType.RECHARGE, 50),
+                )
+        )
+    )
+
+    inRow(STARTING_BALANCE_ROW_ID, C.Tag.wallet_row_title)
+        .assertTextEquals("Starting balance · 3 Oct")
+    inRow("recharge_abc", C.Tag.wallet_row_title).assertTextEquals("Recharge · 3 Oct")
+  }
+
+  @Test
+  fun theStartingBalanceIdOnAnotherTypeKeepsThatTypesLabel() {
+    setContent(
+        state(history = listOf(tx(STARTING_BALANCE_ROW_ID, WalletTransactionType.LATE_FEE, 5)))
+    )
+
+    inRow(STARTING_BALANCE_ROW_ID, C.Tag.wallet_row_title)
+        .assertTextEquals("Late fee received · 3 Oct")
   }
 
   @Test
@@ -368,25 +397,16 @@ class WalletScreenTest {
   }
 
   @Test
-  fun rechargeSaysItIsNotAvailableYet() {
+  fun rechargeShowsNoNotAvailableYetLabel() {
     setContent(state())
 
-    assertNotAvailableYet()
-  }
-
-  @Test
-  fun rechargeSaysItIsNotAvailableYetOffline() {
-    setContent(state(isOffline = true))
-
-    assertNotAvailableYet()
-  }
-
-  private fun assertNotAvailableYet() {
-    val context = InstrumentationRegistry.getInstrumentation().targetContext
     composeTestRule
-        .onNodeWithTag(C.Tag.wallet_recharge_not_available)
-        .assertIsDisplayed()
-        .assertTextEquals(context.getString(R.string.not_available_yet))
+        .onAllNodesWithText(
+            InstrumentationRegistry.getInstrumentation()
+                .targetContext
+                .getString(R.string.not_available_yet)
+        )
+        .assertCountEquals(0)
   }
 
   @Test
@@ -417,15 +437,14 @@ class WalletScreenTest {
   }
 
   @Test
-  fun walletScreenShowsTheStateOfItsViewModelAndForwardsRecharge() {
-    var recharged = false
+  fun walletScreenShowsTheStateOfItsViewModelAndOpensTheRechargeSheet() {
     val viewModel =
         WalletViewModel(
             FakeWalletRepository(wallet = Wallet(available = 50)),
             FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me")),
             FakeConnectivityRepository(),
         )
-    composeTestRule.setContent { WalletScreen(viewModel, onRecharge = { recharged = true }) }
+    composeTestRule.setContent { WalletScreen(viewModel) }
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag(C.Tag.wallet_available).fetchSemanticsNodes().isNotEmpty()
     }
@@ -433,6 +452,6 @@ class WalletScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.wallet_available).assertTextEquals("50")
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_button).performClick()
 
-    assertTrue(recharged)
+    composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_sheet).assertIsDisplayed()
   }
 }

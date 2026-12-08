@@ -33,6 +33,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.FakeAuthRepository
+import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.resources.C
 import java.io.File
@@ -59,7 +60,12 @@ class CreateListingCameraTest {
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-  private val viewModel = CreateListingViewModel(UnusedListingRepository(), FakeAuthRepository())
+  private val viewModel =
+      CreateListingViewModel(
+          UnusedListingRepository(),
+          FakeAuthRepository(),
+          FakeConnectivityRepository(),
+      )
 
   private fun setContent() {
     composeTestRule.setContent {
@@ -434,6 +440,7 @@ class CreateListingCameraTest {
             ViewModelStore(),
             UnusedListingRepository(),
             FakeAuthRepository(),
+            FakeConnectivityRepository(),
         )
     val file = takePhotoInto(vm)
 
@@ -446,7 +453,13 @@ class CreateListingCameraTest {
   @Test
   fun clearingTheViewModelWithoutPublishingDeletesTheTakenPhotoFile() {
     val store = ViewModelStore()
-    val vm = storedCreateListingViewModel(store, UnusedListingRepository(), FakeAuthRepository())
+    val vm =
+        storedCreateListingViewModel(
+            store,
+            UnusedListingRepository(),
+            FakeAuthRepository(),
+            FakeConnectivityRepository(),
+        )
     val file = takePhotoInto(vm)
 
     store.clear()
@@ -713,6 +726,32 @@ class CreateListingCameraTest {
     composeTestRule.runOnIdle { fake.onSaved() }
     node(C.Tag.create_listing_camera_switch).assertIsEnabled()
     fake.file?.delete()
+  }
+
+  @Test
+  fun aSwitchTappedInTheSameFrameAsTheShutterKeepsTheCamera() {
+    val fake = FakeCapture()
+    setSwitchableCameraContent(fake)
+    val shutter = clickOf(C.Tag.create_listing_camera_shutter)
+    val switch = clickOf(C.Tag.create_listing_camera_switch)
+
+    // Both taps land before the next recomposition can disable the switch.
+    composeTestRule.runOnUiThread {
+      shutter()
+      switch()
+    }
+
+    composeTestRule.runOnIdle { assertEquals(CameraLens.BACK, previewLens) }
+    composeTestRule.runOnIdle { fake.onSaved() }
+    composeTestRule.waitForIdle()
+    fake.file?.delete()
+    node(C.Tag.create_listing_camera_error).assertDoesNotExist()
+  }
+
+  /** The click action of the node tagged [tag], to call it outside a recomposition. */
+  private fun clickOf(tag: String): () -> Unit {
+    val action = node(tag).fetchSemanticsNode().config[SemanticsActions.OnClick].action
+    return { action?.invoke() }
   }
 
   @Test

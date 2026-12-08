@@ -50,6 +50,13 @@ service cloud.firestore {
       return value is string && value.trim().size() > 0;
     }
 
+    // A profile's name: not blank, and at most 50 characters (UserProfile.MAX_NAME_LENGTH in the
+    // app). A longer name stored before the limit stays readable, but the profile cannot be changed
+    // until it fits.
+    function isValidName(name) {
+      return isNonBlankString(name) && name.size() <= 50;
+    }
+
     // A YYYY-MM-DD string; such strings compare in date order.
     function isDate(value) {
       return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
@@ -97,7 +104,7 @@ service cloud.firestore {
       // averageRating and reviewCount are written by Cloud Functions only.
       allow create: if isUser(uid)
           && request.resource.data.keys().hasOnly(['name', 'email', 'photoUrl'])
-          && request.resource.data.name is string
+          && isValidName(request.resource.data.name)
           // The app no longer stores the email (#623), as every profile is public. Older app
           // versions still send it, so it is accepted when it is the user's own.
           && (!('email' in request.resource.data)
@@ -108,7 +115,7 @@ service cloud.firestore {
 
       allow update: if isUser(uid)
           && changedKeys().hasOnly(['name', 'photoUrl'])
-          && request.resource.data.name is string
+          && isValidName(request.resource.data.name)
           && request.resource.data.get('photoUrl', '') is string
           // Checked only when it changes, so an old stored value does not block a name change.
           && (!('photoUrl' in changedKeys())
@@ -138,13 +145,22 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/listings/$(listingId)/private/addresses)
           && isValidListing(request.resource.data);
 
+      // Editing is allowed while the listing is booked: each rental keeps its own copy of what it
+      // needs. Only the window must still end on the last booked day or later, so it never drops a
+      // booking (the app also checks the first day of the bookings not over yet).
       allow update: if isUser(resource.data.ownerId)
-          && !isLocked(resource.data)
+          && windowCoversLastBooking(request.resource.data)
           && !changedKeys().hasAny(['ownerId', 'bookedRanges', 'pickupArea', 'dropOffArea',
               'pickupPoint', 'dropOffPoint'])
           && isValidListing(request.resource.data);
 
       allow delete: if isUser(resource.data.ownerId) && !isLocked(resource.data);
+
+      // bookedRanges is sorted by first day and never overlaps, so its last range ends last.
+      function windowCoversLastBooking(listing) {
+        let ranges = listing.get('bookedRanges', []);
+        return ranges.size() == 0 || listing.availableTo >= ranges[ranges.size() - 1].end;
+      }
 
       // The same checks as Listing.canPublish in the app, for every status.
       function isValidListing(listing) {
@@ -179,15 +195,15 @@ service cloud.firestore {
       }
 
       // Exact addresses, readable only by the owner. getAfter() lets the owner write them in the
-      // same batch that creates the listing; get() lets them be deleted with it. They are locked
-      // with their listing.
+      // same batch that creates the listing; get() lets them be deleted with it. They can be changed
+      // while the listing is booked (each accepted rental has its own copy), but not deleted while
+      // it is locked.
       match /private/{docId} {
         allow read: if docId == 'addresses'
             && isUser(get(listingPath(listingId)).data.ownerId);
 
         allow create, update: if docId == 'addresses'
             && isOwnerBeforeOrAfter(listingId)
-            && !isListingLocked(listingId)
             && request.resource.data.keys().hasOnly(['pickup', 'dropOff'])
             && isNonBlankString(request.resource.data.pickup)
             && isNonBlankString(request.resource.data.dropOff);
@@ -241,6 +257,7 @@ service cloud.firestore {
       function isChatPreview(rental) {
         return rental.lastMessage is string
             && rental.lastMessage.size() > 0
+            && rental.lastMessage.size() <= 1000
             && rental.lastMessageAt == request.time;
       }
 
@@ -267,6 +284,8 @@ service cloud.firestore {
             && request.resource.data.senderId == request.auth.uid
             && request.resource.data.text is string
             && request.resource.data.text.size() > 0
+            // At most 1,000 characters, as in the app (Message.MAX_TEXT_LENGTH, #670).
+            && request.resource.data.text.size() <= 1000
             && request.resource.data.sentAt == request.time
             && request.resource.data.type == 'USER';
       }

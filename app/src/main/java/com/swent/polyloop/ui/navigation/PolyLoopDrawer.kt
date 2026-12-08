@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -19,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -42,9 +40,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -53,12 +51,13 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.NotAvailableYet
+import com.swent.polyloop.ui.components.RatingLine
 
 /**
  * The navigation drawer opened by the top bar's menu button (Figma frame 03): a header with the
  * signed-in user's [profile] (placeholders while it is null), one item per destination with the
  * [currentRoute]'s item highlighted, then, after a divider, Admin court ruling with an "Admin"
- * badge when it is in [destinations], and a footer.
+ * badge when it is in [destinations].
  */
 @Composable
 fun PolyLoopDrawerContent(
@@ -81,12 +80,6 @@ fun PolyLoopDrawerContent(
           DrawerItem(it, currentRoute == it.route, onDestinationClick, showAdminBadge = true)
         }
       }
-      Text(
-          text = stringResource(R.string.drawer_footer),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(28.dp).testTag(C.Tag.drawer_footer),
-      )
     }
   }
 }
@@ -155,34 +148,16 @@ private fun DrawerHeader(profile: UserProfile?) {
           text = name.ifBlank { stringResource(R.string.profile_name_placeholder) },
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
           modifier = Modifier.testTag(C.Tag.drawer_name),
       )
-      val reviewCount = profile?.reviewCount ?: 0
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        if (reviewCount > 0) {
-          Icon(
-              Icons.Default.Star,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.tertiary,
-              modifier = Modifier.size(16.dp),
-          )
-          Spacer(Modifier.width(4.dp))
-        }
-        Text(
-            text =
-                if (profile != null && reviewCount > 0)
-                    pluralStringResource(
-                        R.plurals.profile_rating,
-                        reviewCount,
-                        profile.averageRating,
-                        reviewCount,
-                    )
-                else stringResource(R.string.profile_no_reviews),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(C.Tag.drawer_rating),
-        )
-      }
+      RatingLine(
+          averageRating = profile?.averageRating ?: 0.0,
+          reviewCount = profile?.reviewCount ?: 0,
+          modifier = Modifier.testTag(C.Tag.drawer_rating),
+          textStyle = MaterialTheme.typography.bodyMedium,
+      )
     }
   }
 }

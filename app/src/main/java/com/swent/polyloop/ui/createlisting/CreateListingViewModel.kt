@@ -9,13 +9,18 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
+import com.swent.polyloop.model.connectivity.ConnectivityRepository
+import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.model.listing.isUploadedPhoto
 import com.swent.polyloop.ui.components.cutTo
 import java.time.LocalDate
+import java.util.UUID
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,7 +38,8 @@ import kotlinx.coroutines.launch
  *   [Listing.MAX_AMOUNT].
  * @property itemValue the item value as typed, shown as the suggested deposit; same rule as
  *   [pricePerDay]. The price per day must not be above it.
- * @property photos the URIs of the photos taken, in the order shown and saved. The first one is the
+ * @property photos the photos in the order shown and saved: `file:` URIs of photos taken, and, when
+ *   editing, the URLs of photos already uploaded (see [isUploadedPhoto]). The first one is the
  *   cover, shown on Browse, My rentals and the listing rows of Profile;
  *   [CreateListingViewModel.movePhoto] reorders them.
  * @property hasAttemptedPublish true once the user pressed "Publish", so the screen can show the
@@ -44,7 +50,22 @@ import kotlinx.coroutines.launch
  *   several can be taken in a row.
  * @property publishFailed true when publishing failed, or when nobody was signed in; the screen
  *   then shows a generic error text. It is reset when a new publish starts.
- * @property publishedListingId the new listing's id until the screen has opened it.
+ * @property saveMayApplyLater true when an edit was sent but the server did not confirm it in time
+ *   (e.g. the connection dropped): it stays queued on the phone and may still be saved once it is
+ *   back online, so the screen says so rather than asking to start over. Reset like
+ *   [publishFailed].
+ * @property publishedListingId the listing's id once it is published or saved, until the screen has
+ *   opened it.
+ * @property isEditing true when the form edits an existing listing instead of creating one.
+ * @property isLoading true while the listing being edited is loaded into the form.
+ * @property loadFailed true when the listing being edited could not be loaded (or is not the
+ *   signed-in user's); the screen offers to retry.
+ * @property bookedRanges the accepted rentals of the listing being edited that are not over yet:
+ *   its availability window must still hold them all (see [isWindowMissingBookings]).
+ * @property isOffline true while the phone is offline: "Publish" is disabled then, with the offline
+ *   banner. A publish already running is not cancelled; its write times out by itself.
+ * @property openedFields the form's fields as the listing being edited loaded them, which
+ *   [hasChanges] compares with; null for a new listing, compared with the empty form.
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -62,13 +83,31 @@ data class CreateListingUiState(
     val isDatePickerOpen: Boolean = false,
     val isCameraOpen: Boolean = false,
     val publishFailed: Boolean = false,
+    val saveMayApplyLater: Boolean = false,
     val publishedListingId: String? = null,
+    val isEditing: Boolean = false,
+    val isLoading: Boolean = false,
+    val loadFailed: Boolean = false,
+    val bookedRanges: List<BookedRange> = emptyList(),
+    val isOffline: Boolean = false,
+    val openedFields: List<Any?>? = null,
 ) {
   val isTitleBlank: Boolean
     get() = title.isBlank()
 
   val isDescriptionBlank: Boolean
     get() = description.isBlank()
+
+  /**
+   * True when the title is longer than [Listing.MAX_TITLE_LENGTH], which only a listing stored
+   * before the limit can load: it must be shortened before it is saved.
+   */
+  val isTitleTooLong: Boolean
+    get() = title.length > Listing.MAX_TITLE_LENGTH
+
+  /** Like [isTitleTooLong], for [Listing.MAX_DESCRIPTION_LENGTH]. */
+  val isDescriptionTooLong: Boolean
+    get() = description.length > Listing.MAX_DESCRIPTION_LENGTH
 
   val isCategoryMissing: Boolean
     get() = category == null
@@ -110,44 +149,130 @@ data class CreateListingUiState(
   val isAvailabilityValid: Boolean
     get() = availableFrom != null && availableTo != null && availableFrom.isBefore(availableTo)
 
-  /** True when "Publish" would succeed: every check passes and nothing is already running. */
+  /**
+   * True when the form differs from what it opened with: the empty form for a new listing, the
+   * saved listing once it is loaded for editing ([openedFields]). A field typed or picked, or a
+   * photo kept, added or removed, counts; leaving then asks first, since it would be lost. The
+   * screen's own flags (an open picker or camera, a publish attempt or failure, loading, offline)
+   * do not count, so a listing still loading, or that failed to load, leaves at once.
+   */
+  val hasChanges: Boolean
+    get() = formFields() != (openedFields ?: EMPTY_FORM_FIELDS)
+
+  /** This state with its current fields kept as the ones it opened with, for [hasChanges]. */
+  internal fun openedAsIs(): CreateListingUiState = copy(openedFields = formFields())
+
+  /**
+   * What leaving the form does now: [LeaveMode.WAIT] while publishing, so the upload is never cut,
+   * [LeaveMode.ASK] once the form has changes, and [LeaveMode.AT_ONCE] otherwise.
+   */
+  val leaveMode: LeaveMode
+    get() =
+        when {
+          isPublishing -> LeaveMode.WAIT
+          hasChanges -> LeaveMode.ASK
+          else -> LeaveMode.AT_ONCE
+        }
+
+  /**
+   * The values the user fills in, in a fixed order, for [hasChanges]. A field added to the form
+   * must be added here too, or leaving would drop it without asking.
+   */
+  private fun formFields(): List<Any?> =
+      listOf(
+          title,
+          description,
+          category,
+          pricePerDay,
+          itemValue,
+          availableFrom,
+          availableTo,
+          pickupAddress,
+          dropOffAddress,
+          photos,
+      )
+
+  /**
+   * True when the window is set but leaves out a day of [bookedRanges]: an edit may move or shorten
+   * the window, but never drop an accepted rental.
+   */
+  val isWindowMissingBookings: Boolean
+    get() =
+        availableFrom != null &&
+            availableTo != null &&
+            bookedRanges.any { it.start < availableFrom || it.end > availableTo }
+
+  /**
+   * True when "Publish" (or "Save", when editing) would succeed: every check passes, the phone is
+   * online, nothing is already running, and a listing being edited is loaded and its window holds
+   * its bookings.
+   */
   val canPublish: Boolean
     get() =
         !isPublishing &&
+            !isLoading &&
+            !loadFailed &&
+            !isOffline &&
             !isTitleBlank &&
+            !isTitleTooLong &&
             !isDescriptionBlank &&
+            !isDescriptionTooLong &&
             !isCategoryMissing &&
             hasValidPhotoCount &&
             isPricePerDayValid &&
             isItemValueValid &&
             !isPriceAboveItemValue &&
             isAvailabilityValid &&
+            !isWindowMissingBookings &&
             !isPickupAddressBlank &&
             !isDropOffAddressBlank
+
+  private companion object {
+    val EMPTY_FORM_FIELDS = CreateListingUiState().formFields()
+  }
+}
+
+/** What leaving the Create listing form does: see [CreateListingUiState.leaveMode]. */
+enum class LeaveMode {
+  /** Nothing would be lost: leave at once. */
+  AT_ONCE,
+  /** The form has changes: ask "Discard this listing?" first. */
+  ASK,
+  /** A publish is running: stay until it ends. */
+  WAIT,
 }
 
 /**
- * Holds the Create listing form while the user fills it in, and publishes the listing.
+ * Holds the Create listing form while the user fills it in, and publishes the listing. Given a
+ * [listingId], it edits that listing instead: it loads it into the form, and "Save" stores the
+ * changes.
  *
  * The photo files are deleted through [deletePhoto] when a photo is removed, when the form is
  * closed without publishing, and after a successful publish; they are kept when publishing fails,
  * so the user can try again. Deleting touches the disk, so it runs on [fileScope], never on the
  * main thread.
  *
- * @param listingRepository where the listing is published.
+ * @param listingRepository where the listing is published, or loaded and saved when editing.
  * @param authRepository where the signed-in owner is read.
+ * @param connectivityRepository where the online/offline status is read; "Publish" needs a
+ *   connection.
  * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
  * @param fileScope the scope the photo deletions run in. It is the ViewModel's own, not
  *   [viewModelScope], because clearing the ViewModel cancels [viewModelScope] before [onCleared]
  *   runs, and the photos still in the form must be deleted there. It is never cancelled: each job
  *   is a few deletions and ends by itself. Production uses a [SupervisorJob] on [Dispatchers.IO];
  *   tests pass a scope on a test dispatcher to control when the deletions run.
+ * @param listingId the listing to edit, or null to create a new one.
+ * @param today today's date on the phone, for which bookings of the listing being edited are over.
  */
 class CreateListingViewModel(
     private val listingRepository: ListingRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
     private val fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val listingId: String? = null,
+    private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(CreateListingUiState())
@@ -156,25 +281,104 @@ class CreateListingViewModel(
   /** True once the listing is saved: its photos are already deleted. */
   private var published = false
 
+  /** The listing being edited, as loaded; null when creating one, or until it is loaded. */
+  private var edited: Listing? = null
+
+  init {
+    if (listingId != null) load(listingId)
+  }
+
+  /** Loads the listing being edited again, after it failed to load. Ignored otherwise. */
+  fun retry() {
+    if (listingId != null && _uiState.value.loadFailed) load(listingId)
+  }
+
   /**
-   * Sets the title as typed, cut to [Listing.MAX_TITLE_LENGTH] characters, so typing or pasting
-   * stops at the cap.
+   * The id of the new listing this form publishes, made at the first publish attempt and kept for
+   * the retries, so a second tap, or a write that was queued and lands later, never creates a
+   * second listing (the repository saves at this id, which overwrites). Forgotten once published.
+   */
+  private var newListingId: String? = null
+
+  init {
+    viewModelScope.launch {
+      connectivityRepository.isOnline.collect { online ->
+        _uiState.update { it.copy(isOffline = !online) }
+      }
+    }
+  }
+
+  /**
+   * Loads the listing [id] and its exact addresses into the form. A listing that is missing, not
+   * the signed-in user's, or whose addresses cannot be read sets [CreateListingUiState.loadFailed].
+   * A listing with no addresses document loads empty ones, for the owner to fill in. A title or
+   * description longer than today's limits loads whole: the owner chooses what to remove.
+   */
+  private fun load(id: String) {
+    _uiState.update { it.copy(isEditing = true, isLoading = true, loadFailed = false) }
+    viewModelScope.launch {
+      val uid = authRepository.getCurrentUser()?.uid
+      val listing = listingRepository.getListing(id).getOrNull()?.takeIf { it.ownerId == uid }
+      val addresses = listing?.let {
+        listingRepository
+            .getAddresses(id)
+            .fold(onSuccess = { it ?: ListingAddresses("", "") }, onFailure = { null })
+      }
+      if (listing == null || addresses == null) {
+        _uiState.update { it.copy(isLoading = false, loadFailed = true) }
+        return@launch
+      }
+      edited = listing
+      _uiState.update {
+        it.copy(
+                title = listing.title,
+                description = listing.description,
+                category = listing.category,
+                pricePerDay = listing.pricePerDay.toString(),
+                itemValue = listing.itemValue.toString(),
+                availableFrom = listing.availableFrom,
+                availableTo = listing.availableTo,
+                pickupAddress = addresses.pickup,
+                dropOffAddress = addresses.dropOff,
+                photos = listing.photoUrls,
+                isLoading = false,
+                bookedRanges = listing.bookedRanges.filter { range -> range.end >= today() },
+            )
+            .openedAsIs()
+      }
+    }
+  }
+
+  /**
+   * Sets the title as typed, capped at [Listing.MAX_TITLE_LENGTH] characters (see [capped]).
    *
    * @param title the field's new text.
    */
   fun onTitleChange(title: String) = _uiState.update {
-    it.copy(title = title.cutTo(Listing.MAX_TITLE_LENGTH))
+    it.copy(title = capped(title, it.title, Listing.MAX_TITLE_LENGTH))
   }
 
   /**
-   * Sets the description as typed, cut to [Listing.MAX_DESCRIPTION_LENGTH] characters, so typing or
-   * pasting stops at the cap.
+   * Sets the description as typed, capped at [Listing.MAX_DESCRIPTION_LENGTH] characters (see
+   * [capped]).
    *
    * @param description the field's new text.
    */
   fun onDescriptionChange(description: String) = _uiState.update {
-    it.copy(description = description.cutTo(Listing.MAX_DESCRIPTION_LENGTH))
+    it.copy(description = capped(description, it.description, Listing.MAX_DESCRIPTION_LENGTH))
   }
+
+  /**
+   * The text a field keeps when it changes from [old] to [new], with a limit of [max] characters:
+   * typing or pasting stops at [max]. A text already longer (a listing stored before the limit) can
+   * be shortened but not lengthened, so nothing the owner wrote is cut without them seeing it.
+   */
+  private fun capped(new: String, old: String, max: Int): String =
+      when {
+        new.length <= max || new.length < old.length -> new
+        old.length > max -> old
+        else -> new.cutTo(max)
+      }
 
   fun onCategoryChange(category: ListingCategory) = _uiState.update { it.copy(category = category) }
 
@@ -261,8 +465,11 @@ class CreateListingViewModel(
   /**
    * Marks the publish attempt, so the screen shows the errors of empty fields, then saves the
    * listing if every check passes (the photos are uploaded first). The title and description are
-   * trimmed. On success it sets the new listing's id; on failure, the error. Ignored while a
-   * publish is running.
+   * trimmed. When editing, the changes are saved on the listing, which keeps its id, owner and
+   * status. On success it sets the listing's id; on failure (or when the write is not confirmed in
+   * time), the error, keeping the whole form; an edit not confirmed in time sets
+   * [CreateListingUiState.saveMayApplyLater] instead. Never starts while offline, and is ignored
+   * while a publish is running. A retry of a new listing saves at the same id as the first attempt.
    */
   fun onPublish() {
     if (_uiState.value.isPublishing) return
@@ -274,9 +481,11 @@ class CreateListingViewModel(
       _uiState.update { it.copy(publishFailed = true) }
       return
     }
+    val base = edited
+    val id = base?.id ?: newListingId ?: UUID.randomUUID().toString().also { newListingId = it }
     val listing =
         Listing(
-            id = "",
+            id = id,
             ownerId = owner.uid,
             title = form.title.trim(),
             description = form.description.trim(),
@@ -286,19 +495,35 @@ class CreateListingViewModel(
             itemValue = form.itemValue.toInt(),
             availableFrom = requireNotNull(form.availableFrom),
             availableTo = requireNotNull(form.availableTo),
-            status = ListingStatus.PUBLISHED,
+            // An edit keeps the listing's status; the repository never writes it anyway.
+            status = base?.status ?: ListingStatus.PUBLISHED,
         )
     val addresses = ListingAddresses(form.pickupAddress, form.dropOffAddress)
-    _uiState.update { it.copy(isPublishing = true, publishFailed = false) }
+    _uiState.update {
+      it.copy(isPublishing = true, publishFailed = false, saveMayApplyLater = false)
+    }
     viewModelScope.launch {
-      listingRepository
-          .createListing(listing, addresses, form.photos.map(Uri::parse))
-          .onSuccess { id ->
-            published = true
-            deleteFiles(form.photos)
-            _uiState.update { it.copy(isPublishing = false, publishedListingId = id) }
+      val saved =
+          if (base == null) {
+            listingRepository.createListing(listing, addresses, form.photos.map(Uri::parse))
+          } else {
+            listingRepository.updateListing(listing, addresses, form.photos).map { listing.id }
           }
-          .onFailure { _uiState.update { it.copy(isPublishing = false, publishFailed = true) } }
+      saved
+          .onSuccess { savedId ->
+            published = true
+            newListingId = null
+            deleteFiles(form.photos)
+            _uiState.update { it.copy(isPublishing = false, publishedListingId = savedId) }
+          }
+          .onFailure { e ->
+            // A new listing shows the error and is retried at the same id; an edit says it may
+            // still be saved, as the queued update has nothing to retry.
+            val queued = base != null && e is TimeoutException
+            _uiState.update {
+              it.copy(isPublishing = false, publishFailed = !queued, saveMayApplyLater = queued)
+            }
+          }
     }
   }
 
@@ -317,20 +542,30 @@ class CreateListingViewModel(
    * @param uris the `file:` URIs of the photos to delete.
    */
   private fun deleteFiles(uris: List<String>) {
-    fileScope.launch { uris.forEach(deletePhoto) }
+    // A photo already uploaded lives in Storage, not on the phone: there is no file to delete.
+    val onPhone = uris.filterNot(::isUploadedPhoto)
+    fileScope.launch { onPhone.forEach(deletePhoto) }
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
   class Factory(
       private val listingRepository: ListingRepository,
       private val authRepository: AuthRepository,
+      private val connectivityRepository: ConnectivityRepository,
+      private val listingId: String? = null,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(CreateListingViewModel::class.java)) {
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return CreateListingViewModel(listingRepository, authRepository) as T
+      return CreateListingViewModel(
+          listingRepository,
+          authRepository,
+          connectivityRepository,
+          listingId = listingId,
+      )
+          as T
     }
   }
 }
@@ -343,6 +578,8 @@ class CreateListingViewModel(
  * @param store the store that holds the ViewModel; clearing it calls the ViewModel's `onCleared`.
  * @param listingRepository the repository the ViewModel publishes to; tests pass a fake.
  * @param authRepository the repository the ViewModel reads the owner from; tests pass a fake.
+ * @param connectivityRepository the repository the ViewModel reads the network status from; tests
+ *   pass a fake.
  * @param fileScope where the deletions run; by default a scope on [Dispatchers.Unconfined], so a
  *   test sees them done as soon as the call returns. Tests that control the timing pass a scope on
  *   a test dispatcher.
@@ -354,6 +591,7 @@ internal fun storedCreateListingViewModel(
     store: ViewModelStore,
     listingRepository: ListingRepository,
     authRepository: AuthRepository,
+    connectivityRepository: ConnectivityRepository,
     fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
     deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
 ): CreateListingViewModel =
@@ -362,7 +600,14 @@ internal fun storedCreateListingViewModel(
         object : ViewModelProvider.Factory {
           @Suppress("UNCHECKED_CAST")
           override fun <T : ViewModel> create(modelClass: Class<T>): T =
-              CreateListingViewModel(listingRepository, authRepository, deletePhoto, fileScope) as T
+              CreateListingViewModel(
+                  listingRepository,
+                  authRepository,
+                  connectivityRepository,
+                  deletePhoto,
+                  fileScope,
+              )
+                  as T
         },
     )[CreateListingViewModel::class.java]
 

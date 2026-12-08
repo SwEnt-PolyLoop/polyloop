@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,6 +27,8 @@ import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.rental.DepositOffer
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.utils.assertNoOfflineBanner
+import com.swent.polyloop.utils.assertOfflineBannerAbove
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -79,6 +83,27 @@ class RentalDetailScreenTest {
           today = today,
           zone = ZoneOffset.UTC,
           // English is fixed so the expected dates pass on an emulator in any language.
+          locale = Locale.ENGLISH,
+      )
+    }
+  }
+
+  // For a test that changes the state after setContent; the screen follows it.
+  private fun setContent(state: () -> RentalDetailUiState) {
+    composeTestRule.setContent {
+      RentalDetailContent(
+          uiState = state(),
+          onRetry = { retries++ },
+          onChatClick = { chatClicks++ },
+          onPersonClick = { personClicks += it },
+          onStartPickupClick = {},
+          onStartReturnClick = {},
+          onViewDisputeClick = {},
+          onCheckItemClick = {},
+          onCancelClick = {},
+          onReviewRequestClick = { reviewRequestClicks++ },
+          today = today,
+          zone = ZoneOffset.UTC,
           locale = Locale.ENGLISH,
       )
     }
@@ -164,29 +189,6 @@ class RentalDetailScreenTest {
   }
 
   @Test
-  fun unsupportedStatusShowsTheTitleAndTextOnly() {
-    setContent(RentalDetailUiState(isSupported = false, itemTitle = "Ski helmet, size M"))
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_title)
-        .assertIsDisplayed()
-        .assertTextEquals("Ski helmet, size M")
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_unsupported)
-        .assertIsDisplayed()
-        .assertTextEquals(context.getString(R.string.rental_detail_unsupported))
-    assertAbsent(C.Tag.rental_detail_loading)
-    assertAbsent(C.Tag.rental_detail_error)
-    assertAbsent(C.Tag.rental_detail_not_found)
-    assertAbsent(C.Tag.rental_detail_stage_strip)
-    assertAbsent(C.Tag.rental_detail_status)
-    assertAbsent(C.Tag.rental_detail_price)
-    assertAbsent(C.Tag.rental_detail_person_card)
-    assertAbsent(C.Tag.rental_detail_map)
-    assertAbsent(C.Tag.rental_detail_cancel_button)
-  }
-
-  @Test
   fun requestedShowsTheTitle() {
     setContent()
 
@@ -194,7 +196,6 @@ class RentalDetailScreenTest {
         .onNodeWithTag(C.Tag.rental_detail_title)
         .assertIsDisplayed()
         .assertTextEquals("Ski helmet, size M")
-    assertAbsent(C.Tag.rental_detail_unsupported)
   }
 
   @Test
@@ -323,6 +324,36 @@ class RentalDetailScreenTest {
     )
   }
 
+  private fun assertPersonStars(filled: Int, empty: Int) {
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_filled, useUnmergedTree = true)
+        .assertCountEquals(filled)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_empty, useUnmergedTree = true)
+        .assertCountEquals(empty)
+  }
+
+  @Test
+  fun ratingShowsFiveGoldStarsFor4Point8() {
+    setContent(withPerson(averageRating = 4.8, reviewCount = 12))
+
+    assertPersonStars(filled = 5, empty = 0)
+  }
+
+  @Test
+  fun noReviewsShowNoStars() {
+    setContent(withPerson(averageRating = 0.0, reviewCount = 0))
+
+    assertPersonStars(filled = 0, empty = 0)
+  }
+
+  @Test
+  fun anUnknownRatingShowsNoStars() {
+    setContent(withPerson(averageRating = null, reviewCount = null))
+
+    assertPersonStars(filled = 0, empty = 0)
+  }
+
   @Test
   fun noReviewsShowsNoReviewsYet() {
     setContent(withPerson(averageRating = 0.0, reviewCount = 0))
@@ -428,6 +459,19 @@ class RentalDetailScreenTest {
     uiState = uiState.copy(isOffline = true)
 
     assertPickupPlaceholderShown("Ecublens")
+  }
+
+  @Test
+  fun offlineBannerShowsOnlyWhileOffline() {
+    var uiState by mutableStateOf(requested.copy(isOffline = true))
+    setContent { uiState }
+
+    assertOfflineBannerAbove(composeTestRule, C.Tag.rental_detail_title)
+    assertShown(C.Tag.rental_detail_title, "Ski helmet, size M")
+
+    uiState = requested
+
+    assertNoOfflineBanner(composeTestRule)
   }
 
   @Test

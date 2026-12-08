@@ -37,15 +37,7 @@ class MyListingTest {
   fun lostWinsOverDisputesAndALateReturn() {
     assertEquals(
         ListingRentalState.LOST,
-        stateOf(RentalStatus.FROZEN, RentalStatus.LOST, RentalStatus.OVERDUE),
-    )
-  }
-
-  @Test
-  fun aFrozenDisputeWinsOverAnOpenOne() {
-    assertEquals(
-        ListingRentalState.FROZEN,
-        stateOf(RentalStatus.DISPUTED, RentalStatus.FROZEN),
+        stateOf(RentalStatus.DISPUTED, RentalStatus.LOST, RentalStatus.OVERDUE),
     )
   }
 

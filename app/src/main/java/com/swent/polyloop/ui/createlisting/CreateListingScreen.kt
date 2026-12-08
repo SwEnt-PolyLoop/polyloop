@@ -3,6 +3,7 @@
 package com.swent.polyloop.ui.createlisting
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -14,12 +15,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,20 +42,38 @@ import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.DateRangePickerMode
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PolyLoopDateRangePicker
+import com.swent.polyloop.ui.navigation.GuardLeaving
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
 
 private const val DESCRIPTION_MIN_LINES = 3
 
-/** The Create listing screen, showing the form held by [viewModel]. */
+/**
+ * The Create listing screen, showing the form held by [viewModel].
+ *
+ * Once the form has changes, leaving asks first, with Back ([onNavigateBack] leaves) and with the
+ * app's drawer and top bar (through [GuardLeaving]): "Discard" leaves and the form is lost, "Keep
+ * editing" stays. While publishing, they do nothing until it ends, so the upload is never cut.
+ */
 @Composable
 fun CreateListingScreen(
     viewModel: CreateListingViewModel,
     onListingPublished: (listingId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateBack: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  // The navigation waiting for the user's answer; the dialog shows while it is set.
+  var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+  val guardsLeaving = uiState.leaveMode != LeaveMode.AT_ONCE
+  BackHandler(enabled = guardsLeaving) {
+    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = onNavigateBack
+  }
+  GuardLeaving(enabled = guardsLeaving) { leave ->
+    if (uiState.leaveMode == LeaveMode.ASK) pendingLeave = leave
+  }
   var cameraPermissionGranted by rememberSaveable { mutableStateOf<Boolean?>(null) }
   val cameraPermissionLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -83,6 +105,13 @@ fun CreateListingScreen(
         viewModel.onPublishedHandled()
       },
       onMovePhoto = viewModel::movePhoto,
+      isConfirmingLeave = pendingLeave != null,
+      onKeepEditing = { pendingLeave = null },
+      onDiscard = {
+        val leave = pendingLeave
+        pendingLeave = null
+        leave?.invoke()
+      },
   )
 }
 
@@ -125,6 +154,9 @@ fun CreateListingContent(
     cameraPermissionGranted: Boolean? = null,
     onListingPublished: (listingId: String) -> Unit = {},
     onMovePhoto: (from: Int, to: Int) -> Unit = { _, _ -> },
+    isConfirmingLeave: Boolean = false,
+    onKeepEditing: () -> Unit = {},
+    onDiscard: () -> Unit = {},
 ) {
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
   val attempted = uiState.hasAttemptedPublish
@@ -145,6 +177,7 @@ fun CreateListingContent(
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.create_listing_screen)
   ) {
+    if (uiState.isOffline) OfflineBanner()
     Column(
         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -331,7 +364,11 @@ fun CreateListingContent(
                   .testTag(C.Tag.create_listing_publish_error),
       )
     }
-    PublishBar(isPublishing = uiState.isPublishing, onPublish = onPublish)
+    PublishBar(
+        isPublishing = uiState.isPublishing,
+        isOffline = uiState.isOffline,
+        onPublish = onPublish,
+    )
     if (uiState.isDatePickerOpen) {
       PolyLoopDateRangePicker(
           window = today..today.plusYears(1),
@@ -359,7 +396,58 @@ fun CreateListingContent(
         )
       }
     }
+    if (isConfirmingLeave) {
+      DiscardDialog(
+          isEditing = uiState.isEditing,
+          onKeepEditing = onKeepEditing,
+          onDiscard = onDiscard,
+      )
+    }
   }
+}
+
+/**
+ * Asks before leaving a changed form: "Discard" loses it, "Keep editing" stays. When [isEditing],
+ * it asks about the changes to the saved listing instead of the whole listing.
+ */
+@Composable
+private fun DiscardDialog(isEditing: Boolean, onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
+  AlertDialog(
+      onDismissRequest = onKeepEditing,
+      title = {
+        Text(
+            stringResource(
+                if (isEditing) R.string.edit_listing_discard_title
+                else R.string.create_listing_discard_title
+            )
+        )
+      },
+      text = {
+        Text(
+            stringResource(
+                if (isEditing) R.string.edit_listing_discard_text
+                else R.string.create_listing_discard_text
+            )
+        )
+      },
+      confirmButton = {
+        TextButton(
+            onClick = onDiscard,
+            modifier = Modifier.testTag(C.Tag.create_listing_discard_confirm),
+        ) {
+          Text(stringResource(R.string.create_listing_discard))
+        }
+      },
+      dismissButton = {
+        TextButton(
+            onClick = onKeepEditing,
+            modifier = Modifier.testTag(C.Tag.create_listing_discard_keep_editing),
+        ) {
+          Text(stringResource(R.string.create_listing_keep_editing))
+        }
+      },
+      modifier = Modifier.testTag(C.Tag.create_listing_discard_dialog),
+  )
 }
 
 /** The error of a required field: shown only once the user has pressed "Publish". */

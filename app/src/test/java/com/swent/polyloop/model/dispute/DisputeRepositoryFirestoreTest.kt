@@ -86,7 +86,6 @@ class DisputeRepositoryFirestoreTest {
     assertCalled("openDispute", mapOf("rentalId" to "r1"))
   }
 
-  /** Makes the next call refused with [code] and [details], as an HttpsError from a Function. */
   @Test
   fun acceptLlmProposalSendsTheAttemptTheUserSaw() = runTest {
     assertTrue(repository.acceptLlmProposal("r1", 2).isSuccess)
@@ -105,6 +104,7 @@ class DisputeRepositoryFirestoreTest {
     assertCalled("retryLlmProposal", mapOf("rentalId" to "r1"))
   }
 
+  /** Makes the next call refused with [code] and [details], as an HttpsError from a Function. */
   private fun refusedWith(
       details: Any?,
       code: FirebaseFunctionsException.Code = FirebaseFunctionsException.Code.FAILED_PRECONDITION,

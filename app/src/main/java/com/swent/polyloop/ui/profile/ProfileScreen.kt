@@ -37,10 +37,12 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.ProfileAvatar
+import com.swent.polyloop.ui.components.Stars
+import com.swent.polyloop.ui.components.toStarCount
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.roundToInt
 
 /** The size of the stars of the rating in the header. */
 private val HEADER_STAR_SIZE = 15.dp
@@ -75,7 +77,8 @@ fun ProfileScreen(
 }
 
 /**
- * The Profile screen for a given [uiState], without a ViewModel (used by tests and previews).
+ * The Profile screen for a given [uiState], without a ViewModel (used by tests and previews). While
+ * [uiState] says the phone is offline, the offline banner shows at the top.
  *
  * @param today the date the year of a review is compared to, and [zone] the zone its day is worked
  *   out in; tests and previews pass fixed ones.
@@ -93,41 +96,45 @@ fun ProfileContent(
     today: LocalDate = LocalToday.current,
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
-  Box(
+  Column(
       modifier =
           modifier
               .fillMaxSize()
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.profile_screen)
   ) {
-    val profile = uiState.profile
-    when {
-      uiState.isLoading ->
-          CircularProgressIndicator(
-              modifier = Modifier.align(Alignment.Center).testTag(C.Tag.profile_loading)
-          )
-      // On the own profile, both states keep "Sign out", so a user whose profile is missing or
-      // keeps failing to load is never stuck signed in.
-      uiState.errorMsg != null ->
-          ProfileError(
-              errorMsg = uiState.errorMsg,
-              onRetry = onRetry,
-              onSignOut = onSignOut.takeIf { uiState.isOwnProfile },
-          )
-      uiState.profileNotFound || profile == null ->
-          ProfileNotFound(onSignOut = onSignOut.takeIf { uiState.isOwnProfile })
-      else ->
-          ProfileLoaded(
-              profile = profile,
-              uiState = uiState,
-              onListingClick = onListingClick,
-              onEditProfile = onEditProfile,
-              onSignOut = onSignOut,
-              onRetryListings = onRetryListings,
-              onRetryReviews = onRetryReviews,
-              today = today,
-              zone = zone,
-          )
+    if (uiState.isOffline) OfflineBanner()
+    // The spinner and the error stay centred in the space under the banner.
+    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+      val profile = uiState.profile
+      when {
+        uiState.isLoading ->
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center).testTag(C.Tag.profile_loading)
+            )
+        // On the own profile, both states keep "Sign out", so a user whose profile is missing or
+        // keeps failing to load is never stuck signed in.
+        uiState.errorMsg != null ->
+            ProfileError(
+                errorMsg = uiState.errorMsg,
+                onRetry = onRetry,
+                onSignOut = onSignOut.takeIf { uiState.isOwnProfile },
+            )
+        uiState.profileNotFound || profile == null ->
+            ProfileNotFound(onSignOut = onSignOut.takeIf { uiState.isOwnProfile })
+        else ->
+            ProfileLoaded(
+                profile = profile,
+                uiState = uiState,
+                onListingClick = onListingClick,
+                onEditProfile = onEditProfile,
+                onSignOut = onSignOut,
+                onRetryListings = onRetryListings,
+                onRetryReviews = onRetryReviews,
+                today = today,
+                zone = zone,
+            )
+      }
     }
   }
 }
@@ -280,7 +287,7 @@ private fun ProfileHeader(profile: UserProfile) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (profile.reviewCount > 0) {
         Stars(
-            stars = profile.averageRating.roundToInt().coerceIn(0, 5),
+            stars = profile.averageRating.toStarCount(),
             starSize = HEADER_STAR_SIZE,
             modifier = Modifier.testTag(C.Tag.profile_rating_stars),
         )

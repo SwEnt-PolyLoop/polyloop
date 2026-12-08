@@ -3,6 +3,7 @@
 package com.swent.polyloop
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -58,6 +60,8 @@ import com.swent.polyloop.ui.listingdetail.ListingDetailViewModel
 import com.swent.polyloop.ui.myrentals.MyRentalsScreen
 import com.swent.polyloop.ui.myrentals.MyRentalsViewModel
 import com.swent.polyloop.ui.navigation.DrawerViewModel
+import com.swent.polyloop.ui.navigation.LeaveGuard
+import com.swent.polyloop.ui.navigation.LocalLeaveGuard
 import com.swent.polyloop.ui.navigation.NavigationActions
 import com.swent.polyloop.ui.navigation.PolyLoopDrawerContent
 import com.swent.polyloop.ui.navigation.PolyLoopTopBar
@@ -85,6 +89,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PolyLoopApp(navController: NavHostController = rememberNavController()) {
   val navigationActions = remember(navController) { NavigationActions(navController) }
+  // Lets a screen with unsaved changes ask before the drawer or the top bar leaves it.
+  val leaveGuard = remember { LeaveGuard() }
   val currentBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = currentBackStackEntry?.destination?.route
 
@@ -119,15 +125,20 @@ fun PolyLoopApp(navController: NavHostController = rememberNavController()) {
             currentRoute = currentRoute,
             onDestinationClick = { screen ->
               scope.launch { drawerState.close() }
-              navigationActions.navigateTo(screen)
+              // The current screen's own item goes nowhere, so it has nothing to ask about.
+              if (screen.route != currentRoute) {
+                leaveGuard.leave { navigationActions.navigateTo(screen) }
+              }
             },
         )
       },
   ) {
     // Today's date for every screen, kept up to date across midnight (see LocalToday).
     ProvideToday {
-      PolyLoopScaffold(navController, navigationActions, currentRoute) {
-        scope.launch { drawerState.open() }
+      CompositionLocalProvider(LocalLeaveGuard provides leaveGuard) {
+        PolyLoopScaffold(navController, navigationActions, currentRoute) {
+          scope.launch { drawerState.open() }
+        }
       }
     }
   }
@@ -141,12 +152,30 @@ private fun PolyLoopScaffold(
     currentRoute: String?,
     onMenuClick: () -> Unit,
 ) {
+  val leaveGuard = LocalLeaveGuard.current
+  val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
   Scaffold(
       topBar = {
         if (currentRoute != null && currentRoute != Screen.Auth.route) {
           PolyLoopTopBar(
               onMenuClick = onMenuClick,
-              onProfileClick = { navigationActions.navigateTo(Screen.Profile) },
+              onProfileClick = {
+                leaveGuard.leave { navigationActions.navigateTo(Screen.Profile) }
+              },
+              // The menu and profile buttons would drop Edit profile's edits, so it gets a back
+              // arrow instead. The arrow acts as Back, so it waits too while a save or a password
+              // change runs; a second tap while Edit profile leaves does not also leave the
+              // profile.
+              onBackClick =
+                  if (currentRoute == Screen.EditProfile.route) {
+                    {
+                      if (navController.currentDestination?.route == Screen.EditProfile.route) {
+                        backDispatcher?.onBackPressed()
+                      }
+                    }
+                  } else {
+                    null
+                  },
           )
         }
       }
@@ -208,6 +237,7 @@ private fun PolyLoopScaffold(
                     CreateListingViewModel.Factory(
                         listingRepository = RepositoryProvider.listingRepository,
                         authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
                     )
             )
         CreateListingScreen(
@@ -218,6 +248,7 @@ private fun PolyLoopScaffold(
                 popUpTo(Screen.CreateListing.route) { inclusive = true }
               }
             },
+            onNavigateBack = { navController.popBackStack() },
         )
       }
       composable(Screen.MyRentals.route) {
@@ -227,6 +258,7 @@ private fun PolyLoopScaffold(
                     MyRentalsViewModel.Factory(
                         rentalRepository = RepositoryProvider.rentalRepository,
                         authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
                     )
             )
         MyRentalsScreen(
@@ -245,6 +277,7 @@ private fun PolyLoopScaffold(
                     ChatListViewModel.Factory(
                         RepositoryProvider.chatRepository,
                         RepositoryProvider.authRepository,
+                        RepositoryProvider.connectivityRepository,
                     )
             )
         ChatListScreen(
@@ -302,15 +335,18 @@ private fun PolyLoopScaffold(
                         walletRepository = RepositoryProvider.walletRepository,
                     )
             )
+        // The owner's profile, someone else's or your own (route Profile), opens this screen too,
+        // so the two must not pile up in the back stack. The second tap of a double tap comes from
+        // a screen already leaving, so it is ignored.
+        fun openProfile(route: String) {
+          if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+            navigationActions.navigateToOrBackTo(route)
+          }
+        }
         ListingDetailScreen(
             viewModel = listingDetailViewModel,
-            // Their profile opens this screen too, so the two must not pile up in the back stack.
-            // The second tap of a double tap comes from a screen already leaving, so it is ignored.
-            onLenderClick = { ownerId ->
-              if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
-                navigationActions.navigateToOrBackTo(Screen.UserProfile.createRoute(ownerId))
-              }
-            },
+            onLenderClick = { ownerId -> openProfile(Screen.UserProfile.createRoute(ownerId)) },
+            onOwnProfileClick = { openProfile(Screen.Profile.route) },
             onRequestSent = { id -> navController.navigate(Screen.Chat.createRoute(id)) },
         )
       }
