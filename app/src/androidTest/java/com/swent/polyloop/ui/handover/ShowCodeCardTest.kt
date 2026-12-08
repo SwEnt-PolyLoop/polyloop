@@ -30,7 +30,7 @@ class ShowCodeCardTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private fun photos(count: Int) =
-      List(count) { HandoverPhoto("p$it", HandoverPhase.PICKUP, Instant.EPOCH, "") }
+      List(count) { HandoverPhoto("p$it", "u1", HandoverPhase.PICKUP, Instant.EPOCH, "") }
 
   /** The lender on the pickup day, with 3 photos and the code. */
   private val ready =

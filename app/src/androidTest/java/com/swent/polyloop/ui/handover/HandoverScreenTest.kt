@@ -83,6 +83,7 @@ class HandoverScreenTest {
       List(count) {
         HandoverPhoto(
             "p$it",
+            "u1",
             HandoverPhase.PICKUP,
             Instant.parse("2026-10-06T14:02:00Z").plusSeconds(60L * it),
             "https://example.com/p$it.jpg",
@@ -94,6 +95,7 @@ class HandoverScreenTest {
       List(count) {
         HandoverPhoto(
             "r$it",
+            "u1",
             HandoverPhase.RETURN,
             Instant.parse("2026-10-08T16:31:00Z").plusSeconds(60L * it),
             "https://example.com/r$it.jpg",

@@ -23,6 +23,7 @@ class HandoverDocumentTest {
       assertEquals(
           HandoverPhoto(
               "p1",
+              "u1",
               HandoverPhase.PICKUP,
               Instant.ofEpochSecond(1_000),
               "https://example.com/p.jpg",
@@ -34,6 +35,9 @@ class HandoverDocumentTest {
   fun aMissingOrWrongFieldGivesNoPhoto() {
     val broken =
         listOf(
+            valid - HandoverFields.TAKEN_BY,
+            valid + (HandoverFields.TAKEN_BY to ""),
+            valid + (HandoverFields.TAKEN_BY to 42), // not text
             valid - HandoverFields.PHASE,
             valid + (HandoverFields.PHASE to "IN_USE"), // no such phase
             valid - HandoverFields.TAKEN_AT,
