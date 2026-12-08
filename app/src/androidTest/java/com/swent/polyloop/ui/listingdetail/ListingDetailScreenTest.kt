@@ -1200,6 +1200,7 @@ class ListingDetailScreenTest {
           onConfirmDelete = { deleteCalls += "confirm" },
           onDismissDelete = { deleteCalls += "dismiss" },
           onDeleted = { deleteCalls += "deleted" },
+          onTogglePublished = { deleteCalls += "toggle" },
       )
     }
   }
@@ -1264,5 +1265,36 @@ class ListingDetailScreenTest {
     state = state.copy(isDeleteConfirmOpen = false, deleteFailed = false, isDeleted = true)
     composeTestRule.onNodeWithTag(C.Tag.listing_detail_delete_dialog).assertDoesNotExist()
     composeTestRule.runOnIdle { assertEquals(listOf("deleted"), deleteCalls) }
+  }
+
+  @Test
+  fun unpublishSitsBetweenDeleteAndEditAndADraftSaysItAndOffersPublish() {
+    var state by mutableStateOf(ownListing)
+    setOwnContent { state }
+    val status = composeTestRule.onNodeWithTag(C.Tag.listing_detail_status_button)
+
+    status.assertTextEquals(context.getString(R.string.listing_detail_unpublish)).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_draft_note).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(listOf("toggle"), deleteCalls) }
+
+    state = ownListing.copy(listing = listing.copy(status = ListingStatus.DRAFT))
+    status.assertTextEquals(context.getString(R.string.listing_detail_publish))
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_draft_note)
+        .assertTextEquals(context.getString(R.string.listing_detail_draft))
+  }
+
+  @Test
+  fun aFailedStatusChangeShowsItsErrorAndTheButtonIsDisabledOffline() {
+    var state by mutableStateOf(ownListing.copy(statusChangeFailed = true))
+    setOwnContent { state }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_status_error)
+        .assertTextEquals(context.getString(R.string.listing_detail_status_error))
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_status_button).assertIsEnabled()
+
+    state = ownListing.copy(isOffline = true)
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_status_button).assertIsNotEnabled()
   }
 }

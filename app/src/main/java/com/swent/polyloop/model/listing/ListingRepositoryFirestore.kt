@@ -154,6 +154,21 @@ class ListingRepositoryFirestore(
           .collection(ListingAddressFields.COLLECTION)
           .document(ListingAddressFields.DOCUMENT)
 
+  override suspend fun setStatus(id: String, status: ListingStatus): Result<Unit> {
+    if (!isValidDocumentId(id)) {
+      return Result.failure(IllegalArgumentException("Invalid listing id"))
+    }
+    return withFirebaseErrors {
+      val confirmed = confirmWrite {
+        db.collection(ListingFields.COLLECTION)
+            .document(id)
+            .update(ListingFields.STATUS, status.name)
+      }
+      if (confirmed) Result.success(Unit)
+      else Result.failure(TimeoutException("Status change not confirmed in time"))
+    }
+  }
+
   override suspend fun deleteListing(id: String): Result<Unit> {
     if (!isValidDocumentId(id))
         return Result.failure(IllegalArgumentException("Invalid listing id"))

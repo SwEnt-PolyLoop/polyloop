@@ -55,6 +55,9 @@ import kotlinx.coroutines.launch
  * [pendingRequestCount], the requests waiting on the listing that deleting declines, null until
  * they are read or when they cannot be. [isDeleting] while it is sent, [deleteFailed] when it
  * failed (the sheet stays open), and [isDeleted] once it is done, for the screen to go back.
+ *
+ * Unpublishing or publishing the own listing: [isChangingStatus] while it is sent, and
+ * [statusChangeFailed] when it failed; the listing keeps its status then.
  */
 data class ListingDetailUiState(
     val listing: Listing? = null,
@@ -79,12 +82,20 @@ data class ListingDetailUiState(
     val isDeleting: Boolean = false,
     val deleteFailed: Boolean = false,
     val isDeleted: Boolean = false,
+    val isChangingStatus: Boolean = false,
+    val statusChangeFailed: Boolean = false,
 ) {
   /**
    * True when "Delete" works: on the user's own loaded listing, with no rental in progress, online.
    */
   val canDelete: Boolean
     get() = listing != null && isOwnListing && !hasRentalInProgress && !isOffline
+
+  /**
+   * True when "Unpublish" or "Publish" works: on the user's own loaded listing, online, not sent.
+   */
+  val canChangeStatus: Boolean
+    get() = listing != null && isOwnListing && !isOffline && !isChangingStatus
 }
 
 /** Why a request was refused, each shown with its own message in the date picker. */
@@ -96,10 +107,11 @@ enum class RequestRefusal {
 }
 
 /**
- * Shows one published listing, holds the dates the borrower picks and sends the request. It follows
- * the network status from [connectivityRepository], so the screen knows when to replace the map,
- * and requesting stops while offline. [today] gives the phone's date, the same one the date picker
- * uses. The balance the date picker compares the price to comes from [walletRepository].
+ * Shows one published listing, or the user's own draft, holds the dates the borrower picks and
+ * sends the request. It follows the network status from [connectivityRepository], so the screen
+ * knows when to replace the map, and requesting stops while offline. [today] gives the phone's
+ * date, the same one the date picker uses. The balance the date picker compares the price to comes
+ * from [walletRepository].
  */
 class ListingDetailViewModel(
     private val listingId: String,
@@ -154,21 +166,25 @@ class ListingDetailViewModel(
       listingRepository
           .getListing(listingId)
           .onSuccess { listing ->
-            val published = listing?.takeIf { it.status == ListingStatus.PUBLISHED }
             val uid = authRepository.getCurrentUser()?.uid
+            // A draft is shown to its owner only, who can publish it again.
+            val shown = listing?.takeIf {
+              it.status == ListingStatus.PUBLISHED || it.ownerId == uid
+            }
             // Only the listing is required: a missing or unreadable profile must not fail the
             // screen. It is read before isLoading turns false, so the card does not fill in late.
-            val owner = published?.let { profileRepository.getProfile(it.ownerId).getOrNull() }
-            val isOwn = uid != null && published?.ownerId == uid
+            val owner = shown?.let { profileRepository.getProfile(it.ownerId).getOrNull() }
+            val isOwn = uid != null && shown?.ownerId == uid
+            val inProgress = uid != null && isOwn && hasRentalInProgress(uid)
             _uiState.update {
               it.copy(
                   isLoading = false,
-                  listing = published,
+                  listing = shown,
                   owner = owner,
-                  listingNotFound = published == null,
+                  listingNotFound = shown == null,
                   isOwnListing = isOwn,
-                  disabledDates = bookedDays(published?.bookedRanges.orEmpty()),
-                  hasRentalInProgress = isOwn && uid != null && hasRentalInProgress(uid),
+                  disabledDates = bookedDays(shown?.bookedRanges.orEmpty()),
+                  hasRentalInProgress = inProgress,
               )
             }
           }
@@ -404,6 +420,33 @@ class ListingDetailViewModel(
             RentalStatus.RETURNED,
             RentalStatus.DISPUTED,
         )
+  }
+
+  /**
+   * Unpublishes the own listing (it becomes a draft, hidden from Browse, with its rentals and
+   * pending requests left as they are) or publishes it again. Ignored unless
+   * [ListingDetailUiState.canChangeStatus].
+   */
+  fun togglePublished() {
+    val state = _uiState.value
+    val listing = state.listing ?: return
+    if (!state.canChangeStatus) return
+    val status =
+        if (listing.status == ListingStatus.PUBLISHED) ListingStatus.DRAFT
+        else ListingStatus.PUBLISHED
+    _uiState.update { it.copy(isChangingStatus = true, statusChangeFailed = false) }
+    viewModelScope.launch {
+      listingRepository
+          .setStatus(listingId, status)
+          .onSuccess {
+            _uiState.update {
+              it.copy(isChangingStatus = false, listing = it.listing?.copy(status = status))
+            }
+          }
+          .onFailure {
+            _uiState.update { it.copy(isChangingStatus = false, statusChangeFailed = true) }
+          }
+    }
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */

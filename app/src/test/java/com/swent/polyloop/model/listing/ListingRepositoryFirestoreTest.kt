@@ -399,6 +399,28 @@ class ListingRepositoryFirestoreTest {
     assertSame(refused, result.exceptionOrNull())
   }
 
+  // ---------- setStatus ----------
+
+  @Test
+  fun setStatusUpdatesOnlyTheStatusAndWaitsForTheServer() = runTest {
+    every { collection.document("l1") } returns documentRef
+    every { documentRef.update(ListingFields.STATUS, "DRAFT") } returns Tasks.forResult(null)
+
+    assertTrue(repository.setStatus("l1", ListingStatus.DRAFT).isSuccess)
+
+    every { documentRef.update(ListingFields.STATUS, "PUBLISHED") } returns
+        TaskCompletionSource<Void>().task
+    val unconfirmed = repository.setStatus("l1", ListingStatus.PUBLISHED)
+    assertTrue(unconfirmed.exceptionOrNull() is TimeoutException)
+  }
+
+  @Test
+  fun setStatusRefusesAnInvalidIdWithoutCallingFirestore() = runTest {
+    assertTrue(repository.setStatus("a/b", ListingStatus.DRAFT).isFailure)
+
+    verify(exactly = 0) { collection.document(any()) }
+  }
+
   @Test
   fun updateListingUploadsANewPhotoUnderANewNameAndSavesNothingIfItFails() = runTest {
     val newPhoto = "file:///data/listing_photos/new.jpg"

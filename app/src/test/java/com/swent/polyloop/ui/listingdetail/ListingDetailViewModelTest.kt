@@ -815,6 +815,69 @@ class ListingDetailViewModelTest {
           createdAt = Instant.EPOCH,
       )
 
+  @Test
+  fun aDraftShowsOnlyToItsOwner() {
+    repository.listings = listOf(listing.copy(ownerId = me.uid, status = ListingStatus.DRAFT))
+    val mine = viewModel().uiState.value
+    repository.listings = listOf(listing.copy(ownerId = "owner", status = ListingStatus.DRAFT))
+    val theirs = viewModel().uiState.value
+
+    assertEquals(ListingStatus.DRAFT, mine.listing?.status)
+    assertTrue(mine.isOwnListing)
+    assertTrue(theirs.listingNotFound)
+    assertNull(theirs.listing)
+  }
+
+  @Test
+  fun togglePublishedUnpublishesThenPublishesAgain() {
+    val vm = myListing()
+
+    vm.togglePublished()
+    assertEquals(ListingStatus.DRAFT, vm.uiState.value.listing?.status)
+    assertEquals(ListingStatus.DRAFT, repository.listings.single().status)
+
+    vm.togglePublished()
+    assertEquals(ListingStatus.PUBLISHED, vm.uiState.value.listing?.status)
+    assertFalse(vm.uiState.value.isChangingStatus)
+  }
+
+  @Test
+  fun aFailedStatusChangeKeepsTheStatusAndSaysSoUntilTheNextTry() {
+    val vm = myListing()
+    repository.failure = IllegalStateException("denied")
+
+    vm.togglePublished()
+    assertTrue(vm.uiState.value.statusChangeFailed)
+    assertEquals(ListingStatus.PUBLISHED, vm.uiState.value.listing?.status)
+
+    repository.failure = null
+    vm.togglePublished()
+    assertFalse(vm.uiState.value.statusChangeFailed)
+    assertEquals(ListingStatus.DRAFT, vm.uiState.value.listing?.status)
+  }
+
+  @Test
+  fun togglePublishedIsIgnoredOnSomeoneElsesListingOfflineAndWhileSent() {
+    viewModel().togglePublished()
+    assertEquals(ListingStatus.PUBLISHED, repository.listings.single().status)
+
+    val offlineVm = myListing()
+    connectivityRepository.setOnline(false)
+    offlineVm.togglePublished()
+    assertEquals(ListingStatus.PUBLISHED, repository.listings.single().status)
+
+    connectivityRepository.setOnline(true)
+    val gate = CompletableDeferred<Unit>()
+    val vm = myListing()
+    repository.gate = gate
+    vm.togglePublished()
+    vm.togglePublished()
+    assertTrue(vm.uiState.value.isChangingStatus)
+    gate.complete(Unit)
+    // Only the first was sent, so the listing is a draft, not published again.
+    assertEquals(ListingStatus.DRAFT, vm.uiState.value.listing?.status)
+  }
+
   /** A view model on the listing owned by "me". */
   private fun myListing(): ListingDetailViewModel {
     repository.listings = listOf(listing.copy(ownerId = me.uid))
