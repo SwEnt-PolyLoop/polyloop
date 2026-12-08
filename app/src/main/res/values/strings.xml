@@ -199,6 +199,7 @@
     <!-- The type, then the item or the date, e.g. "Deposit held · Camping tent", "Recharge · 3 Oct" -->
     <string name="wallet_row_title">%1$s · %2$s</string>
     <string name="wallet_type_recharge">Recharge</string>
+    <string name="wallet_starting_balance">Starting balance</string>
     <string name="wallet_type_rental_payment">Rental payment</string>
     <string name="wallet_type_rental_price_released">Rental price returned</string>
     <string name="wallet_type_late_fee">Late fee received</string>
@@ -243,6 +244,12 @@
     <string name="create_listing_availability_placeholder">Choose dates</string>
     <string name="create_listing_publish">Publish</string>
     <string name="create_listing_publish_needs_connection">Connect to the internet to publish.</string>
+    <string name="create_listing_discard_title">Discard this listing?</string>
+    <string name="create_listing_discard_text">Your photos and details will be lost.</string>
+    <string name="create_listing_discard">Discard</string>
+    <string name="create_listing_keep_editing">Keep editing</string>
+    <string name="edit_listing_discard_title">Discard your changes?</string>
+    <string name="edit_listing_discard_text">Your changes to this listing will be lost.</string>
     <string name="create_listing_publish_error">Could not publish the listing. Please try again.</string>
     <string name="create_listing_headline">New listing</string>
     <string name="create_listing_category_label">Category</string>
