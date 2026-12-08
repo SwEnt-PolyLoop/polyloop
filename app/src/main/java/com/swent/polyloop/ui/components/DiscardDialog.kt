@@ -27,6 +27,7 @@ fun DiscardDialog(
     @StringRes text: Int,
     onKeepEditing: () -> Unit,
     onDiscard: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   AlertDialog(
       onDismissRequest = onKeepEditing,
@@ -45,6 +46,6 @@ fun DiscardDialog(
           Text(stringResource(R.string.discard_dialog_keep_editing))
         }
       },
-      modifier = Modifier.testTag(C.Tag.discard_dialog),
+      modifier = modifier.testTag(C.Tag.discard_dialog),
   )
 }
