@@ -348,7 +348,12 @@ private fun PolyLoopScaffold(
             onLenderClick = { ownerId -> openProfile(Screen.UserProfile.createRoute(ownerId)) },
             onOwnProfileClick = { openProfile(Screen.Profile.route) },
             onRequestSent = { id -> navController.navigate(Screen.Chat.createRoute(id)) },
-            onEdit = { id -> navController.navigate(Screen.EditListing.createRoute(id)) },
+            onEdit = { id ->
+              // Like openProfile: the second tap of a double tap would push a second form.
+              if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                navController.navigate(Screen.EditListing.createRoute(id))
+              }
+            },
             // Back to where the listing was opened from, such as the profile's listings.
             onDeleted = { navController.popBackStack() },
         )
