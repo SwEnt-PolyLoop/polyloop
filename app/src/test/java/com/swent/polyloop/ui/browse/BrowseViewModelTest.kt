@@ -776,16 +776,35 @@ class BrowseViewModelTest {
   }
 
   @Test
-  fun aListingExactlyAtTheRadiusIsKept() {
-    val state =
-        BrowseUiState(
-            listings = listOf(listing("edge"), listing("beyond")),
-            distancesMeters = mapOf("edge" to 1_000.0, "beyond" to 1_000.1),
-            hasPosition = true,
-            radius = DistanceRadius.KM_1,
-        )
+  fun theRadiusComparesTheDistanceShownOnTheCard() {
+    // 1,049 m reads "1.0 km" on its card, so the 1 km chip keeps it; 1,050 m reads "1.1 km".
+    listOf(DistanceRadius.KM_1, DistanceRadius.KM_5, DistanceRadius.KM_10).forEach { radius ->
+      val border = radius.meters!!.toDouble()
+      val state =
+          BrowseUiState(
+              listings = listOf(listing("edge"), listing("beyond")),
+              distancesMeters = mapOf("edge" to border + 49, "beyond" to border + 50),
+              hasPosition = true,
+              radius = radius,
+          )
 
-    assertEquals(listOf("edge"), state.visibleListings.map { it.id })
+      assertEquals(radius.name, listOf("edge"), state.visibleListings.map { it.id })
+    }
+  }
+
+  @Test
+  fun theRadiusAndTheDatesFilterTogether() {
+    val nearFree = at("nearFree", 350.0)
+    val nearBooked =
+        at("nearBooked", 350.0).copy(bookedRanges = listOf(BookedRange(oct(12), oct(14))))
+    val farFree = at("farFree", 3300.0)
+    val vm = distanceViewModel(nearFree, nearBooked, farFree)
+
+    vm.setRadius(DistanceRadius.KM_1)
+    vm.setDates(oct(12), oct(13))
+
+    // Only the listing within 1 km that can be requested for these days stays.
+    assertEquals(listOf("nearFree"), vm.uiState.value.visibleListings.map { it.id })
   }
 
   @Test
