@@ -146,6 +146,42 @@ class PolyLoopDrawerTest {
     node(C.Tag.drawer_avatar_photo).assertDoesNotExist()
   }
 
+  private fun assertHeaderStars(filled: Int, empty: Int) {
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_filled, useUnmergedTree = true)
+        .assertCountEquals(filled)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_empty, useUnmergedTree = true)
+        .assertCountEquals(empty)
+  }
+
+  @Test
+  fun headerShowsFiveGoldStarsFor4Point8() {
+    setDrawer(profile = john.copy(averageRating = 4.8, reviewCount = 12))
+
+    assertHeaderStars(filled = 5, empty = 0)
+  }
+
+  @Test
+  fun headerShowsThreeGoldAndTwoPaleStarsFor2Point5() {
+    setDrawer(profile = john.copy(averageRating = 2.5, reviewCount = 3))
+
+    assertHeaderStars(filled = 3, empty = 2)
+  }
+
+  @Test
+  fun headerWithoutReviewsShowsNoStars() {
+    setDrawer(profile = john.copy(reviewCount = 0, averageRating = 0.0))
+    assertHeaderStars(filled = 0, empty = 0)
+  }
+
+  @Test
+  fun headerWithoutProfileShowsNoStars() {
+    setDrawer(profile = null)
+
+    assertHeaderStars(filled = 0, empty = 0)
+  }
+
   @Test
   fun headerWithoutReviewsSaysSo() {
     setDrawer(profile = john.copy(reviewCount = 0, averageRating = 0.0))
