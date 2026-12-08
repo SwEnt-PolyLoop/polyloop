@@ -14,6 +14,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.HttpsCallableReference
@@ -323,6 +324,29 @@ class RentalRepositoryFirestoreTest {
         listOf(expectedRental("new", createdAt), expectedRental("old", older)),
         rentals.await(),
     )
+  }
+
+  @Test
+  fun getListingRentalsReadsTheOwnersRentalsOfTheListingFromTheServer() = runTest {
+    val byListing = mockk<Query>()
+    every { collection.whereEqualTo(RentalFields.OWNER_ID, "owner") } returns query
+    every { query.whereEqualTo(RentalFields.LISTING_ID, "listing-1") } returns byListing
+    every { byListing.get(Source.SERVER) } returns
+        Tasks.forResult(querySnapshot(snapshot("r1", storedData(createdAt)), snapshot("bad", null)))
+
+    val result = repository.getListingRentals("listing-1", "owner")
+
+    assertEquals(listOf(expectedRental("r1", createdAt)), result.getOrNull())
+    every { byListing.get(Source.SERVER) } returns Tasks.forException(firestoreError)
+    assertSame(firestoreError, repository.getListingRentals("listing-1", "owner").exceptionOrNull())
+  }
+
+  @Test
+  fun getListingRentalsRefusesAnInvalidListingOrOwnerWithoutCallingFirestore() = runTest {
+    assertTrue(repository.getListingRentals("a/b", "owner").isFailure)
+    assertTrue(repository.getListingRentals("listing-1", "").isFailure)
+
+    verify(exactly = 0) { collection.whereEqualTo(any<String>(), any()) }
   }
 
   @Test

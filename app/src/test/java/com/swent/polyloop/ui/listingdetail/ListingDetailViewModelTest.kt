@@ -928,6 +928,20 @@ class ListingDetailViewModelTest {
   }
 
   @Test
+  fun deleteConfirmReadsTheRentalsAgainAndBlocksARentalAcceptedSinceTheScreenLoaded() {
+    rentalRepository =
+        FakeRentalRepository(listOf(myRental("r1", listing.id, RentalStatus.REQUESTED)))
+    val vm = myListing()
+    rentalRepository.setStatus("r1", RentalStatus.ACCEPTED)
+
+    vm.openDeleteConfirm()
+
+    assertEquals(0, vm.uiState.value.pendingRequestCount)
+    assertTrue(vm.uiState.value.hasRentalInProgress)
+    assertFalse(vm.uiState.value.canDelete)
+  }
+
+  @Test
   fun deleteConfirmLeavesTheCountUnknownWhenTheRentalsCannotBeRead() {
     rentalRepository = FakeRentalRepository(failure = IllegalStateException("offline"))
     val vm = myListing()

@@ -15,6 +15,7 @@ import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.InsufficientFundsException
 import com.swent.polyloop.model.rental.ListingUnavailableException
+import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalDatesUnavailableException
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
@@ -26,8 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -348,9 +347,10 @@ class ListingDetailViewModel(
   }
 
   /**
-   * Opens the confirm sheet of "Delete", then counts the requests waiting on the listing, which
-   * deleting declines (see [ListingDetailUiState.pendingRequestCount]). Ignored unless
-   * [ListingDetailUiState.canDelete].
+   * Opens the confirm sheet of "Delete", then reads the listing's rentals again from the server to
+   * count the requests waiting on it, which deleting declines (see
+   * [ListingDetailUiState.pendingRequestCount]), and to check that none is in progress. Ignored
+   * unless [ListingDetailUiState.canDelete].
    */
   fun openDeleteConfirm() {
     if (!_uiState.value.canDelete) return
@@ -359,28 +359,29 @@ class ListingDetailViewModel(
     }
     val uid = authRepository.getCurrentUser()?.uid ?: return
     viewModelScope.launch {
-      val count =
-          rentalRepository
-              .observeRentalsAsLender(uid)
-              .map { rentals ->
-                rentals.count { it.listingId == listingId && it.status == RentalStatus.REQUESTED }
-              }
-              .catch<Int?> { emit(null) }
-              .first()
-      _uiState.update { it.copy(pendingRequestCount = count) }
+      val rentals = listingRentals(uid) ?: return@launch
+      _uiState.update { state ->
+        state.copy(
+            pendingRequestCount = rentals.count { it.status == RentalStatus.REQUESTED },
+            hasRentalInProgress = rentals.any { it.status in IN_PROGRESS },
+        )
+      }
     }
   }
+
+  /**
+   * The rentals of this listing lent by [uid], read from the server (never the cache, which may
+   * miss a recent request), or null when they cannot be read.
+   */
+  private suspend fun listingRentals(uid: String): List<Rental>? =
+      rentalRepository.getListingRentals(listingId, uid).getOrNull()
 
   /**
    * Whether a rental of this listing, lent by [uid], is in one of [IN_PROGRESS]; false when the
    * rentals cannot be read, so that a failed read never blocks "Delete" (the server checks again).
    */
   private suspend fun hasRentalInProgress(uid: String): Boolean =
-      rentalRepository
-          .observeRentalsAsLender(uid)
-          .map { rentals -> rentals.any { it.listingId == listingId && it.status in IN_PROGRESS } }
-          .catch { emit(false) }
-          .first()
+      listingRentals(uid).orEmpty().any { it.status in IN_PROGRESS }
 
   /** Closes the confirm sheet of "Delete" and its error. Ignored while the delete is sent. */
   fun dismissDeleteConfirm() {
