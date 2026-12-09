@@ -389,4 +389,83 @@ class FakeDisputeRepositoryTest {
     assertEquals(error, repository.rejectLlmProposal("rental").exceptionOrNull())
     assertEquals(error, repository.retryLlmProposal("rental").exceptionOrNull())
   }
+
+  // ---------- applyAdminDecision ----------
+
+  private val inAdminReview = atLlm(llm = null).copy(stage = DisputeStage.ADMIN_REVIEW)
+
+  @Test
+  fun anAdminDecisionSettlesADisputeInAdminReview() = runTest {
+    uid = "admin"
+    val repository = repository(inAdminReview)
+
+    assertTrue(repository.applyAdminDecision("rental", 55).isSuccess)
+
+    assertEquals(inAdminReview.copy(agreedAt = now), repository.current())
+    assertEquals(mapOf("rental" to AdminDecisionSent("admin", 55)), repository.adminDecisions)
+  }
+
+  @Test
+  fun theSameDecisionSentAgainSucceedsWithoutAChange() = runTest {
+    uid = "admin"
+    var time = now
+    val repository =
+        FakeDisputeRepository(listOf(inAdminReview), currentUid = { uid }, clock = { time })
+    repository.applyAdminDecision("rental", 55)
+    time = now.plusSeconds(60)
+
+    assertTrue(repository.applyAdminDecision("rental", 55).isSuccess)
+
+    assertEquals(now, repository.current().agreedAt)
+    assertEquals(mapOf("rental" to AdminDecisionSent("admin", 55)), repository.adminDecisions)
+  }
+
+  @Test
+  fun anotherSplitOrAnotherAdminOnADecidedDisputeIsAStageChange() = runTest {
+    uid = "admin"
+    val repository = repository(inAdminReview)
+    repository.applyAdminDecision("rental", 55)
+
+    assertTrue(
+        repository.applyAdminDecision("rental", 60).exceptionOrNull() is StageChangedException
+    )
+    uid = "another admin"
+    assertTrue(
+        repository.applyAdminDecision("rental", 55).exceptionOrNull() is StageChangedException
+    )
+
+    assertEquals(mapOf("rental" to AdminDecisionSent("admin", 55)), repository.adminDecisions)
+  }
+
+  @Test
+  fun anAdminDecisionOutsideAdminReviewOrOnASettledDisputeIsAStageChange() = runTest {
+    uid = "admin"
+    listOf(open, atLlm(), inAdminReview.copy(agreedAt = now)).forEach { dispute ->
+      val repository = repository(dispute)
+
+      val result = repository.applyAdminDecision("rental", 55)
+
+      assertTrue(result.exceptionOrNull() is StageChangedException)
+      assertEquals(dispute, repository.current())
+      assertTrue(repository.adminDecisions.isEmpty())
+    }
+  }
+
+  @Test
+  fun anAdminDecisionFailsOutOfRangeForAMissingDisputeOnFailureOrSignedOut() = runTest {
+    uid = "admin"
+    val repository = repository(inAdminReview)
+    assertTrue(repository.applyAdminDecision("rental", -1).isFailure)
+    assertTrue(repository.applyAdminDecision("rental", 101).isFailure)
+    assertTrue(repository.applyAdminDecision("missing", 55).isFailure)
+    val error = IOException("offline")
+    repository.failure = error
+    assertEquals(error, repository.applyAdminDecision("rental", 55).exceptionOrNull())
+    repository.failure = null
+    uid = null
+    assertTrue(repository.applyAdminDecision("rental", 55).isFailure)
+
+    assertEquals(inAdminReview, repository.current())
+    assertTrue(repository.adminDecisions.isEmpty())
+  }
 }

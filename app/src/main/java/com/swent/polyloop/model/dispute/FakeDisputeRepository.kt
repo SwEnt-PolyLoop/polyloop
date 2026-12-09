@@ -20,18 +20,20 @@ import kotlinx.coroutines.flow.map
  * `llmProposalAnswers.ts`: accepting it settles the dispute once two different users accepted it
  * (the fake does not read rentals, so it cannot tell who the participants are), rejecting it moves
  * the dispute to admin review, and trying again starts the next attempt; the LLM itself is played
- * by [put]. Each call acts as the user [currentUid] gives at that moment (tests usually read it
- * from a `FakeAuthRepository`), and fails when it gives null. Like the Functions, a call made once
- * a dispute's [Dispute.escalatesAt] has passed moves it on as if by itself, then fails with
- * [StageChangedException]. Like `acceptSplit`, accepting checks that the split is still the one on
- * the table before checking its author, so a split the user replaced meanwhile, even with their
- * own, fails with [ProposalChangedException]. Unlike the Functions, it does not check that the user
- * is one of the rental's participants, nor the cap on the number of proposals, and it opens a
- * dispute without checking that the user is the lender or that the rental is Returned, since it
- * does not read rentals. When [failure] is set, every call fails with it; an observer throws it
- * when it subscribes or at the next change. When [gate] is set, the suspending calls wait for it to
- * complete, so tests can see a request in progress. [clock] gives the current time, and the time of
- * new proposals, agreements and escalations.
+ * by [put]. An admin's decision settles a dispute in admin review, and the same admin sending the
+ * same split again changes nothing, as `applyAdminDecision` does; the fake does not check the admin
+ * claim, nor that the admin takes no part in the rental. Each call acts as the user [currentUid]
+ * gives at that moment (tests usually read it from a `FakeAuthRepository`), and fails when it gives
+ * null. Like the Functions, a call made once a dispute's [Dispute.escalatesAt] has passed moves it
+ * on as if by itself, then fails with [StageChangedException]. Like `acceptSplit`, accepting checks
+ * that the split is still the one on the table before checking its author, so a split the user
+ * replaced meanwhile, even with their own, fails with [ProposalChangedException]. Unlike the
+ * Functions, it does not check that the user is one of the rental's participants, nor the cap on
+ * the number of proposals, and it opens a dispute without checking that the user is the lender or
+ * that the rental is Returned, since it does not read rentals. When [failure] is set, every call
+ * fails with it; an observer throws it when it subscribes or at the next change. When [gate] is
+ * set, the suspending calls wait for it to complete, so tests can see a request in progress.
+ * [clock] gives the current time, and the time of new proposals, agreements and escalations.
  */
 class FakeDisputeRepository(
     disputes: List<Dispute> = emptyList(),
@@ -42,6 +44,12 @@ class FakeDisputeRepository(
 ) : DisputeRepository {
 
   private val stored = MutableStateFlow(disputes.associateBy { it.rentalId })
+
+  private val decided = mutableMapOf<String, AdminDecisionSent>()
+
+  /** The admins' decisions applied so far, by rental id, e.g. to check what a ViewModel sent. */
+  val adminDecisions: Map<String, AdminDecisionSent>
+    get() = decided.toMap()
 
   /** The disputes currently stored, e.g. to check what a ViewModel sent. */
   val disputes: List<Dispute>
@@ -113,6 +121,31 @@ class FakeDisputeRepository(
         check(proposal.canRetry) { "No attempt left" }
         dispute.copy(llmProposal = LlmProposal(LlmProposalStatus.PENDING, proposal.attempt + 1))
       }
+
+  /**
+   * Settles the dispute of [rentalId], as the current user, on [lenderPercent] while it waits for
+   * an admin, or fails like the Cloud Function would: once settled, only the same decision succeeds
+   * again, without a change.
+   */
+  override suspend fun applyAdminDecision(rentalId: String, lenderPercent: Int): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    return runCatching {
+      val uid = checkNotNull(currentUid()) { NOT_SIGNED_IN }
+      require(lenderPercent in 0..100) { "lenderPercent must be from 0 to 100" }
+      val dispute = checkNotNull(stored.value[rentalId]) { "No dispute for rental $rentalId" }
+      val decision = AdminDecisionSent(uid, lenderPercent)
+      if (dispute.isSettled) {
+        if (decided[rentalId] != decision) throw StageChangedException()
+      } else {
+        if (dispute.stage != DisputeStage.ADMIN_REVIEW) throw StageChangedException()
+        decided[rentalId] = decision
+        put(dispute.copy(agreedAt = clock()))
+      }
+    }
+  }
 
   /**
    * Opens a dispute in direct settlement, with no proposal, escalating [SETTLE_DAYS] from now.
@@ -195,3 +228,6 @@ class FakeDisputeRepository(
     const val NOT_SIGNED_IN = "Nobody is signed in"
   }
 }
+
+/** An admin's decision the fake applied: who decided, and the lender's share in percent. */
+data class AdminDecisionSent(val adminId: String, val lenderPercent: Int)
