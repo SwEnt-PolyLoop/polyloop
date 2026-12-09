@@ -251,6 +251,46 @@ class ListingDetailScreenTest {
     assertLenderRating(averageRating = 4.6, reviewCount = 5)
   }
 
+  private fun assertLenderStars(filled: Int, empty: Int) {
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_filled, useUnmergedTree = true)
+        .assertCountEquals(filled)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_empty, useUnmergedTree = true)
+        .assertCountEquals(empty)
+  }
+
+  @Test
+  fun anAverageOf4Point8ShowsFiveGoldStars() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, owner = owner.copy(averageRating = 4.8))
+    )
+
+    assertLenderStars(filled = 5, empty = 0)
+  }
+
+  @Test
+  fun anAverageOf2Point5ShowsThreeGoldStarsAndTwoPaleOnes() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, owner = owner.copy(averageRating = 2.5))
+    )
+
+    assertLenderStars(filled = 3, empty = 2)
+  }
+
+  @Test
+  fun ownerWithoutReviewsShowsNoStars() {
+    setContent(
+        uiState =
+            ListingDetailUiState(
+                listing = listing,
+                owner = owner.copy(averageRating = 0.0, reviewCount = 0),
+            )
+    )
+
+    assertLenderStars(filled = 0, empty = 0)
+  }
+
   @Test
   fun ownerWithoutReviewsShowsNoReviewsYet() {
     setContent(
@@ -311,6 +351,7 @@ class ListingDetailScreenTest {
           onLenderClick = {},
           onOwnProfileClick = {},
           onRequestSent = {},
+          onEdit = {},
       )
     }
 
@@ -396,6 +437,7 @@ class ListingDetailScreenTest {
           onLenderClick = {},
           onOwnProfileClick = {},
           onRequestSent = {},
+          onEdit = {},
       )
     }
     waitForTag(C.Tag.listing_detail_pickup_area)
@@ -875,6 +917,7 @@ class ListingDetailScreenTest {
           onLenderClick = { clickedOwnerId = it },
           onOwnProfileClick = {},
           onRequestSent = {},
+          onEdit = {},
       )
     }
 
@@ -888,11 +931,25 @@ class ListingDetailScreenTest {
   }
 
   @Test
-  fun ownListingHasNoRequestButton() {
-    setContent(uiState = ListingDetailUiState(listing = listing, isOwnListing = true))
+  fun ownListingShowsEditInsteadOfRequestAndEditOpensIt() {
+    val edited = mutableListOf<String>()
+    composeTestRule.setContent {
+      ListingDetailContent(
+          uiState = ListingDetailUiState(listing = listing, isOwnListing = true),
+          onRequestDates = {},
+          onConfirmDates = { _, _ -> },
+          onDismissDatePicker = {},
+          onLenderClick = {},
+          onRetry = {},
+          today = today,
+          onEdit = { edited += it },
+      )
+    }
 
-    composeTestRule.onNodeWithTag(C.Tag.listing_detail_title).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.listing_detail_request_button).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).assertIsEnabled().performClick()
+
+    composeTestRule.runOnIdle { assertEquals(listOf(listing.id), edited) }
   }
 
   @Test
@@ -914,6 +971,7 @@ class ListingDetailScreenTest {
           onRetry = {},
           today = today,
           onRequestSent = { sent += it },
+          onEdit = {},
       )
     }
     composeTestRule.waitForIdle()
@@ -1063,6 +1121,7 @@ class ListingDetailScreenTest {
             onLenderClick = {},
             onOwnProfileClick = {},
             onRequestSent = { sent += it },
+            onEdit = {},
         )
       }
     }
@@ -1112,6 +1171,7 @@ class ListingDetailScreenTest {
             onLenderClick = {},
             onOwnProfileClick = {},
             onRequestSent = {},
+            onEdit = {},
         )
       }
     }

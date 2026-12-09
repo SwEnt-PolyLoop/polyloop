@@ -23,3 +23,10 @@ data class WalletTransaction(
     val itemTitle: String,
     val date: Instant,
 )
+
+/**
+ * The id of the history row of the free PolyPoints a new user starts with: the `RECHARGE` row that
+ * `createWalletOnProfile` writes (`STARTING_BALANCE_ROW_ID` in
+ * functions/src/createWalletOnProfile.ts). The screen labels it "Starting balance".
+ */
+const val STARTING_BALANCE_ROW_ID = "starting_balance"

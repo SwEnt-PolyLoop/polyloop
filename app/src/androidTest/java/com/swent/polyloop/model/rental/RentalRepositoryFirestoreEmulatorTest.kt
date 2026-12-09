@@ -25,9 +25,9 @@ import org.junit.runner.RunWith
  * Runs the real [RentalRepositoryFirestore] against the Firestore emulator (not mocks), so these
  * tests see how Firestore and its rules really behave. Needs `firebase emulators:start`.
  *
- * The CI starts no Functions emulator, so the requests are written as an admin, as the
- * `requestRental` Cloud Function writes them; the Function itself is tested in functions/src, and
- * the call to it in RentalRepositoryFirestoreTest.
+ * The requests are written as an admin, as the `requestRental` Cloud Function writes them; the
+ * Function itself is tested in functions/src, the call to it in RentalRepositoryFirestoreTest, and
+ * both together in RentalFlowEndToEndTest.
  */
 @RunWith(AndroidJUnit4::class)
 class RentalRepositoryFirestoreEmulatorTest {

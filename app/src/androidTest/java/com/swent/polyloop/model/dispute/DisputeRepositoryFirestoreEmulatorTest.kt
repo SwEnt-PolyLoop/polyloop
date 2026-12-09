@@ -25,8 +25,7 @@ import org.junit.runner.RunWith
  * Runs the real [DisputeRepositoryFirestore] against the Firestore emulator (not mocks), read by a
  * participant of the rental, so the Security Rules apply. Clients cannot write disputes, so the
  * data is seeded as an admin, as Cloud Functions would. The calls to the Cloud Functions are tested
- * in `DisputeRepositoryFirestoreTest`: CI starts no Functions emulator. Needs `firebase
- * emulators:start`.
+ * in `DisputeRepositoryFirestoreTest`, with mocks. Needs `firebase emulators:start`.
  */
 @RunWith(AndroidJUnit4::class)
 class DisputeRepositoryFirestoreEmulatorTest {

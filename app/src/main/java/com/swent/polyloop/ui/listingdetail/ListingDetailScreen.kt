@@ -19,10 +19,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -76,8 +79,8 @@ private const val TITLE_COLLAPSED_LINES = 2
 /**
  * The Listing detail screen, showing the listing loaded by [viewModel]. The owner card calls
  * [onLenderClick] with the owner's id, or [onOwnProfileClick] on the user's own listing. Once a
- * request is sent, [onRequestSent] opens the new rental's chat. The app's top bar is drawn by the
- * navigation scaffold, not here.
+ * request is sent, [onRequestSent] opens the new rental's chat. On the user's own listing, [onEdit]
+ * opens its Edit listing form. The app's top bar is drawn by the navigation scaffold, not here.
  */
 @Composable
 fun ListingDetailScreen(
@@ -85,6 +88,7 @@ fun ListingDetailScreen(
     onLenderClick: (ownerId: String) -> Unit,
     onOwnProfileClick: () -> Unit,
     onRequestSent: (rentalId: String) -> Unit,
+    onEdit: (listingId: String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   ListingDetailContent(
@@ -100,6 +104,7 @@ fun ListingDetailScreen(
         onRequestSent(rentalId)
         viewModel.onRequestSentHandled()
       },
+      onEdit = onEdit,
   )
 }
 
@@ -111,7 +116,7 @@ fun ListingDetailScreen(
  * each tap on a day. Offline, "Request dates" and the sheet's "Send request" are disabled, each
  * with a line saying a connection is needed. When a request has been sent, the sheet closes and
  * [onRequestSent] is called with the new rental's id. The owner card calls [onOwnProfileClick]
- * instead of [onLenderClick] on the user's own listing.
+ * instead of [onLenderClick] on the user's own listing, and "Edit" calls [onEdit] with its id.
  */
 @Composable
 fun ListingDetailContent(
@@ -126,6 +131,7 @@ fun ListingDetailContent(
     onOwnProfileClick: () -> Unit = {},
     onDayPicked: () -> Unit = {},
     onRequestSent: (rentalId: String) -> Unit = {},
+    onEdit: (listingId: String) -> Unit = {},
 ) {
   LaunchedEffect(uiState.sentRentalId) { uiState.sentRentalId?.let(onRequestSent) }
   val listing = uiState.listing
@@ -159,12 +165,13 @@ fun ListingDetailContent(
         ListingDetailLoaded(
             listing = listing,
             owner = uiState.owner,
-            showRequestButton = !uiState.isOwnListing,
+            isOwnListing = uiState.isOwnListing,
             requestEnabled = uiState.availableBalance != null && !uiState.isOffline,
             needsConnection = uiState.isOffline,
             showMap = !uiState.isOffline,
             today = today,
             onRequestDates = onRequestDates,
+            onEdit = { onEdit(listing.id) },
             onLenderClick = {
               if (uiState.isOwnListing) onOwnProfileClick() else onLenderClick(listing.ownerId)
             },
@@ -224,24 +231,25 @@ private fun ListingDetailError(errorMsg: String, onRetry: () -> Unit) {
 }
 
 /**
- * The loaded listing for a borrower: photos, title, price, description, the lender, the suggested
- * deposit and availability, the pickup area, and a pinned "Request dates" button unless
- * [showRequestButton] is false (the user's own listing). The button is disabled unless
- * [requestEnabled], i.e. while the user's balance is not known or the phone is offline; while
- * [needsConnection] (offline), a line under it says why. The pickup area is a map only if [showMap]
- * is true (the phone is online) and the listing has a pickup point; see [PickupArea]. [today]
- * decides whether the availability window's year is written.
+ * The loaded listing: photos, title, price, description, the lender, the suggested deposit and
+ * availability, the pickup area, and a pinned "Request dates" button, or "Edit" on the user's own
+ * listing ([isOwnListing]). "Request dates" is disabled unless [requestEnabled], i.e. while the
+ * user's balance is not known or the phone is offline; while [needsConnection] (offline), a line
+ * under it says why. The pickup area is a map only if [showMap] is true (the phone is online) and
+ * the listing has a pickup point; see [PickupArea]. [today] decides whether the availability
+ * window's year is written.
  */
 @Composable
 private fun ListingDetailLoaded(
     listing: Listing,
     owner: UserProfile?,
-    showRequestButton: Boolean,
+    isOwnListing: Boolean,
     requestEnabled: Boolean,
     needsConnection: Boolean,
     showMap: Boolean,
     today: LocalDate,
     onRequestDates: () -> Unit,
+    onEdit: () -> Unit,
     onLenderClick: () -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
@@ -274,11 +282,21 @@ private fun ListingDetailLoaded(
       InfoCard(listing = listing, today = today)
       PickupArea(area = listing.pickupArea, point = listing.pickupPoint, showMap = showMap)
     }
-    if (showRequestButton) {
-      RequestBar(
+    if (isOwnListing) {
+      ActionBar(
+          label = stringResource(R.string.listing_detail_edit),
+          icon = Icons.Default.Edit,
+          tag = C.Tag.listing_detail_edit_button,
+          onClick = onEdit,
+      )
+    } else {
+      ActionBar(
+          label = stringResource(R.string.listing_detail_request_dates),
+          icon = Icons.Default.Add,
           enabled = requestEnabled,
+          tag = C.Tag.listing_detail_request_button,
+          onClick = onRequestDates,
           needsConnection = needsConnection,
-          onRequestDates = onRequestDates,
       )
     }
   }
@@ -340,17 +358,18 @@ private fun LenderCard(owner: UserProfile?, onClick: () -> Unit) {
   val name = owner?.name.orEmpty()
   OutlinedCard(
       onClick = onClick,
+      shape = RoundedCornerShape(16.dp),
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.listing_detail_lender_card),
   ) {
     Row(
-        modifier = Modifier.padding(12.dp),
+        modifier = Modifier.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       ProfileAvatar(
           photo = owner?.photoUrl.orEmpty(),
           name = name,
-          size = 40.dp,
+          size = 44.dp,
           initialStyle = MaterialTheme.typography.titleMedium,
       )
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -461,11 +480,19 @@ private fun PickupArea(area: String, point: MapPoint?, showMap: Boolean) {
 }
 
 /**
- * The pinned bottom bar with the full-width "Request dates" button. While [needsConnection] (the
- * phone is offline), a line under the button says that requesting needs a connection.
+ * The pinned bottom bar with one full-width button ("Request dates", or "Edit" on the own listing).
+ * While [needsConnection] (the phone is offline), a line under the button says that requesting
+ * needs a connection.
  */
 @Composable
-private fun RequestBar(enabled: Boolean, needsConnection: Boolean, onRequestDates: () -> Unit) {
+private fun ActionBar(
+    label: String,
+    icon: ImageVector,
+    tag: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    needsConnection: Boolean = false,
+) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
       HorizontalDivider()
@@ -474,19 +501,14 @@ private fun RequestBar(enabled: Boolean, needsConnection: Boolean, onRequestDate
           verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Button(
-            onClick = onRequestDates,
+            onClick = onClick,
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
-            modifier =
-                Modifier.fillMaxWidth().height(48.dp).testTag(C.Tag.listing_detail_request_button),
+            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(tag),
         ) {
-          Icon(
-              Icons.Default.Add,
-              contentDescription = null,
-              modifier = Modifier.size(ButtonDefaults.IconSize),
-          )
+          Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
           Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-          Text(stringResource(R.string.listing_detail_request_dates))
+          Text(label)
         }
         if (needsConnection) {
           Text(

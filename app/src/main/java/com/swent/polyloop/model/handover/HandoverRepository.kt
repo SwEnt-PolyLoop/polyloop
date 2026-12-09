@@ -18,6 +18,21 @@ interface HandoverRepository {
   fun observeMyPhotos(rentalId: String, phase: HandoverPhase): Flow<List<HandoverPhoto>>
 
   /**
+   * Every condition photo of the rental [rentalId] that reached the server: both people's, of both
+   * phases, each with who took it and its phase, oldest first. Photos still in this phone's upload
+   * queue are left out, and a malformed document is skipped. Emits again when one is added, and
+   * when the list becomes confirmed by the server or stops being so. It may first give the photos
+   * this phone already holds (its own, read by [observeMyPhotos], or those read before), which may
+   * be only some of them, with [RentalPhotos.fromServer] false, then the server's list once it
+   * answers, with it true; it turns false again if the connection is lost. Until the server has
+   * answered, a copy with no photo is not given, the flow waits for the server instead; after that,
+   * an empty list is given like any other. The flow fails with an [IllegalArgumentException] if
+   * [rentalId] is invalid, an [IllegalStateException] if nobody is signed in, or with the cause if
+   * they cannot be read (e.g. the user is not a participant of the rental).
+   */
+  fun observeRentalPhotos(rentalId: String): Flow<RentalPhotos>
+
+  /**
    * Adds the photo file at [photoUri], taken at [takenAt] by the server's clock, as the signed-in
    * user's photo of [rentalId] in [phase]. It goes into the local upload queue, which sends it once
    * the phone is online, and shows in [observeMyPhotos] from then on; the caller may delete the

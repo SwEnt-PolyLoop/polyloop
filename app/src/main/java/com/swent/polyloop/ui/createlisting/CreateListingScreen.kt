@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,11 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -48,7 +52,9 @@ import java.time.LocalDate
 private const val DESCRIPTION_MIN_LINES = 3
 
 /**
- * The Create listing screen, showing the form held by [viewModel].
+ * The Create listing screen, showing the form held by [viewModel]: a new listing, or, when the
+ * ViewModel edits one, the Edit listing form. [onListingPublished] gets the listing's id once it is
+ * published or saved.
  *
  * Once the form has changes, leaving asks first, with Back ([onNavigateBack] leaves) and with the
  * app's drawer and top bar (see [rememberLeaveConfirmation]): "Discard" leaves and the form is
@@ -95,6 +101,7 @@ fun CreateListingScreen(
         viewModel.onPublishedHandled()
       },
       onMovePhoto = viewModel::movePhoto,
+      onRetry = viewModel::retry,
       isConfirmingLeave = leaving.isAsking,
       onKeepEditing = leaving::keepEditing,
       onDiscard = leaving::discard,
@@ -102,8 +109,10 @@ fun CreateListingScreen(
 }
 
 /**
- * Stateless Create listing content: the photos card, the form, and a pinned "Publish" button. The
- * app's top bar is drawn by the navigation scaffold, not here.
+ * Stateless Create listing content: the photos card, the form, and a pinned "Publish" button
+ * ("Save" when editing). The app's top bar is drawn by the navigation scaffold, not here. When
+ * editing, only a spinner shows while the listing loads, and an error with "Retry" ([onRetry]) if
+ * it could not be loaded.
  *
  * Like the Sign-up / login screen, an empty required field shows its error only once
  * [CreateListingUiState.hasAttemptedPublish] is true, while a price or item value that is not a
@@ -140,11 +149,21 @@ fun CreateListingContent(
     cameraPermissionGranted: Boolean? = null,
     onListingPublished: (listingId: String) -> Unit = {},
     onMovePhoto: (from: Int, to: Int) -> Unit = { _, _ -> },
+    onRetry: () -> Unit = {},
     isConfirmingLeave: Boolean = false,
     onKeepEditing: () -> Unit = {},
     onDiscard: () -> Unit = {},
 ) {
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
+  if (uiState.isLoading || uiState.loadFailed) {
+    EditListingNotLoaded(
+        loadFailed = uiState.loadFailed,
+        isOffline = uiState.isOffline,
+        onRetry = onRetry,
+        modifier = modifier,
+    )
+    return
+  }
   val attempted = uiState.hasAttemptedPublish
   val addressPlaceholder = stringResource(R.string.create_listing_address_placeholder)
   val pp = stringResource(R.string.create_listing_pp_suffix)
@@ -169,7 +188,11 @@ fun CreateListingContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
-          text = stringResource(R.string.create_listing_headline),
+          text =
+              stringResource(
+                  if (uiState.isEditing) R.string.edit_listing_headline
+                  else R.string.create_listing_headline
+              ),
           style = MaterialTheme.typography.headlineSmall,
           fontWeight = FontWeight.Bold,
       )
@@ -187,11 +210,13 @@ fun CreateListingContent(
       LabelledField(
           label = titleLabel,
           errorRes =
-              requiredError(
-                  uiState.isTitleBlank,
-                  attempted,
-                  R.string.create_listing_title_required,
-              ),
+              if (uiState.isTitleTooLong) R.string.edit_listing_text_too_long
+              else
+                  requiredError(
+                      uiState.isTitleBlank,
+                      attempted,
+                      R.string.create_listing_title_required,
+                  ),
           errorTag = C.Tag.create_listing_title_error,
       ) { isError ->
         FormTextField(
@@ -224,11 +249,13 @@ fun CreateListingContent(
       LabelledField(
           label = descriptionLabel,
           errorRes =
-              requiredError(
-                  uiState.isDescriptionBlank,
-                  attempted,
-                  R.string.create_listing_description_required,
-              ),
+              if (uiState.isDescriptionTooLong) R.string.edit_listing_text_too_long
+              else
+                  requiredError(
+                      uiState.isDescriptionBlank,
+                      attempted,
+                      R.string.create_listing_description_required,
+                  ),
           errorTag = C.Tag.create_listing_description_error,
       ) { isError ->
         FormTextField(
@@ -290,6 +317,8 @@ fun CreateListingContent(
           label = availabilityLabel,
           errorRes = availabilityError(uiState),
           errorTag = C.Tag.create_listing_availability_error,
+          helperText =
+              if (uiState.isEditing) stringResource(R.string.edit_listing_window_hint) else null,
       ) { isError ->
         AvailabilityField(
             from = uiState.availableFrom,
@@ -340,9 +369,16 @@ fun CreateListingContent(
         )
       }
     }
-    if (uiState.publishFailed) {
+    if (uiState.publishFailed || uiState.saveMayApplyLater) {
       Text(
-          text = stringResource(R.string.create_listing_publish_error),
+          text =
+              stringResource(
+                  when {
+                    uiState.saveMayApplyLater -> R.string.edit_listing_save_may_apply_later
+                    uiState.isEditing -> R.string.edit_listing_save_error
+                    else -> R.string.create_listing_publish_error
+                  }
+              ),
           color = MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodyMedium,
           modifier =
@@ -354,6 +390,11 @@ fun CreateListingContent(
         isPublishing = uiState.isPublishing,
         isOffline = uiState.isOffline,
         onPublish = onPublish,
+        label =
+            stringResource(
+                if (uiState.isEditing) R.string.edit_listing_save
+                else R.string.create_listing_publish
+            ),
     )
     if (uiState.isDatePickerOpen) {
       PolyLoopDateRangePicker(
@@ -398,6 +439,52 @@ fun CreateListingContent(
   }
 }
 
+/**
+ * The Edit listing form before its listing is loaded: a spinner while it loads, or, if it could not
+ * be loaded, an error with "Retry". The offline banner shows above it while offline.
+ */
+@Composable
+private fun EditListingNotLoaded(
+    loadFailed: Boolean,
+    isOffline: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
+  Column(
+      modifier =
+          modifier
+              .fillMaxSize()
+              .background(MaterialTheme.colorScheme.background)
+              .testTag(C.Tag.create_listing_screen)
+  ) {
+    if (isOffline) OfflineBanner()
+    EditListingLoadState(loadFailed = loadFailed, onRetry = onRetry)
+  }
+}
+
+@Composable
+private fun EditListingLoadState(loadFailed: Boolean, onRetry: () -> Unit) {
+  Column(
+      modifier = Modifier.fillMaxSize().padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    if (!loadFailed) {
+      CircularProgressIndicator(modifier = Modifier.testTag(C.Tag.edit_listing_loading))
+    } else {
+      Text(
+          text = stringResource(R.string.edit_listing_load_error),
+          style = MaterialTheme.typography.bodyLarge,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.testTag(C.Tag.edit_listing_load_error),
+      )
+      Button(onClick = onRetry, modifier = Modifier.testTag(C.Tag.edit_listing_retry_button)) {
+        Text(stringResource(R.string.edit_listing_retry))
+      }
+    }
+  }
+}
+
 /** The error of a required field: shown only once the user has pressed "Publish". */
 @StringRes
 private fun requiredError(isMissing: Boolean, hasAttemptedPublish: Boolean, @StringRes res: Int) =
@@ -435,12 +522,13 @@ private fun priceError(uiState: CreateListingUiState): Int? =
         )
 
 /**
- * Dates in the wrong order or on the same day show their error right away, missing dates only after
- * "Publish".
+ * Dates in the wrong order or on the same day, or an edited window that leaves out a booking not
+ * over yet, show their error right away, missing dates only after "Publish".
  */
 @StringRes
 private fun availabilityError(uiState: CreateListingUiState): Int? =
     when {
+      uiState.isWindowMissingBookings -> R.string.edit_listing_window_missing_bookings
       uiState.isAvailabilityValid -> null
       uiState.availableFrom != null && uiState.availableTo != null ->
           R.string.create_listing_availability_invalid

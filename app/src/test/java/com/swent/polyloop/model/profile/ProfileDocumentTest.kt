@@ -42,6 +42,15 @@ class ProfileDocumentTest {
   }
 
   @Test
+  fun notANumberOrInfiniteRatingReadsAsZero() {
+    for (stored in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+      val profile = profileFromDocument("u1", mapOf("averageRating" to stored))
+
+      assertEquals(0.0, profile.averageRating, 0.0)
+    }
+  }
+
+  @Test
   fun wholeNumberRatingIsAccepted() {
     // Firestore returns 4 as a Long, not a Double.
     val profile = profileFromDocument("u1", mapOf("averageRating" to 4L))

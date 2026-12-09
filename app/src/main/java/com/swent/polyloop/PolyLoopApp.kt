@@ -333,10 +333,36 @@ private fun PolyLoopScaffold(
             onLenderClick = { ownerId -> openProfile(Screen.UserProfile.createRoute(ownerId)) },
             onOwnProfileClick = { openProfile(Screen.Profile.route) },
             onRequestSent = { id -> navController.navigate(Screen.Chat.createRoute(id)) },
+            onEdit = { id ->
+              // Like openProfile: the second tap of a double tap would push a second form.
+              if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                navController.navigate(Screen.EditListing.createRoute(id))
+              }
+            },
         )
       }
       composable(Screen.EditListing.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->
-        DummyScreen(Screen.EditListing.createRoute(entry.stringArg(Screen.ARG_LISTING_ID)))
+        val editListingViewModel: CreateListingViewModel =
+            viewModel(
+                factory =
+                    CreateListingViewModel.Factory(
+                        listingRepository = RepositoryProvider.listingRepository,
+                        authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
+                        listingId = entry.stringArg(Screen.ARG_LISTING_ID),
+                    )
+            )
+        CreateListingScreen(
+            viewModel = editListingViewModel,
+            onListingPublished = { id ->
+              // Replaces the form and the Listing detail it came from with a new one, which reads
+              // the listing again, so Back skips the form and the old detail.
+              navController.navigate(Screen.ListingDetail.createRoute(id)) {
+                popUpTo(Screen.ListingDetail.route) { inclusive = true }
+              }
+            },
+            onNavigateBack = { navController.popBackStack() },
+        )
       }
       composable(Screen.RentalDetail.route, stringArgument(Screen.ARG_RENTAL_ID)) { entry ->
         val rentalId = entry.stringArg(Screen.ARG_RENTAL_ID)
