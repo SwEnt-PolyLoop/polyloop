@@ -335,7 +335,7 @@
     <string name="menu_chat_list">Chats</string>
     <string name="menu_wallet">Wallet</string>
     <string name="menu_profile">Profile</string>
-    <string name="menu_admin_court_ruling">Court rulings</string>
+    <string name="menu_admin_review">Disputes to review</string>
     <string name="top_bar_menu">Menu</string>
     <string name="top_bar_profile">Profile</string>
     <string name="drawer_admin_badge">Admin</string>
@@ -627,7 +627,7 @@
     <string name="dispute_item_deposit_unknown_description">%1$s · deposit unknown</string>
     <string name="dispute_step_settle">Settle</string>
     <string name="dispute_step_llm">LLM proposal</string>
-    <string name="dispute_step_court">Court</string>
+    <string name="dispute_step_admin_review">Admin review</string>
     <string name="dispute_evidence">Evidence</string>
     <string name="dispute_evidence_hint">pickup vs return</string>
     <string name="dispute_unknown_person">Unknown user</string>
@@ -695,18 +695,18 @@
     <string name="dispute_llm_ai_note">Proposed by an AI model, which can be wrong.</string>
     <string name="dispute_llm_pending">Gemini is reading the photos…</string>
     <string name="dispute_llm_failed">The AI could not propose a split.</string>
-    <string name="dispute_llm_no_retry">It cannot be asked again. Reject the proposal to take the dispute to court.</string>
+    <string name="dispute_llm_no_retry">It cannot be asked again. Reject the proposal for an admin to decide the split.</string>
     <string name="dispute_llm_try_again">Try again</string>
     <string name="dispute_llm_reject">Reject</string>
     <string name="dispute_llm_answers">Answers</string>
     <string name="dispute_llm_accepted">Accepted</string>
     <string name="dispute_llm_waiting">Waiting</string>
     <string name="dispute_llm_waiting_for_other">You accepted. Waiting for %1$s.</string>
-    <string name="dispute_llm_footnote">If either party rejects, the deposit stays frozen until a court ruling is uploaded.</string>
+    <string name="dispute_llm_footnote">If either party rejects, an admin decides the split from the photos. The deposit stays held until then.</string>
     <string name="dispute_llm_reject_failed">Could not reject the proposal. Try again.</string>
     <string name="dispute_llm_retry_failed">Could not ask the AI again. Try again.</string>
     <string name="dispute_reject_title">Reject the LLM proposal?</string>
-    <string name="dispute_reject_text">The dispute goes to court and the deposit stays frozen. This cannot be undone.</string>
+    <string name="dispute_reject_text">An admin will decide the split from the photos, and their decision is final. This cannot be undone.</string>
 
     <!-- Handover -->
     <string name="handover_error">Could not load this rental.</string>
@@ -873,6 +873,6 @@
     <string name="review_request_not_answerable">This request can no longer be answered here.</string>
 
 
-    <!-- Shown next to a button that does nothing yet (Map, Cancel request, Recharge, Court rulings) -->
+    <!-- Shown next to a button that does nothing yet (Map, Cancel request, Recharge, Disputes to review) -->
     <string name="not_available_yet">Not available yet</string>
 </resources>

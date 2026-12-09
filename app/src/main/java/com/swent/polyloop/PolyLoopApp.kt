@@ -305,7 +305,7 @@ private fun PolyLoopScaffold(
             onNavigateBack = { navController.popBackStack() },
         )
       }
-      composable(Screen.AdminCourtRuling.route) { DummyScreen(Screen.AdminCourtRuling.route) }
+      composable(Screen.AdminReview.route) { DummyScreen(Screen.AdminReview.route) }
 
       composable(Screen.ListingDetail.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->
         val listingDetailViewModel: ListingDetailViewModel =

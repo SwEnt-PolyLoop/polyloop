@@ -8,8 +8,8 @@ Durable rules for any AI agent (and human) working in this repository. Read this
 **PolyLoop** is a peer-to-peer rental app for EPFL students (`com.swent.polyloop`): students rent out unused belongings and borrow what they need, protected by verified profiles, an in-app wallet (PolyPoints) and a refundable deposit. EPFL SwEnt course project, team of 7, 10 weeks.
 
 - Android, Kotlin, Jetpack Compose, Material 3. minSdk 28.
-- Backend is Firebase: Auth (email/password, verified `@epfl.ch` only), Firestore, Cloud Storage (photos, court-ruling PDFs), Cloud Functions (trusted logic; Gemini for dispute proposals and reading court rulings), Cloud Messaging.
-- Rental flow: request (rental price reserved) -> lender offers a deposit and gives the addresses -> borrower accepts, declines or counters once -> lender answers a counteroffer -> accepted (deposit reserved) -> pickup: condition photos + QR scan -> return: condition photos + QR scan -> lender confirms or flags damage -> direct settlement (auto-escalates after 30 days) -> Gemini proposes a split -> court ruling uploaded as PDF, reviewed by an admin. Late items are lost after a 3-day grace period.
+- Backend is Firebase: Auth (email/password, verified `@epfl.ch` only), Firestore, Cloud Storage (photos), Cloud Functions (trusted logic; Gemini for dispute proposals), Cloud Messaging.
+- Rental flow: request (rental price reserved) -> lender offers a deposit and gives the addresses -> borrower accepts, declines or counters once -> lender answers a counteroffer -> accepted (deposit reserved) -> pickup: condition photos + QR scan -> return: condition photos + QR scan -> lender confirms or flags damage -> direct settlement (auto-escalates after 30 days) -> Gemini proposes a split -> if either party rejects it, an admin decides the split from the condition photos. Late items are lost after a 3-day grace period.
 
 Before writing any code, read `docs/ARCHITECTURE.md` and `docs/SCREENS.md`. They are the source of truth for the architecture, the product rules and every screen.
 

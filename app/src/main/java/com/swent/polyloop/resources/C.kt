@@ -451,7 +451,7 @@ object C {
     const val drawer_name = "drawer_name"
     const val drawer_rating = "drawer_rating"
     const val drawer_admin_badge = "drawer_admin_badge"
-    const val drawer_court_rulings_not_available = "drawer_court_rulings_not_available"
+    const val drawer_admin_review_not_available = "drawer_admin_review_not_available"
 
     const val my_rentals_screen = "my_rentals_screen"
     const val my_rentals_title = "my_rentals_title"

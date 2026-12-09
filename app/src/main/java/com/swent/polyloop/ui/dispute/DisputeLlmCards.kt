@@ -204,7 +204,7 @@ private fun AnswerRow(name: String, accepted: Boolean, modifier: Modifier = Modi
   }
 }
 
-/** The reminder that rejecting freezes the deposit until a court ruling. */
+/** The reminder that rejecting lets an admin decide the split, with the deposit held until then. */
 @Composable
 internal fun LlmFootnote(modifier: Modifier = Modifier) {
   Text(

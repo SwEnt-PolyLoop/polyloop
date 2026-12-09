@@ -103,7 +103,7 @@ class DisputeUiStateTest {
     assertTrue(open.canEscalate)
     assertFalse(llm.canPropose)
     assertFalse(llm.canEscalate)
-    assertFalse(open.copy(stage = DisputeStage.COURT).canEscalate)
+    assertFalse(open.copy(stage = DisputeStage.ADMIN_REVIEW).canEscalate)
   }
 
   @Test

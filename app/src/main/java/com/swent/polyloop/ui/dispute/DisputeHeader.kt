@@ -173,5 +173,5 @@ private val DisputeStage.label: Int
       when (this) {
         DisputeStage.SETTLE -> R.string.dispute_step_settle
         DisputeStage.LLM_PROPOSAL -> R.string.dispute_step_llm
-        DisputeStage.COURT -> R.string.dispute_step_court
+        DisputeStage.ADMIN_REVIEW -> R.string.dispute_step_admin_review
       }

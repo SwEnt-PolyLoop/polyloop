@@ -8,7 +8,7 @@ import { parseRentalId, requireVerifiedEpfl } from "./rentalRules";
 
 /**
  * Callable `rejectLlmProposal` (see docs/ARCHITECTURE.md): the caller rejects the LLM proposal,
- * ready or failed, which sends the dispute to court. Input: `{rentalId}`.
+ * ready or failed, which sends the dispute to admin review. Input: `{rentalId}`.
  */
 export const rejectLlmProposal = onCall(async (request) => {
   try {

@@ -1280,15 +1280,13 @@ class PolyLoopAppTest {
   }
 
   @Test
-  fun menuHidesAdminCourtRulingFromNonAdmins() {
+  fun menuHidesAdminReviewFromNonAdmins() {
     setAppSignedIn(isAdmin = false)
 
     composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.drawerItem(Screen.Wallet.route)).assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(C.Tag.drawerItem(Screen.AdminCourtRuling.route))
-        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.drawerItem(Screen.AdminReview.route)).assertDoesNotExist()
   }
 
   @Test
@@ -1354,7 +1352,7 @@ class PolyLoopAppTest {
   }
 
   @Test
-  fun drawerListsCourtRulingsForAnAdminWhoSignsIn() {
+  fun drawerListsDisputesToReviewForAnAdminWhoSignsIn() {
     signInResult = AuthResult.Success(me)
     setApp()
     // Started signed out; Firebase knows the admin once they log in.
@@ -1366,7 +1364,7 @@ class PolyLoopAppTest {
     composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).performClick()
 
     composeTestRule
-        .onNodeWithTag(C.Tag.drawerItem(Screen.AdminCourtRuling.route))
+        .onNodeWithTag(C.Tag.drawerItem(Screen.AdminReview.route))
         .performScrollTo()
         .assertIsDisplayed()
   }

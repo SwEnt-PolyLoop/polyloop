@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  *
  * @property profile the signed-in user's profile; null when nobody is signed in, while it loads, or
  *   when the user has no profile. The header then shows placeholders.
- * @property isAdmin whether the signed-in user is an admin, so the drawer lists Court rulings;
+ * @property isAdmin whether the signed-in user is an admin, so the drawer lists Disputes to review;
  *   false while it is read, when nobody is signed in, and when it cannot be read (offline too).
  */
 data class DrawerUiState(val profile: UserProfile? = null, val isAdmin: Boolean = false)

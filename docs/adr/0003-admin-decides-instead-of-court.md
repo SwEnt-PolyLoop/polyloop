@@ -1,0 +1,4 @@
+<!-- Made with Claude. -->
+# An admin decides the split instead of a court ruling
+
+When a party rejects the LLM proposal, an admin decides the split of the deposit from both parties' pickup and return photos, the item and the deposit, and the decision is final. We first planned for the parties to take the dispute to a court and upload its ruling as a PDF, read by Gemini and checked by an admin. The team dropped it in favour of an admin's decision, which settles every dispute inside the app. The admin sees neither the LLM proposal, nor the parties' split proposals, nor the chat, for the reason given in docs/adr/0002: the decision should rest on the evidence, not on the offers. The parties add nothing either, so the admin's work is the same for every dispute. An admin who takes part in the rental cannot decide its dispute.
