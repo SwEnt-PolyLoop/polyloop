@@ -115,59 +115,7 @@ fun DisputeContent(
                 modifier = Modifier.align(Alignment.Center).testTag(C.Tag.dispute_loading)
             )
         uiState.loadFailed -> DisputeError(onRetry = actions.onRetry)
-        else ->
-            Column(
-                modifier =
-                    Modifier.verticalScroll(rememberScrollState())
-                        .padding(
-                            start = dimensionResource(R.dimen.dispute_screen_padding),
-                            top = dimensionResource(R.dimen.dispute_screen_padding_top),
-                            end = dimensionResource(R.dimen.dispute_screen_padding),
-                            bottom = dimensionResource(R.dimen.dispute_screen_padding),
-                        ),
-                verticalArrangement =
-                    Arrangement.spacedBy(dimensionResource(R.dimen.dispute_section_spacing)),
-            ) {
-              DisputeHeader(uiState)
-              if (uiState.refreshFailed) RefreshFailed(actions.onRetry)
-              when (uiState.stage) {
-                DisputeStage.SETTLE -> {
-                  EvidenceCard()
-                  ProposalCard(
-                      uiState,
-                      onStartEditing = actions.onStartEditing,
-                      onDraft = actions.onDraft,
-                      onCancel = actions.onCancelEditing,
-                      onSend = actions.onSendDraft,
-                      onAccept = actions.onAccept,
-                  )
-                  if (uiState.history.isNotEmpty()) HistoryCard(uiState, today)
-                }
-                DisputeStage.LLM_PROPOSAL -> {
-                  EscalationNoticeText(uiState)
-                  LlmProposalCard(uiState)
-                  // Without the bottom bar (while the LLM works), its errors show here, so an
-                  // answer refused because a new attempt started is not silently lost.
-                  if (!showsLlmAnswers(uiState)) LlmError(uiState.actionError)
-                  val llm = uiState.llmProposal
-                  if (llm?.hasSplit == true) {
-                    LlmAnswersCard(llm, otherName(uiState))
-                  }
-                  if (!uiState.isSettled) LlmFootnote()
-                }
-                DisputeStage.ADMIN_REVIEW -> {
-                  ComingSoonCard()
-                  EscalationNoticeText(uiState)
-                }
-              }
-              EscalationFooter(uiState, actions.onAskEscalate)
-              if (uiState.actionError == DisputeActionError.ESCALATE) {
-                ErrorText(
-                    text = stringResource(R.string.dispute_escalate_failed),
-                    modifier = Modifier.testTag(C.Tag.dispute_escalate_error),
-                )
-              }
-            }
+        else -> DisputeBody(uiState, actions, today)
       }
     }
     if (showsLlmAnswers(uiState)) {
@@ -181,6 +129,74 @@ fun DisputeContent(
   }
   if (uiState.isConfirmingEscalation) EscalateDialog(uiState, actions)
   if (uiState.isConfirmingReject) RejectDialog(uiState, actions)
+}
+
+/**
+ * The loaded dispute, scrolling: the header, a note if it could not be refreshed, the cards of its
+ * stage, and the escalation footer with its error.
+ */
+@Composable
+private fun DisputeBody(uiState: DisputeUiState, actions: DisputeActions, today: LocalDate) {
+  Column(
+      modifier =
+          Modifier.verticalScroll(rememberScrollState())
+              .padding(
+                  start = dimensionResource(R.dimen.dispute_screen_padding),
+                  top = dimensionResource(R.dimen.dispute_screen_padding_top),
+                  end = dimensionResource(R.dimen.dispute_screen_padding),
+                  bottom = dimensionResource(R.dimen.dispute_screen_padding),
+              ),
+      verticalArrangement =
+          Arrangement.spacedBy(dimensionResource(R.dimen.dispute_section_spacing)),
+  ) {
+    DisputeHeader(uiState)
+    if (uiState.refreshFailed) RefreshFailed(actions.onRetry)
+    when (uiState.stage) {
+      DisputeStage.SETTLE -> SettleCards(uiState, actions, today)
+      DisputeStage.LLM_PROPOSAL -> LlmProposalCards(uiState)
+      DisputeStage.ADMIN_REVIEW -> {
+        ComingSoonCard()
+        EscalationNoticeText(uiState)
+      }
+    }
+    EscalationFooter(uiState, actions.onAskEscalate)
+    if (uiState.actionError == DisputeActionError.ESCALATE) {
+      ErrorText(
+          text = stringResource(R.string.dispute_escalate_failed),
+          modifier = Modifier.testTag(C.Tag.dispute_escalate_error),
+      )
+    }
+  }
+}
+
+/** Direct settlement: the evidence, the proposal card and, once there is one, the history. */
+@Composable
+private fun SettleCards(uiState: DisputeUiState, actions: DisputeActions, today: LocalDate) {
+  EvidenceCard()
+  ProposalCard(
+      uiState,
+      onStartEditing = actions.onStartEditing,
+      onDraft = actions.onDraft,
+      onCancel = actions.onCancelEditing,
+      onSend = actions.onSendDraft,
+      onAccept = actions.onAccept,
+  )
+  if (uiState.history.isNotEmpty()) HistoryCard(uiState, today)
+}
+
+/** The LLM proposal: who escalated, the proposal, the answers once it has a split, the footnote. */
+@Composable
+private fun LlmProposalCards(uiState: DisputeUiState) {
+  EscalationNoticeText(uiState)
+  LlmProposalCard(uiState)
+  // Without the bottom bar (while the LLM works), its errors show here, so an answer refused
+  // because a new attempt started is not silently lost.
+  if (!showsLlmAnswers(uiState)) LlmError(uiState.actionError)
+  val llm = uiState.llmProposal
+  if (llm?.hasSplit == true) {
+    LlmAnswersCard(llm, otherName(uiState))
+  }
+  if (!uiState.isSettled) LlmFootnote()
 }
 
 /**
