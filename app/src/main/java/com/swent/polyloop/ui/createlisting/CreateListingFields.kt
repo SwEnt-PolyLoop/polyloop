@@ -233,12 +233,17 @@ internal fun AvailabilityField(
 }
 
 /**
- * The pinned bottom bar with the full-width "Publish" button, like Listing detail's RequestBar. The
- * button is disabled while publishing and while [isOffline]; offline and not publishing, a line
- * under it says why.
+ * The pinned bottom bar with the full-width button, which reads [label] ("Publish", or "Save" when
+ * editing). The button is disabled while publishing and while [isOffline]; offline and not
+ * publishing, a line under it says why.
  */
 @Composable
-internal fun PublishBar(isPublishing: Boolean, isOffline: Boolean, onPublish: () -> Unit) {
+internal fun PublishBar(
+    isPublishing: Boolean,
+    isOffline: Boolean,
+    onPublish: () -> Unit,
+    label: String = stringResource(R.string.create_listing_publish),
+) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
       HorizontalDivider()
@@ -261,7 +266,7 @@ internal fun PublishBar(isPublishing: Boolean, isOffline: Boolean, onPublish: ()
           )
           Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         }
-        Text(stringResource(R.string.create_listing_publish))
+        Text(label)
       }
       if (isOffline && !isPublishing) {
         Text(

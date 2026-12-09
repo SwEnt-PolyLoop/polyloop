@@ -11,7 +11,12 @@ data class Message(
     val text: String,
     val sentAt: Instant,
     val type: MessageType,
-)
+) {
+  companion object {
+    /** Longest message a user can send, in characters; `firestore.rules` refuses longer ones. */
+    const val MAX_TEXT_LENGTH = 1_000
+  }
+}
 
 enum class MessageType {
   /** Written by the lender or the borrower in the chat. */

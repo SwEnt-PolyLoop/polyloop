@@ -114,6 +114,9 @@ class PolyLoopAppTest {
           pickupArea = "Ecublens",
       )
 
+  /** What [listingRepository] returns for [listing]'s id: [listing], until an edit is saved. */
+  private var storedListing = listing
+
   /** In-memory listings, so screens wired to RepositoryProvider never reach Firestore. */
   private val listingRepository =
       object : ListingRepository {
@@ -126,7 +129,19 @@ class PolyLoopAppTest {
             Result.success(listOf(listing))
 
         override suspend fun getListing(id: String): Result<Listing?> =
-            Result.success(listing.takeIf { it.id == id })
+            Result.success(storedListing.takeIf { it.id == id })
+
+        override suspend fun getAddresses(id: String): Result<ListingAddresses?> =
+            Result.success(ListingAddresses("Route Cantonale 1, Ecublens", "Avenue Piccard 2"))
+
+        override suspend fun updateListing(
+            listing: Listing,
+            addresses: ListingAddresses,
+            photos: List<String>,
+        ): Result<Unit> {
+          storedListing = listing.copy(photoUrls = photos)
+          return Result.success(Unit)
+        }
 
         override suspend fun getBookedRanges(id: String) = Result.success(emptyList<BookedRange>())
 
@@ -337,7 +352,8 @@ class PolyLoopAppTest {
         when (screen) {
           Screen.Auth -> C.Tag.auth_login_button
           Screen.Browse -> C.Tag.browse_screen
-          Screen.CreateListing -> C.Tag.create_listing_screen
+          Screen.CreateListing,
+          Screen.EditListing -> C.Tag.create_listing_screen
           Screen.MyRentals -> C.Tag.my_rentals_screen
           Screen.ChatList -> C.Tag.chat_list_screen
           Screen.Chat -> C.Tag.chat_screen
@@ -1392,6 +1408,29 @@ class PolyLoopAppTest {
   }
 
   @Test
+  fun savingAnEditOpensTheListingAgainAndBackSkipsTheForm() {
+    // Three uploaded photos, so the form can be saved as it loads.
+    storedListing = listing.copy(photoUrls = List(3) { "https://example.com/$it.jpg" })
+    setAppSignedInAsOwner()
+    openListingDetail()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).performClick()
+    waitForTag(C.Tag.create_listing_title_field)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_title_field)
+        .performTextReplacement("Bigger tent")
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentDestination?.route == Screen.ListingDetail.route
+    }
+
+    waitForTag(C.Tag.listing_detail_title)
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_title).assertTextEquals("Bigger tent")
+    // The form and the Listing detail it came from are gone: Back leads to Browse.
+    assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
+  }
+
+  @Test
   fun everyRouteWithAnArgumentIsRegistered() {
     setAppSignedIn()
     val routes =
@@ -1693,61 +1732,76 @@ class PolyLoopAppTest {
     assertEquals("New me", profileRepository.profiles.single { it.uid == "me" }.name)
   }
 
-  /** Opens Edit profile from the profile, as [me], over Browse and Profile. */
-  private fun openEditProfile() {
+  /** Opens Edit profile from the profile, as [me], over Browse and Profile, and types a name. */
+  private fun openEditProfileAndTypeAName() {
     setAppSignedIn()
     composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
     waitForTag(C.Tag.profile_edit_button)
     composeTestRule.onNodeWithTag(C.Tag.profile_edit_button).performScrollTo().performClick()
     waitForTag(C.Tag.edit_profile_name_field)
-  }
-
-  @Test
-  fun editProfileShowsABackArrowInsteadOfTheMenuAndProfileButtons() {
-    openEditProfile()
-
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).assertDoesNotExist()
-  }
-
-  @Test
-  fun backArrowOnEditProfileGoesBackToTheProfileWithoutSaving() {
-    openEditProfile()
     composeTestRule.onNodeWithTag(C.Tag.edit_profile_name_field).performTextReplacement("New me")
+  }
 
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).performClick()
+  @Test
+  fun editProfileShowsTheMenuAndProfileButtons() {
+    openEditProfileAndTypeAName()
+
+    composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).assertIsDisplayed()
+  }
+
+  @Test
+  fun discardAfterBackOnAChangedEditProfileReturnsToTheProfileWithoutSaving() {
+    openEditProfileAndTypeAName()
+
+    // Once the screen has caught up with the typed name, as a user's Back would.
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog_confirm).performClick()
 
     assertCurrentScreen(Screen.Profile)
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).assertDoesNotExist()
+    assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
     assertEquals("Me", profileRepository.profiles.single { it.uid == "me" }.name)
   }
 
   @Test
-  fun backArrowOnEditProfileWaitsWhileTheProfileSaves() {
-    openEditProfile()
-    val gate = CompletableDeferred<Unit>()
-    profileRepository.gate = gate
-    composeTestRule.onNodeWithTag(C.Tag.edit_profile_name_field).performTextReplacement("New me")
-    composeTestRule.onNodeWithTag(C.Tag.edit_profile_save_button).performClick()
+  fun aDrawerItemOnAChangedEditProfileAsksThenOpensItOnDiscard() {
+    openEditProfileAndTypeAName()
 
-    composeTestRule.onNodeWithTag(C.Tag.top_bar_back_button).performClick()
+    openFromMenu(Screen.MyRentals)
 
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog).assertIsDisplayed()
     assertCurrentScreen(Screen.EditProfile)
-    gate.complete(Unit)
-    assertCurrentScreen(Screen.Profile)
-    assertEquals("New me", profileRepository.profiles.single { it.uid == "me" }.name)
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog_confirm).performClick()
+    assertCurrentScreen(Screen.MyRentals)
+    assertEquals("Me", profileRepository.profiles.single { it.uid == "me" }.name)
   }
 
   @Test
-  fun doubleTapOnTheBackArrowOfEditProfileStaysOnTheProfile() {
-    openEditProfile()
+  fun theProfileButtonOnAChangedEditProfileStaysOnKeepEditing() {
+    openEditProfileAndTypeAName()
 
-    doubleTap(C.Tag.top_bar_back_button)
+    composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog_keep_editing).performClick()
 
+    assertCurrentScreen(Screen.EditProfile)
+    composeTestRule.onNodeWithTag(C.Tag.edit_profile_name_field).assertTextContains("New me")
+  }
+
+  @Test
+  fun aDrawerItemWhileEditProfileSavesDoesNothingAndTheSaveEnds() {
+    openEditProfileAndTypeAName()
+    val gate = CompletableDeferred<Unit>()
+    profileRepository.gate = gate
+    composeTestRule.onNodeWithTag(C.Tag.edit_profile_save_button).performClick()
+
+    openFromMenu(Screen.MyRentals)
+
+    assertCurrentScreen(Screen.EditProfile)
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog).assertDoesNotExist()
+    gate.complete(Unit)
     assertCurrentScreen(Screen.Profile)
-    assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
+    assertEquals("New me", profileRepository.profiles.single { it.uid == "me" }.name)
   }
 
   @Test
@@ -1784,7 +1838,7 @@ class PolyLoopAppTest {
     composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
 
     assertCurrentScreen(Screen.Browse)
-    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog).assertDoesNotExist()
   }
 
   @Test
@@ -1794,9 +1848,9 @@ class PolyLoopAppTest {
 
     openFromMenu(Screen.MyRentals)
 
-    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog).assertIsDisplayed()
     assertCurrentScreen(Screen.CreateListing)
-    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_confirm).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog_confirm).performClick()
     assertCurrentScreen(Screen.MyRentals)
   }
 
@@ -1807,7 +1861,7 @@ class PolyLoopAppTest {
 
     openFromMenu(Screen.CreateListing)
 
-    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_dialog).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog).assertDoesNotExist()
     assertCurrentScreen(Screen.CreateListing)
     composeTestRule.onNodeWithTag(C.Tag.create_listing_title_field).assertTextContains("Tent")
   }
@@ -1818,7 +1872,7 @@ class PolyLoopAppTest {
     openCreateListingAndTypeATitle()
 
     composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.create_listing_discard_keep_editing).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.discard_dialog_keep_editing).performClick()
 
     assertCurrentScreen(Screen.CreateListing)
     composeTestRule.onNodeWithTag(C.Tag.create_listing_title_field).assertTextContains("Tent")

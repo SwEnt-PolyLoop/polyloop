@@ -3,7 +3,6 @@
 package com.swent.polyloop
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -153,7 +152,6 @@ private fun PolyLoopScaffold(
     onMenuClick: () -> Unit,
 ) {
   val leaveGuard = LocalLeaveGuard.current
-  val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
   Scaffold(
       topBar = {
         if (currentRoute != null && currentRoute != Screen.Auth.route) {
@@ -162,20 +160,6 @@ private fun PolyLoopScaffold(
               onProfileClick = {
                 leaveGuard.leave { navigationActions.navigateTo(Screen.Profile) }
               },
-              // The menu and profile buttons would drop Edit profile's edits, so it gets a back
-              // arrow instead. The arrow acts as Back, so it waits too while a save or a password
-              // change runs; a second tap while Edit profile leaves does not also leave the
-              // profile.
-              onBackClick =
-                  if (currentRoute == Screen.EditProfile.route) {
-                    {
-                      if (navController.currentDestination?.route == Screen.EditProfile.route) {
-                        backDispatcher?.onBackPressed()
-                      }
-                    }
-                  } else {
-                    null
-                  },
           )
         }
       }
@@ -317,6 +301,7 @@ private fun PolyLoopScaffold(
         EditProfileScreen(
             viewModel = editProfileViewModel,
             onSaved = { navController.popBackStack(Screen.EditProfile.route, inclusive = true) },
+            onNavigateBack = { navController.popBackStack() },
         )
       }
       composable(Screen.AdminReview.route) { DummyScreen(Screen.AdminReview.route) }
@@ -348,10 +333,36 @@ private fun PolyLoopScaffold(
             onLenderClick = { ownerId -> openProfile(Screen.UserProfile.createRoute(ownerId)) },
             onOwnProfileClick = { openProfile(Screen.Profile.route) },
             onRequestSent = { id -> navController.navigate(Screen.Chat.createRoute(id)) },
+            onEdit = { id ->
+              // Like openProfile: the second tap of a double tap would push a second form.
+              if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                navController.navigate(Screen.EditListing.createRoute(id))
+              }
+            },
         )
       }
       composable(Screen.EditListing.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->
-        DummyScreen(Screen.EditListing.createRoute(entry.stringArg(Screen.ARG_LISTING_ID)))
+        val editListingViewModel: CreateListingViewModel =
+            viewModel(
+                factory =
+                    CreateListingViewModel.Factory(
+                        listingRepository = RepositoryProvider.listingRepository,
+                        authRepository = RepositoryProvider.authRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
+                        listingId = entry.stringArg(Screen.ARG_LISTING_ID),
+                    )
+            )
+        CreateListingScreen(
+            viewModel = editListingViewModel,
+            onListingPublished = { id ->
+              // Replaces the form and the Listing detail it came from with a new one, which reads
+              // the listing again, so Back skips the form and the old detail.
+              navController.navigate(Screen.ListingDetail.createRoute(id)) {
+                popUpTo(Screen.ListingDetail.route) { inclusive = true }
+              }
+            },
+            onNavigateBack = { navController.popBackStack() },
+        )
       }
       composable(Screen.RentalDetail.route, stringArgument(Screen.ARG_RENTAL_ID)) { entry ->
         val rentalId = entry.stringArg(Screen.ARG_RENTAL_ID)

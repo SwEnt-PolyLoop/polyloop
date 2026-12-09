@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swent.polyloop.R
+import com.swent.polyloop.model.wallet.STARTING_BALANCE_ROW_ID
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.model.wallet.WalletTransaction
 import com.swent.polyloop.model.wallet.WalletTransactionType
@@ -367,7 +368,7 @@ private fun TransactionRow(transaction: WalletTransaction, today: LocalDate) {
         text =
             stringResource(
                 R.string.wallet_row_title,
-                stringResource(transaction.type.labelRes),
+                stringResource(transaction.labelRes),
                 detail,
             ),
         style = MaterialTheme.typography.bodyMedium,
@@ -409,6 +410,14 @@ private fun WalletError(errorMsg: String, onRetry: () -> Unit, modifier: Modifie
     }
   }
 }
+
+/** The label of a row: the type's, except for the starting balance, a recharge of its own. */
+@get:StringRes
+private val WalletTransaction.labelRes: Int
+  get() =
+      if (type == WalletTransactionType.RECHARGE && id == STARTING_BALANCE_ROW_ID)
+          R.string.wallet_starting_balance
+      else type.labelRes
 
 @get:StringRes
 private val WalletTransactionType.labelRes: Int

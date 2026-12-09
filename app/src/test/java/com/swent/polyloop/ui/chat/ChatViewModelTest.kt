@@ -237,6 +237,15 @@ class ChatViewModelTest {
   }
 
   @Test
+  fun aDraftStopsAtTheLongestMessage() {
+    val vm = viewModel()
+
+    vm.onDraftChange("a".repeat(Message.MAX_TEXT_LENGTH + 50))
+
+    assertEquals("a".repeat(Message.MAX_TEXT_LENGTH), vm.uiState.value.draft)
+  }
+
+  @Test
   fun sendingClearsTheDraftAndShowsTheMessage() {
     val vm = viewModel()
     vm.onDraftChange("See you at 5?")
@@ -262,6 +271,38 @@ class ChatViewModelTest {
     }
 
     assertEquals(0, chat.sendMessageCalls)
+  }
+
+  @Test
+  fun offlineSendIsDisabledAndKeepsTheDraftWithoutSendingIt() {
+    val vm = viewModel(connectivity = FakeConnectivityRepository(online = false))
+    vm.onDraftChange("Hello")
+
+    assertFalse(vm.uiState.value.canSend)
+    vm.send()
+
+    // Nothing is queued, so the sync can never mark the replies received meanwhile as read.
+    assertEquals(0, chat.sendMessageCalls)
+    assertEquals("Hello", vm.uiState.value.draft)
+    assertFalse(vm.uiState.value.sendFailed)
+  }
+
+  @Test
+  fun goingOfflineDisablesSendAndBackOnlineSendsTheKeptDraft() {
+    val connectivity = FakeConnectivityRepository()
+    val vm = viewModel(connectivity = connectivity)
+    vm.onDraftChange("Hello")
+
+    connectivity.setOnline(false)
+    assertFalse(vm.uiState.value.canSend)
+    assertEquals("Hello", vm.uiState.value.draft)
+
+    connectivity.setOnline(true)
+    assertTrue(vm.uiState.value.canSend)
+    vm.send()
+
+    assertEquals(1, chat.sendMessageCalls)
+    assertEquals("Hello", vm.uiState.value.messages.last().text)
   }
 
   @Test

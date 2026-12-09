@@ -763,11 +763,12 @@ class HandoverViewModelTest {
         val photo =
             HandoverPhoto(
                 "$takenBy$it",
+                takenBy,
                 phase,
                 Instant.ofEpochSecond(it.toLong()),
                 "url$it",
             )
-        StoredPhoto(rentalId, takenBy, photo)
+        StoredPhoto(rentalId, photo)
       }
 
   @Test

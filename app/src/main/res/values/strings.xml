@@ -8,6 +8,9 @@
     <string name="browse_search_hint">Search items</string>
     <string name="browse_clear_search">Clear search</string>
     <string name="browse_category_all">All</string>
+    <!-- Browse distance chips: the farthest a listing may be, e.g. "5 km", or no limit -->
+    <string name="browse_distance_km">%1$d km</string>
+    <string name="browse_distance_any">Any</string>
     <!-- The Browse chip that opens the date picker, before any day is chosen -->
     <string name="browse_dates">Dates</string>
     <!-- The days chosen on Browse, e.g. "15 – 17 Oct" -->
@@ -34,6 +37,10 @@
     <!-- Offline banner -->
     <string name="offline_banner">You\'re offline. Some actions are paused until you reconnect.</string>
 
+    <!-- The buttons of the dialog asked before leaving a form with unsaved changes -->
+    <string name="discard_dialog_discard">Discard</string>
+    <string name="discard_dialog_keep_editing">Keep editing</string>
+
     <!-- Listing card -->
     <string name="listing_card_price">%1$d PP</string>
     <string name="listing_card_per_day">/ day</string>
@@ -54,6 +61,7 @@
     <string name="listing_detail_pickup_caption">Pickup area · exact address after acceptance</string>
     <string name="pickup_map_description">Map of the pickup area</string>
     <string name="listing_detail_request_dates">Request dates</string>
+    <string name="listing_detail_edit">Edit</string>
     <string name="listing_detail_error_fallback">Could not load the listing</string>
     <string name="listing_detail_retry">Retry</string>
     <string name="listing_detail_not_found">This listing is no longer available.</string>
@@ -116,6 +124,8 @@
     <string name="edit_profile_cancel">Cancel</string>
     <string name="edit_profile_show_password">Show password</string>
     <string name="edit_profile_hide_password">Hide password</string>
+    <string name="edit_profile_discard_title">Discard your changes?</string>
+    <string name="edit_profile_discard_text">Your changes will be lost.</string>
 
     <!-- My rentals -->
     <string name="my_rentals_title">My rentals</string>
@@ -141,11 +151,11 @@
     <string name="my_rentals_badge_counter_received">Counteroffer received</string>
     <!-- e.g. "45 PP reserved · 180 PP deposit offered" -->
     <string name="my_rentals_offer_sent_line">%1$d PP reserved · %2$d PP deposit offered</string>
-    <!-- e.g. "180 PP deposit offered · expires 22 Oct" -->
-    <string name="my_rentals_offer_received_line">%1$d PP deposit offered · expires %2$s</string>
+    <!-- e.g. "180 PP deposit offered · answer by 21 Oct", the last day it can be answered -->
+    <string name="my_rentals_offer_received_line">%1$d PP deposit offered · answer by %2$s</string>
     <string name="my_rentals_offer_expired_line">%1$d PP deposit offered · expired</string>
-    <!-- e.g. "120 PP counteroffer · expires 22 Oct" -->
-    <string name="my_rentals_counter_line">%1$d PP counteroffer · expires %2$s</string>
+    <!-- e.g. "120 PP counteroffer · answer by 21 Oct" -->
+    <string name="my_rentals_counter_line">%1$d PP counteroffer · answer by %2$s</string>
     <string name="my_rentals_open_chat">Open chat</string>
     <string name="my_rentals_answer_in_chat">Answer in chat</string>
     <string name="my_rentals_pickup_on">Pickup %1$s</string>
@@ -196,6 +206,7 @@
     <!-- The type, then the item or the date, e.g. "Deposit held · Camping tent", "Recharge · 3 Oct" -->
     <string name="wallet_row_title">%1$s · %2$s</string>
     <string name="wallet_type_recharge">Recharge</string>
+    <string name="wallet_starting_balance">Starting balance</string>
     <string name="wallet_type_rental_payment">Rental payment</string>
     <string name="wallet_type_rental_price_released">Rental price returned</string>
     <string name="wallet_type_late_fee">Late fee received</string>
@@ -242,12 +253,19 @@
     <string name="create_listing_publish_needs_connection">Connect to the internet to publish.</string>
     <string name="create_listing_discard_title">Discard this listing?</string>
     <string name="create_listing_discard_text">Your photos and details will be lost.</string>
-    <string name="create_listing_discard">Discard</string>
-    <string name="create_listing_keep_editing">Keep editing</string>
     <string name="edit_listing_discard_title">Discard your changes?</string>
     <string name="edit_listing_discard_text">Your changes to this listing will be lost.</string>
     <string name="create_listing_publish_error">Could not publish the listing. Please try again.</string>
     <string name="create_listing_headline">New listing</string>
+    <string name="edit_listing_headline">Edit listing</string>
+    <string name="edit_listing_save">Save</string>
+    <string name="edit_listing_save_error">Could not save the listing. Please try again.</string>
+    <string name="edit_listing_save_may_apply_later">Your changes aren\'t confirmed yet. They will be saved once your phone is back online.</string>
+    <string name="edit_listing_text_too_long">Too long: shorten it to save the listing.</string>
+    <string name="edit_listing_window_missing_bookings">The dates must still include every booking that isn\'t over yet.</string>
+    <string name="edit_listing_window_hint">Pending requests for days you remove are declined.</string>
+    <string name="edit_listing_load_error">Could not load the listing.</string>
+    <string name="edit_listing_retry">Retry</string>
     <string name="create_listing_category_label">Category</string>
     <string name="create_listing_category_required">Please choose a category.</string>
     <string name="create_listing_description_label">Description</string>
@@ -306,7 +324,6 @@
     <string name="menu_admin_review">Disputes to review</string>
     <string name="top_bar_menu">Menu</string>
     <string name="top_bar_profile">Profile</string>
-    <string name="top_bar_back">Back</string>
     <string name="drawer_admin_badge">Admin</string>
 
     <!-- Authentication -->
@@ -403,13 +420,13 @@
     <string name="chat_offer_badge_answer">Your answer</string>
     <string name="chat_offer_badge_waiting">Waiting</string>
     <string name="chat_offer_amount_mine">%1$d PP deposit</string>
-    <!-- e.g. "Waiting for Ana. Expires 22 Oct." -->
-    <string name="chat_offer_note_waiting">Waiting for %1$s. Expires %2$s.</string>
-    <string name="chat_offer_note_expires">Expires %1$s.</string>
+    <!-- e.g. "Waiting for Ana. Answer due by 21 Oct.", the last day the offer can be answered -->
+    <string name="chat_offer_note_waiting">Waiting for %1$s. Answer due by %2$s.</string>
+    <string name="chat_offer_note_answer_by">Answer by %1$s.</string>
     <string name="chat_offer_note_expired">This offer has expired and can no longer be answered.</string>
     <string name="offer_expired">Offer expired</string>
-    <!-- e.g. "Your offer was 180 PP. Expires 24 Oct." -->
-    <string name="chat_offer_note_counter">Your offer was %1$d PP. Expires %2$s.</string>
+    <!-- e.g. "Your offer was 180 PP. Answer by 23 Oct." -->
+    <string name="chat_offer_note_counter">Your offer was %1$d PP. Answer by %2$s.</string>
     <string name="chat_offer_counter_hint">Their offer: %1$d PP. You can counter only once, and the lender can then only accept or decline.</string>
     <plurals name="chat_offer_overlapping">
         <item quantity="one">Accepting declines %1$d request with overlapping dates.</item>
@@ -438,12 +455,12 @@
     <string name="rental_detail_status_offer_received">Offer received</string>
     <string name="rental_detail_status_counter_sent">Counteroffer sent</string>
     <string name="rental_detail_status_counter_received">Counteroffer received</string>
-    <!-- e.g. "Deposit offer: 180 PP. Expires 22 Oct. Answer in the chat." -->
-    <string name="rental_detail_offer_body_answer">Deposit offer: %1$d PP. Expires %2$s. Answer in the chat.</string>
-    <string name="rental_detail_offer_body_waiting">Deposit offer: %1$d PP. Expires %2$s. Waiting for the answer.</string>
+    <!-- e.g. "Deposit offer: 180 PP. Answer by 21 Oct in the chat.", the last day it can be answered -->
+    <string name="rental_detail_offer_body_answer">Deposit offer: %1$d PP. Answer by %2$s in the chat.</string>
+    <string name="rental_detail_offer_body_waiting">Deposit offer: %1$d PP. Answer due by %2$s.</string>
     <string name="rental_detail_offer_body_expired">Deposit offer: %1$d PP. This offer has expired.</string>
-    <string name="rental_detail_counter_body_answer">Counteroffer: %1$d PP. Expires %2$s. Answer in the chat.</string>
-    <string name="rental_detail_counter_body_waiting">Counteroffer: %1$d PP. Expires %2$s. Waiting for the answer.</string>
+    <string name="rental_detail_counter_body_answer">Counteroffer: %1$d PP. Answer by %2$s in the chat.</string>
+    <string name="rental_detail_counter_body_waiting">Counteroffer: %1$d PP. Answer due by %2$s.</string>
     <string name="rental_detail_offer_label">Deposit offer</string>
     <!-- The headline of an accepted rental, e.g. "Pickup on 1 Oct" -->
     <string name="rental_detail_accepted_headline">Pickup on %1$s</string>
