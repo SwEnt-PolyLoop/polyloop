@@ -133,6 +133,25 @@ describe("deleteListing", () => {
     },
   );
 
+  it("gives the owner's slot back, once, and never takes the count below 0", async () => {
+    const who = people();
+    const counted = await listing(who.lender);
+    const profile = db.doc(`users/${who.lender}`);
+    const listingCount = async () => (await profile.get()).get("listingCount");
+    await profile.set({ listingCount: 3 });
+
+    await remove(who.lender, counted);
+    await remove(who.lender, counted);
+    expect(await listingCount()).toBe(2);
+
+    // Not counted (created before the count existed), or malformed: left as it is.
+    for (const stored of [0, 2.5]) {
+      await profile.set({ listingCount: stored });
+      await remove(who.lender, await listing(who.lender));
+      expect(await listingCount()).toBe(stored);
+    }
+  });
+
   it("refuses someone else's listing, and writes nothing", async () => {
     const who = people();
     const id = await listing(who.lender);

@@ -11,9 +11,10 @@ const IN_PROGRESS = ["ACCEPTED", "ACTIVE", "OVERDUE", "RETURNED", "DISPUTED"];
 
 /**
  * Deletes the owner's listing in one transaction, after declining every request still waiting on
- * it, each borrower getting their held price back (see docs/ARCHITECTURE.md, "Listings"). Rentals
- * in any other status, and the photos in Storage, are left as they are: rentals and chats keep
- * showing the item's title and photo.
+ * it, each borrower getting their held price back (see docs/ARCHITECTURE.md, "Listings"), and
+ * lowers the owner's `listingCount` by 1, so the listing no longer counts toward the limit of 10.
+ * Rentals in any other status, and the photos in Storage, are left as they are: rentals and chats
+ * keep showing the item's title and photo.
  *
  * @param db the Firestore database.
  * @param ownerId the caller, who must own the listing.
@@ -48,10 +49,15 @@ export async function deleteListingInTransaction(
     }
     const pending = rentals.filter((rental) => rental.data().status === "REQUESTED");
     const releases = await readDeclineReleases(tx, pending, new Map());
+    const profileRef = db.collection("users").doc(ownerId);
+    const count = (await tx.get(profileRef)).get("listingCount");
 
     declineAll(tx, pending, releases, "Listing deleted · request declined", ownerId);
     tx.delete(listingRef.collection("private").doc("addresses"));
     tx.delete(listingRef);
+    // Only a count the app could have raised. A listing from before the count existed (#675) may
+    // find it at 0, and a malformed one (only the console could write it) is left as it is.
+    if (Number.isInteger(count) && count > 0) tx.update(profileRef, { listingCount: count - 1 });
   });
 }
 
