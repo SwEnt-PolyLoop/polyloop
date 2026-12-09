@@ -51,6 +51,8 @@ class BrowseFiltersTest {
 
   @get:Rule val composeTestRule = createComposeRule()
 
+  private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
   private val electronics = ListingCategory.ELECTRONICS
   private val sports = ListingCategory.SPORTS_OUTDOOR
 
@@ -59,6 +61,8 @@ class BrowseFiltersTest {
   private val queries = mutableListOf<String>()
   private val clickedCategories = mutableListOf<ListingCategory>()
   private var allClicks = 0
+  private var radius by mutableStateOf(DistanceRadius.ANY)
+  private val clickedRadii = mutableListOf<DistanceRadius>()
 
   /** The days drawn by [BrowseFilters], like [filter]. */
   private var dates by mutableStateOf<BrowseDates?>(null)
@@ -66,7 +70,7 @@ class BrowseFiltersTest {
   private var clearDatesClicks = 0
   private val today = LocalDate.of(2026, 10, 13)
 
-  private fun setFilters(initial: ListingFilter = ListingFilter()) {
+  private fun setFilters(initial: ListingFilter = ListingFilter(), showDistance: Boolean = false) {
     filter = initial
     composeTestRule.setContent {
       PolyLoopTheme {
@@ -79,10 +83,16 @@ class BrowseFiltersTest {
             onDatesClick = { datesClicks++ },
             onClearDates = { clearDatesClicks++ },
             today = today,
+            radius = radius,
+            showDistance = showDistance,
+            onRadiusClick = { clickedRadii.add(it) },
         )
       }
     }
   }
+
+  private fun distanceChip(radius: DistanceRadius) =
+      composeTestRule.onNodeWithTag(C.Tag.browseDistanceChip(radius))
 
   /**
    * Scrolls the chip row to the chip with [tag] and returns it. The row is lazy, so a chip off
@@ -194,6 +204,53 @@ class BrowseFiltersTest {
 
     assertEquals(1, allClicks)
     assertEquals(emptyList<ListingCategory>(), clickedCategories)
+  }
+
+  // --- Distance chips ---
+
+  @Test
+  fun distanceChipsAreHiddenWithoutAPosition() {
+    setFilters(showDistance = false)
+
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_chips).assertDoesNotExist()
+  }
+
+  @Test
+  fun distanceChipsShowTheirLabelsWithAnySelected() {
+    setFilters(showDistance = true)
+
+    distanceChip(DistanceRadius.KM_1)
+        .assertTextEquals(context.getString(R.string.browse_distance_km, 1))
+        .assertIsNotSelected()
+    distanceChip(DistanceRadius.KM_5)
+        .assertTextEquals(context.getString(R.string.browse_distance_km, 5))
+        .assertIsNotSelected()
+    distanceChip(DistanceRadius.KM_10)
+        .assertTextEquals(context.getString(R.string.browse_distance_km, 10))
+        .assertIsNotSelected()
+    distanceChip(DistanceRadius.ANY)
+        .assertTextEquals(context.getString(R.string.browse_distance_any))
+        .assertIsSelected()
+  }
+
+  @Test
+  fun theSelectionFollowsTheRadius() {
+    setFilters(showDistance = true)
+
+    radius = DistanceRadius.KM_5
+
+    distanceChip(DistanceRadius.KM_5).assertIsSelected()
+    distanceChip(DistanceRadius.ANY).assertIsNotSelected()
+  }
+
+  @Test
+  fun clickingADistanceChipReportsItsRadius() {
+    setFilters(showDistance = true)
+
+    distanceChip(DistanceRadius.KM_10).performClick()
+    distanceChip(DistanceRadius.KM_1).performClick()
+
+    assertEquals(listOf(DistanceRadius.KM_10, DistanceRadius.KM_1), clickedRadii)
   }
 
   // --- Dates chip ---

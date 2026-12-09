@@ -17,6 +17,7 @@ import com.swent.polyloop.model.listing.search
 import com.swent.polyloop.model.location.LocationRepository
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.location.distanceMeters
+import com.swent.polyloop.model.location.shownMeters
 import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.components.firstRequestDay
 import com.swent.polyloop.ui.components.isRequestable
@@ -34,6 +35,19 @@ enum class BrowseView {
   LIST,
   /** As pins on a map. */
   MAP,
+}
+
+/**
+ * How far from the phone a listing may be to show on Browse.
+ *
+ * @property meters the farthest distance kept, as the card shows it ([shownMeters]), inclusive, or
+ *   null to keep every listing, those without a distance included.
+ */
+enum class DistanceRadius(val meters: Int?) {
+  KM_1(1_000),
+  KM_5(5_000),
+  KM_10(10_000),
+  ANY(null),
 }
 
 /**
@@ -70,12 +84,15 @@ data class BrowseDates(val start: LocalDate, val end: LocalDate, val today: Loca
  * blank when the failure carried no message, and the screen then shows a generic text. While
  * [isOffline], the screen shows its offline state instead; the listings already loaded are kept for
  * when the connection comes back. [view] is whether the listings show as a list or on a map; both
- * follow the same [filter] and [dates]. [selectedPoint] is the point of the pin the user tapped on
- * the map, or null when none is; [BrowseViewModel] only keeps it while a pin is at that point.
- * [listings] are sorted by distance from the phone, those without a distance last;
+ * follow the same [filter], [dates] and [radius]. [selectedPoint] is the point of the pin the user
+ * tapped on the map, or null when none is; [BrowseViewModel] only keeps it while a pin is at that
+ * point. [listings] are sorted by distance from the phone, those without a distance last;
  * [distancesMeters] maps the id of each listing that has a distance to that distance in meters, and
  * is empty while the position is unknown. [dates] are the days the borrower picked, or null to show
  * the listings of every day, and [isDatePickerOpen] is true while the date picker is shown.
+ * [hasPosition] is true once the phone's position is known; only then can the user pick a [radius]
+ * other than [DistanceRadius.ANY], which hides the listings farther than it, as their card shows
+ * the distance ([shownMeters]), and those without a distance.
  */
 data class BrowseUiState(
     val isLoading: Boolean = false,
@@ -86,6 +103,8 @@ data class BrowseUiState(
     val view: BrowseView = BrowseView.LIST,
     val selectedPoint: MapPoint? = null,
     val distancesMeters: Map<String, Double> = emptyMap(),
+    val hasPosition: Boolean = false,
+    val radius: DistanceRadius = DistanceRadius.ANY,
     val dates: BrowseDates? = null,
     val isDatePickerOpen: Boolean = false,
 ) {
@@ -93,11 +112,18 @@ data class BrowseUiState(
   // body, they are not part of equals or copy, and each copy computes its own on first use.
 
   /**
-   * The listings that can be requested for [dates] and pass [filter], best match first: the ones
-   * the screen shows.
+   * The listings within [radius], that can be requested for [dates] and pass [filter], best match
+   * first: the ones the screen shows, in the list and on the map.
    */
   val visibleListings: List<Listing> by lazy {
-    listings.filter { dates == null || dates.allow(it) }.search(filter)
+    val maxMeters = radius.meters
+    listings
+        .filter { listing ->
+          maxMeters == null ||
+              distancesMeters[listing.id]?.let { shownMeters(it) }?.let { it <= maxMeters } == true
+        }
+        .filter { dates == null || dates.allow(it) }
+        .search(filter)
   }
 
   /**
@@ -184,7 +210,9 @@ class BrowseViewModel(
     }
   }
 
-  /** Loads the listings again, e.g. after an error. The filter and the days are kept. */
+  /**
+   * Loads the listings again, e.g. after an error. The filter, the radius and the days are kept.
+   */
   fun refresh() = load()
 
   /**
@@ -223,6 +251,14 @@ class BrowseViewModel(
   /** Deselects every category, so listings of all categories are shown ("All"). */
   fun clearCategories() = updateFilter { it.copy(categories = emptySet()) }
 
+  /**
+   * Shows only the listings within [radius], dropping the selection if it hides the selected pin.
+   * Ignored while the position is unknown, as no listing has a distance then.
+   */
+  fun setRadius(radius: DistanceRadius) = _uiState.update {
+    if (it.hasPosition) it.copy(radius = radius).withoutStaleSelection() else it
+  }
+
   /** Shows the date picker, to choose the days the borrower needs. */
   fun openDatePicker() = _uiState.update { it.copy(isDatePickerOpen = true) }
 
@@ -252,12 +288,12 @@ class BrowseViewModel(
     _uiState.update { it.copy(dates = it.dates?.copy(today = currentDay)).withLoadedListings() }
   }
 
-  /** Shows the listings as pins on a map. The filter and the days are kept. */
+  /** Shows the listings as pins on a map. The filter, the radius and the days are kept. */
   fun showMap() = _uiState.update { it.copy(view = BrowseView.MAP) }
 
   /**
-   * Shows the listings as a list, the default. The filter and the days are kept, and the selected
-   * pin is cleared, so going back to the map starts with no cards under it.
+   * Shows the listings as a list, the default. The filter, the radius and the days are kept, and
+   * the selected pin is cleared, so going back to the map starts with no cards under it.
    */
   fun showList() = _uiState.update { it.copy(view = BrowseView.LIST, selectedPoint = null) }
 
@@ -289,7 +325,9 @@ class BrowseViewModel(
    * This state with the [loaded] listings sorted by distance from the [position], and their
    * distances in meters. The sort is stable and the listings without a distance come last, so ties
    * keep the repository's order; `search` is stable too, so equal matches keep the distance order.
-   * Listings whose availability ended by [currentDay] are left out.
+   * Listings whose availability ended by [currentDay] are left out. Without a position the radius
+   * goes back to [DistanceRadius.ANY], since the screen hides it and it would otherwise hide every
+   * listing.
    */
   private fun BrowseUiState.withLoadedListings(): BrowseUiState {
     val here = position
@@ -305,6 +343,8 @@ class BrowseViewModel(
             listings = sorted.map { it.first },
             distancesMeters =
                 sorted.mapNotNull { (listing, meters) -> meters?.let { listing.id to it } }.toMap(),
+            hasPosition = here != null,
+            radius = if (here != null) radius else DistanceRadius.ANY,
         )
         .withoutStaleSelection()
   }

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.formatDay
+import com.swent.polyloop.ui.components.lastAnswerDay
 import java.time.ZoneId
 
 /**
@@ -118,7 +119,7 @@ private fun WaitingOffer(offer: ChatOffer, otherPersonName: String, zone: ZoneId
         stringResource(
             R.string.chat_offer_note_waiting,
             otherPersonName.ifBlank { stringResource(R.string.chat_unknown_person) },
-            expiryDay(offer, zone),
+            answerByDay(offer, zone),
         )
       }
   )
@@ -148,9 +149,9 @@ private fun ReceivedOffer(
       if (offer.isExpired) {
         stringResource(R.string.chat_offer_note_expired)
       } else if (offer.isCounter && previous != null) {
-        stringResource(R.string.chat_offer_note_counter, previous, expiryDay(offer, zone))
+        stringResource(R.string.chat_offer_note_counter, previous, answerByDay(offer, zone))
       } else {
-        stringResource(R.string.chat_offer_note_expires, expiryDay(offer, zone))
+        stringResource(R.string.chat_offer_note_answer_by, answerByDay(offer, zone))
       }
   )
   if (offer.overlappingRequests > 0) {
@@ -312,10 +313,10 @@ private fun Note(text: String) {
 private fun badgeOf(offer: ChatOffer, @StringRes badge: Int): Int =
     if (offer.isExpired) R.string.offer_expired else badge
 
-/** The day the offer expires, e.g. "22 Oct". */
+/** The last day the offer can be answered, e.g. "21 Oct" for one expiring at midnight on 22 Oct. */
 @Composable
-private fun expiryDay(offer: ChatOffer, zone: ZoneId): String =
+private fun answerByDay(offer: ChatOffer, zone: ZoneId): String =
     formatDay(
-        offer.expiresAt.atZone(zone).toLocalDate(),
+        lastAnswerDay(offer.expiresAt, zone),
         locale = LocalConfiguration.current.locales[0],
     )

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -26,6 +27,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
@@ -61,6 +63,7 @@ class CreateListingScreenTest {
       )
 
   private var publishClicks = 0
+  private var retryClicks = 0
 
   private fun photos(count: Int) = List(count) { "" }
 
@@ -84,6 +87,7 @@ class CreateListingScreenTest {
           onCloseCamera = {},
           onCaptureFailed = {},
           onPublish = { publishClicks++ },
+          onRetry = { retryClicks++ },
       )
     }
   }
@@ -140,6 +144,69 @@ class CreateListingScreenTest {
               R.string.create_listing_drop_off_required,
           ),
       )
+
+  // ---------- edit mode ----------
+
+  @Test
+  fun editModeShowsTheFilledFormWithSaveInsteadOfPublish() {
+    setContent(CreateListingUiState(isEditing = true, title = "Camping tent"))
+
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.edit_listing_headline))
+        .assertIsDisplayed()
+    node(C.Tag.create_listing_title_field).assertTextContains("Camping tent")
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_button)
+        .assertTextEquals(context.getString(R.string.edit_listing_save))
+  }
+
+  @Test
+  fun editModeShowsOnlyASpinnerWhileTheListingLoads() {
+    setContent(CreateListingUiState(isEditing = true, isLoading = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_loading).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun aListingThatCannotBeLoadedShowsAnErrorWithRetryAndTheOfflineBanner() {
+    setContent(CreateListingUiState(isEditing = true, loadFailed = true, isOffline = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_load_error).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_listing_retry_button).performClick()
+
+    composeTestRule.runOnIdle { assertEquals(1, retryClicks) }
+  }
+
+  @Test
+  fun editModeSaysWhatBlocksOrDelaysTheSave() {
+    val booking = BookedRange(LocalDate.of(2026, 10, 18), LocalDate.of(2026, 10, 22))
+    setContent(
+        filled.copy(
+            isEditing = true,
+            title = "a".repeat(Listing.MAX_TITLE_LENGTH + 1),
+            description = "a".repeat(Listing.MAX_DESCRIPTION_LENGTH + 1),
+            bookedRanges = listOf(booking),
+            saveMayApplyLater = true,
+        )
+    )
+
+    assertErrorText(C.Tag.create_listing_title_error, R.string.edit_listing_text_too_long)
+    assertErrorText(C.Tag.create_listing_description_error, R.string.edit_listing_text_too_long)
+    assertErrorText(
+        C.Tag.create_listing_availability_error,
+        R.string.edit_listing_window_missing_bookings,
+    )
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.edit_listing_window_hint))
+        .performScrollTo()
+        .assertIsDisplayed()
+    // The save message sits above the bar, outside the scrolling form.
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_error)
+        .assertTextEquals(context.getString(R.string.edit_listing_save_may_apply_later))
+  }
 
   @Test
   fun textFieldsShowTheirValues() {
@@ -369,6 +436,16 @@ class CreateListingScreenTest {
         .onNodeWithTag(C.Tag.create_listing_publish_error)
         .assertIsDisplayed()
         .assertTextEquals(context.getString(R.string.create_listing_publish_error))
+  }
+
+  @Test
+  fun aFailedSaveInEditModeShowsTheSaveError() {
+    setContent(filled.copy(isEditing = true, publishFailed = true))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_error)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.edit_listing_save_error))
   }
 
   @Test
