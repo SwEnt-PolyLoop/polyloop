@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
+import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
@@ -81,12 +82,7 @@ fun MyListingsCard(
             modifier = Modifier.weight(1f).testTag(C.Tag.profile_listings_title),
         )
         if (!isOffline && !isLoading && !hasError && listings.isNotEmpty()) {
-          Text(
-              text = listings.size.toString(),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.testTag(C.Tag.profile_listings_count),
-          )
+          ListingsCount(count = listings.size, isOwnProfile = isOwnProfile)
         }
       }
       when {
@@ -141,6 +137,29 @@ fun MyListingsCard(
       }
     }
   }
+}
+
+/**
+ * The number of listings in the card's title row: "n / 10" on the own profile, out of
+ * [Listing.MAX_LISTINGS_PER_USER] and in the secondary colour once it is reached, the number alone
+ * on someone else's.
+ */
+@Composable
+private fun ListingsCount(count: Int, isOwnProfile: Boolean) {
+  val atLimit = isOwnProfile && count >= Listing.MAX_LISTINGS_PER_USER
+  Text(
+      text =
+          if (isOwnProfile) {
+            stringResource(R.string.profile_my_listings_count, count, Listing.MAX_LISTINGS_PER_USER)
+          } else {
+            count.toString()
+          },
+      style = MaterialTheme.typography.bodyMedium,
+      color =
+          if (atLimit) MaterialTheme.colorScheme.secondary
+          else MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag(C.Tag.profile_listings_count),
+  )
 }
 
 /**

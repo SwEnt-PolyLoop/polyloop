@@ -55,6 +55,7 @@ import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.location.hasCoarseLocationPermission
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.createlisting.UnusedListingRepository
 import java.time.LocalDate
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
@@ -125,7 +126,7 @@ class BrowseScreenTest {
       today: () -> LocalDate = { oct13 },
   ): BrowseViewModel {
     val repository =
-        object : ListingRepository {
+        object : ListingRepository by UnusedListingRepository() {
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,
@@ -344,7 +345,7 @@ class BrowseScreenTest {
   fun browseScreenFollowsTheConnection() {
     val connectivity = FakeConnectivityRepository(online = true)
     val repository =
-        object : ListingRepository {
+        object : ListingRepository by UnusedListingRepository() {
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,
@@ -390,7 +391,7 @@ class BrowseScreenTest {
     val connectivity = FakeConnectivityRepository(online = true)
     var calls = 0
     val repository =
-        object : ListingRepository {
+        object : ListingRepository by UnusedListingRepository() {
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,
@@ -804,7 +805,7 @@ class BrowseScreenTest {
     // Fails the first load, then returns the listings, so Retry must reach the ViewModel.
     var calls = 0
     val repository =
-        object : ListingRepository {
+        object : ListingRepository by UnusedListingRepository() {
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,

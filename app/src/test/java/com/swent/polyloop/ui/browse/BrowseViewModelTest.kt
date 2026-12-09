@@ -97,6 +97,8 @@ class BrowseViewModelTest {
     // Returns the DRAFT unfiltered, unlike FakeListingRepository, so the ViewModel must hide it.
     val unfiltered =
         object : ListingRepository {
+          override suspend fun getListingCount(ownerId: String) = Result.success(0)
+
           override suspend fun getListingsByOwner(
               ownerId: String,
               fromServer: Boolean,
