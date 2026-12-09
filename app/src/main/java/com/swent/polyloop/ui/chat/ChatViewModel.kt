@@ -14,7 +14,6 @@ import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
-import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.model.wallet.WalletRepository
 import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.components.isOfferExpired
@@ -247,9 +246,8 @@ class ChatViewModel(
     viewModelScope.launch {
       walletRepository
           .observeWallet(uid)
-          .map<Wallet, Int?> { it.available }
-          .catch { emit(null) }
-          .collect { balance -> _uiState.update { it.copy(availableBalance = balance) } }
+          .catch { _uiState.update { it.copy(availableBalance = null) } }
+          .collect { wallet -> _uiState.update { it.copy(availableBalance = wallet.available) } }
     }
   }
 
