@@ -44,6 +44,7 @@ import com.swent.polyloop.model.profile.Review
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.createlisting.UnusedListingRepository
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import com.swent.polyloop.utils.FakePhotoServerRule
 import com.swent.polyloop.utils.assertNoOfflineBanner
@@ -899,9 +900,7 @@ class ProfileScreenTest {
    * which fails with [failure] while it gives one.
    */
   private fun ownListings(onRead: () -> Unit = {}, failure: () -> Throwable? = { null }) =
-      object : ListingRepository {
-        override suspend fun getListingCount(ownerId: String) = Result.success(0)
-
+      object : ListingRepository by UnusedListingRepository() {
         override suspend fun getAllListings() = Result.success(emptyList<Listing>())
 
         override suspend fun getListing(id: String) = Result.success<Listing?>(null)
