@@ -106,15 +106,7 @@ class ListingRepositoryFirestore(
             // A listing saved before keeps its photos and its count: nothing to undo, unless it
             // was deleted meanwhile, leaving the photos just uploaded to its id.
             if (!isNew && stored?.exists() != false) throw e
-            return@withFirebaseErrors refusedSave(
-                stored,
-                listingRef,
-                saved,
-                addresses,
-                profileRef,
-                photos.size,
-                e,
-            )
+            return@withFirebaseErrors refusedSave(stored, listingRef, profileRef, photos.size, e)
           }
       confirmedOrTimeout(listingRef.id, confirmed)
     }
@@ -247,37 +239,24 @@ class ListingRepositoryFirestore(
   }
 
   /**
-   * The result of the new listing [saved] at [listingRef], whose save the server refused with
-   * [error], read again from the server as [stored] (null if that read failed). If an earlier
-   * attempt queued offline saved it meanwhile, for the same owner, that attempt counted it, so
-   * [saved] and its [addresses] are saved over it again without raising the count, keeping the
-   * photos (they are its photos): succeeds with its id once the server confirms, fails with a
-   * TimeoutException if it does not in time, and with [error] if it refuses this save too.
-   * Otherwise deletes the [photoCount] photos uploaded for it, unless the listing could not be read
-   * or belongs to someone else, then fails with a [ListingLimitReachedException] if the owner at
-   * [profileRef] reached the limit meanwhile (another phone published at the same time), else with
-   * [error]. A read or a delete that fails is skipped, so [error] is never hidden by it; a photo
-   * left then stays in Storage.
+   * The failure of the listing at [listingRef], whose save the server refused with [error], read
+   * again from the server as [stored] (null if that read failed). Deletes the [photoCount] photos
+   * uploaded for it, unless the listing could not be read or exists (the photos at its id are then
+   * its own), then fails with a [ListingLimitReachedException] if the owner at [profileRef] reached
+   * the limit meanwhile (another phone published at the same time), else with [error]. A read or a
+   * delete that fails is skipped, so [error] is never hidden by it; a photo left then stays in
+   * Storage.
    */
   private suspend fun refusedSave(
       stored: DocumentSnapshot?,
       listingRef: DocumentReference,
-      saved: Listing,
-      addresses: ListingAddresses,
       profileRef: DocumentReference,
       photoCount: Int,
       error: Exception,
   ): Result<String> {
-    if (stored?.exists() == true) {
-      if (stored.getString(ListingFields.OWNER_ID) == saved.ownerId) {
-        val confirmed =
-            orNull { confirmWrite { saveBatch(listingRef, saved, addresses, null).commit() } }
-                ?: return Result.failure(error)
-        return confirmedOrTimeout(saved.id, confirmed)
-      }
-    } else if (stored != null) {
+    if (stored?.exists() == false) {
       repeat(photoCount) { index ->
-        orNull { photoRef(saved.id, index.toString()).delete().await() }
+        orNull { photoRef(listingRef.id, index.toString()).delete().await() }
       }
     }
     val profile = orNull { profileRef.get(Source.SERVER).await() }

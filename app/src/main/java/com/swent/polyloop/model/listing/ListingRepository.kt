@@ -50,15 +50,12 @@ interface ListingRepository {
    * [Listing.MAX_LISTINGS_PER_USER] listings. Fails with the cause if a photo cannot be uploaded or
    * the listing cannot be saved, and with a TimeoutException if the server has not confirmed the
    * save in time (offline, or the connection dropped): Firestore still sends it later, so a retry
-   * must use the same id. If the server refuses a new listing that an earlier attempt, queued
-   * offline, saved meanwhile at the same id for the same owner, this listing is saved over it again
-   * without counting it twice: it succeeds with that id once confirmed, else fails as above. If it
-   * refuses it otherwise, the uploaded photos are deleted (once; a photo that cannot be deleted, or
-   * whose listing cannot be read again, stays in Storage), and it fails with a
-   * [ListingLimitReachedException] if the owner reached the limit meanwhile, else with the cause.
-   * The same goes for a retry of a listing already saved, if the server refuses it and the listing
-   * is no longer there (deleted meanwhile). Photos uploaded before a photo upload fails stay in
-   * Storage.
+   * must use the same id. If the server refuses a new listing, the uploaded photos are deleted
+   * (once; a photo that cannot be deleted, or whose listing cannot be read again, stays in
+   * Storage), and it fails with a [ListingLimitReachedException] if the owner reached the limit
+   * meanwhile, else with the cause. The same goes for a retry of a listing already saved, if the
+   * server refuses it and the listing is no longer there (deleted meanwhile). Photos uploaded
+   * before a photo upload fails stay in Storage.
    */
   suspend fun createListing(
       listing: Listing,
