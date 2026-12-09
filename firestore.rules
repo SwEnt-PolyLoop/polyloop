@@ -24,6 +24,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/listings/$(listingId);
     }
 
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
     function rentalPath(rentalId) {
       return /databases/$(database)/documents/rentals/$(rentalId);
     }
@@ -51,8 +55,8 @@ service cloud.firestore {
     }
 
     // A profile's name: not blank, and at most 50 characters (UserProfile.MAX_NAME_LENGTH in the
-    // app). A longer name stored before the limit stays readable, but the profile cannot be changed
-    // until it fits.
+    // app). A longer name stored before the limit stays readable, but the name and the photo cannot
+    // be changed until it fits; the listing count can still be raised (isNewListingCount).
     function isValidName(name) {
       return isNonBlankString(name) && name.size() <= 50;
     }
@@ -113,13 +117,36 @@ service cloud.firestore {
           && request.resource.data.get('photoUrl', '') is string
           && isOwnPhotoUrl(uid, request.resource.data.get('photoUrl', ''));
 
-      allow update: if isUser(uid)
-          && changedKeys().hasOnly(['name', 'photoUrl'])
-          && isValidName(request.resource.data.name)
-          && request.resource.data.get('photoUrl', '') is string
-          // Checked only when it changes, so an old stored value does not block a name change.
-          && (!('photoUrl' in changedKeys())
-              || isOwnPhotoUrl(uid, request.resource.data.get('photoUrl', '')));
+      // Either the name and photo (Edit profile), or the listing count, raised with a new listing.
+      allow update: if isUser(uid) && (isProfileEdit(uid) || isNewListingCount(uid));
+
+      function isProfileEdit(uid) {
+        return changedKeys().hasOnly(['name', 'photoUrl'])
+            && isValidName(request.resource.data.name)
+            && request.resource.data.get('photoUrl', '') is string
+            // Checked only when it changes, so an old stored value does not block a name change.
+            && (!('photoUrl' in changedKeys())
+                || isOwnPhotoUrl(uid, request.resource.data.get('photoUrl', '')));
+      }
+
+      // listingCount counts the user's listings, drafts included (#675). It goes up by exactly 1,
+      // from a stored count of 0 or more to at most 10 (Listing.MAX_LISTINGS_PER_USER in the app),
+      // only in the batch that creates the listing named by lastListingId: missing before the
+      // batch, the user's own after it. The listing's create rule checks the other way round, so
+      // neither is written alone. A missing count reads as 0; no client lowers it, and a negative
+      // one, which only the console could store, is never raised.
+      function isNewListingCount(uid) {
+        let after = request.resource.data;
+        return changedKeys().hasOnly(['listingCount', 'lastListingId'])
+            && after.listingCount is int
+            && after.listingCount == resource.data.get('listingCount', 0) + 1
+            && after.listingCount >= 1
+            && after.listingCount <= 10
+            && isNonBlankString(after.lastListingId)
+            && !exists(listingPath(after.lastListingId))
+            && existsAfter(listingPath(after.lastListingId))
+            && getAfter(listingPath(after.lastListingId)).data.ownerId == uid;
+      }
 
       // The reviews of user uid, one per rental. Only the submitReview Cloud Function writes them.
       match /reviews/{rentalId} {
@@ -143,6 +170,7 @@ service cloud.firestore {
           && request.resource.data.get('pickupArea', '') == ''
           && request.resource.data.get('dropOffArea', '') == ''
           && !exists(/databases/$(database)/documents/listings/$(listingId)/private/addresses)
+          && isCounted(listingId)
           && isValidListing(request.resource.data);
 
       // Editing is allowed while the listing is booked: each rental keeps its own copy of what it
@@ -160,6 +188,15 @@ service cloud.firestore {
       function windowCoversLastBooking(listing) {
         let ranges = listing.get('bookedRanges', []);
         return ranges.size() == 0 || listing.availableTo >= ranges[ranges.size() - 1].end;
+      }
+
+      // The same batch raises the owner's listingCount by 1 and names this listing as their
+      // lastListingId (see users/{uid}), so no listing is created without being counted (#675).
+      function isCounted(listingId) {
+        let before = get(userPath(request.auth.uid)).data;
+        let after = getAfter(userPath(request.auth.uid)).data;
+        return after.get('listingCount', 0) == before.get('listingCount', 0) + 1
+            && after.get('lastListingId', '') == listingId;
       }
 
       // The same checks as Listing.canPublish in the app, for every status.

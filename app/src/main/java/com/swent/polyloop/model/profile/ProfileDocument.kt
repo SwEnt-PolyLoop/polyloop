@@ -12,6 +12,12 @@ internal object ProfileFields {
   const val PHOTO_URL = "photoUrl"
   const val AVERAGE_RATING = "averageRating"
   const val REVIEW_COUNT = "reviewCount"
+
+  /** How many listings the user created, raised only by the batch that creates one (#675). */
+  const val LISTING_COUNT = "listingCount"
+
+  /** The id of the user's newest listing, written with [LISTING_COUNT] (see firestore.rules). */
+  const val LAST_LISTING_ID = "lastListingId"
 }
 
 /**
