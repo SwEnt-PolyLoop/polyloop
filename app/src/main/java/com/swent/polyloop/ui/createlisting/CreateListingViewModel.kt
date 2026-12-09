@@ -14,6 +14,7 @@ import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.model.listing.ListingCountUnreadableException
 import com.swent.polyloop.model.listing.ListingLimitReachedException
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
@@ -73,6 +74,9 @@ import kotlinx.coroutines.launch
  * @property isAtListingLimit true when that count says the user already has
  *   [Listing.MAX_LISTINGS_PER_USER] listings: the screen shows the limit card instead of the form.
  *   False when the count could not be read, as the server checks it again on "Publish".
+ * @property countFailed true when the count can never be read as it is stored (no profile, or a
+ *   malformed count): "Publish" would always fail, so the screen shows an error with "Retry"
+ *   instead of the form. A count that cannot be read now (offline, a timeout) shows the form.
  * @property publishRefusedAtLimit true when "Publish" failed because the user has reached
  *   [Listing.MAX_LISTINGS_PER_USER] listings meanwhile (e.g. from another phone): the screen says
  *   so instead of the generic error, and keeps the form. Reset like [publishFailed].
@@ -103,6 +107,7 @@ data class CreateListingUiState(
     val openedFields: List<Any?>? = null,
     val isCountLoading: Boolean = false,
     val isAtListingLimit: Boolean = false,
+    val countFailed: Boolean = false,
     val publishRefusedAtLimit: Boolean = false,
 ) {
   val isTitleBlank: Boolean
@@ -292,9 +297,13 @@ class CreateListingViewModel(
     if (listingId != null) load(listingId) else loadListingCount()
   }
 
-  /** Loads the listing being edited again, after it failed to load. Ignored otherwise. */
+  /**
+   * Loads the listing being edited again, after it failed to load, or reads a new listing's count
+   * again, after [CreateListingUiState.countFailed]. Ignored otherwise.
+   */
   fun retry() {
     if (listingId != null && _uiState.value.loadFailed) load(listingId)
+    if (listingId == null && _uiState.value.countFailed) loadListingCount()
   }
 
   /**
@@ -308,7 +317,8 @@ class CreateListingViewModel(
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOffline = !online) }
-        // A listing that failed to load, e.g. opened offline, loads again with the connection.
+        // A listing that failed to load, e.g. opened offline, loads again with the connection, and
+        // so does a count that could not be read as stored (the form is not shown then).
         if (online) retry()
       }
     }
@@ -316,18 +326,22 @@ class CreateListingViewModel(
 
   /**
    * Reads how many listings the signed-in user has, to show the limit card instead of the form once
-   * they have [Listing.MAX_LISTINGS_PER_USER]. A count that cannot be read (or nobody signed in)
-   * shows the form: the server checks the count again on "Publish".
+   * they have [Listing.MAX_LISTINGS_PER_USER]. A count that cannot be read now (offline, a timeout,
+   * or nobody signed in) shows the form: the server checks the count again on "Publish". One that
+   * can never be read as stored (a [ListingCountUnreadableException]: no profile, or a malformed
+   * count) sets [CreateListingUiState.countFailed], since "Publish" would always fail.
    */
   private fun loadListingCount() {
     val owner = authRepository.getCurrentUser()?.uid ?: return
-    _uiState.update { it.copy(isCountLoading = true) }
+    _uiState.update { it.copy(isCountLoading = true, countFailed = false) }
     viewModelScope.launch {
-      val count = listingRepository.getListingCount(owner).getOrNull()
+      val result = listingRepository.getListingCount(owner)
+      val count = result.getOrNull()
       _uiState.update {
         it.copy(
             isCountLoading = false,
             isAtListingLimit = count != null && count >= Listing.MAX_LISTINGS_PER_USER,
+            countFailed = result.exceptionOrNull() is ListingCountUnreadableException,
         )
       }
     }

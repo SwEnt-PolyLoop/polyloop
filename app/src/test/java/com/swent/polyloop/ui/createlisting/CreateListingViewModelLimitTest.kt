@@ -7,10 +7,12 @@ import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.model.listing.ListingCountUnreadableException
 import com.swent.polyloop.model.listing.ListingLimitReachedException
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.io.IOException
 import java.time.LocalDate
+import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -118,6 +120,48 @@ class CreateListingViewModelLimitTest {
 
     assertFalse(state.isCountLoading)
     assertFalse(state.isAtListingLimit)
+    assertFalse(state.countFailed)
+  }
+
+  @Test
+  fun aCountReadThatFirebaseCancelledShowsTheForm() {
+    // Firebase cancelling its own task is a failure that may pass, though a CancellationException
+    // is an IllegalStateException: it must not show the error meant for a count that never reads.
+    listingRepository.listingCount = Result.failure(CancellationException("cancelled"))
+
+    val state = viewModel().uiState.value
+
+    assertFalse(state.isCountLoading)
+    assertFalse(state.countFailed)
+  }
+
+  @Test
+  fun aCountThatCanNeverBeReadShowsAnErrorUntilARetryReadsIt() {
+    // No profile, or a malformed count: "Publish" would always fail, so the form does not show.
+    listingRepository.listingCount =
+        Result.failure(ListingCountUnreadableException("user1", "Malformed count"))
+    val viewModel = viewModel()
+
+    assertTrue(viewModel.uiState.value.countFailed)
+    assertFalse(viewModel.uiState.value.isAtListingLimit)
+
+    // Coming online also retries it, so count the reads from here.
+    val reads = listingRepository.countOwners.size
+    listingRepository.listingCount = Result.success(Listing.MAX_LISTINGS_PER_USER - 1)
+    viewModel.retry()
+
+    assertFalse(viewModel.uiState.value.countFailed)
+    assertFalse(viewModel.uiState.value.isAtListingLimit)
+    assertEquals(reads + 1, listingRepository.countOwners.size)
+  }
+
+  @Test
+  fun retryDoesNotReadTheCountAgainOnceItWasRead() {
+    val viewModel = viewModel()
+
+    viewModel.retry()
+
+    assertEquals(listOf(me.uid), listingRepository.countOwners)
   }
 
   @Test
