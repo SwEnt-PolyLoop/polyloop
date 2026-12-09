@@ -45,20 +45,20 @@ interface ListingRepository {
    * is uploaded, a listing with a given id is read from the server, to tell a retry of a listing
    * already saved (or whose earlier save still waits on the phone, which that read shows too) from
    * a new one, and fails with the cause if it cannot be read. For a new listing, the owner's
-   * profile is then read from the server: fails with the cause if it cannot be read, with an
-   * IllegalStateException if there is none or its count is not stored as an integer from 0 up, and
-   * with a [ListingLimitReachedException] if the owner already has [Listing.MAX_LISTINGS_PER_USER]
-   * listings. Fails with the cause if a photo cannot be uploaded or the listing cannot be saved,
-   * and with a TimeoutException if the server has not confirmed the save in time (offline, or the
-   * connection dropped): Firestore still sends it later, so a retry must use the same id. If the
-   * server refuses a new listing, the uploaded photos are deleted (once; a photo that cannot be
-   * deleted, or whose listing cannot be read again, stays in Storage), and it fails with a
-   * [ListingLimitReachedException] if the owner reached the limit meanwhile, else with the cause. A
-   * retry whose earlier save, still waiting when the retry read it, was refused later (e.g. another
-   * phone published the 10th listing meanwhile) is refused too, as it does not count the listing,
-   * and its photos are deleted the same way. The photos are kept if a listing exists at that id
-   * when read again, such as someone else's: they are its own. Photos uploaded before a photo
-   * upload fails stay in Storage.
+   * profile is then read from the server: fails with the cause if it cannot be read, with a
+   * [ListingCountUnreadableException] if there is none or its count is not stored as an integer
+   * from 0 up, and with a [ListingLimitReachedException] if the owner already has
+   * [Listing.MAX_LISTINGS_PER_USER] listings. Fails with the cause if a photo cannot be uploaded or
+   * the listing cannot be saved, and with a TimeoutException if the server has not confirmed the
+   * save in time (offline, or the connection dropped): Firestore still sends it later, so a retry
+   * must use the same id. If the server refuses a new listing, the uploaded photos are deleted
+   * (once; a photo that cannot be deleted, or whose listing cannot be read again, stays in
+   * Storage), and it fails with a [ListingLimitReachedException] if the owner reached the limit
+   * meanwhile, else with the cause. A retry whose earlier save, still waiting when the retry read
+   * it, was refused later (e.g. another phone published the 10th listing meanwhile) is refused too,
+   * as it does not count the listing, and its photos are deleted the same way. The photos are kept
+   * if a listing exists at that id when read again, such as someone else's: they are its own.
+   * Photos uploaded before a photo upload fails stay in Storage.
    */
   suspend fun createListing(
       listing: Listing,
@@ -71,10 +71,10 @@ interface ListingRepository {
    * fill in the form that they reached [Listing.MAX_LISTINGS_PER_USER]. Read from the server, or
    * from the cache when the server cannot be reached, so it may be out of date: [createListing]
    * checks the count again on the server. A missing count is 0. Fails with an
-   * IllegalArgumentException for a blank id or one containing "/", with an IllegalStateException if
-   * there is no profile or its count is not a whole number from 0 up, with a TimeoutException if
-   * the read takes too long, and with the cause if it cannot be read, e.g. offline with nothing in
-   * the cache.
+   * IllegalArgumentException for a blank id or one containing "/", with a
+   * [ListingCountUnreadableException] if there is no profile or its count is not stored as an
+   * integer from 0 up, with a TimeoutException if the read takes too long, and with the cause if it
+   * cannot be read, e.g. offline with nothing in the cache.
    */
   suspend fun getListingCount(ownerId: String): Result<Int>
 

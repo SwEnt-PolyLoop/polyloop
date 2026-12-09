@@ -186,9 +186,9 @@ class ListingRepositoryFirestore(
    * whether it is new. A listing at a given id ([isGivenId]) is not new if an earlier attempt saved
    * it, or if that save still waits on the phone: the server read shows the phone's pending writes
    * too. That save raises the count, unless the server refuses it later. A new one fails if its
-   * owner's profile at [profileRef] is missing or holds a malformed count (IllegalStateException),
-   * or already counts [Listing.MAX_LISTINGS_PER_USER] listings ([ListingLimitReachedException]).
-   * Both are read from the server; a read that fails throws.
+   * owner's profile at [profileRef] is missing or holds a malformed count
+   * ([ListingCountUnreadableException]), or already counts [Listing.MAX_LISTINGS_PER_USER] listings
+   * ([ListingLimitReachedException]). Both are read from the server; a read that fails throws.
    */
   private suspend fun checkBeforeUpload(
       listingRef: DocumentReference,
@@ -246,14 +246,17 @@ class ListingRepositoryFirestore(
   }
 
   /**
-   * The listing count of [ownerId] stored in their [profile]: fails with an IllegalStateException
-   * if there is no profile or its count is malformed (see [storedCount]).
+   * The listing count of [ownerId] stored in their [profile]: fails with a
+   * [ListingCountUnreadableException] if there is no profile or its count is malformed (see
+   * [storedCount]).
    */
   private fun listingCountIn(profile: DocumentSnapshot, ownerId: String): Result<Int> {
-    if (!profile.exists()) return Result.failure(IllegalStateException("No profile for $ownerId"))
+    if (!profile.exists()) {
+      return Result.failure(ListingCountUnreadableException(ownerId, "No profile"))
+    }
     val count =
         storedCount(profile)
-            ?: return Result.failure(IllegalStateException("Malformed count for $ownerId"))
+            ?: return Result.failure(ListingCountUnreadableException(ownerId, "Malformed count"))
     return Result.success(count)
   }
 

@@ -667,7 +667,7 @@ class ListingRepositoryFirestoreTest {
 
     val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
 
-    assertTrue(result.exceptionOrNull() is IllegalStateException)
+    assertTrue(result.exceptionOrNull() is ListingCountUnreadableException)
     assertTrue(photoPaths.isEmpty())
   }
 
@@ -681,7 +681,7 @@ class ListingRepositoryFirestoreTest {
 
       val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
 
-      assertTrue("$count", result.exceptionOrNull() is IllegalStateException)
+      assertTrue("$count", result.exceptionOrNull() is ListingCountUnreadableException)
     }
     assertTrue(photoPaths.isEmpty())
   }
@@ -947,7 +947,22 @@ class ListingRepositoryFirestoreTest {
   fun getListingCountFailsWithoutAProfile() = runTest {
     stubCountRead(serverDocument(false))
 
-    assertTrue(repository.getListingCount("user1").exceptionOrNull() is IllegalStateException)
+    assertTrue(
+        repository.getListingCount("user1").exceptionOrNull() is ListingCountUnreadableException
+    )
+  }
+
+  @Test
+  fun getListingCountFailsOnAMalformedCount() = runTest {
+    // Only the console could store these; the rules never raise them, so neither is a count.
+    for (count in listOf<Any>(3.0, -1L)) {
+      stubCountRead(serverDocument(true, mapOf(ProfileFields.LISTING_COUNT to count)))
+
+      assertTrue(
+          "count $count",
+          repository.getListingCount("user1").exceptionOrNull() is ListingCountUnreadableException,
+      )
+    }
   }
 
   @Test
