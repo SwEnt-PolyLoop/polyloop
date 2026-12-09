@@ -554,8 +554,9 @@ class CreateListingScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.create_listing_publish_limit_error)
         .assertTextEquals(
-            context.getString(
-                R.string.create_listing_publish_limit_error,
+            context.resources.getQuantityString(
+                R.plurals.create_listing_publish_limit_error,
+                Listing.MAX_LISTINGS_PER_USER,
                 Listing.MAX_LISTINGS_PER_USER,
             )
         )
