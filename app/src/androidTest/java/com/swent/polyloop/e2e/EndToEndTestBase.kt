@@ -87,14 +87,15 @@ import org.junit.Rule
 
 /**
  * What every end-to-end test shares: the whole app as merged on main, with the real repositories
- * pointed at the Firebase emulators (Auth, Firestore, Storage). Only the network status is faked
- * ([connectivity]), so a test can go offline without losing the emulators, and the server clock
- * keeps its time in memory. Needs `firebase emulators:start --only auth,firestore,storage`, as on
- * the CI.
+ * pointed at the Firebase emulators (Auth, Firestore, Storage, Functions). Only the network status
+ * is faked ([connectivity]), so a test can go offline without losing the emulators, and the server
+ * clock keeps its time in memory. Needs `functions/` built and `firebase emulators:start --only
+ * auth,firestore,storage,functions`, as on the CI.
  *
- * The CI starts no Functions emulator, so what a Cloud Function would write (another user's data,
- * an offer, a dispute, a wallet) is written by the test as an admin, and the steps that call a
- * Function (sending an offer, accepting, proposing a split...) are not covered yet.
+ * Most tests write what a Cloud Function would write (another user's data, an offer, a dispute, a
+ * wallet) as an admin, to open a screen in a given state. [RentalFlowEndToEndTest] instead goes
+ * through the real Functions, from the request to the accepted rental; the other steps that call a
+ * Function (declining, countering, the handover scans, proposing a split...) are not covered yet.
  *
  * Each test signs up a new account ([email]), and the cleanup deletes it with everything the test
  * wrote, so runs never get in each other's way.
@@ -141,6 +142,9 @@ abstract class EndToEndTestBase {
   // Sets, in the order added: a rental the test seeded is also found among the user's requests.
   private val seededDocs = mutableSetOf<String>()
   private val seededCollections = mutableSetOf<String>()
+
+  // The accounts of [signUpAnotherUser], deleted after the test like [email].
+  private val otherAccounts = mutableListOf<String>()
 
   @Before
   fun setUpEndToEnd() {
@@ -203,6 +207,7 @@ abstract class EndToEndTestBase {
           }
         }
         deleteAccount(email)
+        otherAccounts.forEach { deleteAccount(it) }
       }
     }
     Firebase.auth.signOut()
@@ -231,12 +236,27 @@ abstract class EndToEndTestBase {
    * Creates the verified account [email] with its profile, without the UI, and leaves it signed in:
    * [setApp] then opens on Browse. For the tests whose subject is not signing up. Returns its uid.
    */
-  protected fun signInWithoutTheUi(): String {
-    val uid = runBlocking { FirebaseEmulator.signUpVerified(email, PASSWORD) }
+  protected fun signInWithoutTheUi(): String = createAccount(email, USER_NAME)
+
+  /**
+   * Creates a second verified account, [otherEmail], with the profile of [name], without the UI,
+   * and signs it out again: the test logs in as that user through the app, with [PASSWORD]. For the
+   * tests where another user acts, not only owns data. Returns its uid.
+   */
+  protected fun signUpAnotherUser(otherEmail: String, name: String): String {
+    val uid = createAccount(otherEmail, name)
+    otherAccounts += otherEmail
+    Firebase.auth.signOut()
+    return uid
+  }
+
+  /** Creates the verified account [accountEmail] with the profile of [name]; it stays signed in. */
+  private fun createAccount(accountEmail: String, name: String): String {
+    val uid = runBlocking { FirebaseEmulator.signUpVerified(accountEmail, PASSWORD) }
     // The profile the first verified log-in would have created; deleted with the account.
     FirebaseEmulator.createDocumentAsAdmin(
         "${ProfileFields.COLLECTION}/$uid",
-        profileFields(USER_NAME),
+        profileFields(name),
     )
     return uid
   }
@@ -249,6 +269,9 @@ abstract class EndToEndTestBase {
         profileFields(name, rating, reviews),
     )
     seededDocs += path
+    // The wallet `createWalletOnProfile` creates for the new profile.
+    seededDocs += walletPath(uid)
+    seededCollections += walletHistoryPath(uid)
   }
 
   /**
@@ -345,10 +368,14 @@ abstract class EndToEndTestBase {
     return id
   }
 
-  /** Deletes the rental [id] and its messages after the test, including one the app created. */
+  /**
+   * Deletes the rental [id] after the test, including one the app created, with its messages and
+   * what the Cloud Functions keep under it (the addresses of an offer, the handover codes).
+   */
   protected fun trackRental(id: String) {
-    seededDocs += "${RentalFields.COLLECTION}/$id"
-    seededCollections += "${RentalFields.COLLECTION}/$id/messages"
+    val path = "${RentalFields.COLLECTION}/$id"
+    seededDocs += path
+    RENTAL_SUBCOLLECTIONS.forEach { seededCollections += "$path/$it" }
   }
 
   /**
@@ -362,7 +389,7 @@ abstract class EndToEndTestBase {
       heldAsDeposits: Int = 0,
       heldForRentals: Int = 0,
   ): String {
-    val path = "${WalletFields.COLLECTION}/$uid"
+    val path = walletPath(uid)
     FirebaseEmulator.setDocumentAsAdmin(
         path,
         mapOf(
@@ -441,7 +468,8 @@ abstract class EndToEndTestBase {
    * Waits for a node matching [matcher]. While the activity is paused there is no screen at all,
    * which counts as not found yet instead of failing the test (#196).
    */
-  protected fun waitFor(matcher: SemanticsMatcher) = composeTestRule.waitForNode(matcher)
+  protected fun waitFor(matcher: SemanticsMatcher, timeoutMillis: Long = TIMEOUT_MS) =
+      composeTestRule.waitForNode(matcher, timeoutMillis)
 
   /**
    * Waits until no node matches [matcher] on a screen that is shown: while the activity is paused
@@ -595,6 +623,19 @@ abstract class EndToEndTestBase {
     const val TIMEOUT_MS = 15_000L
     const val CLEANUP_TIMEOUT_MS = 30_000L
 
+    /**
+     * How long a step that calls a Cloud Function may take: the Functions emulator loads the code
+     * at its first call, which takes much longer than the calls after it.
+     */
+    const val FUNCTION_TIMEOUT_MS = 60_000L
+
+    /** What the Cloud Functions keep under a rental, besides its messages. */
+    val RENTAL_SUBCOLLECTIONS = listOf("messages", "private", "handoverCodes")
+
+    fun walletPath(uid: String) = "${WalletFields.COLLECTION}/$uid"
+
+    fun walletHistoryPath(uid: String) = "${walletPath(uid)}/${WalletFields.TRANSACTIONS}"
+
     /** How many pauses of the activity one step survives (#196). */
     const val MAX_PAUSES = 3
 
@@ -608,8 +649,9 @@ abstract class EndToEndTestBase {
     const val MAX_MONTH_MOVES = 12
 
     /**
-     * Deletes the account [email] and its profile, if the test got as far as signing up. Signs in
-     * again only if [email] is not the signed-in user.
+     * Deletes the account [email], its profile and the wallet `createWalletOnProfile` created for
+     * it, if the test got as far as signing up. Signs in again only if [email] is not the signed-in
+     * user.
      */
     suspend fun deleteAccount(email: String) {
       bestEffort {
@@ -617,10 +659,16 @@ abstract class EndToEndTestBase {
             Firebase.auth.currentUser?.takeIf { it.email == email }
                 ?: Firebase.auth.signInWithEmailAndPassword(email, PASSWORD).await().user
         if (user != null) {
-          // Separate steps, so a failed profile delete still deletes the account.
+          // Separate steps, so a failed profile or wallet delete still deletes the account.
           bestEffort {
             runInterruptible(Dispatchers.IO) {
               FirebaseEmulator.deleteDocumentAsAdmin("${ProfileFields.COLLECTION}/${user.uid}")
+            }
+          }
+          bestEffort {
+            runInterruptible(Dispatchers.IO) {
+              FirebaseEmulator.deleteCollectionAsAdmin(walletHistoryPath(user.uid))
+              FirebaseEmulator.deleteDocumentAsAdmin(walletPath(user.uid))
             }
           }
           user.delete().await()
@@ -641,8 +689,8 @@ abstract class EndToEndTestBase {
      * Waits for a node matching [matcher]. While the activity is paused there is no screen at all,
      * which counts as not found yet instead of failing the test (#196).
      */
-    fun ComposeTestRule.waitForNode(matcher: SemanticsMatcher) {
-      waitUntil(timeoutMillis = TIMEOUT_MS) {
+    fun ComposeTestRule.waitForNode(matcher: SemanticsMatcher, timeoutMillis: Long = TIMEOUT_MS) {
+      waitUntil(timeoutMillis = timeoutMillis) {
         onAllNodes(matcher, useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
             .isNotEmpty()

@@ -29,14 +29,15 @@ The **Build APK** workflow (`.github/workflows/apk.yml`) reads two repository se
 
 ## Firebase emulator (local testing)
 
-Tests that need Firebase run against the **Firebase Emulator Suite**, a local, in-memory copy of Auth, Firestore and Cloud Storage. They never touch the real project, and all data is wiped when the emulators stop.
+Tests that need Firebase run against the **Firebase Emulator Suite**, a local, in-memory copy of Auth, Firestore, Cloud Storage and the Cloud Functions. They never touch the real project, and all data is wiped when the emulators stop.
 
 1. Install the Firebase CLI once: `npm install -g firebase-tools` (the Firestore emulator needs Java 21+).
-2. Start the emulators from the repo root: `firebase emulators:start --only auth,firestore,storage`. Ports are in `firebase.json`: Auth 9099, Firestore 8080, Storage 9199. Without `--only`, the Functions emulator starts too, and once `functions/` is built it runs `geocodeListingAddresses` on the test listings; the app's tests don't need it.
-3. Open the Emulator UI at http://localhost:4000 to see the test users, documents and uploaded files.
-4. With an Android emulator running, run the instrumented tests: `./gradlew connectedCheck`.
+2. Build the Cloud Functions once, and again after each change to them: in `functions/`, `npm ci` then `npm run build` (Node 22). The Functions emulator runs the compiled code in `functions/lib`.
+3. Start the emulators from the repo root: `firebase emulators:start --only auth,firestore,storage,functions`. Ports are in `firebase.json`: Auth 9099, Firestore 8080, Storage 9199, Functions 5001. The end-to-end tests call the real Functions (`RentalFlowEndToEndTest`), so the tests fail at once without the Functions emulator. Its triggers run on the test data too: `createWalletOnProfile` gives each test profile a wallet, and `geocodeListingAddresses` runs on the listings a test publishes, where it fails for lack of an API key and changes nothing.
+4. Open the Emulator UI at http://localhost:4000 to see the test users, documents and uploaded files.
+5. With an Android emulator running, run the instrumented tests: `./gradlew connectedCheck`.
 
-Or start the emulators, run the tests and stop them in one command, as CI does: `firebase emulators:exec --only auth,firestore,storage "./gradlew connectedCheck"`.
+Or start the emulators, run the tests and stop them in one command, as CI does: `firebase emulators:exec --only auth,firestore,storage,functions "./gradlew connectedCheck"`.
 
 Rules for tests:
 
