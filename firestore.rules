@@ -130,15 +130,17 @@ service cloud.firestore {
       }
 
       // listingCount counts the user's listings, drafts included (#675). It goes up by exactly 1,
-      // to at most 10 (Listing.MAX_LISTINGS_PER_USER in the app), only in the batch that creates
-      // the listing named by lastListingId: missing before the batch, the user's own after it.
-      // The listing's create rule checks the other way round, so neither is written alone. A
-      // missing count reads as 0; no client lowers it.
+      // from a stored count of 0 or more to at most 10 (Listing.MAX_LISTINGS_PER_USER in the app),
+      // only in the batch that creates the listing named by lastListingId: missing before the
+      // batch, the user's own after it. The listing's create rule checks the other way round, so
+      // neither is written alone. A missing count reads as 0; no client lowers it, and a negative
+      // one, which only the console could store, is never raised.
       function isNewListingCount(uid) {
         let after = request.resource.data;
         return changedKeys().hasOnly(['listingCount', 'lastListingId'])
             && after.listingCount is int
             && after.listingCount == resource.data.get('listingCount', 0) + 1
+            && after.listingCount >= 1
             && after.listingCount <= 10
             && isNonBlankString(after.lastListingId)
             && !exists(listingPath(after.lastListingId))

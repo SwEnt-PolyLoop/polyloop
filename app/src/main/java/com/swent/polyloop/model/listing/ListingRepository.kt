@@ -53,12 +53,12 @@ interface ListingRepository {
    * connection dropped): Firestore still sends it later, so a retry must use the same id. If the
    * server refuses a new listing, the uploaded photos are deleted (once; a photo that cannot be
    * deleted, or whose listing cannot be read again, stays in Storage), and it fails with a
-   * [ListingLimitReachedException] if the owner reached the limit meanwhile, else with the cause.
-   * The photos are kept if a listing exists at that id when read again, such as someone else's:
-   * they are its own. The same goes for a retry whose earlier save, still waiting when the retry
-   * read it, was refused later (e.g. another phone published the 10th listing meanwhile): the retry
-   * is refused too, as it does not count the listing, and its photos are deleted. Photos uploaded
-   * before a photo upload fails stay in Storage.
+   * [ListingLimitReachedException] if the owner reached the limit meanwhile, else with the cause. A
+   * retry whose earlier save, still waiting when the retry read it, was refused later (e.g. another
+   * phone published the 10th listing meanwhile) is refused too, as it does not count the listing,
+   * and its photos are deleted the same way. The photos are kept if a listing exists at that id
+   * when read again, such as someone else's: they are its own. Photos uploaded before a photo
+   * upload fails stay in Storage.
    */
   suspend fun createListing(
       listing: Listing,

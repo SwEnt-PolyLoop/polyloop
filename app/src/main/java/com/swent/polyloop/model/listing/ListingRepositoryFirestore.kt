@@ -167,11 +167,12 @@ class ListingRepositoryFirestore(
 
   /**
    * Checks, before anything is uploaded, that the listing at [listingRef] may be saved, and returns
-   * whether it is new. A listing an earlier attempt already saved at a given id ([isGivenId]) is
-   * already counted. A new one fails if its owner's profile at [profileRef] is missing or holds a
-   * malformed count (IllegalStateException), or already counts [Listing.MAX_LISTINGS_PER_USER]
-   * listings ([ListingLimitReachedException]). Both are read from the server; a read that fails
-   * throws.
+   * whether it is new. A listing at a given id ([isGivenId]) is not new if an earlier attempt saved
+   * it, or if that save still waits on the phone: the server read shows the phone's pending writes
+   * too. That save raises the count, unless the server refuses it later. A new one fails if its
+   * owner's profile at [profileRef] is missing or holds a malformed count (IllegalStateException),
+   * or already counts [Listing.MAX_LISTINGS_PER_USER] listings ([ListingLimitReachedException]).
+   * Both are read from the server; a read that fails throws.
    */
   private suspend fun checkBeforeUpload(
       listingRef: DocumentReference,

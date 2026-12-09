@@ -916,6 +916,19 @@ class FirestoreRulesTest {
       }
 
   @Test
+  fun aNegativeCountCannotBeRaised() =
+      runBlocking<Unit> {
+        val owner = newOwner(listingCount = -1)
+        val listing = listing(owner.uid)
+
+        assertDenied("raising a count of -1") {
+          createCounted(listing.id, listingToDocument(listing))
+        }
+
+        assertEquals(-1L, listingCountOf(owner.uid))
+      }
+
+  @Test
   fun theCountChangesOnlyWithANewListingOfItsOwner() =
       runBlocking<Unit> {
         val other = newOwner()
