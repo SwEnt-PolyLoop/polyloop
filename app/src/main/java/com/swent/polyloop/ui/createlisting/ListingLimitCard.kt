@@ -70,11 +70,12 @@ internal fun ListingLimitContent(
     } else {
       Column(
           // Scrolls like the form, so the button stays reachable in landscape or with large text.
+          // The form's padding, so the headline does not move when the card replaces the form.
           modifier =
               Modifier.verticalScroll(rememberScrollState())
-                  .padding(dimensionResource(R.dimen.create_listing_limit_padding)),
+                  .padding(dimensionResource(R.dimen.create_listing_padding)),
           verticalArrangement =
-              Arrangement.spacedBy(dimensionResource(R.dimen.create_listing_limit_padding)),
+              Arrangement.spacedBy(dimensionResource(R.dimen.create_listing_padding)),
       ) {
         Text(
             text = stringResource(R.string.create_listing_headline),
