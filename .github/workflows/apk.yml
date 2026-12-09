@@ -16,17 +16,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Same step as ci.yml: the app needs google-services.json to reach Firebase
+      # The app needs google-services.json to reach Firebase (shared with ci.yml)
       - name: Decode secrets
-        env:
-          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES" ]; then
-            echo "$GOOGLE_SERVICES" | base64 --decode > ./app/google-services.json
-          else
-            echo "::error::GOOGLE_SERVICES secret is not set. google-services.json will not be created."
-            exit 1
-          fi
+        uses: ./.github/actions/google-services
+        with:
+          google-services: ${{ secrets.GOOGLE_SERVICES }}
 
       - name: Setup JDK
         uses: actions/setup-java@v6

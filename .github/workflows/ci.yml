@@ -75,15 +75,9 @@ jobs:
           submodules: recursive
 
       - name: Decode secrets
-        env:
-          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES" ]; then
-            echo "$GOOGLE_SERVICES" | base64 --decode > ./app/google-services.json
-          else
-            echo "::error::GOOGLE_SERVICES secret is not set. google-services.json will not be created."
-            exit 1
-          fi
+        uses: ./.github/actions/google-services
+        with:
+          google-services: ${{ secrets.GOOGLE_SERVICES }}
 
       - name: Setup JDK
         uses: actions/setup-java@v6
@@ -163,15 +157,9 @@ jobs:
           submodules: recursive
 
       - name: Decode secrets
-        env:
-          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES" ]; then
-            echo "$GOOGLE_SERVICES" | base64 --decode > ./app/google-services.json
-          else
-            echo "::error::GOOGLE_SERVICES secret is not set. google-services.json will not be created."
-            exit 1
-          fi
+        uses: ./.github/actions/google-services
+        with:
+          google-services: ${{ secrets.GOOGLE_SERVICES }}
 
       # Kernel-based Virtual Machine (KVM) is an open source virtualization technology built into Linux. Enabling it allows the Android emulator to run faster.
       - name: Enable KVM group perms
@@ -291,15 +279,9 @@ jobs:
           fetch-depth: 0 # Shallow clones should be disabled for a better relevancy of Sonar analysis
 
       - name: Decode secrets
-        env:
-          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES" ]; then
-            echo "$GOOGLE_SERVICES" | base64 --decode > ./app/google-services.json
-          else
-            echo "::error::GOOGLE_SERVICES secret is not set. google-services.json will not be created."
-            exit 1
-          fi
+        uses: ./.github/actions/google-services
+        with:
+          google-services: ${{ secrets.GOOGLE_SERVICES }}
 
       - name: Setup JDK
         uses: actions/setup-java@v6
