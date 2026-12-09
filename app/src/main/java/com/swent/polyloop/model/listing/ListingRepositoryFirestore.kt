@@ -103,8 +103,9 @@ class ListingRepositoryFirestore(
             confirmWrite { batch.commit() }
           } catch (e: FirebaseException) {
             val stored = orNull { listingRef.get(Source.SERVER).await() }
-            // A listing saved before keeps its photos and its count: nothing to undo, unless it
-            // was deleted meanwhile, leaving the photos just uploaded to its id.
+            // A listing saved before keeps its photos and its count: nothing to undo, unless it is
+            // not there: the earlier save, still waiting when this retry read it, was refused
+            // later, leaving the photos just uploaded to its id.
             if (!isNew && stored?.exists() != false) throw e
             return@withFirebaseErrors refusedSave(stored, listingRef, profileRef, photos.size, e)
           }
@@ -182,8 +183,8 @@ class ListingRepositoryFirestore(
     if (!profile.exists()) {
       return Result.failure(IllegalStateException("No profile for ${profileRef.id}"))
     }
-    // Only the console could store such a count. The rules refuse to raise one that is not a
-    // number, and the app refuses the others here, before uploading any photo.
+    // Only the console could store such a count. The rules refuse to raise one that is not an
+    // integer, and the app refuses the others here, before uploading any photo.
     val count =
         storedCount(profile)
             ?: return Result.failure(IllegalStateException("Malformed count for ${profileRef.id}"))

@@ -803,9 +803,10 @@ class ListingRepositoryFirestoreTest {
   }
 
   @Test
-  fun aRefusedRetryOfAListingDeletedMeanwhileDeletesThePhotos() = runTest {
+  fun aRefusedRetryWhoseEarlierSaveWasRefusedDeletesThePhotos() = runTest {
     val repository = createAtMyListing(Tasks.forException(refused))
-    // Saved by an earlier attempt, then deleted before this retry's save.
+    // The earlier save still waited on the phone when the retry read the listing, then the server
+    // refused it (e.g. the 10th listing came from another phone), and this uncounted retry too.
     every { documentRef.get(Source.SERVER) } returnsMany
         listOf(serverDocument(true), serverDocument(false))
 

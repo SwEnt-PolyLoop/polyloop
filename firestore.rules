@@ -55,8 +55,8 @@ service cloud.firestore {
     }
 
     // A profile's name: not blank, and at most 50 characters (UserProfile.MAX_NAME_LENGTH in the
-    // app). A longer name stored before the limit stays readable, but the profile cannot be changed
-    // until it fits.
+    // app). A longer name stored before the limit stays readable, but the name and the photo cannot
+    // be changed until it fits; the listing count can still be raised (isNewListingCount).
     function isValidName(name) {
       return isNonBlankString(name) && name.size() <= 50;
     }
