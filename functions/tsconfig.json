@@ -9,6 +9,5 @@
     "skipLibCheck": true,
     "sourceMap": true
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/testing/**"]
+  "include": ["src"]
 }
