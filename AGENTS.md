@@ -37,7 +37,7 @@ Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is th
 - **UI state.** Each ViewModel exposes its screen state through one `uiState: StateFlow<…UiState>` (several only for unrelated data). Screens collect it with `collectAsStateWithLifecycle()` and send user actions as method calls. Don't send one-off events from a ViewModel to the UI: handle them in the ViewModel and update the state.
 - **Coroutines and flows between layers.** Repositories expose `suspend` functions for one-shot calls and `Flow` for data that changes over time; ViewModels call them from `viewModelScope`.
 - **Dependency injection by constructor.** Repositories and ViewModels receive their dependencies as constructor parameters (with production defaults), ViewModels through a `ViewModelProvider.Factory`. No DI framework.
-- `model/` holds data and repositories, `ui/` holds screens and their ViewModels, `ui/theme/` holds the theme.
+- `model/` holds data and repositories (one folder per feature, the shared Firestore helpers in `model/firestore/`), `ui/` holds screens and their ViewModels (one folder per screen), `ui/components/` the composables shared by several screens, `ui/theme/` the theme, and `resources/C.kt` the test tags. The Cloud Functions are a separate TypeScript project in `functions/`: their code in `functions/src/`, their tests in `functions/test/` (see Tests).
 - User-facing text goes in `strings.xml`, not hardcoded in composables.
 - Do not edit generated code.
 
@@ -46,14 +46,17 @@ Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is th
 - The feature matches the acceptance criteria of its GitHub issue.
 - **All new code comes with tests.**
 - Run before pushing: `./gradlew ktfmtFormat`, then `./gradlew ktfmtCheck` and `./gradlew check`.
-- UI and instrumented tests must pass `./gradlew connectedCheck jacocoTestReport` with an Android emulator running (CI uses API 34).
+- UI and instrumented tests must pass `./gradlew connectedCheck jacocoTestReport` with an Android emulator running (CI uses API 34) and the Firebase emulators started with `--only auth,firestore,storage,functions`, the Cloud Functions built first (see "Firebase emulator" in README.md).
+- A change to the Cloud Functions also passes, in `functions/`, `npm run lint` and `firebase emulators:exec --only firestore "npm test"`.
 - CI must be green, including the **SonarCloud Quality Gate**: at least 80% coverage on new code and Security rating A. Sonar treats every changed line as new code, even formatting or import changes, so touch only what you need.
+- CI (`.github/workflows/ci.yml`) runs on every PR to `main` and every push to it: the Cloud Functions job, Checks (ktfmt, build, lint, unit tests), the instrumented tests in two shards, then CI, which builds the coverage report and sends it to SonarCloud. `main` needs CI green and one approving review, and a new push dismisses the approvals already given.
 
 ## Tests
 
 - Unit tests go in `app/src/test`, instrumented and Compose tests in `app/src/androidTest`. Mirror the source package and name the file `<Thing>Test.kt`.
 - Compose tests use `v2.createComposeRule()` with `@get:Rule val composeTestRule`, find nodes by test tag (constants in `resources/C.kt`, object `C.Tag`) and use descriptive camelCase names like `displayHasCorrectDefaultValue`.
 - Changes to Firestore or Storage Security Rules come with tests.
+- A test that uses Firebase runs on the emulators and calls `FirebaseEmulator.connect()` first (`app/src/androidTest/.../utils/FirebaseEmulator.kt`); without it, it talks to the real project. End-to-end tests live in `app/src/androidTest/.../e2e/` and drive the real app on the emulators, as a user would; most extend `EndToEndTestBase`, which signs up a new account for each test and deletes what it wrote afterwards.
 - ViewModel tests use fake repositories (`Fake<Name>Repository`, implementing the repository interface), not mocks. Mocks are only for APIs we don't own, such as Firebase in repository tests.
 - Fakes shared by unit tests, Compose tests and previews live in `main`, next to their interface (e.g. `model/profile/FakeProfileRepository`), because `androidTest` cannot see `app/src/test`. The app itself never uses them.
 - New Cloud Functions tests go in `functions/test/` (`<thing>.test.ts`, importing the code from `../src/`), not next to their code in `functions/src/`; older tests are still in `functions/src/` until they are moved. They run on the Firestore emulator (`firebase emulators:exec --only firestore "npm test"` in `functions/`), and external APIs such as Geocoding are faked, never called.
@@ -62,7 +65,7 @@ Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is th
 
 - One **bounded, reviewable** change per PR, tied to one GitHub issue. Read the issue first (`gh issue view <N>`) and put `Closes #<N>` in the PR description. If the change sprawls across unrelated files, split it.
 - Branch names: `<type>/<issue>-<short-description>`, e.g. `chore/26-cleanup-template-leftovers`.
-- Commits follow Conventional Commits: `feat:`, `fix:`, `test:`, `chore:`, `build:`, `style:`, `docs:`, then an imperative subject of at most 72 characters. Add a body when the subject is not enough.
+- Commits follow Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `build:`, `style:`, `docs:`, then an imperative subject of at most 72 characters. Add a body when the subject is not enough.
 - **AI use on GitHub**: every text an agent posts on GitHub (PR descriptions, reviews and each of their inline comments, issues and comments) ends with one short line saying it was co-authored by Claude: `🤖 Co-authored by [Claude Code](https://claude.com/claude-code)`. Commits carry no `Co-authored-by` or "generated with" lines.
 - Stage only the files you changed; never `git add .` or `git add -A` (it can pull in local config like `local.properties`).
 - Read failing tests and CI logs carefully and iterate until everything passes.
@@ -81,8 +84,12 @@ You provide the goal, the context, the acceptance criteria and the permissions. 
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `SwEnt-PolyLoop/polyloop`, used through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `SwEnt-PolyLoop/polyloop`, used through the `gh` CLI, and are tracked on the PolyLoop Scrum Board (org project 1). See `docs/agents/issue-tracker.md` for the commands and the board's rules (fields, Actual Time, closing user stories).
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when needed, alongside `docs/ARCHITECTURE.md` and `docs/SCREENS.md`. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` at the repo root (the agreed terms) and `docs/adr/` (one file per decision), alongside `docs/ARCHITECTURE.md` and `docs/SCREENS.md`. See `docs/agents/domain.md`, which also says where the rules of each core concept live (rental statuses, late fees, lost items, reviews, disputes).
+
+### Team process
+
+The wiki holds what is not about the code: reviews, merges, branch names, stand-ups and the time budget on its Home page, and the whole agent workflow, from the issue to the merge, on its "Agentic pipeline" page.
