@@ -50,12 +50,15 @@ import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
 
 /**
- * The search bar, the category chips and the dates chip of the Browse screen. Stateless: it only
- * draws [filter] and [dates] and reports the user's actions, the ViewModel decides what they do.
+ * The search bar, the category chips, the dates chip and the distance chips of the Browse screen.
+ * Stateless: it only draws [filter], [dates] and [radius] and reports the user's actions, the
+ * ViewModel decides what they do.
  *
  * "All" is selected when no category is selected, matching [ListingFilter.categories] being empty.
  * The dates chip calls [onDatesClick], and its cross, shown once [dates] are chosen,
- * [onClearDates]; [today] decides whether their year is written.
+ * [onClearDates]; [today] decides whether their year is written. The distance chips, with [radius]
+ * selected, show only when [showDistance] is true (the phone's position is known); a tap calls
+ * [onRadiusClick].
  */
 @Composable
 fun BrowseFilters(
@@ -68,6 +71,9 @@ fun BrowseFilters(
     onDatesClick: () -> Unit = {},
     onClearDates: () -> Unit = {},
     today: LocalDate = LocalToday.current,
+    radius: DistanceRadius = DistanceRadius.ANY,
+    showDistance: Boolean = false,
+    onRadiusClick: (DistanceRadius) -> Unit = {},
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     SearchField(filter.query, onQueryChange)
@@ -95,8 +101,32 @@ fun BrowseFilters(
     }
 
     DatesChip(dates = dates, onClick = onDatesClick, onClear = onClearDates, today = today)
+
+    if (showDistance) {
+      LazyRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.testTag(C.Tag.browse_distance_chips),
+      ) {
+        items(DistanceRadius.entries) { option ->
+          FilterBubble(
+              label = distanceLabel(option),
+              selected = option == radius,
+              onClick = { onRadiusClick(option) },
+              testTag = C.Tag.browseDistanceChip(option),
+          )
+        }
+      }
+    }
   }
 }
+
+/** The chip's text: "1 km" to "10 km", or "Any". */
+@Composable
+private fun distanceLabel(radius: DistanceRadius): String =
+    radius.meters?.let { stringResource(R.string.browse_distance_km, it / METERS_PER_KM) }
+        ?: stringResource(R.string.browse_distance_any)
+
+private const val METERS_PER_KM = 1_000
 
 /**
  * "Dates" with a calendar, or once [dates] are chosen, the days, selected, with a cross that calls
@@ -267,6 +297,8 @@ private fun BrowseFiltersSelectedPreview() {
         onQueryChange = {},
         onCategoryClick = {},
         onAllClick = {},
+        radius = DistanceRadius.KM_1,
+        showDistance = true,
     )
   }
 }

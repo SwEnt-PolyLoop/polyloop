@@ -52,11 +52,26 @@ sealed interface RoundedDistance {
  * comes from strings.xml, so that it follows the language.
  */
 fun formatDistance(meters: Double): RoundedDistance? {
+  val shown = shownMeters(meters) ?: return null
+  return if (shown < 1000) RoundedDistance.Meters(shown.toInt())
+  else RoundedDistance.Kilometers(shown / 100 / 10.0)
+}
+
+/**
+ * [meters] as [formatDistance] shows it, in whole meters: rounded to the nearest 10 m under 1000 m
+ * (995 m and up count as 1.0 km), to the nearest 100 m from there. Null if it is NaN, infinite or
+ * negative. Browse compares this to the distance radius, so a card that reads "1.0 km" is always
+ * kept by the 1 km chip: 1,049 m reads "1.0 km" and gives 1000, 1,050 m reads "1.1 km" and
+ * gives 1100.
+ *
+ * @param meters the exact distance, in meters.
+ * @return the distance shown on the card, in meters, or null when none is shown.
+ */
+fun shownMeters(meters: Double): Long? {
   if (!meters.isFinite() || meters < 0) return null
   // Half up with integer results, so the boundaries (5 m, 50 m) do not depend on how a double
   // prints: x.5 is exact in binary, so it always rounds up.
   val roundedMeters = floor(meters / 10 + 0.5).toLong() * 10
-  if (roundedMeters < 1000) return RoundedDistance.Meters(roundedMeters.toInt())
-  val tenthsOfKm = floor(meters / 100 + 0.5).toLong()
-  return RoundedDistance.Kilometers(tenthsOfKm / 10.0)
+  if (roundedMeters < 1000) return roundedMeters
+  return floor(meters / 100 + 0.5).toLong() * 100
 }

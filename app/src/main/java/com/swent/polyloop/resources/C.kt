@@ -3,6 +3,7 @@
 package com.swent.polyloop.resources
 
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.ui.browse.DistanceRadius
 import java.time.LocalDate
 
 // Like R, but C
@@ -13,6 +14,7 @@ object C {
     const val browse_screen = "browse_screen"
     const val browse_search_bar = "browse_search_bar"
     const val browse_category_chips = "browse_category_chips"
+    const val browse_distance_chips = "browse_distance_chips"
     const val browse_map_toggle = "browse_map_toggle"
     const val browse_list_toggle = "browse_list_toggle"
     const val browse_list = "browse_list"
@@ -33,11 +35,18 @@ object C {
 
     const val offline_banner = "offline_banner"
 
+    // "Discard …?", asked before leaving a form with unsaved changes (Create listing, Edit profile)
+    const val discard_dialog = "discard_dialog"
+    const val discard_dialog_confirm = "discard_dialog_confirm"
+    const val discard_dialog_keep_editing = "discard_dialog_keep_editing"
+
     const val pickup_map = "pickup_map"
     const val pickup_map_placeholder = "pickup_map_placeholder"
     const val pickup_map_area_name = "pickup_map_area_name"
 
     fun browseCategoryChip(category: ListingCategory) = "browse_category_chip_${category.name}"
+
+    fun browseDistanceChip(radius: DistanceRadius) = "browse_distance_chip_${radius.name}"
 
     // Prefix: each card is tagged listing_card_ + listing.id
     const val listing_card_ = "listing_card_"
@@ -106,9 +115,6 @@ object C {
     const val create_listing_publish_needs_connection = "create_listing_publish_needs_connection"
     const val create_listing_publish_error = "create_listing_publish_error"
     const val create_listing_screen = "create_listing_screen"
-    const val create_listing_discard_dialog = "create_listing_discard_dialog"
-    const val create_listing_discard_confirm = "create_listing_discard_confirm"
-    const val create_listing_discard_keep_editing = "create_listing_discard_keep_editing"
     const val create_listing_count_loading = "create_listing_count_loading"
     const val create_listing_limit_card = "create_listing_limit_card"
     const val create_listing_limit_button = "create_listing_limit_button"
@@ -432,7 +438,6 @@ object C {
     const val top_bar = "top_bar"
     const val top_bar_menu_button = "top_bar_menu_button"
     const val top_bar_profile_button = "top_bar_profile_button"
-    const val top_bar_back_button = "top_bar_back_button"
 
     const val drawer = "drawer"
 

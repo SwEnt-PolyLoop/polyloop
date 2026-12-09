@@ -4,6 +4,7 @@ package com.swent.polyloop.ui.createlisting
 
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.ui.navigation.LeaveMode
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

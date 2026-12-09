@@ -112,4 +112,33 @@ class DistanceTest {
     assertNull(formatDistance(Double.NEGATIVE_INFINITY))
     assertNull(formatDistance(-1.0))
   }
+
+  @Test
+  fun shownMetersIsTheDistanceTheCardShows() {
+    assertEquals(350L, shownMeters(347.0))
+    // 995 m reads "1.0 km", so it counts as 1000.
+    assertEquals(1000L, shownMeters(995.0))
+    assertEquals(1000L, shownMeters(1049.0))
+    assertEquals(1100L, shownMeters(1050.0))
+    assertEquals(5000L, shownMeters(5049.9))
+    assertEquals(5100L, shownMeters(5050.0))
+  }
+
+  @Test
+  fun shownMetersMatchesFormatDistance() {
+    listOf(0.0, 4.0, 994.9, 995.0, 1049.0, 1050.0, 12_345.0).forEach { meters ->
+      val shown = shownMeters(meters)!!
+      val expected =
+          if (shown < 1000) RoundedDistance.Meters(shown.toInt())
+          else RoundedDistance.Kilometers(shown / 100 / 10.0)
+      assertEquals(expected, formatDistance(meters))
+    }
+  }
+
+  @Test
+  fun noDistanceGivesNoShownMeters() {
+    assertNull(shownMeters(Double.NaN))
+    assertNull(shownMeters(-1.0))
+    assertNull(shownMeters(Double.POSITIVE_INFINITY))
+  }
 }

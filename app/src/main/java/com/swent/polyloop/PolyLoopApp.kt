@@ -3,7 +3,6 @@
 package com.swent.polyloop
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -153,7 +152,6 @@ private fun PolyLoopScaffold(
     onMenuClick: () -> Unit,
 ) {
   val leaveGuard = LocalLeaveGuard.current
-  val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
   Scaffold(
       topBar = {
         if (currentRoute != null && currentRoute != Screen.Auth.route) {
@@ -162,20 +160,6 @@ private fun PolyLoopScaffold(
               onProfileClick = {
                 leaveGuard.leave { navigationActions.navigateTo(Screen.Profile) }
               },
-              // The menu and profile buttons would drop Edit profile's edits, so it gets a back
-              // arrow instead. The arrow acts as Back, so it waits too while a save or a password
-              // change runs; a second tap while Edit profile leaves does not also leave the
-              // profile.
-              onBackClick =
-                  if (currentRoute == Screen.EditProfile.route) {
-                    {
-                      if (navController.currentDestination?.route == Screen.EditProfile.route) {
-                        backDispatcher?.onBackPressed()
-                      }
-                    }
-                  } else {
-                    null
-                  },
           )
         }
       }
@@ -318,6 +302,7 @@ private fun PolyLoopScaffold(
         EditProfileScreen(
             viewModel = editProfileViewModel,
             onSaved = { navController.popBackStack(Screen.EditProfile.route, inclusive = true) },
+            onNavigateBack = { navController.popBackStack() },
         )
       }
       composable(Screen.AdminCourtRuling.route) { DummyScreen(Screen.AdminCourtRuling.route) }

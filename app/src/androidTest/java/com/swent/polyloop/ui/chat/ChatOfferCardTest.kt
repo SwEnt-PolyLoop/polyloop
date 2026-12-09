@@ -35,7 +35,8 @@ class ChatOfferCardTest {
           previousAmount = null,
           isMine = false,
           isCounter = false,
-          expiresAt = Instant.parse("2026-10-22T10:00:00Z"),
+          // Midnight at the start of 22 Oct (the card is shown in UTC): 21 Oct is the last day.
+          expiresAt = Instant.parse("2026-10-22T00:00:00Z"),
           overlappingRequests = 0,
       )
   private val counter = received.copy(amount = 120, previousAmount = 180, isCounter = true)
@@ -86,7 +87,7 @@ class ChatOfferCardTest {
     node(C.Tag.chat_offer_badge)
         .assertTextEquals(context.getString(R.string.chat_offer_badge_answer))
     node(C.Tag.chat_offer_amount).assertTextEquals("180 PP")
-    node(C.Tag.chat_offer_note).assertTextEquals("Expires 22 Oct.")
+    node(C.Tag.chat_offer_note).assertTextEquals("Answer by 21 Oct.")
     node(C.Tag.chat_offer_accept).assertIsEnabled()
     node(C.Tag.chat_offer_decline).assertIsEnabled()
     node(C.Tag.chat_offer_counter).assertIsEnabled()
@@ -136,7 +137,7 @@ class ChatOfferCardTest {
     node(C.Tag.chat_offer_title)
         .assertTextEquals(context.getString(R.string.chat_offer_title_counter))
     node(C.Tag.chat_offer_amount).assertTextEquals("120 PP")
-    node(C.Tag.chat_offer_note).assertTextEquals("Your offer was 180 PP. Expires 22 Oct.")
+    node(C.Tag.chat_offer_note).assertTextEquals("Your offer was 180 PP. Answer by 21 Oct.")
     node(C.Tag.chat_offer_counter).assertDoesNotExist()
     node(C.Tag.chat_offer_accept).assertIsEnabled()
   }
@@ -166,7 +167,7 @@ class ChatOfferCardTest {
     node(C.Tag.chat_offer_badge)
         .assertTextEquals(context.getString(R.string.chat_offer_badge_waiting))
     node(C.Tag.chat_offer_amount).assertTextEquals("180 PP deposit")
-    node(C.Tag.chat_offer_note).assertTextEquals("Waiting for Ana. Expires 22 Oct.")
+    node(C.Tag.chat_offer_note).assertTextEquals("Waiting for Ana. Answer due by 21 Oct.")
     node(C.Tag.chat_offer_accept).assertDoesNotExist()
     node(C.Tag.chat_offer_decline).assertDoesNotExist()
     node(C.Tag.chat_offer_counter).assertDoesNotExist()

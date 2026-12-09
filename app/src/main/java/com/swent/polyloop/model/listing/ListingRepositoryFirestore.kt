@@ -253,8 +253,8 @@ class ListingRepositoryFirestore(
   }
 
   /**
-   * The listing count stored in [profile]: 0 when missing, null when it is not a whole number from
-   * 0 up.
+   * The listing count stored in [profile]: 0 when missing, null when it is not stored as an integer
+   * from 0 up.
    */
   private fun storedCount(profile: DocumentSnapshot): Int? {
     val count = profile.get(ProfileFields.LISTING_COUNT) ?: return 0

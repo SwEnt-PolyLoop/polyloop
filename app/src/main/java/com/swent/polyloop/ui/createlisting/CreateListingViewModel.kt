@@ -19,6 +19,7 @@ import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.listing.isUploadedPhoto
 import com.swent.polyloop.ui.components.cutTo
+import com.swent.polyloop.ui.navigation.LeaveMode
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.TimeoutException
@@ -242,16 +243,6 @@ data class CreateListingUiState(
   private companion object {
     val EMPTY_FORM_FIELDS = CreateListingUiState().formFields()
   }
-}
-
-/** What leaving the Create listing form does: see [CreateListingUiState.leaveMode]. */
-enum class LeaveMode {
-  /** Nothing would be lost: leave at once. */
-  AT_ONCE,
-  /** The form has changes: ask "Discard this listing?" first. */
-  ASK,
-  /** A publish is running: stay until it ends. */
-  WAIT,
 }
 
 /**
