@@ -22,6 +22,7 @@ import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.model.wallet.Wallet
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -854,6 +855,21 @@ class ListingDetailViewModelTest {
     vm.togglePublished()
     assertFalse(vm.uiState.value.statusChangeFailed)
     assertEquals(ListingStatus.DRAFT, vm.uiState.value.listing?.status)
+  }
+
+  @Test
+  fun aStatusChangeNotConfirmedInTimeSaysItMayStillApplyInsteadOfFailing() {
+    val vm = myListing()
+    repository.failure = TimeoutException("not confirmed")
+
+    vm.togglePublished()
+    assertTrue(vm.uiState.value.statusMayApplyLater)
+    assertFalse(vm.uiState.value.statusChangeFailed)
+    assertEquals(ListingStatus.PUBLISHED, vm.uiState.value.listing?.status)
+
+    repository.failure = null
+    vm.togglePublished()
+    assertFalse(vm.uiState.value.statusMayApplyLater)
   }
 
   @Test

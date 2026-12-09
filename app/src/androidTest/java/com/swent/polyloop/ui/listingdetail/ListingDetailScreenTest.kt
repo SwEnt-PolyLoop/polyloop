@@ -1347,6 +1347,11 @@ class ListingDetailScreenTest {
         .assertTextEquals(context.getString(R.string.listing_detail_status_error))
     composeTestRule.onNodeWithTag(C.Tag.listing_detail_status_button).assertIsEnabled()
 
+    state = ownListing.copy(statusMayApplyLater = true)
+    composeTestRule
+        .onNodeWithTag(C.Tag.listing_detail_status_error)
+        .assertTextEquals(context.getString(R.string.listing_detail_status_may_apply_later))
+
     state = ownListing.copy(isOffline = true)
     composeTestRule.onNodeWithTag(C.Tag.listing_detail_status_button).assertIsNotEnabled()
   }

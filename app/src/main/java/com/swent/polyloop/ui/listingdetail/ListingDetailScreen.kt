@@ -627,7 +627,8 @@ private fun RowScope.DeleteButton(enabled: Boolean, onClick: () -> Unit) {
 
 /**
  * The lines above the own listing's buttons, each with its test tag: that it is a draft, that its
- * status could not be changed, and why "Delete" is disabled. None for someone else's listing.
+ * status could not be changed or is not confirmed yet, and why "Delete" is disabled. None for
+ * someone else's listing.
  */
 @Composable
 private fun ownListingNotes(uiState: ListingDetailUiState): List<Pair<String, String>> {
@@ -638,6 +639,9 @@ private fun ownListingNotes(uiState: ListingDetailUiState): List<Pair<String, St
       },
       (stringResource(R.string.listing_detail_status_error) to C.Tag.listing_detail_status_error)
           .takeIf { uiState.statusChangeFailed },
+      (stringResource(R.string.listing_detail_status_may_apply_later) to
+              C.Tag.listing_detail_status_error)
+          .takeIf { uiState.statusMayApplyLater },
       (stringResource(R.string.listing_detail_delete_blocked) to
               C.Tag.listing_detail_delete_blocked)
           .takeIf { uiState.hasRentalInProgress },

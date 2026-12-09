@@ -61,6 +61,7 @@
     <string name="listing_detail_publish">Publish</string>
     <string name="listing_detail_draft">Draft: hidden from Browse, so nobody can request it. Requests already sent stay open.</string>
     <string name="listing_detail_status_error">Could not update the listing. Please try again.</string>
+    <string name="listing_detail_status_may_apply_later">This change isn\'t confirmed yet. It will apply once your phone is back online.</string>
     <string name="listing_detail_delete_title">Are you sure you want to delete this listing?</string>
     <string name="listing_detail_delete_no_requests">No request is waiting on it. This cannot be undone.</string>
     <plurals name="listing_detail_delete_requests">

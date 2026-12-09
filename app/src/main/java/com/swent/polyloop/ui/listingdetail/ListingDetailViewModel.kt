@@ -22,6 +22,7 @@ import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.wallet.WalletRepository
 import com.swent.polyloop.ui.components.isRequestable
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +57,9 @@ import kotlinx.coroutines.launch
  * failed (the sheet stays open), and [isDeleted] once it is done, for the screen to go back.
  *
  * Unpublishing or publishing the own listing: [isChangingStatus] while it is sent, and
- * [statusChangeFailed] when it failed; the listing keeps its status then.
+ * [statusChangeFailed] when it failed; the listing keeps its status then. When the server did not
+ * confirm it in time, [statusMayApplyLater] instead of [statusChangeFailed]: the change stays
+ * queued and may still apply later.
  */
 data class ListingDetailUiState(
     val listing: Listing? = null,
@@ -83,6 +86,7 @@ data class ListingDetailUiState(
     val isDeleted: Boolean = false,
     val isChangingStatus: Boolean = false,
     val statusChangeFailed: Boolean = false,
+    val statusMayApplyLater: Boolean = false,
 ) {
   /**
    * True when "Delete" works: on the user's own loaded listing, with no rental in progress, online.
@@ -435,7 +439,9 @@ class ListingDetailViewModel(
     val status =
         if (listing.status == ListingStatus.PUBLISHED) ListingStatus.DRAFT
         else ListingStatus.PUBLISHED
-    _uiState.update { it.copy(isChangingStatus = true, statusChangeFailed = false) }
+    _uiState.update {
+      it.copy(isChangingStatus = true, statusChangeFailed = false, statusMayApplyLater = false)
+    }
     viewModelScope.launch {
       listingRepository
           .setStatus(listingId, status)
@@ -444,8 +450,15 @@ class ListingDetailViewModel(
               it.copy(isChangingStatus = false, listing = it.listing?.copy(status = status))
             }
           }
-          .onFailure {
-            _uiState.update { it.copy(isChangingStatus = false, statusChangeFailed = true) }
+          .onFailure { e ->
+            val queued = e is TimeoutException
+            _uiState.update {
+              it.copy(
+                  isChangingStatus = false,
+                  statusChangeFailed = !queued,
+                  statusMayApplyLater = queued,
+              )
+            }
           }
     }
   }
