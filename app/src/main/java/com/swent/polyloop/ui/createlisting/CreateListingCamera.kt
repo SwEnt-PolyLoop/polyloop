@@ -282,8 +282,12 @@ internal fun PolyLoopCameraContent(
         onSwitchCamera =
             if (canSwitchCamera) {
               {
-                lens = lens.other()
-                hasError = false
+                // Like the shutter's guard: the button only disables at the next recomposition,
+                // and rebinding the camera mid-capture would fail the shot.
+                if (!capturing && !flashing) {
+                  lens = lens.other()
+                  hasError = false
+                }
               }
             } else null,
     )

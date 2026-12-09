@@ -22,6 +22,7 @@ import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.wallet.FakeWalletRepository
+import com.swent.polyloop.model.wallet.STARTING_BALANCE_ROW_ID
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.model.wallet.WalletTransaction
 import com.swent.polyloop.model.wallet.WalletTransactionType
@@ -120,6 +121,33 @@ class WalletScreenTest {
     )
 
     inRow("1", C.Tag.wallet_row_title).assertTextEquals("Deposit held · Camping tent")
+  }
+
+  @Test
+  fun theStartingBalanceRowIsLabelledAndOtherRechargesKeepTheirLabel() {
+    setContent(
+        state(
+            history =
+                listOf(
+                    tx(STARTING_BALANCE_ROW_ID, WalletTransactionType.RECHARGE, 120),
+                    tx("recharge_abc", WalletTransactionType.RECHARGE, 50),
+                )
+        )
+    )
+
+    inRow(STARTING_BALANCE_ROW_ID, C.Tag.wallet_row_title)
+        .assertTextEquals("Starting balance · 3 Oct")
+    inRow("recharge_abc", C.Tag.wallet_row_title).assertTextEquals("Recharge · 3 Oct")
+  }
+
+  @Test
+  fun theStartingBalanceIdOnAnotherTypeKeepsThatTypesLabel() {
+    setContent(
+        state(history = listOf(tx(STARTING_BALANCE_ROW_ID, WalletTransactionType.LATE_FEE, 5)))
+    )
+
+    inRow(STARTING_BALANCE_ROW_ID, C.Tag.wallet_row_title)
+        .assertTextEquals("Late fee received · 3 Oct")
   }
 
   @Test

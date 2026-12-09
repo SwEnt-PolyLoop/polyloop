@@ -5,6 +5,7 @@ package com.swent.polyloop.utils
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.swent.polyloop.utils.FirebaseEmulator.AUTH_PORT
 import com.swent.polyloop.utils.FirebaseEmulator.FIRESTORE_PORT
+import com.swent.polyloop.utils.FirebaseEmulator.FUNCTIONS_PORT
 import com.swent.polyloop.utils.FirebaseEmulator.NOT_RUNNING
 import com.swent.polyloop.utils.FirebaseEmulator.PAUSE_MS
 import com.swent.polyloop.utils.FirebaseEmulator.STORAGE_PORT
@@ -37,7 +38,10 @@ class FirebaseEmulatorTest {
         },
         pause = { pauses += it },
     )
-    assertEquals(listOf(AUTH_PORT, AUTH_PORT, AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT), tries)
+    assertEquals(
+        listOf(AUTH_PORT, AUTH_PORT, AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT, FUNCTIONS_PORT),
+        tries,
+    )
     assertEquals(List(2) { PAUSE_MS }, pauses)
   }
 

@@ -196,8 +196,22 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Firebase CLI, to run the Auth, Firestore and Storage emulators during the connected tests.
-      # Node and npm are already installed on the GitHub runner.
+      # Node 22, the version the Cloud Functions run on (functions/package.json): the Functions
+      # emulator runs them with the runner's Node.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      # The Functions emulator runs the compiled code in functions/lib, which is not in the repo.
+      - name: Build the Cloud Functions
+        working-directory: functions
+        run: npm ci && npm run build
+
+      # Firebase CLI, to run the Auth, Firestore, Storage and Functions emulators during the
+      # connected tests.
       - name: Install Firebase CLI
         run: npm install -g firebase-tools@15
 
@@ -222,7 +236,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: firebase emulators:exec --only auth,firestore,storage "./gradlew connectedCheck --parallel --build-cache -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }}"
+          script: firebase emulators:exec --only auth,firestore,storage,functions "./gradlew connectedCheck --parallel --build-cache -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }}"
 
       # The file is in a folder named after the emulator, which a wildcard upload would keep. It is
       # copied out, so the artifact holds only coverage.ec and the CI job finds it at

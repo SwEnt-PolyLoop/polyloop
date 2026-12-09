@@ -838,6 +838,17 @@ class FirestoreRulesTest {
         }
         // An update that changes nothing is refused too.
         assertDenied { rental.update("lastMessage", "Hi").await() }
+        // Longer than a message can be.
+        assertDenied {
+          rental
+              .update(
+                  mapOf(
+                      "lastMessage" to "a".repeat(1001),
+                      "lastMessageAt" to FieldValue.serverTimestamp(),
+                  )
+              )
+              .await()
+        }
 
         newAccount() // a stranger
         assertDenied {
@@ -907,9 +918,14 @@ class FirestoreRulesTest {
         assertDenied { messages.document().set(message(owner.uid)).await() } // not the sender
         assertDenied { messages.document().set(message(borrower.uid, type = "SYSTEM")).await() }
         assertDenied { messages.document().set(message(borrower.uid) + ("text" to "")).await() }
+        messages.document().set(message(borrower.uid) + ("text" to "a".repeat(1000))).await()
+        assertDenied {
+          messages.document().set(message(borrower.uid) + ("text" to "a".repeat(1001))).await()
+        }
 
         signInAs(owner)
-        assertEquals(1, messages.get(Source.SERVER).await().size())
+        // The first message and the one of 1,000 characters.
+        assertEquals(2, messages.get(Source.SERVER).await().size())
 
         val stranger = newAccount()
         assertDenied { messages.get(Source.SERVER).await() }

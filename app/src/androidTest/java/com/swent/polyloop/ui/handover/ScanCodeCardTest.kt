@@ -35,7 +35,7 @@ class ScanCodeCardTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private fun photos(count: Int) =
-      List(count) { HandoverPhoto("p$it", HandoverPhase.PICKUP, Instant.EPOCH, "") }
+      List(count) { HandoverPhoto("p$it", "u1", HandoverPhase.PICKUP, Instant.EPOCH, "") }
 
   /** The borrower on the pickup day, online, with 3 photos and the fingerprint. */
   private val ready =

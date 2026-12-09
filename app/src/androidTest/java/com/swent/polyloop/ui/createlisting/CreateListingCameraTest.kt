@@ -729,6 +729,32 @@ class CreateListingCameraTest {
   }
 
   @Test
+  fun aSwitchTappedInTheSameFrameAsTheShutterKeepsTheCamera() {
+    val fake = FakeCapture()
+    setSwitchableCameraContent(fake)
+    val shutter = clickOf(C.Tag.create_listing_camera_shutter)
+    val switch = clickOf(C.Tag.create_listing_camera_switch)
+
+    // Both taps land before the next recomposition can disable the switch.
+    composeTestRule.runOnUiThread {
+      shutter()
+      switch()
+    }
+
+    composeTestRule.runOnIdle { assertEquals(CameraLens.BACK, previewLens) }
+    composeTestRule.runOnIdle { fake.onSaved() }
+    composeTestRule.waitForIdle()
+    fake.file?.delete()
+    node(C.Tag.create_listing_camera_error).assertDoesNotExist()
+  }
+
+  /** The click action of the node tagged [tag], to call it outside a recomposition. */
+  private fun clickOf(tag: String): () -> Unit {
+    val action = node(tag).fetchSemanticsNode().config[SemanticsActions.OnClick].action
+    return { action?.invoke() }
+  }
+
+  @Test
   fun closingTheCameraWhileTheFileIsPreparedStartsNoCapture() {
     val queued = mutableListOf<Runnable>()
     val manual =

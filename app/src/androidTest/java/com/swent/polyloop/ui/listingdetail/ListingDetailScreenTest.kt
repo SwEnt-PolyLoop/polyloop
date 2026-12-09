@@ -251,6 +251,46 @@ class ListingDetailScreenTest {
     assertLenderRating(averageRating = 4.6, reviewCount = 5)
   }
 
+  private fun assertLenderStars(filled: Int, empty: Int) {
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_filled, useUnmergedTree = true)
+        .assertCountEquals(filled)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.profile_star_empty, useUnmergedTree = true)
+        .assertCountEquals(empty)
+  }
+
+  @Test
+  fun anAverageOf4Point8ShowsFiveGoldStars() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, owner = owner.copy(averageRating = 4.8))
+    )
+
+    assertLenderStars(filled = 5, empty = 0)
+  }
+
+  @Test
+  fun anAverageOf2Point5ShowsThreeGoldStarsAndTwoPaleOnes() {
+    setContent(
+        uiState = ListingDetailUiState(listing = listing, owner = owner.copy(averageRating = 2.5))
+    )
+
+    assertLenderStars(filled = 3, empty = 2)
+  }
+
+  @Test
+  fun ownerWithoutReviewsShowsNoStars() {
+    setContent(
+        uiState =
+            ListingDetailUiState(
+                listing = listing,
+                owner = owner.copy(averageRating = 0.0, reviewCount = 0),
+            )
+    )
+
+    assertLenderStars(filled = 0, empty = 0)
+  }
+
   @Test
   fun ownerWithoutReviewsShowsNoReviewsYet() {
     setContent(
