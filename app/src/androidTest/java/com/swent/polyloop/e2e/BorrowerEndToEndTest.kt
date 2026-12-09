@@ -86,8 +86,8 @@ class BorrowerEndToEndTest : EndToEndTestBase() {
         .onNodeWithTag(C.Tag.date_picker_summary_total)
         .assertTextEquals(context.getString(R.string.listing_card_price, 2 * PRICE_PER_DAY))
     // The picker shows the borrower's wallet balance, which covers the price: Send request is
-    // enabled. Sending calls the requestRental Cloud Function, which the CI does not run; the
-    // Function is tested in functions/src, and the screens after a request in
+    // enabled. Sending, which calls the requestRental Cloud Function, is covered by
+    // RentalFlowEndToEndTest, and the screens after a request by
     // aSentRequestShowsInMyRentalsAndTheChatList.
     composeTestRule
         .onNodeWithTag(C.Tag.date_picker_balance)
@@ -150,8 +150,8 @@ class BorrowerEndToEndTest : EndToEndTestBase() {
     }
     assertTrue("A request was sent for booked days", sent.isEmpty)
 
-    // Picking free days clears the message. Sending them calls the requestRental Cloud Function,
-    // which the CI does not run; the Function is tested in functions/src.
+    // Picking free days clears the message. Sending them, which calls the requestRental Cloud
+    // Function, is covered by RentalFlowEndToEndTest.
     val retryStart = booked.end.plusDays(2)
     pickDays(retryStart, retryStart.plusDays(1))
     composeTestRule.onNodeWithTag(C.Tag.date_picker_send_error).assertAbsent()
@@ -217,8 +217,8 @@ class BorrowerEndToEndTest : EndToEndTestBase() {
     val listing = seedListing()
     val uid = signInWithoutTheUi()
     val start = firstDay.plusDays(1)
-    // The offer fields the app reads, as makeOffer writes them; the CI cannot call it (no
-    // Functions).
+    // The offer fields the app reads, as makeOffer writes them (RentalFlowEndToEndTest sends a real
+    // offer).
     val offer =
         mapOf(
             RentalFields.OFFER_AMOUNT to OFFER,

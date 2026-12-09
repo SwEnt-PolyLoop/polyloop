@@ -317,6 +317,8 @@ class CreateListingViewModel(
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOffline = !online) }
+        // A listing that failed to load, e.g. opened offline, loads again with the connection.
+        if (online) retry()
       }
     }
   }
@@ -374,7 +376,7 @@ class CreateListingViewModel(
                 dropOffAddress = addresses.dropOff,
                 photos = listing.photoUrls,
                 isLoading = false,
-                bookedRanges = listing.bookedRanges.filter { range -> range.end >= today() },
+                bookedRanges = bookingsLeft(listing.bookedRanges, today()),
             )
             .openedAsIs()
       }
@@ -434,9 +436,18 @@ class CreateListingViewModel(
   /** Closes the date picker and keeps the dates already chosen. */
   fun dismissDatePicker() = _uiState.update { it.copy(isDatePickerOpen = false) }
 
-  /** Sets the availability window to [start]..[end] and closes the date picker. */
+  /**
+   * Sets the availability window to [start]..[end] and closes the date picker. The bookings it must
+   * hold are worked out again for today, in case the form stayed open past midnight: the picker
+   * greys out the day before, so a booking under way must not still start on it.
+   */
   fun selectDates(start: LocalDate, end: LocalDate) = _uiState.update {
-    it.copy(availableFrom = start, availableTo = end, isDatePickerOpen = false)
+    it.copy(
+        availableFrom = start,
+        availableTo = end,
+        isDatePickerOpen = false,
+        bookedRanges = bookingsLeft(edited?.bookedRanges.orEmpty(), today()),
+    )
   }
 
   /**
@@ -558,16 +569,19 @@ class CreateListingViewModel(
           }
           .onFailure { e ->
             // A new listing shows the error and is retried at the same id; an edit says it may
-            // still be saved, as the queued update has nothing to retry.
+            // still be saved, as the queued update has nothing to retry. Discard cannot cancel
+            // that update, so its fields count as saved: leaving asks only about later changes.
             val queued = base != null && e is TimeoutException
             val atLimit = e is ListingLimitReachedException
             _uiState.update {
-              it.copy(
-                  isPublishing = false,
-                  publishFailed = !queued && !atLimit,
-                  saveMayApplyLater = queued,
-                  publishRefusedAtLimit = atLimit,
-              )
+              val failed =
+                  it.copy(
+                      isPublishing = false,
+                      publishFailed = !queued && !atLimit,
+                      saveMayApplyLater = queued,
+                      publishRefusedAtLimit = atLimit,
+                  )
+              if (queued) failed.openedAsIs() else failed
             }
           }
     }
@@ -660,3 +674,11 @@ internal fun storedCreateListingViewModel(
 /** Only the digits 0-9 ("007" is 7), from 1 to [Listing.MAX_AMOUNT]. */
 internal fun String.isWholeNumberAboveZero(): Boolean =
     isNotEmpty() && all { it in '0'..'9' } && (toIntOrNull() ?: 0) in 1..Listing.MAX_AMOUNT
+
+/**
+ * The days of [ranges] still to come on [today]: a booking over is dropped, and one under way keeps
+ * only its days from [today] on, so the window must still hold them but may start after its first
+ * day (the picker cannot pick a past day).
+ */
+internal fun bookingsLeft(ranges: List<BookedRange>, today: LocalDate): List<BookedRange> =
+    ranges.filter { it.end >= today }.map { it.copy(start = maxOf(it.start, today)) }

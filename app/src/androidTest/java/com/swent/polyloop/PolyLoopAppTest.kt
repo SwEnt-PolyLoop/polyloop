@@ -117,6 +117,9 @@ class PolyLoopAppTest {
   /** How many listings the signed-in user has, as Create listing reads it. */
   private var listingCount = 0
 
+  /** What [listingRepository] returns for [listing]'s id: [listing], until an edit is saved. */
+  private var storedListing = listing
+
   /** In-memory listings, so screens wired to RepositoryProvider never reach Firestore. */
   private val listingRepository =
       object : ListingRepository {
@@ -131,7 +134,19 @@ class PolyLoopAppTest {
             Result.success(listOf(listing))
 
         override suspend fun getListing(id: String): Result<Listing?> =
-            Result.success(listing.takeIf { it.id == id })
+            Result.success(storedListing.takeIf { it.id == id })
+
+        override suspend fun getAddresses(id: String): Result<ListingAddresses?> =
+            Result.success(ListingAddresses("Route Cantonale 1, Ecublens", "Avenue Piccard 2"))
+
+        override suspend fun updateListing(
+            listing: Listing,
+            addresses: ListingAddresses,
+            photos: List<String>,
+        ): Result<Unit> {
+          storedListing = listing.copy(photoUrls = photos)
+          return Result.success(Unit)
+        }
 
         override suspend fun getBookedRanges(id: String) = Result.success(emptyList<BookedRange>())
 
@@ -342,7 +357,8 @@ class PolyLoopAppTest {
         when (screen) {
           Screen.Auth -> C.Tag.auth_login_button
           Screen.Browse -> C.Tag.browse_screen
-          Screen.CreateListing -> C.Tag.create_listing_screen
+          Screen.CreateListing,
+          Screen.EditListing -> C.Tag.create_listing_screen
           Screen.MyRentals -> C.Tag.my_rentals_screen
           Screen.ChatList -> C.Tag.chat_list_screen
           Screen.Chat -> C.Tag.chat_screen
@@ -1408,6 +1424,29 @@ class PolyLoopAppTest {
     composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
 
     assertCurrentScreen(Screen.Profile)
+  }
+
+  @Test
+  fun savingAnEditOpensTheListingAgainAndBackSkipsTheForm() {
+    // Three uploaded photos, so the form can be saved as it loads.
+    storedListing = listing.copy(photoUrls = List(3) { "https://example.com/$it.jpg" })
+    setAppSignedInAsOwner()
+    openListingDetail()
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_edit_button).performClick()
+    waitForTag(C.Tag.create_listing_title_field)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_title_field)
+        .performTextReplacement("Bigger tent")
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      navController.currentDestination?.route == Screen.ListingDetail.route
+    }
+
+    waitForTag(C.Tag.listing_detail_title)
+    composeTestRule.onNodeWithTag(C.Tag.listing_detail_title).assertTextEquals("Bigger tent")
+    // The form and the Listing detail it came from are gone: Back leads to Browse.
+    assertEquals(Screen.Browse.route, navController.previousBackStackEntry?.destination?.route)
   }
 
   @Test

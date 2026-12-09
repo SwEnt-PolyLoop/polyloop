@@ -43,22 +43,22 @@ interface ListingRepository {
    * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
    * published (see [Listing.canPublish]) or its ownerId is blank or contains "/". Before anything
    * is uploaded, a listing with a given id is read from the server, to tell a retry of a listing
-   * already saved from a new one, and fails with the cause if it cannot be read. For a new listing,
-   * the owner's profile is then read from the server: fails with the cause if it cannot be read,
-   * with an IllegalStateException if there is none or its count is not stored as an integer from 0
-   * up, and with a [ListingLimitReachedException] if the owner already has
-   * [Listing.MAX_LISTINGS_PER_USER] listings. Fails with the cause if a photo cannot be uploaded or
-   * the listing cannot be saved, and with a TimeoutException if the server has not confirmed the
-   * save in time (offline, or the connection dropped): Firestore still sends it later, so a retry
-   * must use the same id. If the server refuses a new listing that an earlier attempt, queued
-   * offline, saved meanwhile at the same id for the same owner, this listing is saved over it again
-   * without counting it twice: it succeeds with that id once confirmed, else fails as above. If it
-   * refuses it otherwise, the uploaded photos are deleted (once; a photo that cannot be deleted, or
-   * whose listing cannot be read again, stays in Storage), and it fails with a
-   * [ListingLimitReachedException] if the owner reached the limit meanwhile, else with the cause.
-   * The same goes for a retry of a listing already saved, if the server refuses it and the listing
-   * is no longer there (deleted meanwhile). Photos uploaded before a photo upload fails stay in
-   * Storage.
+   * already saved (or whose earlier save still waits on the phone, which that read shows too) from
+   * a new one, and fails with the cause if it cannot be read. For a new listing, the owner's
+   * profile is then read from the server: fails with the cause if it cannot be read, with an
+   * IllegalStateException if there is none or its count is not stored as an integer from 0 up, and
+   * with a [ListingLimitReachedException] if the owner already has [Listing.MAX_LISTINGS_PER_USER]
+   * listings. Fails with the cause if a photo cannot be uploaded or the listing cannot be saved,
+   * and with a TimeoutException if the server has not confirmed the save in time (offline, or the
+   * connection dropped): Firestore still sends it later, so a retry must use the same id. If the
+   * server refuses a new listing, the uploaded photos are deleted (once; a photo that cannot be
+   * deleted, or whose listing cannot be read again, stays in Storage), and it fails with a
+   * [ListingLimitReachedException] if the owner reached the limit meanwhile, else with the cause. A
+   * retry whose earlier save, still waiting when the retry read it, was refused later (e.g. another
+   * phone published the 10th listing meanwhile) is refused too, as it does not count the listing,
+   * and its photos are deleted the same way. The photos are kept if a listing exists at that id
+   * when read again, such as someone else's: they are its own. Photos uploaded before a photo
+   * upload fails stay in Storage.
    */
   suspend fun createListing(
       listing: Listing,

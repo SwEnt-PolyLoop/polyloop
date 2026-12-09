@@ -745,52 +745,6 @@ class ListingRepositoryFirestoreTest {
       serverDocument(true, mapOf(ListingFields.OWNER_ID to ownerId))
 
   @Test
-  fun aRefusedSaveOfAListingAnEarlierAttemptSavedSavesItAgainAndKeepsItsPhotos() = runTest {
-    val repository = createAtMyListing(Tasks.forException(refused))
-    // Not on the server before the upload, but saved meanwhile by an attempt queued offline.
-    every { documentRef.get(Source.SERVER) } returnsMany
-        listOf(serverDocument(false), savedBy("user1"))
-    every { batch.commit() } returnsMany listOf(Tasks.forException(refused), Tasks.forResult(null))
-
-    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
-
-    assertEquals("my-listing", result.getOrThrow())
-    // This attempt's content is saved over the earlier one, which already counted the listing.
-    verify(exactly = 2) { batch.commit() }
-    verify(exactly = 2) { batch.set(documentRef, any<Map<String, Any>>(), SetOptions.merge()) }
-    verify(exactly = 1) { batch.update(any<DocumentReference>(), any<Map<String, Any>>()) }
-    verify(exactly = 0) { photoRef.delete() }
-  }
-
-  @Test
-  fun aSecondSaveOverAnEarlierAttemptNotConfirmedInTimeFailsWithATimeout() = runTest {
-    val repository = createAtMyListing(Tasks.forException(refused))
-    every { documentRef.get(Source.SERVER) } returnsMany
-        listOf(serverDocument(false), savedBy("user1"))
-    every { batch.commit() } returnsMany
-        listOf(Tasks.forException(refused), TaskCompletionSource<Void>().task) // never completes
-
-    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
-
-    assertTrue(result.exceptionOrNull() is TimeoutException)
-    verify(exactly = 1) { batch.update(any<DocumentReference>(), any<Map<String, Any>>()) }
-    verify(exactly = 0) { photoRef.delete() }
-  }
-
-  @Test
-  fun aRefusedSecondSaveOverAnEarlierAttemptReturnsTheCauseAndKeepsItsPhotos() = runTest {
-    val repository = createAtMyListing(Tasks.forException(refused))
-    every { documentRef.get(Source.SERVER) } returnsMany
-        listOf(serverDocument(false), savedBy("user1"))
-
-    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
-
-    assertSame(refused, result.exceptionOrNull())
-    verify(exactly = 2) { batch.commit() }
-    verify(exactly = 0) { photoRef.delete() }
-  }
-
-  @Test
   fun aRefusedSaveAtAnIdSomeoneElseTookFailsAndKeepsTheirPhotos() = runTest {
     val repository = createAtMyListing(Tasks.forException(refused))
     every { documentRef.get(Source.SERVER) } returnsMany
@@ -849,9 +803,10 @@ class ListingRepositoryFirestoreTest {
   }
 
   @Test
-  fun aRefusedRetryOfAListingDeletedMeanwhileDeletesThePhotos() = runTest {
+  fun aRefusedRetryWhoseEarlierSaveWasRefusedDeletesThePhotos() = runTest {
     val repository = createAtMyListing(Tasks.forException(refused))
-    // Saved by an earlier attempt, then deleted before this retry's save.
+    // The earlier save still waited on the phone when the retry read the listing, then the server
+    // refused it (e.g. the 10th listing came from another phone), and this uncounted retry too.
     every { documentRef.get(Source.SERVER) } returnsMany
         listOf(serverDocument(true), serverDocument(false))
 

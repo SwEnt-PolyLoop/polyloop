@@ -84,7 +84,7 @@ class LenderEndToEndTest : EndToEndTestBase() {
     composeTestRule.onNodeWithTag(C.Tag.review_request_send).assertIsNotEnabled()
     fillField(C.Tag.review_request_return, "Avenue Piccard 2, Lausanne")
     composeTestRule.onNodeWithTag(C.Tag.review_request_send).assertIsEnabled()
-    // Sending calls makeOffer, which needs the Functions emulator: not covered yet.
+    // Sending, which calls makeOffer, is covered by RentalFlowEndToEndTest.
   }
 
   private companion object {
