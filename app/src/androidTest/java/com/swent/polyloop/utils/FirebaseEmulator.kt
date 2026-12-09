@@ -22,7 +22,7 @@ import org.json.JSONObject
 import org.junit.Assert.fail
 
 /**
- * Points Firebase Auth, Firestore and Storage at the local Firebase emulators (ports in
+ * Points Firebase Auth, Firestore, Storage and Functions at the local Firebase emulators (ports in
  * firebase.json), so tests never touch the real project. Call [connect] first thing in a test's
  * setup.
  */
@@ -32,7 +32,7 @@ object FirebaseEmulator {
   internal const val AUTH_PORT = 9099
   internal const val FIRESTORE_PORT = 8080
   internal const val STORAGE_PORT = 9199
-  private const val FUNCTIONS_PORT = 5001
+  internal const val FUNCTIONS_PORT = 5001
   private const val TIMEOUT_MS = 2000
   private const val REQUEST_TIMEOUT_MS = 10_000
   internal const val TRIES = 5
@@ -246,9 +246,8 @@ object FirebaseEmulator {
       pause: (Long) -> Unit = Thread::sleep,
       tries: Int = TRIES,
   ) {
-    // Functions is not checked: CI starts only Auth, Firestore and Storage, and no test calls a
-    // Function yet. Pointing it at the emulator still keeps a call away from the real project.
-    val ports = listOf(AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT)
+    // Functions too: the end-to-end tests call them (see RentalFlowEndToEndTest).
+    val ports = listOf(AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT, FUNCTIONS_PORT)
     if (!ports.all { port -> answers(port, isUp, pause, tries) }) fail(NOT_RUNNING)
   }
 
