@@ -66,7 +66,7 @@ Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is th
 - One **bounded, reviewable** change per PR, tied to one GitHub issue. Read the issue first (`gh issue view <N>`) and put `Closes #<N>` in the PR description. If the change sprawls across unrelated files, split it.
 - Branch names: `<type>/<issue>-<short-description>`, e.g. `chore/26-cleanup-template-leftovers`.
 - Commits follow Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `build:`, `style:`, `docs:`, then an imperative subject of at most 72 characters. Add a body when the subject is not enough.
-- **AI use on GitHub**: every text an agent posts on GitHub (PR descriptions, reviews and each of their inline comments, issues and comments) ends with one short line saying it was co-authored by Claude: `🤖 Co-authored by [Claude Code](https://claude.com/claude-code)`. Commits carry no `Co-authored-by` or "generated with" lines.
+- **AI use on GitHub**: every text an agent posts on GitHub (PR descriptions, reviews and each of their inline comments, issues and comments) ends with one short line saying it was co-authored by Claude: `🤖 Co-authored by [Claude Code](https://claude.com/claude-code)`. A commit an agent helped write may end with a `Co-authored-by: Claude <noreply@anthropic.com>` trailer, which a squash merge keeps; no "generated with" line.
 - Stage only the files you changed; never `git add .` or `git add -A` (it can pull in local config like `local.properties`).
 - Read failing tests and CI logs carefully and iterate until everything passes.
 
