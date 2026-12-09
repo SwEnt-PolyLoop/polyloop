@@ -170,8 +170,7 @@ class ListingRepositoryFirestore(
   }
 
   override suspend fun deleteListing(id: String): Result<Unit> {
-    if (!isValidDocumentId(id))
-        return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
+    if (!isValidDocumentId(id)) return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
     return callCloudFunction(functions(), DELETE_LISTING, mapOf("listingId" to id))
   }
 
