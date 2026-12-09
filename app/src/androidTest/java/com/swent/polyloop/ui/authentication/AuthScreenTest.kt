@@ -285,6 +285,20 @@ class AuthScreenTest {
   }
 
   @Test
+  fun tabsDisabledWhileALoginRuns() {
+    val gate = CompletableDeferred<Unit>()
+    repository.gate = gate
+    try {
+      fillLogin()
+      tap(C.Tag.auth_login_button)
+      composeTestRule.onNodeWithTag(C.Tag.auth_signup_tab).assertIsNotEnabled()
+      composeTestRule.onNodeWithTag(C.Tag.auth_login_tab).assertIsNotEnabled()
+    } finally {
+      gate.complete(Unit)
+    }
+  }
+
+  @Test
   fun loginWithoutNameShowsTheNameStepInsteadOfTheForm() {
     loginWithoutName()
 

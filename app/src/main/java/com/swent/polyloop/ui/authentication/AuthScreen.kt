@@ -134,6 +134,7 @@ fun AuthScreen(
 
     SegmentedTabs(
         mode = state.mode,
+        enabled = !state.isLoading,
         onModeChange = viewModel::switchMode,
     )
 
@@ -307,11 +308,13 @@ private fun Header() {
  * Shows the login and sign-up choices as mutually exclusive tabs.
  *
  * @param mode currently selected authentication mode.
+ * @param enabled whether the user can switch tabs; false while a request runs.
  * @param onModeChange called with the mode selected by the user.
  */
 @Composable
 private fun SegmentedTabs(
     mode: AuthMode,
+    enabled: Boolean,
     onModeChange: (AuthMode) -> Unit,
 ) {
   Row(
@@ -327,6 +330,7 @@ private fun SegmentedTabs(
     Tab(
         text = stringResource(R.string.auth_signup),
         selected = mode == AuthMode.SIGN_UP,
+        enabled = enabled,
         testTag = C.Tag.auth_signup_tab,
     ) {
       onModeChange(AuthMode.SIGN_UP)
@@ -335,6 +339,7 @@ private fun SegmentedTabs(
     Tab(
         text = stringResource(R.string.auth_login),
         selected = mode == AuthMode.LOG_IN,
+        enabled = enabled,
         testTag = C.Tag.auth_login_tab,
     ) {
       onModeChange(AuthMode.LOG_IN)
@@ -347,6 +352,7 @@ private fun SegmentedTabs(
  *
  * @param text visible tab label.
  * @param selected whether this tab represents the current mode.
+ * @param enabled whether the tab can be selected.
  * @param testTag semantic test tag for UI tests.
  * @param onClick called when the tab is selected.
  */
@@ -354,6 +360,7 @@ private fun SegmentedTabs(
 private fun RowScope.Tab(
     text: String,
     selected: Boolean,
+    enabled: Boolean,
     testTag: String,
     onClick: () -> Unit,
 ) {
@@ -374,6 +381,7 @@ private fun RowScope.Tab(
               )
               .selectable(
                   selected = selected,
+                  enabled = enabled,
                   interactionSource = remember { MutableInteractionSource() },
                   indication = null,
                   role = Role.Tab,
