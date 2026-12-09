@@ -40,8 +40,8 @@ enum class BrowseView {
 /**
  * How far from the phone a listing may be to show on Browse.
  *
- * @property meters the farthest straight-line distance kept, inclusive, or null to keep every
- *   listing, those without a distance included.
+ * @property meters the farthest distance kept, as the card shows it ([shownMeters]), inclusive, or
+ *   null to keep every listing, those without a distance included.
  */
 enum class DistanceRadius(val meters: Int?) {
   KM_1(1_000),
