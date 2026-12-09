@@ -13,11 +13,13 @@ import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.refusalReason
 import com.swent.polyloop.model.firestore.serverConfirmedSnapshotsAsFlow
+import com.swent.polyloop.model.firestore.withFirebaseErrors
 import com.swent.polyloop.model.handover.RentalChangedException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 
 /**
  * [DisputeRepository] backed by Firestore: one document per dispute at `disputes/{rentalId}` (see
@@ -25,7 +27,9 @@ import kotlinx.coroutines.flow.map
  * escalations go through the Cloud Functions `proposeSplit`, `acceptSplit` and `escalateDispute`,
  * the answers to the LLM proposal through `acceptLlmProposal`, `rejectLlmProposal` and
  * `retryLlmProposal`, opening one through `openDispute`, and an admin's decision through
- * `applyAdminDecision`, which act as the signed-in user and are the only writers of disputes.
+ * `applyAdminDecision`, which act as the signed-in user and are the only writers of disputes. An
+ * admin reads the disputes waiting for them through `getAdminReviews`, as they take no part in
+ * those rentals and the Security Rules let only participants read them.
  *
  * @param db the Firestore database.
  * @param functions gives the Cloud Functions client. A provider, not an instance, so that Firebase
@@ -87,6 +91,12 @@ class DisputeRepositoryFirestore(
           mapOf("rentalId" to rentalId, "lenderPercent" to lenderPercent),
       )
 
+  override suspend fun getAdminReviews(): Result<List<AdminReview>> = withFirebaseErrors {
+    val data = functions().getHttpsCallable(GET_ADMIN_REVIEWS).call().await().data
+    adminReviewsFromAnswer(data)?.let { Result.success(it) }
+        ?: Result.failure(IllegalStateException("$GET_ADMIN_REVIEWS returned no list of reviews"))
+  }
+
   /**
    * Calls the Cloud Function [name] with [data]. A refusal or a lost connection is a failure; a
    * request that lost a race fails with [ProposalChangedException], [StageChangedException] or
@@ -110,6 +120,8 @@ class DisputeRepositoryFirestore(
       }
 
   private companion object {
+    const val GET_ADMIN_REVIEWS = "getAdminReviews"
+
     /** The reasons of a refusal (see [refusalReason] and `disputeRules.ts` in functions/src). */
     const val PROPOSAL_CHANGED = "PROPOSAL_CHANGED"
     const val STAGE_CHANGED = "STAGE_CHANGED"

@@ -110,6 +110,42 @@ class DisputeRepositoryFirestoreTest {
     assertCalled("applyAdminDecision", mapOf("rentalId" to "r1", "lenderPercent" to 55))
   }
 
+  /** `getAdminReviews` answers with [data], as the Cloud Function returns it. */
+  private fun adminReviewsAnswer(data: Any?) {
+    // A real result: data is a field MockK can't stub, and the constructor isn't public.
+    val result =
+        HttpsCallableResult::class
+            .java
+            .getDeclaredConstructor(Any::class.java)
+            .apply { isAccessible = true }
+            .newInstance(data)
+    every { callable.call() } returns Tasks.forResult(result)
+  }
+
+  @Test
+  fun getAdminReviewsCallsTheFunctionAndReadsItsAnswer() = runTest {
+    adminReviewsAnswer(
+        mapOf(
+            "reviews" to listOf(mapOf("rentalId" to "r1", "itemTitle" to "Tent", "deposit" to 60))
+        )
+    )
+
+    val reviews = repository.getAdminReviews().getOrThrow()
+
+    verify { functions.getHttpsCallable("getAdminReviews") }
+    assertEquals(listOf(AdminReview("r1", "Tent", 60, emptyList())), reviews)
+  }
+
+  @Test
+  fun getAdminReviewsFailsOnAnAnswerWithoutAListOrARefusal() = runTest {
+    adminReviewsAnswer(null)
+    assertTrue(repository.getAdminReviews().exceptionOrNull() is IllegalStateException)
+
+    val refusal = mockk<FirebaseFunctionsException>(relaxed = true)
+    every { callable.call() } returns Tasks.forException(refusal)
+    assertSame(refusal, repository.getAdminReviews().exceptionOrNull())
+  }
+
   /** Makes the next call refused with [code] and [details], as an HttpsError from a Function. */
   private fun refusedWith(
       details: Any?,

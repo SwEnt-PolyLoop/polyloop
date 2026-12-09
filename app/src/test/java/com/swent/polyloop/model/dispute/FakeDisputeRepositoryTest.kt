@@ -468,4 +468,34 @@ class FakeDisputeRepositoryTest {
     assertEquals(inAdminReview, repository.current())
     assertTrue(repository.adminDecisions.isEmpty())
   }
+
+  // ---------- getAdminReviews ----------
+
+  private val review = AdminReview("rental", "Camping tent", 60, emptyList())
+
+  @Test
+  fun getAdminReviewsGivesTheReviewsUntilTheirDisputeIsSettled() = runTest {
+    uid = "admin"
+    val other = review.copy(rentalId = "other")
+    val repository = repository(inAdminReview)
+    repository.adminReviews = listOf(review, other)
+
+    assertEquals(listOf(review, other), repository.getAdminReviews().getOrThrow())
+
+    repository.applyAdminDecision("rental", 55)
+    assertEquals(listOf(other), repository.getAdminReviews().getOrThrow())
+  }
+
+  @Test
+  fun getAdminReviewsFailsSignedOutOrOnFailure() = runTest {
+    val repository = repository(inAdminReview)
+    repository.adminReviews = listOf(review)
+    val error = IOException("offline")
+    repository.failure = error
+    assertEquals(error, repository.getAdminReviews().exceptionOrNull())
+
+    repository.failure = null
+    uid = null
+    assertTrue(repository.getAdminReviews().isFailure)
+  }
 }

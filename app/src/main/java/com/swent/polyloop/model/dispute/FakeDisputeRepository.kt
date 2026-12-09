@@ -41,6 +41,7 @@ class FakeDisputeRepository(
     var failure: Throwable? = null,
     var gate: CompletableDeferred<Unit>? = null,
     private val clock: () -> Instant = { Instant.now() },
+    var adminReviews: List<AdminReview> = emptyList(),
 ) : DisputeRepository {
 
   private val stored = MutableStateFlow(disputes.associateBy { it.rentalId })
@@ -144,6 +145,17 @@ class FakeDisputeRepository(
         decided[rentalId] = decision
         put(dispute.copy(agreedAt = clock()))
       }
+    }
+  }
+
+  override suspend fun getAdminReviews(): Result<List<AdminReview>> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    return runCatching {
+      checkNotNull(currentUid()) { NOT_SIGNED_IN }
+      adminReviews.filter { stored.value[it.rentalId]?.isSettled != true }
     }
   }
 

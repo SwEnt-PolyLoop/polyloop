@@ -104,6 +104,14 @@ interface DisputeRepository {
    * is not from 0 to 100, the dispute does not exist, or it cannot be sent.
    */
   suspend fun applyAdminDecision(rentalId: String, lenderPercent: Int): Result<Unit>
+
+  /**
+   * The disputes waiting for an admin, read once from the server for the signed-in admin: every
+   * unsettled dispute in [DisputeStage.ADMIN_REVIEW], except those of rentals the admin takes part
+   * in, oldest first, with what the Admin review screen shows of each. Fails if nobody is signed
+   * in, the user is not an admin, or the server cannot be reached; it is not read from the cache.
+   */
+  suspend fun getAdminReviews(): Result<List<AdminReview>>
 }
 
 /** Thrown when the user accepts a proposal that is no longer the one on the table. */
