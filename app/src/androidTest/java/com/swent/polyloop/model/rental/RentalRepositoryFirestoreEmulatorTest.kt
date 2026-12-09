@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
  * tests see how Firestore and its rules really behave. Needs `firebase emulators:start`.
  *
  * The requests are written as an admin, as the `requestRental` Cloud Function writes them; the
- * Function itself is tested in functions/src, the call to it in RentalRepositoryFirestoreTest, and
+ * Function itself is tested in functions/test, the call to it in RentalRepositoryFirestoreTest, and
  * both together in RentalFlowEndToEndTest.
  */
 @RunWith(AndroidJUnit4::class)

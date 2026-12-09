@@ -56,7 +56,7 @@ Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is th
 - Changes to Firestore or Storage Security Rules come with tests.
 - ViewModel tests use fake repositories (`Fake<Name>Repository`, implementing the repository interface), not mocks. Mocks are only for APIs we don't own, such as Firebase in repository tests.
 - Fakes shared by unit tests, Compose tests and previews live in `main`, next to their interface (e.g. `model/profile/FakeProfileRepository`), because `androidTest` cannot see `app/src/test`. The app itself never uses them.
-- New Cloud Functions tests go in `functions/test/` (`<thing>.test.ts`, importing the code from `../src/`), not next to their code in `functions/src/`; older tests are still in `functions/src/` until they are moved. They run on the Firestore emulator (`firebase emulators:exec --only firestore "npm test"` in `functions/`), and external APIs such as Geocoding are faked, never called.
+- Cloud Functions code is grouped by feature, one folder per feature in `functions/src/` (`shared/` holds what several features use); only `index.ts` stays at its top. Their tests go in the same folder under `functions/test/` (`functions/test/<feature>/<thing>.test.ts`, importing the code from `../../src/<feature>/`), never in `functions/src/`, and the fixtures several tests share in `functions/test/fixtures/`. They run on the Firestore emulator (`firebase emulators:exec --only firestore "npm test"` in `functions/`), and external APIs such as Geocoding are faked, never called.
 
 ## How to work
 

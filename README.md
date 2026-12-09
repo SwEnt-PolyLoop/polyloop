@@ -48,6 +48,6 @@ Rules for tests:
 
 ## Cloud Functions
 
-The server code is in `functions/` (see "Technical choices" in `docs/ARCHITECTURE.md`). From `functions/`, `npm ci` installs it and `firebase emulators:exec --only firestore "npm test"` runs its tests, as CI does. Tests that read and write Firestore refuse to run without the emulator, so they never touch the real project, and the Geocoding API is faked, so no key is needed.
+The server code is in `functions/` (see "Technical choices" in `docs/ARCHITECTURE.md`), grouped by feature: one folder per feature in `src/`, and the same folders in `test/` for its tests. From `functions/`, `npm ci` installs it and `firebase emulators:exec --only firestore "npm test"` runs its tests, as CI does. Tests that read and write Firestore refuse to run without the emulator, so they never touch the real project, and the Geocoding API is faked, so no key is needed.
 
 Before the first deploy of `geocodeListingAddresses`, once, in the project's Google Cloud console: enable the **Geocoding API**, create an API key restricted to it, and set a budget alert on the billing account. Then store the key with `firebase functions:secrets:set GEOCODING_API_KEY` and deploy with `firebase deploy --only functions`.

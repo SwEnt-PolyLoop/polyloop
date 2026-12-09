@@ -39,7 +39,7 @@ import org.junit.Test
 /**
  * [DisputeRepositoryFirestore] with Firebase mocked: each action calls the right Cloud Function
  * with the right data and turns a lost race into the exception the app expects. The Functions
- * themselves are tested in functions/src, on the emulator.
+ * themselves are tested in functions/test, on the emulator.
  */
 class DisputeRepositoryFirestoreTest {
 
