@@ -693,7 +693,7 @@ class ListingRepositoryFirestoreTest {
 
     val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
 
-    assertTrue(result.exceptionOrNull() is IllegalStateException)
+    assertTrue(result.exceptionOrNull() is ListingCountUnreadableException)
     assertTrue(photoPaths.isEmpty())
   }
 
@@ -707,7 +707,7 @@ class ListingRepositoryFirestoreTest {
 
       val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
 
-      assertTrue("$count", result.exceptionOrNull() is IllegalStateException)
+      assertTrue("$count", result.exceptionOrNull() is ListingCountUnreadableException)
     }
     assertTrue(photoPaths.isEmpty())
   }
@@ -979,5 +979,71 @@ class ListingRepositoryFirestoreTest {
     val functions =
         mockk<FirebaseFunctions> { every { getHttpsCallable("deleteListing") } returns callable }
     return ListingRepositoryFirestore(db, storageProvider = { mockk() }) { functions } to callable
+  }
+
+  /** The owner's profile as [getListingCount] reads it, server or cache: [profile]. */
+  private fun stubCountRead(profile: Task<DocumentSnapshot>) {
+    every { db.collection(ProfileFields.COLLECTION) } returns usersCollection
+    every { usersCollection.document("user1") } returns profileRef
+    every { profileRef.get() } returns profile
+  }
+
+  @Test
+  fun getListingCountReadsTheProfileWithoutForcingTheServer() = runTest {
+    // Offline, the default source answers from the cache, so the form can still say the limit.
+    stubCountRead(serverDocument(true, mapOf(ProfileFields.LISTING_COUNT to 7L)))
+
+    assertEquals(7, repository.getListingCount("user1").getOrThrow())
+    verify(exactly = 0) { profileRef.get(any<Source>()) }
+  }
+
+  @Test
+  fun getListingCountIsZeroForAProfileWithoutACount() = runTest {
+    stubCountRead(serverDocument(true))
+
+    assertEquals(0, repository.getListingCount("user1").getOrThrow())
+  }
+
+  @Test
+  fun getListingCountFailsWithoutAProfile() = runTest {
+    stubCountRead(serverDocument(false))
+
+    assertTrue(
+        repository.getListingCount("user1").exceptionOrNull() is ListingCountUnreadableException
+    )
+  }
+
+  @Test
+  fun getListingCountFailsOnAMalformedCount() = runTest {
+    // Only the console could store these; the rules never raise them, so neither is a count.
+    for (count in listOf<Any>(3.0, -1L)) {
+      stubCountRead(serverDocument(true, mapOf(ProfileFields.LISTING_COUNT to count)))
+
+      assertTrue(
+          "count $count",
+          repository.getListingCount("user1").exceptionOrNull() is ListingCountUnreadableException,
+      )
+    }
+  }
+
+  @Test
+  fun getListingCountFailsWhenTheReadHangs() = runTest {
+    // The form shows a spinner until it is read, so a read that never ends must not keep it there.
+    stubCountRead(TaskCompletionSource<DocumentSnapshot>().task) // never completes
+
+    assertTrue(repository.getListingCount("user1").exceptionOrNull() is TimeoutException)
+  }
+
+  @Test
+  fun getListingCountFailsWithTheCauseWhenTheProfileCannotBeRead() = runTest {
+    stubCountRead(Tasks.forException(firestoreError))
+
+    assertSame(firestoreError, repository.getListingCount("user1").exceptionOrNull())
+  }
+
+  @Test
+  fun getListingCountRefusesAnInvalidIdWithoutTouchingFirebase() = runTest {
+    assertTrue(repository.getListingCount("a/b").exceptionOrNull() is IllegalArgumentException)
+    verify(exactly = 0) { db.collection(any()) }
   }
 }

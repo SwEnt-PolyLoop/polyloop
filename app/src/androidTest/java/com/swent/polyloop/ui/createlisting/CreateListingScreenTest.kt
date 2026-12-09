@@ -31,6 +31,7 @@ import com.swent.polyloop.model.listing.BookedRange
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.model.listing.ListingLimitReachedException
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
@@ -513,6 +514,60 @@ class CreateListingScreenTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       viewModel.uiState.value.publishedListingId == null
     }
+  }
+
+  @Test
+  fun aPublishRefusedAtTheLimitSaysSoKeepsTheFormAndATryLaterOpensTheListing() {
+    // Refused at the limit first (e.g. the 10th listing came from another phone), then accepted
+    // once the user deleted one.
+    var refuse = true
+    val repository =
+        object : ListingRepository by UnusedListingRepository() {
+          override suspend fun createListing(
+              listing: Listing,
+              addresses: ListingAddresses,
+              photos: List<Uri>,
+          ): Result<String> =
+              if (refuse) Result.failure(ListingLimitReachedException())
+              else Result.success(listing.id)
+        }
+    val auth = FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me"))
+    val viewModel = CreateListingViewModel(repository, auth, FakeConnectivityRepository())
+    var opened: String? = null
+    composeTestRule.setContent {
+      CreateListingScreen(viewModel = viewModel, onListingPublished = { opened = it })
+    }
+    composeTestRule.runOnUiThread {
+      viewModel.onTitleChange("Tent")
+      viewModel.onDescriptionChange("Light tent.")
+      viewModel.onCategoryChange(ListingCategory.SPORTS_OUTDOOR)
+      viewModel.onPricePerDayChange("15")
+      viewModel.onItemValueChange("180")
+      viewModel.selectDates(LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 16))
+      viewModel.onPickupAddressChange("Route Cantonale 1, Ecublens")
+      viewModel.onDropOffAddressChange("Avenue Piccard 2, Lausanne")
+      repeat(Listing.MIN_PHOTOS) { viewModel.onPhotoTaken("file:///photo$it.jpg") }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).performClick()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_publish_limit_error)
+        .assertTextEquals(
+            context.resources.getQuantityString(
+                R.plurals.create_listing_publish_limit_error,
+                Listing.MAX_LISTINGS_PER_USER,
+                Listing.MAX_LISTINGS_PER_USER,
+            )
+        )
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_error).assertDoesNotExist()
+    node(C.Tag.create_listing_title_field).assertTextContains("Tent")
+
+    refuse = false
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { opened != null }
+
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_limit_error).assertDoesNotExist()
   }
 
   @Test
