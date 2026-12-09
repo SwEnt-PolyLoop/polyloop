@@ -8,6 +8,7 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
@@ -111,6 +112,25 @@ class RentalRepositoryFirestore(
   override suspend fun getRental(id: String): Result<Rental?> {
     if (!isValidDocumentId(id)) return Result.success(null)
     return withFirebaseErrors { Result.success(readRental(rentals.document(id))) }
+  }
+
+  override suspend fun getListingRentals(
+      listingId: String,
+      ownerId: String,
+  ): Result<List<Rental>> {
+    if (!isValidDocumentId(listingId) || ownerId.isBlank()) {
+      return Result.failure(IllegalArgumentException("Invalid listing or owner"))
+    }
+    return withFirebaseErrors {
+      // Equality filters only, so no index is needed; ownerId lets the rules allow the query.
+      val snapshot =
+          rentals
+              .whereEqualTo(RentalFields.OWNER_ID, ownerId)
+              .whereEqualTo(RentalFields.LISTING_ID, listingId)
+              .get(Source.SERVER)
+              .await()
+      Result.success(snapshot.documents.mapNotNull(::toRental))
+    }
   }
 
   override fun observeRental(id: String): Flow<Rental?> =

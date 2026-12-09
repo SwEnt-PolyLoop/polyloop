@@ -2,11 +2,14 @@
 
 package com.swent.polyloop.ui.listingdetail
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,13 +27,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,7 +83,8 @@ private const val TITLE_COLLAPSED_LINES = 2
  * The Listing detail screen, showing the listing loaded by [viewModel]. The owner card calls
  * [onLenderClick] with the owner's id, or [onOwnProfileClick] on the user's own listing. Once a
  * request is sent, [onRequestSent] opens the new rental's chat. On the user's own listing, [onEdit]
- * opens its Edit listing form. The app's top bar is drawn by the navigation scaffold, not here.
+ * opens its Edit listing form, and [onDeleted] is called once it is deleted. The app's top bar is
+ * drawn by the navigation scaffold, not here.
  */
 @Composable
 fun ListingDetailScreen(
@@ -89,6 +93,7 @@ fun ListingDetailScreen(
     onOwnProfileClick: () -> Unit,
     onRequestSent: (rentalId: String) -> Unit,
     onEdit: (listingId: String) -> Unit,
+    onDeleted: () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   ListingDetailContent(
@@ -105,6 +110,11 @@ fun ListingDetailScreen(
         viewModel.onRequestSentHandled()
       },
       onEdit = onEdit,
+      onDelete = viewModel::openDeleteConfirm,
+      onConfirmDelete = viewModel::deleteListing,
+      onDismissDelete = viewModel::dismissDeleteConfirm,
+      onDeleted = onDeleted,
+      onTogglePublished = viewModel::togglePublished,
   )
 }
 
@@ -116,7 +126,10 @@ fun ListingDetailScreen(
  * each tap on a day. Offline, "Request dates" and the sheet's "Send request" are disabled, each
  * with a line saying a connection is needed. When a request has been sent, the sheet closes and
  * [onRequestSent] is called with the new rental's id. The owner card calls [onOwnProfileClick]
- * instead of [onLenderClick] on the user's own listing, and "Edit" calls [onEdit] with its id.
+ * instead of [onLenderClick] on the user's own listing. "Edit" calls [onEdit] with its id, and
+ * "Delete" calls [onDelete], which opens the confirm pop-up (see [DeleteListingDialog]) that calls
+ * [onConfirmDelete] or [onDismissDelete]; [onDeleted] is called once the listing is deleted.
+ * "Unpublish", or "Publish" on the user's own draft, calls [onTogglePublished].
  */
 @Composable
 fun ListingDetailContent(
@@ -132,8 +145,14 @@ fun ListingDetailContent(
     onDayPicked: () -> Unit = {},
     onRequestSent: (rentalId: String) -> Unit = {},
     onEdit: (listingId: String) -> Unit = {},
+    onDelete: () -> Unit = {},
+    onConfirmDelete: () -> Unit = {},
+    onDismissDelete: () -> Unit = {},
+    onDeleted: () -> Unit = {},
+    onTogglePublished: () -> Unit = {},
 ) {
   LaunchedEffect(uiState.sentRentalId) { uiState.sentRentalId?.let(onRequestSent) }
+  LaunchedEffect(uiState.isDeleted) { if (uiState.isDeleted) onDeleted() }
   val listing = uiState.listing
   Column(
       modifier =
@@ -168,14 +187,29 @@ fun ListingDetailContent(
             isOwnListing = uiState.isOwnListing,
             requestEnabled = uiState.availableBalance != null && !uiState.isOffline,
             needsConnection = uiState.isOffline,
+            deleteEnabled = uiState.canDelete,
+            statusEnabled = uiState.canChangeStatus,
+            notes = ownListingNotes(uiState),
             showMap = !uiState.isOffline,
             today = today,
             onRequestDates = onRequestDates,
             onEdit = { onEdit(listing.id) },
+            onDelete = onDelete,
+            onTogglePublished = onTogglePublished,
             onLenderClick = {
               if (uiState.isOwnListing) onOwnProfileClick() else onLenderClick(listing.ownerId)
             },
         )
+        if (uiState.isDeleteConfirmOpen) {
+          DeleteListingDialog(
+              pendingRequestCount = uiState.pendingRequestCount,
+              isDeleting = uiState.isDeleting,
+              deleteFailed = uiState.deleteFailed,
+              canDelete = uiState.canDelete,
+              onConfirm = onConfirmDelete,
+              onDismiss = onDismissDelete,
+          )
+        }
         val balance = uiState.availableBalance
         if (balance != null && uiState.isDatePickerOpen && uiState.sentRentalId == null) {
           PolyLoopDateRangePicker(
@@ -232,10 +266,12 @@ private fun ListingDetailError(errorMsg: String, onRetry: () -> Unit) {
 
 /**
  * The loaded listing: photos, title, price, description, the lender, the suggested deposit and
- * availability, the pickup area, and a pinned "Request dates" button, or "Edit" on the user's own
- * listing ([isOwnListing]). "Request dates" is disabled unless [requestEnabled], i.e. while the
- * user's balance is not known or the phone is offline; while [needsConnection] (offline), a line
- * under it says why. The pickup area is a map only if [showMap] is true (the phone is online) and
+ * availability, the pickup area, and a pinned "Request dates" button, or "Delete", "Unpublish" (or
+ * "Publish" on a draft) and "Edit" in a row on the user's own listing ([isOwnListing]), with
+ * [notes] above them. "Request dates" is disabled unless [requestEnabled], i.e. while the user's
+ * balance is not known or the phone is offline; while [needsConnection] (offline), a line under it
+ * says why. "Delete" is disabled unless [deleteEnabled], and "Unpublish" unless [statusEnabled]
+ * (both also offline). The pickup area is a map only if [showMap] is true (the phone is online) and
  * the listing has a pickup point; see [PickupArea]. [today] decides whether the availability
  * window's year is written.
  */
@@ -246,10 +282,15 @@ private fun ListingDetailLoaded(
     isOwnListing: Boolean,
     requestEnabled: Boolean,
     needsConnection: Boolean,
+    deleteEnabled: Boolean,
+    statusEnabled: Boolean,
+    notes: List<Pair<String, String>>,
     showMap: Boolean,
     today: LocalDate,
     onRequestDates: () -> Unit,
     onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onTogglePublished: () -> Unit,
     onLenderClick: () -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxSize()) {
@@ -285,9 +326,30 @@ private fun ListingDetailLoaded(
     if (isOwnListing) {
       ActionBar(
           label = stringResource(R.string.listing_detail_edit),
-          icon = Icons.Default.Edit,
+          icon = null,
           tag = C.Tag.listing_detail_edit_button,
           onClick = onEdit,
+          notes = notes,
+          leading = {
+            DeleteButton(enabled = deleteEnabled, onClick = onDelete)
+            OutlinedButton(
+                onClick = onTogglePublished,
+                enabled = statusEnabled,
+                shape = MaterialTheme.shapes.medium,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier =
+                    Modifier.weight(1f).height(48.dp).testTag(C.Tag.listing_detail_status_button),
+            ) {
+              Text(
+                  stringResource(
+                      if (listing.status == ListingStatus.PUBLISHED)
+                          R.string.listing_detail_unpublish
+                      else R.string.listing_detail_publish
+                  ),
+                  maxLines = 1,
+              )
+            }
+          },
       )
     } else {
       ActionBar(
@@ -480,18 +542,22 @@ private fun PickupArea(area: String, point: MapPoint?, showMap: Boolean) {
 }
 
 /**
- * The pinned bottom bar with one full-width button ("Request dates", or "Edit" on the own listing).
- * While [needsConnection] (the phone is offline), a line under the button says that requesting
- * needs a connection.
+ * The pinned bottom bar with one wide button ("Request dates", or "Edit" on the own listing, then
+ * without its [icon]), [leading] before it when there is one ("Delete" and "Unpublish"), and each
+ * of [notes] (a text and its test tag) above them, such as why "Delete" is disabled. While
+ * [needsConnection] (the phone is offline), a line under the button says that requesting needs a
+ * connection.
  */
 @Composable
 private fun ActionBar(
     label: String,
-    icon: ImageVector,
+    icon: ImageVector?,
     tag: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
     needsConnection: Boolean = false,
+    notes: List<Pair<String, String>> = emptyList(),
+    leading: (@Composable RowScope.() -> Unit)? = null,
 ) {
   Surface(color = MaterialTheme.colorScheme.surface) {
     Column {
@@ -500,15 +566,32 @@ private fun ActionBar(
           modifier = Modifier.padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(tag),
-        ) {
-          Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-          Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-          Text(label)
+        notes.forEach { (text, noteTag) ->
+          Text(
+              text = text,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.testTag(noteTag),
+          )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          leading?.invoke(this)
+          Button(
+              onClick = onClick,
+              enabled = enabled,
+              shape = MaterialTheme.shapes.medium,
+              modifier = Modifier.weight(1f).height(48.dp).testTag(tag),
+          ) {
+            if (icon != null) {
+              Icon(
+                  icon,
+                  contentDescription = null,
+                  modifier = Modifier.size(ButtonDefaults.IconSize),
+              )
+              Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            }
+            Text(label, maxLines = 1)
+          }
         }
         if (needsConnection) {
           Text(
@@ -523,6 +606,46 @@ private fun ActionBar(
       }
     }
   }
+}
+
+/** "Delete" on the own listing, outlined in red, as wide as each button next to it. */
+@Composable
+private fun RowScope.DeleteButton(enabled: Boolean, onClick: () -> Unit) {
+  val red = MaterialTheme.colorScheme.error
+  OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      shape = MaterialTheme.shapes.medium,
+      border = BorderStroke(1.dp, if (enabled) red else red.copy(alpha = 0.38f)),
+      colors = ButtonDefaults.outlinedButtonColors(contentColor = red),
+      contentPadding = PaddingValues(horizontal = 8.dp),
+      modifier = Modifier.weight(1f).height(48.dp).testTag(C.Tag.listing_detail_delete_button),
+  ) {
+    Text(stringResource(R.string.listing_detail_delete), maxLines = 1)
+  }
+}
+
+/**
+ * The lines above the own listing's buttons, each with its test tag: that it is a draft, that its
+ * status could not be changed or is not confirmed yet, and why "Delete" is disabled. None for
+ * someone else's listing.
+ */
+@Composable
+private fun ownListingNotes(uiState: ListingDetailUiState): List<Pair<String, String>> {
+  if (!uiState.isOwnListing) return emptyList()
+  return listOfNotNull(
+      (stringResource(R.string.listing_detail_draft) to C.Tag.listing_detail_draft_note).takeIf {
+        uiState.listing?.status == ListingStatus.DRAFT
+      },
+      (stringResource(R.string.listing_detail_status_error) to C.Tag.listing_detail_status_error)
+          .takeIf { uiState.statusChangeFailed },
+      (stringResource(R.string.listing_detail_status_may_apply_later) to
+              C.Tag.listing_detail_status_error)
+          .takeIf { uiState.statusMayApplyLater },
+      (stringResource(R.string.listing_detail_delete_blocked) to
+              C.Tag.listing_detail_delete_blocked)
+          .takeIf { uiState.hasRentalInProgress },
+  )
 }
 
 private val previewListing =

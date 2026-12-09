@@ -145,6 +145,31 @@ class FakeListingRepository(
     return Result.success(Unit)
   }
 
+  /** Sets the stored listing's status, as the Firestore update does; nothing for a missing id. */
+  override suspend fun setStatus(id: String, status: ListingStatus): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    listings = listings.map { if (it.id == id) it.copy(status = status) else it }
+    return Result.success(Unit)
+  }
+
+  // The ids passed to deleteListing, oldest first.
+  val deletedIds = mutableListOf<String>()
+
+  /** Removes the listing with this [id], if any, as the deleteListing Cloud Function does. */
+  override suspend fun deleteListing(id: String): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    deletedIds += id
+    listings = listings.filterNot { it.id == id }
+    createdAddresses.remove(id)
+    return Result.success(Unit)
+  }
+
   override suspend fun getListingsByOwner(
       ownerId: String,
       fromServer: Boolean,

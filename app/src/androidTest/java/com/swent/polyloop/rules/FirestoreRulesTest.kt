@@ -765,7 +765,7 @@ class FirestoreRulesTest {
       }
 
   @Test
-  fun onlyTheOwnerEditsOrDeletesAListingAndReadsItsAddresses() =
+  fun onlyTheOwnerEditsAListingAndReadsItsAddressesAndNoClientDeletesThem() =
       runBlocking<Unit> {
         val owner = newAccount()
         val listing = seedListing(owner.uid)
@@ -782,13 +782,14 @@ class FirestoreRulesTest {
         assertDenied { listingRef(listing.id).update("title", "Mine now").await() }
         assertDenied { listingRef(listing.id).delete().await() }
 
+        // Only deleteListing deletes them, the owner's included.
         signInAs(owner)
-        addressesRef(listing.id).delete().await()
-        listingRef(listing.id).delete().await()
+        assertDenied { addressesRef(listing.id).delete().await() }
+        assertDenied { listingRef(listing.id).delete().await() }
       }
 
   @Test
-  fun ownerEditsABookedListingButNeitherDeletesItNorEndsItsWindowBeforeTheLastBooking() =
+  fun ownerEditsABookedListingButCannotEndItsWindowBeforeTheLastBooking() =
       runBlocking<Unit> {
         val owner = newAccount()
         val over = today.minusDays(30) to today.minusDays(28)
@@ -801,13 +802,11 @@ class FirestoreRulesTest {
           addressesRef(listing.id).update("pickup", "Elsewhere").await()
           ref.update("availableTo", "${it.second}").await()
           assertDenied { ref.update("availableTo", "${it.second.minusDays(1)}").await() }
-          assertDenied { ref.delete().await() }
-          assertDenied { addressesRef(listing.id).delete().await() }
         }
       }
 
   @Test
-  fun ownerEditsAndDeletesAListingWhoseBookingsAreOver() =
+  fun ownerEditsAListingWhoseBookingsAreOver() =
       runBlocking<Unit> {
         val owner = newAccount()
         val listing =
@@ -819,24 +818,7 @@ class FirestoreRulesTest {
 
         listingRef(listing.id).update("title", "Bigger tent").await()
         addressesRef(listing.id).update("pickup", "Elsewhere").await()
-        addressesRef(listing.id).delete().await()
         addressesRef(listing.id).set(mapOf("pickup" to "A", "dropOff" to "B")).await()
-        listingRef(listing.id).delete().await()
-      }
-
-  @Test
-  fun aListingUnlocksWhenItsBookingIsCancelled() =
-      runBlocking<Unit> {
-        val owner = newAccount()
-        val over = today.minusDays(4) to today.minusDays(2)
-        val listing = seedBookedListing(owner.uid, over, today.plusDays(5) to today.plusDays(7))
-        val ref = listingRef(listing.id)
-        assertDenied { addressesRef(listing.id).delete().await() }
-
-        // Cancelling the rental removes its range, as cancelRental does.
-        FirebaseEmulator.updateDocumentAsAdmin("listings/${listing.id}", bookedRanges(over))
-        addressesRef(listing.id).delete().await()
-        ref.delete().await()
       }
 
   // ---------- listing count ----------

@@ -17,6 +17,10 @@ import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.functions.HttpsCallableReference
+import com.google.firebase.functions.HttpsCallableResult
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageReference
 import com.google.firebase.storage.UploadTask
@@ -397,6 +401,28 @@ class ListingRepositoryFirestoreTest {
     val result = repository.updateListing(expectedListing("l1"), addresses, photoUrls)
 
     assertSame(refused, result.exceptionOrNull())
+  }
+
+  // ---------- setStatus ----------
+
+  @Test
+  fun setStatusUpdatesOnlyTheStatusAndWaitsForTheServer() = runTest {
+    every { collection.document("l1") } returns documentRef
+    every { documentRef.update(ListingFields.STATUS, "DRAFT") } returns Tasks.forResult(null)
+
+    assertTrue(repository.setStatus("l1", ListingStatus.DRAFT).isSuccess)
+
+    every { documentRef.update(ListingFields.STATUS, "PUBLISHED") } returns
+        TaskCompletionSource<Void>().task
+    val unconfirmed = repository.setStatus("l1", ListingStatus.PUBLISHED)
+    assertTrue(unconfirmed.exceptionOrNull() is TimeoutException)
+  }
+
+  @Test
+  fun setStatusRefusesAnInvalidIdWithoutCallingFirestore() = runTest {
+    assertTrue(repository.setStatus("a/b", ListingStatus.DRAFT).isFailure)
+
+    verify(exactly = 0) { collection.document(any()) }
   }
 
   @Test
@@ -918,6 +944,41 @@ class ListingRepositoryFirestoreTest {
   fun getListingsByOwnerReturnsNothingForBlankIdWithoutCallingFirestore() = runTest {
     assertEquals(emptyList<Listing>(), repository.getListingsByOwner(" ").getOrThrow())
     verify(exactly = 0) { db.collection(any()) }
+  }
+
+  @Test
+  fun deleteListingCallsTheCloudFunctionWithTheListingId() = runTest {
+    val (repository, callable) = repositoryWithFunctions()
+    every { callable.call(mapOf("listingId" to "listing1")) } returns
+        Tasks.forResult(mockk<HttpsCallableResult>())
+
+    assertTrue(repository.deleteListing("listing1").isSuccess)
+  }
+
+  @Test
+  fun deleteListingFailsWithTheServersRefusal() = runTest {
+    val (repository, callable) = repositoryWithFunctions()
+    val refusal = mockk<FirebaseFunctionsException>()
+    every { callable.call(any()) } returns Tasks.forException(refusal)
+
+    assertSame(refusal, repository.deleteListing("listing1").exceptionOrNull())
+  }
+
+  @Test
+  fun deleteListingFailsForAnInvalidIdWithoutCallingTheServer() = runTest {
+    val functions = mockk<FirebaseFunctions>()
+    val repository = ListingRepositoryFirestore(db, storageProvider = { mockk() }) { functions }
+
+    assertTrue(repository.deleteListing("a/b").exceptionOrNull() is IllegalArgumentException)
+    verify(exactly = 0) { functions.getHttpsCallable(any()) }
+  }
+
+  /** A repository whose deleteListing reaches the returned callable. */
+  private fun repositoryWithFunctions(): Pair<ListingRepositoryFirestore, HttpsCallableReference> {
+    val callable = mockk<HttpsCallableReference>()
+    val functions =
+        mockk<FirebaseFunctions> { every { getHttpsCallable("deleteListing") } returns callable }
+    return ListingRepositoryFirestore(db, storageProvider = { mockk() }) { functions } to callable
   }
 
   /** The owner's profile as [getListingCount] reads it, server or cache: [profile]. */

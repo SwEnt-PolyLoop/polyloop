@@ -408,20 +408,10 @@ async function accept(
   if (!isValidDeposit(offer.amount)) {
     throw new RequestError("internal", "The offer has no valid deposit.");
   }
-  // Every wallet this acceptance moves, read once. The overlapping requests' prices go back to
-  // their borrowers, who may be the same person twice, or this rental's own borrower (dates next to
-  // these, inside the buffer), so each move is applied to the balances left by the moves before it.
+  // Every wallet this acceptance moves, read once. This rental's own borrower may also have one of
+  // the overlapping requests (dates next to these, inside the buffer).
   const wallets = new Map<string, Wallet>([[borrowerId, await readWallet(tx, db, borrowerId)]]);
-  const releases: DeclineRelease[] = [];
-  for (const doc of overlapping) {
-    const release = await readPriceRelease(tx, db, doc.id, doc.data());
-    if (!release) continue;
-    const before =
-      wallets.get(release.borrowerId) ?? (await readWallet(tx, db, release.borrowerId));
-    const wallet = releasePrice(before, release);
-    wallets.set(release.borrowerId, wallet);
-    releases.push({ release, wallet });
-  }
+  const releases = await readDeclineReleases(tx, overlapping, wallets);
   // Checked on the balance once those prices are back, which is the balance the hold is written on.
   const wallet = wallets.get(borrowerId) as Wallet;
   requireFunds(wallet, offer.amount);
@@ -453,10 +443,7 @@ async function accept(
   // The whole list, sorted, rather than arrayUnion, which appends: the Security Rules read only its
   // last range to lock the listing.
   tx.update(listing.ref, { bookedRanges: withBooking(listing.get("bookedRanges"), dates) });
-  for (const doc of overlapping) {
-    const release = releases.find((r) => r.release.rentalId === doc.id) ?? null;
-    decline(tx, doc.ref, "Dates booked · request declined", decliner, release);
-  }
+  declineAll(tx, overlapping, releases, "Dates booked · request declined", decliner);
   // No hasTransaction read: a REQUESTED rental cannot have its deposit row yet. Written last, on
   // the balances after the releases above, so it keeps them when this borrower's price went back.
   writeDepositHold(tx, db, borrowerId, wallet, offer.amount, rentalRef.id, listingTitleOf(rental));
@@ -478,6 +465,45 @@ async function readDeclineRelease(
   const release = await readPriceRelease(tx, db, rentalRef.id, rental);
   if (!release) return null;
   return { release, wallet: releasePrice(await readWallet(tx, db, release.borrowerId), release) };
+}
+
+/**
+ * Read step of declining several [requests] at once: each one's held price, by rental id. One
+ * borrower may have several of them, so each price is given back on the balances left by the ones
+ * before it. [wallets] holds the balances this transaction already read, and receives the new ones.
+ *
+ * @throws RequestError `internal`, as readDeclineRelease; nothing is written then.
+ */
+export async function readDeclineReleases(
+  tx: Transaction,
+  requests: QueryDocumentSnapshot[],
+  wallets: Map<string, Wallet>,
+): Promise<Map<string, DeclineRelease>> {
+  const releases = new Map<string, DeclineRelease>();
+  for (const doc of requests) {
+    const db = doc.ref.firestore;
+    const release = await readPriceRelease(tx, db, doc.id, doc.data());
+    if (!release) continue;
+    const before =
+      wallets.get(release.borrowerId) ?? (await readWallet(tx, db, release.borrowerId));
+    const wallet = releasePrice(before, release);
+    wallets.set(release.borrowerId, wallet);
+    releases.set(doc.id, { release, wallet });
+  }
+  return releases;
+}
+
+/** Declines each of [requests] (see decline), with its release read by readDeclineReleases. */
+export function declineAll(
+  tx: Transaction,
+  requests: QueryDocumentSnapshot[],
+  releases: Map<string, DeclineRelease>,
+  text: string,
+  actorId: string | null,
+): void {
+  for (const doc of requests) {
+    decline(tx, doc.ref, text, actorId, releases.get(doc.id) ?? null);
+  }
 }
 
 /**

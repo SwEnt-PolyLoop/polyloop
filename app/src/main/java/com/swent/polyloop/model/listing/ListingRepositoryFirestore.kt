@@ -14,10 +14,13 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageReference
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.model.RepositoryProvider
+import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
+import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.confirmWrite
 import com.swent.polyloop.model.firestore.intOrNull
 import com.swent.polyloop.model.firestore.isValidDocumentId
@@ -30,11 +33,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * [ListingRepository] backed by the Firestore [ListingFields.COLLECTION] collection, with the
- * photos in Cloud Storage under listings/{listingId}/.
+ * photos in Cloud Storage under listings/{listingId}/. Deleting goes through the `deleteListing`
+ * Cloud Function, in [FUNCTIONS_REGION]: [functions] gives its client, a provider so that Firebase
+ * is only touched when it is called.
  */
 class ListingRepositoryFirestore(
     private val db: FirebaseFirestore = Firebase.firestore,
     storageProvider: () -> FirebaseStorage = { RepositoryProvider.storage },
+    private val functions: () -> FirebaseFunctions = {
+      FirebaseFunctions.getInstance(FUNCTIONS_REGION)
+    },
 ) : ListingRepository {
 
   // Lazy, so creating the repository does not touch Storage; only createListing's uploads do.
@@ -143,7 +151,7 @@ class ListingRepositoryFirestore(
       photos: List<String>,
   ): Result<Unit> {
     if (!isValidDocumentId(listing.id)) {
-      return Result.failure(IllegalArgumentException("Invalid listing id"))
+      return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
     }
     if (!listing.copy(photoUrls = photos).canPublish(addresses)) {
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
@@ -175,6 +183,26 @@ class ListingRepositoryFirestore(
           .document(listingId)
           .collection(ListingAddressFields.COLLECTION)
           .document(ListingAddressFields.DOCUMENT)
+
+  override suspend fun setStatus(id: String, status: ListingStatus): Result<Unit> {
+    if (!isValidDocumentId(id)) {
+      return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
+    }
+    return withFirebaseErrors {
+      val confirmed = confirmWrite {
+        db.collection(ListingFields.COLLECTION)
+            .document(id)
+            .update(ListingFields.STATUS, status.name)
+      }
+      if (confirmed) Result.success(Unit)
+      else Result.failure(TimeoutException("Status change not confirmed in time"))
+    }
+  }
+
+  override suspend fun deleteListing(id: String): Result<Unit> {
+    if (!isValidDocumentId(id)) return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
+    return callCloudFunction(functions(), DELETE_LISTING, mapOf("listingId" to id))
+  }
 
   /** Succeeds with [id] if the server [confirmed] the save, else fails with a TimeoutException. */
   private fun confirmedOrTimeout(id: String, confirmed: Boolean): Result<String> =
@@ -347,10 +375,16 @@ class ListingRepositoryFirestore(
       storage.reference.child("$PHOTOS_FOLDER/$listingId/$name.jpg")
 
   internal companion object {
+    // The Cloud Function that deletes a listing and declines its waiting requests.
+    const val DELETE_LISTING = "deleteListing"
+
     // The Storage folder of listing photos, listings/{listingId}/ (see ARCHITECTURE.md).
     const val PHOTOS_FOLDER = "listings"
 
     const val PHOTO_CONTENT_TYPE = "image/jpeg"
+
+    // The message of the failure for an id that is not a valid Firestore document id.
+    const val INVALID_LISTING_ID = "Invalid listing id"
 
     // The custom metadata holding the uid of the user who uploaded a photo (see storage.rules).
     const val UPLOADER_METADATA = "uploader"

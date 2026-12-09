@@ -110,6 +110,26 @@ interface ListingRepository {
   ): Result<Unit> = Result.failure(UnsupportedOperationException("updateListing"))
 
   /**
+   * Sets the status of the owner's listing with this [id] and changes nothing else:
+   * [ListingStatus.DRAFT] hides it from Browse and stops new requests, while its rentals and
+   * pending requests carry on; [ListingStatus.PUBLISHED] shows it again. Fails with the cause if
+   * the server refuses it or has not confirmed it within the write timeout (it may still be saved
+   * later). Fails by default, for the test repositories that do not implement it.
+   */
+  suspend fun setStatus(id: String, status: ListingStatus): Result<Unit> =
+      Result.failure(UnsupportedOperationException("setStatus"))
+
+  /**
+   * Deletes the owner's listing with this [id] through the `deleteListing` Cloud Function, which
+   * also declines every request waiting on it and gives their held prices back. A listing already
+   * deleted succeeds. Fails with the cause if the server refuses it (someone else's listing, or a
+   * booked one, whose accepted rental ends today or later) or cannot be reached; nothing changes
+   * then. Fails by default, for the test repositories that do not implement it.
+   */
+  suspend fun deleteListing(id: String): Result<Unit> =
+      Result.failure(UnsupportedOperationException("deleteListing"))
+
+  /**
    * The listings put up by [ownerId], whatever their status (their owner also sees drafts), in no
    * particular order. A document that cannot be mapped is skipped. Empty for a blank id. Fails with
    * the cause if they cannot be loaded.

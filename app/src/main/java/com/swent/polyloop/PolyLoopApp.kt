@@ -340,6 +340,8 @@ private fun PolyLoopScaffold(
                 navController.navigate(Screen.EditListing.createRoute(id))
               }
             },
+            // Back to where the listing was opened from, such as the profile's listings.
+            onDeleted = { navController.popBackStack() },
         )
       }
       composable(Screen.EditListing.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->
