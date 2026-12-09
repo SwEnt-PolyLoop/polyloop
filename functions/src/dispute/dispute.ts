@@ -367,7 +367,8 @@ function moveToLlmProposal(
  * @param open the dispute and its rental.
  * @param lenderPercent the accepted split, the lender's share in percent.
  * @param now the current time, stored as `agreedAt`.
- * @param seenBy the participant whose acceptance settles the dispute, who has seen the message.
+ * @param seenBy the participant whose acceptance settles the dispute, who has seen the message, or
+ *   null when nobody has, as after an admin's decision.
  * @param disputeFields other fields of the dispute to write with `agreedAt`, in the same update.
  * @throws RequestError `internal` when the rental's people are not valid and different, or when
  *   the borrower's held deposits do not cover the amount. Nothing is written then.
@@ -378,7 +379,7 @@ export async function settle(
   open: OpenDispute,
   lenderPercent: number,
   now: Date,
-  seenBy: string,
+  seenBy: string | null,
   disputeFields: DocumentData = {},
 ): Promise<void> {
   const parties = requireParties(open.rental);
@@ -405,6 +406,54 @@ export async function settle(
   );
 }
 
+/** A dispute and its rental as read in a transaction, both present. */
+export interface ReadDispute {
+  disputeRef: DocumentReference;
+  rentalRef: DocumentReference;
+  dispute: DocumentData;
+  rental: DocumentData;
+}
+
+/**
+ * Reads the dispute of [rentalId] and its rental in [tx], or refuses with `not-found` when either
+ * is missing. The callables check the rest themselves.
+ */
+export async function readDispute(
+  tx: Transaction,
+  db: Firestore,
+  rentalId: string,
+): Promise<ReadDispute> {
+  const disputeRef = db.collection(DISPUTES).doc(rentalId);
+  const rentalRef = db.collection(RENTALS).doc(rentalId);
+  const [disputeSnap, rentalSnap] = await Promise.all([tx.get(disputeRef), tx.get(rentalRef)]);
+  const dispute = disputeSnap.data();
+  const rental = rentalSnap.data();
+  if (!dispute || !rental) {
+    throw new RequestError("not-found", "This dispute does not exist.");
+  }
+  return { disputeRef, rentalRef, dispute, rental };
+}
+
+/** [read] as an [OpenDispute], once its checks passed. */
+export function toOpenDispute({ disputeRef, rentalRef, dispute, rental }: ReadDispute): OpenDispute {
+  const proposals = Array.isArray(dispute.proposals) ? (dispute.proposals as StoredProposal[]) : [];
+  return {
+    disputeRef,
+    rentalRef,
+    rental,
+    proposals,
+    escalatesAt: dispute.escalatesAt,
+    llmProposal: dispute.llmProposal,
+  };
+}
+
+/** Refuses a rental that is not DISPUTED, as only a Function opens a dispute (see requireOpenDispute). */
+export function requireDisputed(rental: DocumentData): void {
+  if (rental.status !== DISPUTED) {
+    throw new RequestError("failed-precondition", "This rental is not in dispute.");
+  }
+}
+
 /**
  * The dispute of [rentalId] and its rental, or a refusal: the dispute or the rental is missing, the
  * caller takes no part in the rental, the dispute is settled, it is not at [stage], or the rental
@@ -421,14 +470,8 @@ export async function requireOpenDispute(
   callerId: string,
   stage: string,
 ): Promise<OpenDispute> {
-  const disputeRef = db.collection(DISPUTES).doc(rentalId);
-  const rentalRef = db.collection(RENTALS).doc(rentalId);
-  const [disputeSnap, rentalSnap] = await Promise.all([tx.get(disputeRef), tx.get(rentalRef)]);
-  const dispute = disputeSnap.data();
-  const rental = rentalSnap.data();
-  if (!dispute || !rental) {
-    throw new RequestError("not-found", "This dispute does not exist.");
-  }
+  const read = await readDispute(tx, db, rentalId);
+  const { dispute, rental } = read;
   if (callerId !== rental.ownerId && callerId !== rental.borrowerId) {
     throw new RequestError("permission-denied", "Only the two participants can take part.");
   }
@@ -442,22 +485,12 @@ export async function requireOpenDispute(
         : "This dispute is no longer waiting for an answer to the LLM proposal.",
     );
   }
-  if (rental.status !== DISPUTED) {
-    throw new RequestError("failed-precondition", "This rental is not in dispute.");
-  }
-  const proposals = Array.isArray(dispute.proposals) ? (dispute.proposals as StoredProposal[]) : [];
-  return {
-    disputeRef,
-    rentalRef,
-    rental,
-    proposals,
-    escalatesAt: dispute.escalatesAt,
-    llmProposal: dispute.llmProposal,
-  };
+  requireDisputed(rental);
+  return toOpenDispute(read);
 }
 
 /** The refusal sent when the dispute was settled or left its stage, with [message]. */
-function stageChanged(
+export function stageChanged(
   message = "This dispute is no longer in direct settlement.",
 ): RequestError {
   return new RequestError("failed-precondition", message, { reason: STAGE_CHANGED });
