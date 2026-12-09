@@ -13,6 +13,7 @@ import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
+import com.swent.polyloop.ui.navigation.LeaveMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -615,6 +616,147 @@ class EditProfileViewModelTest {
     assertTrue(auth.calls.none { it.startsWith("changePassword") })
     connectivity.setOnline(true)
     assertTrue(vm.uiState.value.canChangePassword)
+  }
+
+  // ---------- leaving ----------
+
+  @Test
+  fun anUntouchedProfileLeavesAtOnce() {
+    val state = viewModel().uiState.value
+
+    assertFalse(state.hasChanges)
+    assertEquals(LeaveMode.AT_ONCE, state.leaveMode)
+  }
+
+  @Test
+  fun aChangedNameAsksAndANameTypedBackLeavesAtOnce() {
+    val vm = viewModel()
+
+    vm.onNameChange("Johnny")
+    assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
+
+    vm.onNameChange("John")
+    assertEquals(LeaveMode.AT_ONCE, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun aBlankNameTypedIsStillAChange() {
+    val vm = viewModel()
+
+    vm.onNameChange(" ")
+
+    assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun aNewPhotoAsks() {
+    val vm = viewModel()
+
+    vm.onPhotoTaken(newPhoto)
+
+    assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun eachTypedPasswordAsksButAnOpenEmptyFormDoesNot() {
+    val vm = viewModel()
+    vm.openPasswordForm()
+    assertEquals(LeaveMode.AT_ONCE, vm.uiState.value.leaveMode)
+
+    val fields =
+        listOf<(String) -> Unit>(
+            vm::onCurrentPasswordChange,
+            vm::onNewPasswordChange,
+            vm::onPasswordConfirmationChange,
+        )
+    fields.forEach { type ->
+      type("x")
+      assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
+      type("")
+      assertEquals(LeaveMode.AT_ONCE, vm.uiState.value.leaveMode)
+    }
+  }
+
+  @Test
+  fun aSavedNameLongerThanTheLimitIsNoChangeOnceCut() {
+    profiles =
+        FakeProfileRepository(listOf(me.copy(name = "a".repeat(UserProfile.MAX_NAME_LENGTH + 5))))
+
+    assertEquals(LeaveMode.AT_ONCE, viewModel().uiState.value.leaveMode)
+  }
+
+  @Test
+  fun aProfileLoadingOrThatFailedToLoadLeavesAtOnce() {
+    val gate = CompletableDeferred<Unit>()
+    profiles.gate = gate
+    val loading = viewModel()
+    assertEquals(LeaveMode.AT_ONCE, loading.uiState.value.leaveMode)
+    gate.complete(Unit)
+
+    profiles.failure = failure
+    val failed = viewModel()
+    assertTrue(failed.uiState.value.loadFailed)
+    assertEquals(LeaveMode.AT_ONCE, failed.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun savingWaitsThenTheSavedNameIsNoChange() {
+    val vm = viewModel()
+    vm.onNameChange("  Johnny  ")
+    val gate = CompletableDeferred<Unit>()
+    profiles.gate = gate
+
+    vm.save()
+    assertEquals(LeaveMode.WAIT, vm.uiState.value.leaveMode)
+    gate.complete(Unit)
+
+    assertTrue(vm.uiState.value.isSaved)
+    assertEquals(LeaveMode.AT_ONCE, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun aFailedSaveKeepsAsking() {
+    val vm = viewModel()
+    vm.onNameChange("Johnny")
+    profiles.failure = failure
+
+    vm.save()
+
+    assertTrue(vm.uiState.value.saveFailed)
+    assertEquals(LeaveMode.ASK, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun aPasswordChangeWaitsUntilItEnds() {
+    val gate = CompletableDeferred<Unit>()
+    auth.gate = gate
+    val vm = viewModel()
+    vm.fillPasswordForm()
+
+    vm.changePassword()
+    assertEquals(LeaveMode.WAIT, vm.uiState.value.leaveMode)
+    gate.complete(Unit)
+
+    // A changed password empties the form, so nothing is left to lose.
+    assertEquals(LeaveMode.AT_ONCE, vm.uiState.value.leaveMode)
+  }
+
+  @Test
+  fun theScreensOwnFlagsAreNoChange() {
+    val flagsOnly =
+        EditProfileUiState(
+            name = "John",
+            savedName = "John",
+            isLoading = false,
+            isCameraOpen = true,
+            nameError = true,
+            saveFailed = true,
+            password = PasswordChangeState(isOpen = true, error = AuthError.NETWORK),
+            isOffline = true,
+        )
+
+    assertFalse(flagsOnly.hasChanges)
+    assertEquals(LeaveMode.AT_ONCE, flagsOnly.leaveMode)
   }
 
   // ---------- factory ----------
