@@ -41,8 +41,10 @@ import com.swent.polyloop.ui.theme.PolyLoopTheme
  * What Create listing shows instead of the form while the user's listing count is read
  * ([isCountLoading]: a spinner), and once they have [Listing.MAX_LISTINGS_PER_USER] listings: the
  * "New listing" headline and a card saying so, whose button [onGoToMyListings] opens their profile
- * (Figma frame 09b). The offline banner shows above either while [isOffline]; the button stays
- * enabled, as the profile reads the listings from the cache.
+ * (Figma frame 09b). When the count can never be read as stored ([countFailed]), an error and
+ * "Retry", which calls [onRetryCount], take the card's place. The offline banner shows above any of
+ * them while [isOffline]; the buttons stay enabled, as the profile reads the listings from the
+ * cache, and a retry offline answers from it too.
  */
 @Composable
 internal fun ListingLimitContent(
@@ -50,6 +52,8 @@ internal fun ListingLimitContent(
     isOffline: Boolean,
     onGoToMyListings: () -> Unit,
     modifier: Modifier = Modifier,
+    countFailed: Boolean = false,
+    onRetryCount: () -> Unit = {},
 ) {
   Column(
       modifier =
@@ -77,9 +81,23 @@ internal fun ListingLimitContent(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
-        ListingLimitCard(onGoToMyListings)
+        if (countFailed) CountError(onRetryCount) else ListingLimitCard(onGoToMyListings)
       }
     }
+  }
+}
+
+/** Why the form does not show, and "Retry", which reads the count again with [onRetry]. */
+@Composable
+private fun CountError(onRetry: () -> Unit) {
+  Text(
+      text = stringResource(R.string.create_listing_count_error),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.error,
+      modifier = Modifier.testTag(C.Tag.create_listing_count_error),
+  )
+  Button(onClick = onRetry, modifier = Modifier.testTag(C.Tag.create_listing_count_retry)) {
+    Text(stringResource(R.string.edit_listing_retry))
   }
 }
 

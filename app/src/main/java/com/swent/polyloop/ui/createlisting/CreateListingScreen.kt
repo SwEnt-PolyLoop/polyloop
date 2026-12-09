@@ -108,6 +108,7 @@ fun CreateListingScreen(
       onKeepEditing = leaving::keepEditing,
       onDiscard = leaving::discard,
       onGoToMyListings = onGoToMyListings,
+      onRetryCount = viewModel::retry,
   )
 }
 
@@ -127,8 +128,9 @@ fun CreateListingScreen(
  * permission request, null if it was never asked; a refusal shows how to allow the camera.
  * [onCaptureFailed] receives the file of a shot that failed, to delete it. [onMovePhoto] receives
  * the index of a photo whose arrow was tapped and its new index. While the user's listing count is
- * read, and once they have Listing.MAX_LISTINGS_PER_USER listings, [ListingLimitContent] shows
- * instead of the form, its button calling [onGoToMyListings].
+ * read, once they have Listing.MAX_LISTINGS_PER_USER listings, and when it can never be read as
+ * stored, [ListingLimitContent] shows instead of the form, its buttons calling [onGoToMyListings]
+ * and [onRetryCount].
  */
 @Composable
 fun CreateListingContent(
@@ -159,12 +161,15 @@ fun CreateListingContent(
     onKeepEditing: () -> Unit = {},
     onDiscard: () -> Unit = {},
     onGoToMyListings: () -> Unit = {},
+    onRetryCount: () -> Unit = {},
 ) {
-  if (uiState.isCountLoading || uiState.isAtListingLimit) {
+  if (uiState.isCountLoading || uiState.isAtListingLimit || uiState.countFailed) {
     ListingLimitContent(
         isCountLoading = uiState.isCountLoading,
         isOffline = uiState.isOffline,
         onGoToMyListings = onGoToMyListings,
+        countFailed = uiState.countFailed,
+        onRetryCount = onRetryCount,
         modifier = modifier,
     )
     return

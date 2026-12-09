@@ -4,6 +4,7 @@ package com.swent.polyloop.ui.createlisting
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +31,7 @@ class ListingLimitCardTest {
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
   private var myListingsClicks = 0
+  private var retryClicks = 0
 
   private fun setContent(uiState: CreateListingUiState) {
     composeTestRule.setContent {
@@ -52,6 +54,7 @@ class ListingLimitCardTest {
           onCaptureFailed = {},
           onPublish = {},
           onGoToMyListings = { myListingsClicks++ },
+          onRetryCount = { retryClicks++ },
       )
     }
   }
@@ -83,6 +86,20 @@ class ListingLimitCardTest {
     composeTestRule.onNodeWithTag(C.Tag.create_listing_limit_button).performClick()
 
     assertEquals(1, myListingsClicks)
+  }
+
+  @Test
+  fun aCountThatCanNeverBeReadShowsAnErrorWhoseRetryReadsItAgain() {
+    setContent(CreateListingUiState(countFailed = true))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_count_error)
+        .assertTextEquals(context.getString(R.string.create_listing_count_error))
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_publish_button).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_limit_card).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_count_retry).performClick()
+
+    assertEquals(1, retryClicks)
   }
 
   @Test

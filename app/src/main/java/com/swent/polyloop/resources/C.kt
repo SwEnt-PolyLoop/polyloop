@@ -116,6 +116,8 @@ object C {
     const val create_listing_publish_error = "create_listing_publish_error"
     const val create_listing_screen = "create_listing_screen"
     const val create_listing_count_loading = "create_listing_count_loading"
+    const val create_listing_count_error = "create_listing_count_error"
+    const val create_listing_count_retry = "create_listing_count_retry"
     const val create_listing_limit_card = "create_listing_limit_card"
     const val create_listing_limit_button = "create_listing_limit_button"
     const val create_listing_publish_limit_error = "create_listing_publish_limit_error"

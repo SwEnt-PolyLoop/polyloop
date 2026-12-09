@@ -275,6 +275,7 @@
     </plurals>
     <string name="create_listing_limit_body">That is the most one person can have.</string>
     <string name="create_listing_limit_button">Go to my listings</string>
+    <string name="create_listing_count_error">Could not check how many listings you have, so a new one can\'t be published.</string>
     <plurals name="create_listing_publish_limit_error">
         <item quantity="one">You already have the maximum of %1$d listing.</item>
         <item quantity="other">You already have the maximum of %1$d listings.</item>
