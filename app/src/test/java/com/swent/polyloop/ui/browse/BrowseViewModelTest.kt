@@ -744,6 +744,143 @@ class BrowseViewModelTest {
     assertTrue(vm.uiState.value.distancesMeters.isEmpty())
   }
 
+  // ---------- distance filter ----------
+
+  @Test
+  fun browseOpensOnAnyWithEveryListing() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 12_000.0), listing("nowhere"))
+
+    assertEquals(DistanceRadius.ANY, vm.uiState.value.radius)
+    assertTrue(vm.uiState.value.hasPosition)
+    assertEquals(listOf("near", "far", "nowhere"), vm.visibleIds())
+  }
+
+  @Test
+  fun eachRadiusKeepsOnlyTheListingsWithinIt() {
+    val vm =
+        distanceViewModel(
+            at("m800", 800.0),
+            at("km3", 3_000.0),
+            at("km7", 7_000.0),
+            at("km12", 12_000.0),
+        )
+
+    vm.setRadius(DistanceRadius.KM_1)
+    assertEquals(listOf("m800"), vm.visibleIds())
+    vm.setRadius(DistanceRadius.KM_5)
+    assertEquals(listOf("m800", "km3"), vm.visibleIds())
+    vm.setRadius(DistanceRadius.KM_10)
+    assertEquals(listOf("m800", "km3", "km7"), vm.visibleIds())
+    vm.setRadius(DistanceRadius.ANY)
+    assertEquals(listOf("m800", "km3", "km7", "km12"), vm.visibleIds())
+  }
+
+  @Test
+  fun theRadiusComparesTheDistanceShownOnTheCard() {
+    // 1,049 m reads "1.0 km" on its card, so the 1 km chip keeps it; 1,050 m reads "1.1 km".
+    listOf(DistanceRadius.KM_1, DistanceRadius.KM_5, DistanceRadius.KM_10).forEach { radius ->
+      val border = radius.meters!!.toDouble()
+      val state =
+          BrowseUiState(
+              listings = listOf(listing("edge"), listing("beyond")),
+              distancesMeters = mapOf("edge" to border + 49, "beyond" to border + 50),
+              hasPosition = true,
+              radius = radius,
+          )
+
+      assertEquals(radius.name, listOf("edge"), state.visibleListings.map { it.id })
+    }
+  }
+
+  @Test
+  fun theRadiusAndTheDatesFilterTogether() {
+    val nearFree = at("nearFree", 350.0)
+    val nearBooked =
+        at("nearBooked", 350.0).copy(bookedRanges = listOf(BookedRange(oct(12), oct(14))))
+    val farFree = at("farFree", 3300.0)
+    val vm = distanceViewModel(nearFree, nearBooked, farFree)
+
+    vm.setRadius(DistanceRadius.KM_1)
+    vm.setDates(oct(12), oct(13))
+
+    // Only the listing within 1 km that can be requested for these days stays.
+    assertEquals(listOf("nearFree"), vm.uiState.value.visibleListings.map { it.id })
+  }
+
+  @Test
+  fun aRadiusHidesTheListingsWithoutADistance() {
+    val vm = distanceViewModel(at("near", 350.0), listing("nowhere"))
+
+    vm.setRadius(DistanceRadius.KM_10)
+
+    assertEquals(listOf("near"), vm.visibleIds())
+  }
+
+  @Test
+  fun aRadiusCannotBePickedWithoutAPosition() {
+    val vm = distanceViewModel(at("near", 350.0), position = null)
+
+    vm.setRadius(DistanceRadius.KM_1)
+
+    assertFalse(vm.uiState.value.hasPosition)
+    assertEquals(DistanceRadius.ANY, vm.uiState.value.radius)
+    assertEquals(listOf("near"), vm.visibleIds())
+  }
+
+  @Test
+  fun losingThePositionResetsTheRadiusToAny() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 12_000.0))
+    vm.setRadius(DistanceRadius.KM_1)
+
+    locationRepository.position = null
+    vm.refreshLocation()
+
+    assertFalse(vm.uiState.value.hasPosition)
+    assertEquals(DistanceRadius.ANY, vm.uiState.value.radius)
+    assertEquals(listOf("near", "far"), vm.visibleIds())
+  }
+
+  @Test
+  fun theRadiusWorksWithTheSearchAndTheCategories() {
+    val nearTent =
+        at("nearTent", 350.0).copy(title = "Tent", category = ListingCategory.SPORTS_OUTDOOR)
+    val nearDrill =
+        at("nearDrill", 400.0).copy(title = "Drill", category = ListingCategory.TOOLS_DIY)
+    val farTent =
+        at("farTent", 8_000.0).copy(title = "Tent", category = ListingCategory.SPORTS_OUTDOOR)
+    val vm = distanceViewModel(nearTent, nearDrill, farTent)
+
+    vm.setRadius(DistanceRadius.KM_1)
+    vm.setQuery("tent")
+    assertEquals(listOf("nearTent"), vm.visibleIds())
+
+    vm.setQuery("")
+    vm.toggleCategory(ListingCategory.TOOLS_DIY)
+    assertEquals(listOf("nearDrill"), vm.visibleIds())
+  }
+
+  @Test
+  fun theMapShowsTheSameListingsAsTheList() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 8_000.0))
+
+    vm.setRadius(DistanceRadius.KM_1)
+
+    assertEquals(
+        listOf(BrowsePin(north(350.0), vm.uiState.value.visibleListings)),
+        vm.uiState.value.pins,
+    )
+  }
+
+  @Test
+  fun aRadiusThatHidesTheSelectedPinClearsTheSelection() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 8_000.0))
+    vm.selectPin(north(8_000.0))
+
+    vm.setRadius(DistanceRadius.KM_1)
+
+    assertNull(vm.uiState.value.selectedPoint)
+  }
+
   /** A [LocationRepository] whose every read waits for the test to answer it. */
   private class GatedLocationRepository : LocationRepository {
     val reads = mutableListOf<CompletableDeferred<MapPoint?>>()

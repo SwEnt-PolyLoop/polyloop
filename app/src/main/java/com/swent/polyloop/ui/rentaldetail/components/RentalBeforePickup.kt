@@ -24,6 +24,7 @@ import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.PickupMap
 import com.swent.polyloop.ui.components.formatDay
+import com.swent.polyloop.ui.components.lastAnswerDay
 import com.swent.polyloop.ui.rentaldetail.NavigableAddress
 import com.swent.polyloop.ui.rentaldetail.PinnedText
 import com.swent.polyloop.ui.rentaldetail.RentalDetailLayout
@@ -218,12 +219,12 @@ internal fun offerHeadline(offer: DepositOffer?, isMine: Boolean, isExpired: Boo
     }
 
 /**
- * The amount of the offer, when it expires (the day in [zone], written in [locale]), and what comes
- * next.
+ * The amount of the offer, the last day it can be answered (the day in [zone], written in
+ * [locale]), and what comes next.
  */
 @Composable
 private fun offerBody(offer: DepositOffer, isMine: Boolean, zone: ZoneId, locale: Locale): String {
-  val expiry = formatDay(offer.expiresAt.atZone(zone).toLocalDate(), locale = locale)
+  val answerBy = formatDay(lastAnswerDay(offer.expiresAt, zone), locale = locale)
   return stringResource(
       when {
         isMine && offer.isCounter -> R.string.rental_detail_counter_body_waiting
@@ -232,7 +233,7 @@ private fun offerBody(offer: DepositOffer, isMine: Boolean, zone: ZoneId, locale
         else -> R.string.rental_detail_offer_body_answer
       },
       offer.amount,
-      expiry,
+      answerBy,
   )
 }
 
