@@ -15,4 +15,15 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## The board
+
+Every issue is tracked on the [PolyLoop Scrum Board](https://github.com/orgs/SwEnt-PolyLoop/projects/1) (org project 1). `gh project` commands need the `project` scope: `gh auth refresh -s project`.
+
+- **Epic → user story → task.** An epic (`Epic: <Name>`) holds user stories; a user story (`US-NN <title>`: "As a …, I want …, so that …", with Given / When / Then acceptance criteria) holds the tasks that build it, as sub-issues.
+- **A task** has a title ending with its estimate, `(N hours)`, and a body with Context, Goal, Acceptance criteria (checkboxes, the last one "Follows the Definition of Done (AGENTS.md)") and Out of scope when needed.
+- **Fields.** `Status` moves Product Backlog → Upcoming issues → Sprint Backlog → In Development → In Review → Done in S<n>. `Sprint` is the sprint number, `Estimated Time` the hours of the title, `Actual Time` the hours really spent. `Priority` (High, Medium or Low), `Task Type` (Frontend, Backend, Fix, Tests, Docs…) and `Epic` are free text.
+- **When you close a task, fill its `Actual Time`.** When the last task of a user story closes, check the story's acceptance criteria and close it, or leave a comment saying what is missing and keep it open.
+
+Set a field with `gh project item-edit 1 --owner SwEnt-PolyLoop --url <issue URL> --field "Actual Time" --number <hours>` (`--text` for a text field, `--value "<option>"` for `Status`), one field per call (checked with `gh` 2.102; older versions need the ids from `gh project field-list 1 --owner SwEnt-PolyLoop` and `--project-id`, `--id`, `--field-id`).
+
 GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
