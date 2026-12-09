@@ -2,12 +2,15 @@
 
 package com.swent.polyloop.ui.authentication
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isNotSelected
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -113,6 +116,17 @@ class AuthScreenTest {
     tap(C.Tag.auth_login_tab)
     composeTestRule.onNodeWithTag(C.Tag.auth_name_field).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.auth_login_button).assertExists()
+  }
+
+  @Test
+  fun tabsTellTalkBackWhichOneIsSelected() {
+    assertTab(C.Tag.auth_login_tab, selected = true)
+    assertTab(C.Tag.auth_signup_tab, selected = false)
+
+    tap(C.Tag.auth_signup_tab)
+
+    assertTab(C.Tag.auth_login_tab, selected = false)
+    assertTab(C.Tag.auth_signup_tab, selected = true)
   }
 
   @Test
@@ -271,6 +285,20 @@ class AuthScreenTest {
   }
 
   @Test
+  fun tabsDisabledWhileALoginRuns() {
+    val gate = CompletableDeferred<Unit>()
+    repository.gate = gate
+    try {
+      fillLogin()
+      tap(C.Tag.auth_login_button)
+      composeTestRule.onNodeWithTag(C.Tag.auth_signup_tab).assertIsNotEnabled()
+      composeTestRule.onNodeWithTag(C.Tag.auth_login_tab).assertIsNotEnabled()
+    } finally {
+      gate.complete(Unit)
+    }
+  }
+
+  @Test
   fun loginWithoutNameShowsTheNameStepInsteadOfTheForm() {
     loginWithoutName()
 
@@ -366,6 +394,14 @@ class AuthScreenTest {
 
   private fun assertErrorText(tag: String, messageRes: Int) {
     composeTestRule.onNodeWithTag(tag).assertTextEquals(context.getString(messageRes))
+  }
+
+  /** Checks that the tab with [tag] tells TalkBack it is a tab, and whether it is [selected]. */
+  private fun assertTab(tag: String, selected: Boolean) {
+    composeTestRule
+        .onNodeWithTag(tag)
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+        .assert(if (selected) isSelected() else isNotSelected())
   }
 
   /** Checks that the name's counter shows [used] characters out of the limit. */
