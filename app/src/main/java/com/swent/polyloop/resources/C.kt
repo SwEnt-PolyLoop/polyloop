@@ -3,6 +3,7 @@
 package com.swent.polyloop.resources
 
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.ui.browse.DistanceRadius
 import java.time.LocalDate
 
 // Like R, but C
@@ -13,6 +14,7 @@ object C {
     const val browse_screen = "browse_screen"
     const val browse_search_bar = "browse_search_bar"
     const val browse_category_chips = "browse_category_chips"
+    const val browse_distance_chips = "browse_distance_chips"
     const val browse_map_toggle = "browse_map_toggle"
     const val browse_list_toggle = "browse_list_toggle"
     const val browse_list = "browse_list"
@@ -38,6 +40,8 @@ object C {
     const val pickup_map_area_name = "pickup_map_area_name"
 
     fun browseCategoryChip(category: ListingCategory) = "browse_category_chip_${category.name}"
+
+    fun browseDistanceChip(radius: DistanceRadius) = "browse_distance_chip_${radius.name}"
 
     // Prefix: each card is tagged listing_card_ + listing.id
     const val listing_card_ = "listing_card_"
