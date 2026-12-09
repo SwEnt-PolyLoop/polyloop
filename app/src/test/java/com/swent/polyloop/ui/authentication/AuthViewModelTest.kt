@@ -189,6 +189,18 @@ class AuthViewModelTest {
   }
 
   @Test
+  fun switchingToTheModeAlreadyShownKeepsTheError() {
+    fillLogIn()
+    repository.signInResult = AuthResult.Failure(AuthError.WRONG_CREDENTIALS)
+    viewModel.submit()
+
+    viewModel.switchMode(AuthMode.LOG_IN)
+
+    assertEquals(AuthError.WRONG_CREDENTIALS, state.error)
+    assertTrue(state.hasAttemptedSubmit)
+  }
+
+  @Test
   fun editingAnyFieldClearsTheError() {
     fillLogIn()
     repository.signInResult = AuthResult.Failure(AuthError.WRONG_CREDENTIALS)

@@ -1,11 +1,11 @@
 // Made with Copilot
+// Edited with Claude.
 
 package com.swent.polyloop.ui.authentication
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -36,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -313,6 +317,7 @@ private fun SegmentedTabs(
   Row(
       modifier =
           Modifier.fillMaxWidth()
+              .selectableGroup()
               .background(
                   MaterialTheme.colorScheme.surfaceVariant,
                   RoundedCornerShape(16.dp),
@@ -358,7 +363,7 @@ private fun RowScope.Tab(
       contentAlignment = Alignment.Center,
       modifier =
           Modifier.weight(1f)
-              .height(44.dp)
+              .heightIn(min = dimensionResource(R.dimen.auth_tab_min_height))
               .clip(RoundedCornerShape(12.dp))
               .background(
                   if (selected) {
@@ -367,9 +372,11 @@ private fun RowScope.Tab(
                     colors.surfaceVariant
                   }
               )
-              .clickable(
+              .selectable(
+                  selected = selected,
                   interactionSource = remember { MutableInteractionSource() },
                   indication = null,
+                  role = Role.Tab,
                   onClick = onClick,
               )
               .testTag(testTag),
@@ -467,7 +474,10 @@ internal fun AuthTextField(
               unfocusedBorderColor = colors.outline,
               cursorColor = colors.primary,
           ),
-      modifier = Modifier.fillMaxWidth().height(62.dp).testTag(testTag),
+      modifier =
+          Modifier.fillMaxWidth()
+              .heightIn(min = dimensionResource(R.dimen.auth_field_min_height))
+              .testTag(testTag),
   )
 
   // Keep a minimum height so the form does not jump when one error appears; several errors grow it.
@@ -516,7 +526,10 @@ internal fun AuthButton(
 ) {
   val colors = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(14.dp)
-  val modifier = Modifier.fillMaxWidth().height(52.dp).testTag(testTag)
+  val modifier =
+      Modifier.fillMaxWidth()
+          .heightIn(min = dimensionResource(R.dimen.auth_button_min_height))
+          .testTag(testTag)
   val label: @Composable RowScope.() -> Unit = {
     Text(
         text = text,
