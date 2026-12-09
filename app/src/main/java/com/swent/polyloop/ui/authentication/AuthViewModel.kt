@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.model.auth.AuthError
 import com.swent.polyloop.model.auth.AuthRepository
-import com.swent.polyloop.model.auth.AuthRepositoryFirebase
 import com.swent.polyloop.model.auth.AuthResult
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.EpflEmail
@@ -505,7 +504,7 @@ class AuthViewModel(
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
   class Factory(
-      private val authRepository: AuthRepository = AuthRepositoryFirebase(),
+      private val authRepository: AuthRepository = RepositoryProvider.authRepository,
       private val profileRepository: ProfileRepository = RepositoryProvider.profileRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
