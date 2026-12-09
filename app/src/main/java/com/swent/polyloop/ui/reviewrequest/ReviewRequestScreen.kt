@@ -43,11 +43,11 @@ import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
-import com.swent.polyloop.ui.rentaldetail.InfoRow
 import com.swent.polyloop.ui.rentaldetail.OtherPerson
-import com.swent.polyloop.ui.rentaldetail.PersonCard
 import com.swent.polyloop.ui.rentaldetail.RentalDetailError
 import com.swent.polyloop.ui.rentaldetail.RentalNotFound
+import com.swent.polyloop.ui.rentaldetail.components.InfoRow
+import com.swent.polyloop.ui.rentaldetail.components.PersonCard
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit

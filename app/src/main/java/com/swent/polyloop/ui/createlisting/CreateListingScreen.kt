@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,6 +69,7 @@ fun CreateListingScreen(
     onListingPublished: (listingId: String) -> Unit,
     modifier: Modifier = Modifier,
     onNavigateBack: () -> Unit = {},
+    onGoToMyListings: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val leaving = rememberLeaveConfirmation(uiState.leaveMode, onNavigateBack)
@@ -105,6 +108,8 @@ fun CreateListingScreen(
       isConfirmingLeave = leaving.isAsking,
       onKeepEditing = leaving::keepEditing,
       onDiscard = leaving::discard,
+      onGoToMyListings = onGoToMyListings,
+      onRetryCount = viewModel::retry,
   )
 }
 
@@ -123,7 +128,10 @@ fun CreateListingScreen(
  * and the top bar; Back closes it. [cameraPermissionGranted] is the answer to the last camera
  * permission request, null if it was never asked; a refusal shows how to allow the camera.
  * [onCaptureFailed] receives the file of a shot that failed, to delete it. [onMovePhoto] receives
- * the index of a photo whose arrow was tapped and its new index.
+ * the index of a photo whose arrow was tapped and its new index. While the user's listing count is
+ * read, once they have Listing.MAX_LISTINGS_PER_USER listings, and when it can never be read as
+ * stored, [ListingLimitContent] shows instead of the form, its buttons calling [onGoToMyListings]
+ * and [onRetryCount].
  */
 @Composable
 fun CreateListingContent(
@@ -153,7 +161,20 @@ fun CreateListingContent(
     isConfirmingLeave: Boolean = false,
     onKeepEditing: () -> Unit = {},
     onDiscard: () -> Unit = {},
+    onGoToMyListings: () -> Unit = {},
+    onRetryCount: () -> Unit = {},
 ) {
+  if (uiState.isCountLoading || uiState.isAtListingLimit || uiState.countFailed) {
+    ListingLimitContent(
+        isCountLoading = uiState.isCountLoading,
+        isOffline = uiState.isOffline,
+        onGoToMyListings = onGoToMyListings,
+        countFailed = uiState.countFailed,
+        onRetryCount = onRetryCount,
+        modifier = modifier,
+    )
+    return
+  }
   LaunchedEffect(uiState.publishedListingId) { uiState.publishedListingId?.let(onListingPublished) }
   if (uiState.isLoading || uiState.loadFailed) {
     EditListingNotLoaded(
@@ -184,8 +205,12 @@ fun CreateListingContent(
   ) {
     if (uiState.isOffline) OfflineBanner()
     Column(
-        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier =
+            Modifier.weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(dimensionResource(R.dimen.create_listing_padding)),
+        verticalArrangement =
+            Arrangement.spacedBy(dimensionResource(R.dimen.create_listing_padding)),
     ) {
       Text(
           text =
@@ -370,7 +395,7 @@ fun CreateListingContent(
       }
     }
     if (uiState.publishFailed || uiState.saveMayApplyLater) {
-      Text(
+      PublishError(
           text =
               stringResource(
                   when {
@@ -379,11 +404,18 @@ fun CreateListingContent(
                     else -> R.string.create_listing_publish_error
                   }
               ),
-          color = MaterialTheme.colorScheme.error,
-          style = MaterialTheme.typography.bodyMedium,
-          modifier =
-              Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                  .testTag(C.Tag.create_listing_publish_error),
+          tag = C.Tag.create_listing_publish_error,
+      )
+    }
+    if (uiState.publishRefusedAtLimit) {
+      PublishError(
+          text =
+              pluralStringResource(
+                  R.plurals.create_listing_publish_limit_error,
+                  Listing.MAX_LISTINGS_PER_USER,
+                  Listing.MAX_LISTINGS_PER_USER,
+              ),
+          tag = C.Tag.create_listing_publish_limit_error,
       )
     }
     PublishBar(
@@ -483,6 +515,17 @@ private fun EditListingLoadState(loadFailed: Boolean, onRetry: () -> Unit) {
       }
     }
   }
+}
+
+/** An error above the "Publish" button, found by [tag]. */
+@Composable
+private fun PublishError(text: String, tag: String) {
+  Text(
+      text = text,
+      color = MaterialTheme.colorScheme.error,
+      style = MaterialTheme.typography.bodyMedium,
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
+  )
 }
 
 /** The error of a required field: shown only once the user has pressed "Publish". */
