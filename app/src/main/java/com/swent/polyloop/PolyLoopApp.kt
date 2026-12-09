@@ -36,6 +36,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.admin.AdminReviewScreen
+import com.swent.polyloop.ui.admin.AdminReviewViewModel
 import com.swent.polyloop.ui.authentication.AuthScreen
 import com.swent.polyloop.ui.authentication.AuthViewModel
 import com.swent.polyloop.ui.authentication.CheckInboxScreen
@@ -51,7 +53,6 @@ import com.swent.polyloop.ui.createlisting.CreateListingScreen
 import com.swent.polyloop.ui.createlisting.CreateListingViewModel
 import com.swent.polyloop.ui.dispute.DisputeScreen
 import com.swent.polyloop.ui.dispute.DisputeViewModel
-import com.swent.polyloop.ui.dummy.DummyScreen
 import com.swent.polyloop.ui.handover.HandoverScreen
 import com.swent.polyloop.ui.handover.HandoverViewModel
 import com.swent.polyloop.ui.listingdetail.ListingDetailScreen
@@ -79,8 +80,6 @@ import kotlinx.coroutines.launch
 
 /**
  * The app's navigation: the navigation drawer, the top bar and a NavHost holding every route.
- * Screens that are not built yet show [DummyScreen]; replace each one with the real screen as it is
- * built.
  *
  * The app always starts on sign-up / login, even for a user already signed in: [AuthViewModel]
  * checks that their profile exists before letting them on to Browse.
@@ -305,7 +304,17 @@ private fun PolyLoopScaffold(
             onNavigateBack = { navController.popBackStack() },
         )
       }
-      composable(Screen.AdminReview.route) { DummyScreen(Screen.AdminReview.route) }
+      composable(Screen.AdminReview.route) {
+        val adminReviewViewModel: AdminReviewViewModel =
+            viewModel(
+                factory =
+                    AdminReviewViewModel.Factory(
+                        disputeRepository = RepositoryProvider.disputeRepository,
+                        connectivityRepository = RepositoryProvider.connectivityRepository,
+                    )
+            )
+        AdminReviewScreen(adminReviewViewModel)
+      }
 
       composable(Screen.ListingDetail.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->
         val listingDetailViewModel: ListingDetailViewModel =
