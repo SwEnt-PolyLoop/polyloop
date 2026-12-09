@@ -72,8 +72,9 @@ interface ListingRepository {
    * from the cache when the server cannot be reached, so it may be out of date: [createListing]
    * checks the count again on the server. A missing count is 0. Fails with an
    * IllegalArgumentException for a blank id or one containing "/", with an IllegalStateException if
-   * there is no profile or its count is not a whole number from 0 up, and with the cause if it
-   * cannot be read, e.g. offline with nothing in the cache.
+   * there is no profile or its count is not a whole number from 0 up, with a TimeoutException if
+   * the read takes too long, and with the cause if it cannot be read, e.g. offline with nothing in
+   * the cache.
    */
   suspend fun getListingCount(ownerId: String): Result<Int>
 

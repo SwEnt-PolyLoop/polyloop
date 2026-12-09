@@ -26,6 +26,7 @@ import com.swent.polyloop.model.profile.ProfileFields
 import java.util.UUID
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * [ListingRepository] backed by the Firestore [ListingFields.COLLECTION] collection, with the
@@ -118,8 +119,12 @@ class ListingRepositoryFirestore(
       return Result.failure(IllegalArgumentException("Invalid owner id \"$ownerId\""))
     }
     return withFirebaseErrors {
-      // The server when it can be reached, else the cache: the form only uses it as a guide.
-      val profile = db.collection(ProfileFields.COLLECTION).document(ownerId).get().await()
+      // The server when it can be reached, else the cache: the form only uses it as a guide. Its
+      // spinner replaces the whole form, so a read that hangs is cut short.
+      val profile =
+          withTimeoutOrNull(COUNT_READ_TIMEOUT_MS) {
+            db.collection(ProfileFields.COLLECTION).document(ownerId).get().await()
+          } ?: return@withFirebaseErrors Result.failure(TimeoutException("Count not read in time"))
       listingCountIn(profile, ownerId)
     }
   }
@@ -346,5 +351,8 @@ class ListingRepositoryFirestore(
 
     // The custom metadata holding the uid of the user who uploaded a photo (see storage.rules).
     const val UPLOADER_METADATA = "uploader"
+
+    // How long Create listing waits for the count before showing the form (see getListingCount).
+    const val COUNT_READ_TIMEOUT_MS = 10_000L
   }
 }

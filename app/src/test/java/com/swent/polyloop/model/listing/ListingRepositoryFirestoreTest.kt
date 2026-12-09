@@ -951,6 +951,14 @@ class ListingRepositoryFirestoreTest {
   }
 
   @Test
+  fun getListingCountFailsWhenTheReadHangs() = runTest {
+    // The form shows a spinner until it is read, so a read that never ends must not keep it there.
+    stubCountRead(TaskCompletionSource<DocumentSnapshot>().task) // never completes
+
+    assertTrue(repository.getListingCount("user1").exceptionOrNull() is TimeoutException)
+  }
+
+  @Test
   fun getListingCountFailsWithTheCauseWhenTheProfileCannotBeRead() = runTest {
     stubCountRead(Tasks.forException(firestoreError))
 
