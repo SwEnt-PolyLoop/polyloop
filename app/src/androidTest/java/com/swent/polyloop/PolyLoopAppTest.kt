@@ -114,12 +114,17 @@ class PolyLoopAppTest {
           pickupArea = "Ecublens",
       )
 
+  /** How many listings the signed-in user has, as Create listing reads it. */
+  private var listingCount = 0
+
   /** What [listingRepository] returns for [listing]'s id: [listing], until an edit is saved. */
   private var storedListing = listing
 
   /** In-memory listings, so screens wired to RepositoryProvider never reach Firestore. */
   private val listingRepository =
       object : ListingRepository {
+        override suspend fun getListingCount(ownerId: String) = Result.success(listingCount)
+
         override suspend fun getListingsByOwner(
             ownerId: String,
             fromServer: Boolean,
@@ -373,6 +378,18 @@ class PolyLoopAppTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.dummy_screen).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.dummy_screen_text).assertTextEquals(shownRoute)
+  }
+
+  @Test
+  fun createListingAtTheLimitOpensMyListingsFromItsCard() {
+    listingCount = Listing.MAX_LISTINGS_PER_USER
+    setAppSignedIn()
+
+    openFromMenu(Screen.CreateListing)
+    waitForTag(C.Tag.create_listing_limit_card)
+    composeTestRule.onNodeWithTag(C.Tag.create_listing_limit_button).performClick()
+
+    assertCurrentScreen(Screen.Profile)
   }
 
   @Test

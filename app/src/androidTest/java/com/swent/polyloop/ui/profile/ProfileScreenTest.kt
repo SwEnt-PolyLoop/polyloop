@@ -44,6 +44,7 @@ import com.swent.polyloop.model.profile.Review
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.createlisting.UnusedListingRepository
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import com.swent.polyloop.utils.FakePhotoServerRule
 import com.swent.polyloop.utils.assertNoOfflineBanner
@@ -177,9 +178,21 @@ class ProfileScreenTest {
     fun pillOf(id: String) =
         composeTestRule.onNodeWithTag(C.Tag.profile_listing_status_ + id, useUnmergedTree = true)
 
-    node(C.Tag.profile_listings_count).assertTextEquals("2")
+    node(C.Tag.profile_listings_count).assertTextEquals("2 / ${Listing.MAX_LISTINGS_PER_USER}")
     pillOf("tent").assertTextEquals(context.getString(R.string.profile_listing_status_on_loan))
     pillOf("bike").assertTextEquals(context.getString(R.string.rental_status_requested))
+  }
+
+  @Test
+  fun ownListingsAtTheLimitReadTheMostOutOfTheMost() {
+    val max = Listing.MAX_LISTINGS_PER_USER
+    setContent(
+        ownProfile.copy(
+            listings = List(max) { MyListing(listing("item$it"), ListingRentalState.AVAILABLE) }
+        )
+    )
+
+    node(C.Tag.profile_listings_count).assertTextEquals("$max / $max")
   }
 
   @Test
@@ -887,7 +900,7 @@ class ProfileScreenTest {
    * which fails with [failure] while it gives one.
    */
   private fun ownListings(onRead: () -> Unit = {}, failure: () -> Throwable? = { null }) =
-      object : ListingRepository {
+      object : ListingRepository by UnusedListingRepository() {
         override suspend fun getAllListings() = Result.success(emptyList<Listing>())
 
         override suspend fun getListing(id: String) = Result.success<Listing?>(null)

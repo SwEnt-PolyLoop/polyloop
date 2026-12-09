@@ -78,6 +78,8 @@
     </plurals>
     <string name="profile_no_reviews">No reviews yet</string>
     <string name="profile_my_listings">My listings</string>
+    <!-- The number of own listings out of the most one person can have, e.g. "3 / 10" (#675) -->
+    <string name="profile_my_listings_count">%1$d / %2$d</string>
     <string name="profile_no_listings">You haven\'t listed anything yet</string>
     <string name="profile_listings_error">Could not load your listings</string>
     <string name="profile_listings_stale">Could not refresh your listings. These are the last ones loaded.</string>
@@ -266,6 +268,18 @@
     <string name="edit_listing_window_hint">Pending requests for days you remove are declined.</string>
     <string name="edit_listing_load_error">Could not load the listing.</string>
     <string name="edit_listing_retry">Retry</string>
+    <!-- Create listing at the limit of listings per user (Figma frame 09b, #675) -->
+    <plurals name="create_listing_limit_title">
+        <item quantity="one">You have %1$d listing</item>
+        <item quantity="other">You have %1$d listings</item>
+    </plurals>
+    <string name="create_listing_limit_body">That is the most one person can have.</string>
+    <string name="create_listing_limit_button">Go to my listings</string>
+    <string name="create_listing_count_error">Could not check how many listings you have, so a new one can\'t be published.</string>
+    <plurals name="create_listing_publish_limit_error">
+        <item quantity="one">You already have the maximum of %1$d listing.</item>
+        <item quantity="other">You already have the maximum of %1$d listings.</item>
+    </plurals>
     <string name="create_listing_category_label">Category</string>
     <string name="create_listing_category_required">Please choose a category.</string>
     <string name="create_listing_description_label">Description</string>

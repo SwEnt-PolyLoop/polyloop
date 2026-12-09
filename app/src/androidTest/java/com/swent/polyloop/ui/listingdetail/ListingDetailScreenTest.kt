@@ -47,6 +47,7 @@ import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
+import com.swent.polyloop.ui.createlisting.UnusedListingRepository
 import com.swent.polyloop.utils.FakePhotoServerRule
 import com.swent.polyloop.utils.FakePhotos
 import com.swent.polyloop.utils.assertNoOfflineBanner
@@ -870,7 +871,7 @@ class ListingDetailScreenTest {
       loadListing: (String) -> Result<Listing?>,
       readBookedRanges: (String) -> Result<List<BookedRange>?> = { Result.success(emptyList()) },
   ) =
-      object : ListingRepository {
+      object : ListingRepository by UnusedListingRepository() {
         override suspend fun getListingsByOwner(
             ownerId: String,
             fromServer: Boolean,
