@@ -121,7 +121,7 @@ class ListingRepositoryFirestore(
       photos: List<String>,
   ): Result<Unit> {
     if (!isValidDocumentId(listing.id)) {
-      return Result.failure(IllegalArgumentException("Invalid listing id"))
+      return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
     }
     if (!listing.copy(photoUrls = photos).canPublish(addresses)) {
       return Result.failure(IllegalArgumentException("This listing cannot be published"))
@@ -156,7 +156,7 @@ class ListingRepositoryFirestore(
 
   override suspend fun setStatus(id: String, status: ListingStatus): Result<Unit> {
     if (!isValidDocumentId(id)) {
-      return Result.failure(IllegalArgumentException("Invalid listing id"))
+      return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
     }
     return withFirebaseErrors {
       val confirmed = confirmWrite {
@@ -171,7 +171,7 @@ class ListingRepositoryFirestore(
 
   override suspend fun deleteListing(id: String): Result<Unit> {
     if (!isValidDocumentId(id))
-        return Result.failure(IllegalArgumentException("Invalid listing id"))
+        return Result.failure(IllegalArgumentException(INVALID_LISTING_ID))
     return callCloudFunction(functions(), DELETE_LISTING, mapOf("listingId" to id))
   }
 
@@ -218,6 +218,9 @@ class ListingRepositoryFirestore(
     const val PHOTOS_FOLDER = "listings"
 
     const val PHOTO_CONTENT_TYPE = "image/jpeg"
+
+    // The message of the failure for an id that is not a valid Firestore document id.
+    const val INVALID_LISTING_ID = "Invalid listing id"
 
     // The custom metadata holding the uid of the user who uploaded a photo (see storage.rules).
     const val UPLOADER_METADATA = "uploader"
