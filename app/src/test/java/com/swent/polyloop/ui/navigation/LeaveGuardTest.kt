@@ -3,6 +3,8 @@
 package com.swent.polyloop.ui.navigation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LeaveGuardTest {
@@ -52,5 +54,42 @@ class LeaveGuardTest {
     leave()
 
     assertEquals(listOf("asked"), events)
+  }
+
+  // ---------- LeaveConfirmation ----------
+
+  @Test
+  fun aConfirmationAsksOnlyWhileANavigationWaits() {
+    val confirmation = LeaveConfirmation()
+    assertFalse(confirmation.isAsking)
+
+    confirmation.ask { events += "left" }
+
+    assertTrue(confirmation.isAsking)
+    assertEquals(emptyList<String>(), events)
+  }
+
+  @Test
+  fun discardRunsTheWaitingNavigationOnce() {
+    val confirmation = LeaveConfirmation()
+    confirmation.ask { events += "left" }
+
+    confirmation.discard()
+    confirmation.discard()
+
+    assertFalse(confirmation.isAsking)
+    assertEquals(listOf("left"), events)
+  }
+
+  @Test
+  fun keepEditingDropsTheWaitingNavigation() {
+    val confirmation = LeaveConfirmation()
+    confirmation.ask { events += "left" }
+
+    confirmation.keepEditing()
+    confirmation.discard()
+
+    assertFalse(confirmation.isAsking)
+    assertEquals(emptyList<String>(), events)
   }
 }

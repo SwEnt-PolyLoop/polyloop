@@ -27,6 +27,7 @@ class RentalDetailOfferTest {
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+  // 7 days after an offer sent at noon: gone from noon on 21 Oct, so 21 Oct is the last whole day.
   private val expiresAt = Instant.parse("2026-10-22T12:00:00Z")
   private val first = DepositOffer(180, "a", false, null, expiresAt)
   private val counter = DepositOffer(120, "b", true, 180, expiresAt)
@@ -78,7 +79,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_offer_received,
-        "Deposit offer: 180 PP. Expires 22 Oct. Answer in the chat.",
+        "Deposit offer: 180 PP. Answer by 21 Oct in the chat.",
     )
   }
 
@@ -95,7 +96,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_offer_sent,
-        "Deposit offer: 180 PP. Expires 22 Oct. Waiting for the answer.",
+        "Deposit offer: 180 PP. Answer due by 21 Oct.",
     )
   }
 
@@ -105,7 +106,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_counter_received,
-        "Counteroffer: 120 PP. Expires 22 Oct. Answer in the chat.",
+        "Counteroffer: 120 PP. Answer by 21 Oct in the chat.",
     )
   }
 
@@ -115,7 +116,7 @@ class RentalDetailOfferTest {
 
     assertCard(
         R.string.rental_detail_status_counter_sent,
-        "Counteroffer: 120 PP. Expires 22 Oct. Waiting for the answer.",
+        "Counteroffer: 120 PP. Answer due by 21 Oct.",
     )
   }
 

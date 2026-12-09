@@ -96,6 +96,22 @@ jobs:
       - name: Gradle cache
         uses: gradle/actions/setup-gradle@v6
 
+      # Robolectric downloads its Android jars from Maven Central while the unit tests run, into
+      # ~/.m2, which the Gradle cache does not cover: a failed download failed every Robolectric
+      # test class (#760). The key is Robolectric's version and the SDK the tests run on, so other
+      # dependency bumps reuse the cache. A new @Config(sdk = ...) also needs a new key: change
+      # robolectric.properties or the version. Only a successful job saves the cache.
+      - name: Robolectric version
+        id: robolectric
+        run: |
+          echo "version=$(grep -E '^robolectric = "' gradle/libs.versions.toml | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Robolectric jars cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ steps.robolectric.outputs.version }}-${{ hashFiles('app/src/test/resources/robolectric.properties') }}
+
       - name: Grant execute permission for gradlew
         run: |
           chmod +x ./gradlew

@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.GeoPoint
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.storage
 import com.swent.polyloop.model.location.MapPoint
@@ -71,6 +72,8 @@ class ListingRepositoryFirestoreEmulatorTest {
     FirebaseEmulator.connect()
     // The rules only accept writes from a verified @epfl.ch user.
     ownerId = runBlocking { FirebaseEmulator.signUpVerified() }
+    // A new listing raises the count on its owner's profile, so the owner needs one.
+    FirebaseEmulator.createDocumentAsAdmin("users/$ownerId", mapOf("name" to "Ana"))
   }
 
   @After
@@ -105,6 +108,15 @@ class ListingRepositoryFirestoreEmulatorTest {
           .get()
           .await()
           .size()
+
+  /** The listing count on the owner's profile, as the server has it. */
+  private suspend fun storedListingCount(): Long? =
+      Firebase.firestore
+          .collection("users")
+          .document(ownerId)
+          .get(Source.SERVER)
+          .await()
+          .getLong("listingCount")
 
   @Test
   fun createdListingReadsBackWithItsPhotoUrls() {
@@ -229,10 +241,42 @@ class ListingRepositoryFirestoreEmulatorTest {
 
       assertEquals(id, retried.getOrThrow())
       assertEquals(1, listingCountForOwner())
+      // The retry is not counted a second time.
+      assertEquals(1L, storedListingCount())
       val saved = repository.getListing(id).getOrThrow()!!
       assertEquals("Ecublens", saved.pickupArea)
       assertEquals("Lausanne", saved.dropOffArea)
       assertEquals(MapPoint(46.52, 6.57), saved.pickupPoint)
+    }
+  }
+
+  @Test
+  fun eachNewListingRaisesItsOwnersCount() {
+    runBlocking {
+      create(photos(Listing.MIN_PHOTOS)).getOrThrow()
+      create(photos(Listing.MIN_PHOTOS)).getOrThrow()
+
+      assertEquals(2L, storedListingCount())
+    }
+  }
+
+  @Test
+  fun aSaveTheRulesRefuseDeletesItsUploadedPhotosAndCountsNothing() {
+    runBlocking {
+      // Addresses left over at this id make the rules refuse the listing, after its photos are up.
+      val id = "refused-${UUID.randomUUID()}"
+      createdIds += id
+      FirebaseEmulator.createDocumentAsAdmin(
+          "listings/$id/private/addresses",
+          mapOf("pickup" to "Old address"),
+      )
+
+      val result =
+          repository.createListing(listing.copy(id = id), addresses, photos(Listing.MIN_PHOTOS))
+
+      assertTrue(result.isFailure)
+      assertTrue(Firebase.storage.reference.child("listings/$id").listAll().await().items.isEmpty())
+      assertEquals(null, storedListingCount())
     }
   }
 

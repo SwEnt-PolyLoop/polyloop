@@ -14,6 +14,7 @@ import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.createlisting.deletePhotoFile
+import com.swent.polyloop.ui.navigation.LeaveMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -40,6 +41,8 @@ import kotlinx.coroutines.withContext
  * @property isSaved true once saved; the screen then goes back to the profile.
  * @property password the "Change password" form, apart from the name and photo.
  * @property isOffline true while the phone is offline; the password cannot be changed then.
+ * @property savedName the name the profile holds, as the field showed it once loaded (cut like
+ *   [name]) or once saved; null until the profile is loaded. [hasChanges] compares [name] with it.
  */
 data class EditProfileUiState(
     val name: String = "",
@@ -54,6 +57,7 @@ data class EditProfileUiState(
     val isSaved: Boolean = false,
     val password: PasswordChangeState = PasswordChangeState(),
     val isOffline: Boolean = false,
+    val savedName: String? = null,
 ) {
   /** True when Save can be pressed: the profile is loaded and nothing is being saved. */
   val canSave: Boolean
@@ -62,6 +66,28 @@ data class EditProfileUiState(
   /** True when the password change can be sent: a valid form, online and nothing running. */
   val canChangePassword: Boolean
     get() = password.isValid && !password.isChanging && !isOffline
+
+  /**
+   * True when leaving would lose something: a name other than the saved one, a photo taken but not
+   * saved yet, or something typed in the "Change password" form. A name typed back to the saved one
+   * counts as unchanged, and so do the screen's own flags (an open camera or password form, an
+   * error), so a profile still loading, or that failed to load, leaves at once.
+   */
+  val hasChanges: Boolean
+    get() = (savedName != null && name != savedName) || newPhotoUri != null || password.isTyped
+
+  /**
+   * What leaving the screen does now: [LeaveMode.WAIT] while the profile is saved or the password
+   * changed, so neither is cut, [LeaveMode.ASK] once the form has changes, and [LeaveMode.AT_ONCE]
+   * otherwise.
+   */
+  val leaveMode: LeaveMode
+    get() =
+        when {
+          isSaving || password.isChanging -> LeaveMode.WAIT
+          hasChanges -> LeaveMode.ASK
+          else -> LeaveMode.AT_ONCE
+        }
 }
 
 /**
@@ -95,6 +121,10 @@ data class PasswordChangeState(
   /** True when all three are typed, the new one follows every rule and both copies match. */
   val isValid: Boolean
     get() = current.isNotEmpty() && new.isNotEmpty() && failedRules.isEmpty() && confirmation == new
+
+  /** True when any of the three passwords is typed, which leaving would lose. */
+  val isTyped: Boolean
+    get() = current.isNotEmpty() || new.isNotEmpty() || confirmation.isNotEmpty()
 }
 
 /**
@@ -220,6 +250,7 @@ class EditProfileViewModel(
                     newPhotoUri = null,
                     isSaving = false,
                     isSaved = true,
+                    savedName = name,
                 )
               }
             }
@@ -290,12 +321,11 @@ class EditProfileViewModel(
       // refuse to save it whole.
       _uiState.update {
         if (profile == null) it.copy(isLoading = false, loadFailed = true)
-        else
-            it.copy(
-                name = profile.name.cutTo(UserProfile.MAX_NAME_LENGTH),
-                photoUrl = profile.photoUrl,
-                isLoading = false,
-            )
+        else {
+          val name = profile.name.cutTo(UserProfile.MAX_NAME_LENGTH)
+          // Compared with the name as shown, so a name cut to the limit is not a change by itself.
+          it.copy(name = name, photoUrl = profile.photoUrl, isLoading = false, savedName = name)
+        }
       }
     }
   }

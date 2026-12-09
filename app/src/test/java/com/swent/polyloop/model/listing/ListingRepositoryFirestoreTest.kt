@@ -9,6 +9,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
@@ -23,14 +24,17 @@ import com.google.firebase.functions.HttpsCallableResult
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageReference
 import com.google.firebase.storage.UploadTask
+import com.swent.polyloop.model.profile.ProfileFields
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import io.mockk.verifyOrder
 import java.time.LocalDate
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -475,10 +479,40 @@ class ListingRepositoryFirestoreTest {
   private val batch = mockk<WriteBatch>()
   private val photoPaths = mutableListOf<String>()
   private val savedListing = slot<Map<String, Any>>()
+  private val usersCollection = mockk<CollectionReference>()
+  private val profileRef = mockk<DocumentReference>()
+  private val countChange = slot<Map<String, Any>>()
 
-  /** A repository whose uploads succeed, and whose listing document gets the id [refId]. */
+  /** A document read from the server, missing if [exists] is false, with [fields]. */
+  private fun serverDocument(exists: Boolean, fields: Map<String, Any> = emptyMap()) =
+      Tasks.forResult(
+          mockk<DocumentSnapshot> {
+            every { exists() } returns exists
+            every { this@mockk.get(any<String>()) } answers { fields[firstArg<String>()] }
+            every { getString(any<String>()) } answers { fields[firstArg<String>()] as? String }
+          }
+      )
+
+  /** The owner's profile, as the server has it, holding [listingCount] if given. */
+  private fun stubProfile(listingCount: Long? = null) {
+    val fields = listingCount?.let { mapOf(ProfileFields.LISTING_COUNT to it) }.orEmpty()
+    every { profileRef.get(Source.SERVER) } returns serverDocument(true, fields)
+  }
+
+  /**
+   * A repository whose uploads succeed, and whose listing document gets the id [refId]. The listing
+   * is not on the server yet and its owner's profile holds no count, unless the test stubs them
+   * again.
+   */
   private fun createRepository(refId: String, commit: Task<Void>): ListingRepositoryFirestore {
     every { documentRef.id } returns refId
+    every { documentRef.get(Source.SERVER) } returns serverDocument(false)
+    every { db.collection(ProfileFields.COLLECTION) } returns usersCollection
+    every { usersCollection.document("user1") } returns profileRef
+    every { profileRef.id } returns "user1"
+    stubProfile()
+    every { batch.update(profileRef, capture(countChange)) } returns batch
+    every { photoRef.delete() } returns Tasks.forResult(null)
     every { documentRef.collection(ListingAddressFields.COLLECTION) } returns addressesCollection
     every { addressesCollection.document(ListingAddressFields.DOCUMENT) } returns addressesRef
     every { storage.reference } returns storageRoot
@@ -554,6 +588,8 @@ class ListingRepositoryFirestoreTest {
 
     assertTrue(result.exceptionOrNull() is TimeoutException)
     verify(exactly = 1) { batch.commit() }
+    // The write is still queued and may land later: its photos stay.
+    verify(exactly = 0) { photoRef.delete() }
   }
 
   @Test
@@ -564,6 +600,271 @@ class ListingRepositoryFirestoreTest {
     val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
 
     assertSame(firestoreError, result.exceptionOrNull())
+  }
+
+  // ---------- createListing: the listing count ----------
+
+  private val refused =
+      FirebaseFirestoreException("denied", FirebaseFirestoreException.Code.PERMISSION_DENIED)
+
+  /** A repository saving at "my-listing", whose batch [commit] gives that result. */
+  private fun createAtMyListing(commit: Task<Void>): ListingRepositoryFirestore {
+    every { collection.document("my-listing") } returns documentRef
+    return createRepository("my-listing", commit)
+  }
+
+  @Test
+  fun aNewListingRaisesItsOwnersCountInTheSameBatch() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    // The SDK's increment has no equals: stand in a marker for increment(1) alone.
+    val incrementByOne = FieldValue.delete()
+    mockkStatic(FieldValue::class)
+    try {
+      every { FieldValue.increment(1L) } returns incrementByOne
+
+      repository.createListing(expectedListing("my-listing"), addresses, photos()).getOrThrow()
+    } finally {
+      unmockkStatic(FieldValue::class)
+    }
+
+    assertEquals(
+        setOf(ProfileFields.LISTING_COUNT, ProfileFields.LAST_LISTING_ID),
+        countChange.captured.keys,
+    )
+    assertSame(incrementByOne, countChange.captured[ProfileFields.LISTING_COUNT])
+    assertEquals("my-listing", countChange.captured[ProfileFields.LAST_LISTING_ID])
+    verifyOrder {
+      profileRef.get(Source.SERVER)
+      photoRef.putFile(any(), any())
+      batch.commit()
+    }
+  }
+
+  @Test
+  fun aRetryOfAListingAlreadySavedIsNotCountedAgain() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    every { documentRef.get(Source.SERVER) } returns serverDocument(true)
+    stubProfile(listingCount = Listing.MAX_LISTINGS_PER_USER.toLong())
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertEquals("my-listing", result.getOrThrow())
+    verify(exactly = 0) { profileRef.get(any<Source>()) }
+    verify(exactly = 0) { batch.update(any<DocumentReference>(), any<Map<String, Any>>()) }
+  }
+
+  @Test
+  fun anOwnerAtTheLimitIsRefusedBeforeAnyUpload() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    stubProfile(listingCount = Listing.MAX_LISTINGS_PER_USER.toLong())
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertTrue(result.exceptionOrNull() is ListingLimitReachedException)
+    assertTrue(photoPaths.isEmpty())
+    verify(exactly = 0) { batch.commit() }
+  }
+
+  @Test
+  fun anOwnerOneBelowTheLimitStillPublishes() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    stubProfile(listingCount = Listing.MAX_LISTINGS_PER_USER - 1L)
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertEquals("my-listing", result.getOrThrow())
+  }
+
+  @Test
+  fun aProfileThatCannotBeReadFailsBeforeAnyUpload() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    every { profileRef.get(Source.SERVER) } returns Tasks.forException(firestoreError)
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(firestoreError, result.exceptionOrNull())
+    assertTrue(photoPaths.isEmpty())
+  }
+
+  @Test
+  fun aMissingProfileFailsBeforeAnyUpload() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    every { profileRef.get(Source.SERVER) } returns serverDocument(false)
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertTrue(result.exceptionOrNull() is IllegalStateException)
+    assertTrue(photoPaths.isEmpty())
+  }
+
+  @Test
+  fun aMalformedCountFailsBeforeAnyUpload() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    // Only the console can store a count that is not an integer from 0 up, such as 3.0 or -1.
+    for (count in listOf<Any>(3.0, -1L)) {
+      every { profileRef.get(Source.SERVER) } returns
+          serverDocument(true, mapOf(ProfileFields.LISTING_COUNT to count))
+
+      val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+      assertTrue("$count", result.exceptionOrNull() is IllegalStateException)
+    }
+    assertTrue(photoPaths.isEmpty())
+  }
+
+  @Test
+  fun anOwnerIdThatIsNotAValidDocumentIdIsRefusedWithoutTouchingFirebase() = runTest {
+    val repository = createRepository("unused", Tasks.forResult(null))
+
+    for (ownerId in listOf(" ", "a/b")) {
+      val result =
+          repository.createListing(
+              expectedListing("my-listing").copy(ownerId = ownerId),
+              addresses,
+              photos(),
+          )
+
+      assertTrue(ownerId, result.exceptionOrNull() is IllegalArgumentException)
+    }
+    verify(exactly = 0) { db.collection(any()) }
+  }
+
+  @Test
+  fun aRefusedSaveDeletesItsPhotosAndReturnsTheCause() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(refused, result.exceptionOrNull())
+    verify(exactly = 3) { photoRef.delete() }
+  }
+
+  @Test
+  fun aSaveRefusedOnceTheLimitIsReachedFailsWithLimitReached() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    // Another phone published the 10th listing between the check and the save.
+    every { profileRef.get(Source.SERVER) } returnsMany
+        listOf(
+            serverDocument(true, mapOf(ProfileFields.LISTING_COUNT to 9L)),
+            serverDocument(true, mapOf(ProfileFields.LISTING_COUNT to 10L)),
+        )
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertTrue(result.exceptionOrNull() is ListingLimitReachedException)
+    verify(exactly = 3) { photoRef.delete() }
+  }
+
+  @Test
+  fun aPhotoThatCannotBeDeletedAfterARefusalDoesNotHideTheCause() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    every { photoRef.delete() } returns Tasks.forException(firestoreError)
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(refused, result.exceptionOrNull())
+    verify(exactly = 3) { photoRef.delete() }
+  }
+
+  /** The listing at "my-listing" as the server has it, saved by [ownerId]. */
+  private fun savedBy(ownerId: String) =
+      serverDocument(true, mapOf(ListingFields.OWNER_ID to ownerId))
+
+  @Test
+  fun aRefusedSaveAtAnIdSomeoneElseTookFailsAndKeepsTheirPhotos() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    every { documentRef.get(Source.SERVER) } returnsMany
+        listOf(serverDocument(false), savedBy("someone-else"))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(refused, result.exceptionOrNull())
+    verify(exactly = 0) { photoRef.delete() }
+  }
+
+  @Test
+  fun aRefusedSaveKeepsThePhotosWhenTheListingCannotBeReadAgain() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    every { documentRef.get(Source.SERVER) } returnsMany
+        listOf(serverDocument(false), Tasks.forException(firestoreError))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(refused, result.exceptionOrNull())
+    verify(exactly = 0) { photoRef.delete() }
+  }
+
+  @Test
+  fun aRefusedSaveReturnsTheCauseWhenTheCountCannotBeReadAgain() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    every { profileRef.get(Source.SERVER) } returnsMany
+        listOf(serverDocument(true), Tasks.forException(firestoreError))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(refused, result.exceptionOrNull())
+  }
+
+  @Test
+  fun aListingThatCannotBeReadFailsBeforeAnyUpload() = runTest {
+    val repository = createAtMyListing(Tasks.forResult(null))
+    every { documentRef.get(Source.SERVER) } returns Tasks.forException(firestoreError)
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(firestoreError, result.exceptionOrNull())
+    assertTrue(photoPaths.isEmpty())
+  }
+
+  @Test
+  fun aRefusedRetryOfASavedListingReturnsTheCauseAndKeepsItsPhotos() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    every { documentRef.get(Source.SERVER) } returns serverDocument(true)
+    stubProfile(listingCount = Listing.MAX_LISTINGS_PER_USER.toLong())
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(refused, result.exceptionOrNull())
+    verify(exactly = 0) { photoRef.delete() }
+  }
+
+  @Test
+  fun aRefusedRetryWhoseEarlierSaveWasRefusedDeletesThePhotos() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    // The earlier save still waited on the phone when the retry read the listing, then the server
+    // refused it (e.g. the 10th listing came from another phone), and this uncounted retry too.
+    every { documentRef.get(Source.SERVER) } returnsMany
+        listOf(serverDocument(true), serverDocument(false))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertSame(refused, result.exceptionOrNull())
+    verify(exactly = 3) { photoRef.delete() }
+    // Read once before the upload and once after the refusal, not a third time to clean up.
+    verify(exactly = 2) { documentRef.get(Source.SERVER) }
+  }
+
+  @Test
+  fun aRefusedRetryWhoseListingCannotBeReadAgainReturnsTheCauseAndKeepsItsPhotos() = runTest {
+    val repository = createAtMyListing(Tasks.forException(refused))
+    every { documentRef.get(Source.SERVER) } returnsMany
+        listOf(serverDocument(true), Tasks.forException(firestoreError))
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    // The listing may still be there: its photos are its own.
+    assertSame(refused, result.exceptionOrNull())
+    verify(exactly = 0) { photoRef.delete() }
+  }
+
+  @Test
+  fun aCancelledSaveDeletesNoPhoto() = runTest {
+    val repository = createAtMyListing(Tasks.forCanceled())
+
+    val result = repository.createListing(expectedListing("my-listing"), addresses, photos())
+
+    assertTrue(result.exceptionOrNull() is CancellationException)
+    verify(exactly = 0) { photoRef.delete() }
   }
 
   // ---------- getListingsByOwner ----------

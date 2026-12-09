@@ -3,6 +3,9 @@
 package com.swent.polyloop.ui.components
 
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,5 +96,45 @@ class OfferExpiryTest {
     assertFalse(isOfferExpired(start, start.minusMillis(1)))
     assertTrue(isOfferExpired(start, start))
     assertTrue(isOfferExpired(start, start.plusMillis(1)))
+  }
+
+  // Midnight in Zurich at the start of 28 Nov (UTC+1 in winter), as `expireOffers` sets it.
+  private val midnightInZurich = Instant.parse("2026-11-27T23:00:00Z")
+  private val zurich = ZoneId.of("Europe/Zurich")
+
+  @Test
+  fun anOfferExpiringAtMidnightInZurichCanBeAnsweredUntilTheDayBefore() {
+    assertEquals(LocalDate.of(2026, 11, 27), lastAnswerDay(midnightInZurich, zurich))
+  }
+
+  @Test
+  fun anOfferExpiringSevenDaysAfterItWasSentShowsTheDayBefore() {
+    // Sent on 15 Oct at 14:30 in Zurich, so gone from 14:30 on 22 Oct: 22 Oct is not a whole day.
+    val sevenDaysLater = Instant.parse("2026-10-22T12:30:00Z")
+
+    assertEquals(LocalDate.of(2026, 10, 21), lastAnswerDay(sevenDaysLater, zurich))
+    assertEquals(LocalDate.of(2026, 10, 21), lastAnswerDay(sevenDaysLater, ZoneOffset.UTC))
+  }
+
+  @Test
+  fun anOfferExpiringJustAfterMidnightStillShowsTheDayBefore() {
+    // Gone from 00:00:01 on 28 Nov in Zurich.
+    assertEquals(
+        LocalDate.of(2026, 11, 27),
+        lastAnswerDay(midnightInZurich.plusSeconds(1), zurich),
+    )
+  }
+
+  @Test
+  fun aPhoneInAnotherTimeZoneShowsTheDayBeforeTheExpiryThere() {
+    // 23:00 on 27 Nov in London, so 26 Nov is the last whole day there; 08:00 on 28 Nov in Tokyo.
+    assertEquals(
+        LocalDate.of(2026, 11, 26),
+        lastAnswerDay(midnightInZurich, ZoneId.of("Europe/London")),
+    )
+    assertEquals(
+        LocalDate.of(2026, 11, 27),
+        lastAnswerDay(midnightInZurich, ZoneId.of("Asia/Tokyo")),
+    )
   }
 }

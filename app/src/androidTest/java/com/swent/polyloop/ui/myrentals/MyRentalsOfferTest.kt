@@ -31,6 +31,7 @@ class MyRentalsOfferTest {
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+  // 7 days after an offer sent at noon: gone from noon on 21 Oct, so 21 Oct is the last whole day.
   private val expiresAt = Instant.parse("2026-10-22T12:00:00Z")
   private val first = DepositOffer(180, "a", false, null, expiresAt)
   private val counter = DepositOffer(120, "b", true, 180, expiresAt)
@@ -113,7 +114,7 @@ class MyRentalsOfferTest {
 
     inCard(C.Tag.my_rentals_row_status)
         .assertTextEquals(string(R.string.my_rentals_badge_offer_received))
-    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("180 PP deposit offered · expires 22 Oct")
+    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("180 PP deposit offered · answer by 21 Oct")
     inCard(C.Tag.my_rentals_row_person)
         .assertTextEquals(
             context.getString(
@@ -144,7 +145,7 @@ class MyRentalsOfferTest {
 
     inCard(C.Tag.my_rentals_row_status)
         .assertTextEquals(string(R.string.my_rentals_badge_counter_received))
-    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("120 PP counteroffer · expires 22 Oct")
+    inCard(C.Tag.my_rentals_row_offer).assertTextEquals("120 PP counteroffer · answer by 21 Oct")
   }
 
   @Test
