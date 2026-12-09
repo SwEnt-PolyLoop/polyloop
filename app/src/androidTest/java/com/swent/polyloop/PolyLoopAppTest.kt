@@ -365,6 +365,7 @@ class PolyLoopAppTest {
           Screen.RentalDetail -> C.Tag.rental_detail_screen
           Screen.Handover -> C.Tag.handover_screen
           Screen.Dispute -> C.Tag.dispute_screen
+          Screen.AdminReview -> C.Tag.admin_review_screen
           Screen.ReviewRequest -> C.Tag.review_request_screen
           Screen.Wallet -> C.Tag.wallet_screen
           Screen.Profile,

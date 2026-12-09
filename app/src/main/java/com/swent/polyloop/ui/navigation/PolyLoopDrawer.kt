@@ -50,7 +50,6 @@ import coil3.compose.AsyncImage
 import com.swent.polyloop.R
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.resources.C
-import com.swent.polyloop.ui.components.NotAvailableYet
 import com.swent.polyloop.ui.components.RatingLine
 
 /**
@@ -170,15 +169,7 @@ private fun DrawerItem(
     showAdminBadge: Boolean = false,
 ) {
   NavigationDrawerItem(
-      label = {
-        Column {
-          Text(stringResource(screen.labelRes))
-          // Opens a placeholder until the Admin review screen is built.
-          if (screen == Screen.AdminReview) {
-            NotAvailableYet(C.Tag.drawer_admin_review_not_available)
-          }
-        }
-      },
+      label = { Text(stringResource(screen.labelRes)) },
       icon = { Icon(screen.iconPainter(), contentDescription = null) },
       badge = {
         if (showAdminBadge) {

@@ -463,7 +463,6 @@ object C {
     const val drawer_name = "drawer_name"
     const val drawer_rating = "drawer_rating"
     const val drawer_admin_badge = "drawer_admin_badge"
-    const val drawer_admin_review_not_available = "drawer_admin_review_not_available"
 
     const val my_rentals_screen = "my_rentals_screen"
     const val my_rentals_title = "my_rentals_title"
@@ -574,6 +573,33 @@ object C {
     const val dispute_reject_dialog = "dispute_reject_dialog"
     const val dispute_reject_confirm = "dispute_reject_confirm"
     const val dispute_reject_dismiss = "dispute_reject_dismiss"
+
+    const val admin_review_screen = "admin_review_screen"
+    const val admin_review_loading = "admin_review_loading"
+    const val admin_review_error = "admin_review_error"
+    const val admin_review_retry_button = "admin_review_retry_button"
+    const val admin_review_empty = "admin_review_empty"
+    const val admin_review_back_button = "admin_review_back_button"
+    const val admin_review_detail = "admin_review_detail"
+    const val admin_review_title = "admin_review_title"
+    const val admin_review_deposit = "admin_review_deposit"
+    const val admin_review_no_photos = "admin_review_no_photos"
+    const val admin_review_photo_viewer = "admin_review_photo_viewer"
+    const val admin_review_photo_viewer_close = "admin_review_photo_viewer_close"
+    const val admin_review_lender_gets = "admin_review_lender_gets"
+    const val admin_review_borrower_gets = "admin_review_borrower_gets"
+    const val admin_review_apply_button = "admin_review_apply_button"
+    const val admin_review_apply_error = "admin_review_apply_error"
+    const val admin_review_offline_hint = "admin_review_offline_hint"
+    const val admin_review_confirm_dialog = "admin_review_confirm_dialog"
+    const val admin_review_confirm_button = "admin_review_confirm_button"
+    const val admin_review_cancel_button = "admin_review_cancel_button"
+    // Prefix: each queue row is tagged admin_review_row_ + rental id
+    const val admin_review_row_ = "admin_review_row_"
+    // Prefix: each photo group is tagged admin_review_group_ + PHASE_ROLE, e.g. PICKUP_LENDER
+    const val admin_review_group_ = "admin_review_group_"
+    // Prefix: each photo is tagged admin_review_photo_ + PHASE_ROLE_index
+    const val admin_review_photo_ = "admin_review_photo_"
 
     const val dummy_screen = "dummy_screen"
     const val dummy_screen_text = "dummy_screen_text"
