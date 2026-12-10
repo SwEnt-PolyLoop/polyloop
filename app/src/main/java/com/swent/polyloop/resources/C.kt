@@ -601,6 +601,15 @@ object C {
     // Prefix: each photo is tagged admin_review_photo_ + PHASE_ROLE_index
     const val admin_review_photo_ = "admin_review_photo_"
 
+    // The error of photos that could not be loaded, shared by Handover and Dispute
+    const val photos_load_error = "photos_load_error"
+    const val photos_retry_button = "photos_retry_button"
+
+    // The photo viewer shared by Handover, Dispute and Admin review
+    const val photo_viewer = "photo_viewer"
+    const val photo_viewer_close = "photo_viewer_close"
+    const val photo_viewer_label = "photo_viewer_label"
+
     const val dummy_screen = "dummy_screen"
     const val dummy_screen_text = "dummy_screen_text"
   }
