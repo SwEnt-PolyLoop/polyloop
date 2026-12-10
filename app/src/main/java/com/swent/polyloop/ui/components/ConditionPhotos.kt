@@ -51,10 +51,15 @@ private val GROUPS =
  * the same at return. A group without photos says "No photos". Tapping a photo calls [onPhoto].
  */
 @Composable
-fun ConditionPhotoGroups(photos: List<ConditionPhoto>, onPhoto: (ConditionPhoto) -> Unit) {
+fun ConditionPhotoGroups(
+    photos: List<ConditionPhoto>,
+    onPhoto: (ConditionPhoto) -> Unit,
+    modifier: Modifier = Modifier,
+) {
   Column(
+      modifier = modifier,
       verticalArrangement =
-          Arrangement.spacedBy(dimensionResource(R.dimen.condition_photos_group_spacing))
+          Arrangement.spacedBy(dimensionResource(R.dimen.condition_photos_group_spacing)),
   ) {
     GROUPS.forEach { (phase, role, label) ->
       PhotoGroup(

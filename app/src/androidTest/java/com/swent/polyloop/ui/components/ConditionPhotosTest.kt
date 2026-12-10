@@ -17,6 +17,8 @@ import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -64,7 +66,10 @@ class ConditionPhotosTest {
   fun noTimeIsShownUnderThePhotos() {
     setGroups(listOf(first))
 
-    composeTestRule.onNodeWithText("14:02").assertDoesNotExist()
+    // In the device's zone, as a time shown by mistake would be.
+    val localTime =
+        DateTimeFormatter.ofPattern("HH:mm").format(first.takenAt!!.atZone(ZoneId.systemDefault()))
+    composeTestRule.onNodeWithText(localTime).assertDoesNotExist()
   }
 
   @Test

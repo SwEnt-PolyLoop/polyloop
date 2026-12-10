@@ -68,6 +68,8 @@
     <!-- A photo shown full screen: around its close button and its label -->
     <dimen name="photo_viewer_close_padding">8dp</dimen>
     <dimen name="photo_viewer_label_padding">16dp</dimen>
+    <!-- Between the "could not load the photos" text and its Retry button -->
+    <dimen name="photos_load_error_spacing">12dp</dimen>
     <!-- Create listing: around the form, and around the card that replaces it at the limit -->
     <dimen name="create_listing_padding">16dp</dimen>
     <!-- Create listing at the limit of listings per user (Figma frame 09b) -->
