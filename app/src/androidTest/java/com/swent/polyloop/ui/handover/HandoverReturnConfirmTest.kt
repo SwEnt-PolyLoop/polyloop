@@ -158,9 +158,9 @@ class HandoverReturnConfirmTest {
   fun photosThatCannotBeLoadedShowAnErrorWhoseRetryRetries() {
     setContent(check.copy(photosFailed = true))
 
-    composeTestRule.onNodeWithTag(C.Tag.handover_photos_error).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.photos_load_error).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.handover_before_photo).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.handover_photos_retry_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.photos_retry_button).performClick()
     assertEquals(1, retries)
   }
 
@@ -345,7 +345,7 @@ class HandoverReturnConfirmTest {
     setContent(check)
 
     composeTestRule.onAllNodesWithTag(C.Tag.handover_before_photo).onFirst().performClick()
-    text(C.Tag.handover_photo_viewer_label, "Pickup · 16:31")
+    text(C.Tag.photo_viewer_label, string(R.string.photo_label_pickup, "16:31"))
   }
 
   // ---------- the borrower waiting ----------

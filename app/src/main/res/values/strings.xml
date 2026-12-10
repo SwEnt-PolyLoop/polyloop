@@ -780,11 +780,6 @@
     <string name="handover_not_return_day">Return is on %1$s</string>
     <!-- Shown on Handover instead, at return, when the server's date is unknown -->
     <string name="handover_return_needs_connection">Connect to the internet to check the return day.</string>
-    <!-- Under a pickup photo shown full screen, e.g. "Pickup · 14:02" -->
-    <string name="handover_photo_label">Pickup · %1$s</string>
-    <!-- Under a return photo shown full screen, e.g. "Return · 16:31" -->
-    <string name="handover_return_photo_label">Return · %1$s</string>
-    <string name="handover_close_photo">Close the photo</string>
     <string name="handover_deposit_held_lender">Deposit held</string>
     <string name="handover_deposit_held_borrower">Your deposit, held</string>
     <!-- The lender's footer once "Item is fine" was sent -->

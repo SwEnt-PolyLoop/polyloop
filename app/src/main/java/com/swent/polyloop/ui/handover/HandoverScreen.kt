@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,14 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -49,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
@@ -66,7 +62,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.swent.polyloop.R
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
@@ -74,6 +69,10 @@ import com.swent.polyloop.model.handover.PhotoSync
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.OfflineBanner
+import com.swent.polyloop.ui.components.PHOTO_TIME
+import com.swent.polyloop.ui.components.PhotoViewer
+import com.swent.polyloop.ui.components.PhotosLoadError
+import com.swent.polyloop.ui.components.conditionPhotoLabel
 import com.swent.polyloop.ui.components.dashedOutline
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.createlisting.CameraPermissionMessage
@@ -83,7 +82,6 @@ import com.swent.polyloop.ui.theme.PositiveGreen
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * The Handover screen of one rental, backed by [viewModel]. An empty tile asks for the camera
@@ -255,7 +253,13 @@ fun HandoverContent(
   }
   (uiState.photos + uiState.pickupPhotos)
       .find { it.id == enlargedId }
-      ?.let { PhotoViewer(it, zone, onClose = { enlargedId = null }) }
+      ?.let {
+        PhotoViewer(
+            it.url,
+            conditionPhotoLabel(it.phase, it.takenAt, zone),
+            onClose = { enlargedId = null },
+        )
+      }
   if (uiState.isCameraOpen) {
     // Its own window, so the camera covers the whole screen, the top bar too; Back closes it.
     Dialog(
@@ -368,7 +372,6 @@ private fun otherPersonLine(isLender: Boolean, isPickup: Boolean, name: String):
 
 private val TILE_CORNER = 12.dp
 private const val TILES_PER_ROW = 4
-private val PHOTO_TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * How many dashed camera tiles follow the [shownCount] photos (uploaded, uploading or failed):
@@ -434,7 +437,7 @@ private fun PhotosCard(
       )
     }
     if (uiState.photosFailed) {
-      PhotosLoadError(onRetryPhotos)
+      PhotosLoadError(stringResource(R.string.handover_photos_error), onRetryPhotos)
     } else {
       TileGrid(photoTiles + pendingTiles + emptyTiles)
       if (uiState.isHandoverDay) {
@@ -477,23 +480,6 @@ internal fun phaseString(
     @StringRes pickup: Int,
     @StringRes forReturn: Int,
 ): String = stringResource(if (phase == HandoverPhase.RETURN) forReturn else pickup)
-
-/** "The photos could not be loaded." in red, then a Retry button calling [onRetry]. */
-@Composable
-internal fun PhotosLoadError(onRetry: () -> Unit) {
-  Text(
-      text = stringResource(R.string.handover_photos_error),
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.error,
-      modifier = Modifier.testTag(C.Tag.handover_photos_error),
-  )
-  OutlinedButton(
-      onClick = onRetry,
-      modifier = Modifier.testTag(C.Tag.handover_photos_retry_button),
-  ) {
-    Text(stringResource(R.string.handover_retry))
-  }
-}
 
 /**
  * A green check with "Pickup photos done" or "Return photos done" ([phase]), saying they upload
@@ -743,61 +729,6 @@ private fun EmptyTile(enabled: Boolean, onClick: () -> Unit) {
         contentDescription = stringResource(R.string.handover_take_photo),
         tint = MaterialTheme.colorScheme.primary,
     )
-  }
-}
-
-/**
- * [photo] full screen on black, whole (not cropped), with "Pickup · 14:02" or "Return · 16:31"; ✕
- * or Back closes it.
- */
-@Composable
-private fun PhotoViewer(photo: HandoverPhoto, zone: ZoneId, onClose: () -> Unit) {
-  val label =
-      stringResource(
-          if (photo.phase == HandoverPhase.PICKUP) R.string.handover_photo_label
-          else R.string.handover_return_photo_label,
-          PHOTO_TIME.format(photo.takenAt.atZone(zone)),
-      )
-  Dialog(
-      onDismissRequest = onClose,
-      properties =
-          DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-  ) {
-    Box(
-        modifier =
-            Modifier.fillMaxSize().background(Color.Black).testTag(C.Tag.handover_photo_viewer)
-    ) {
-      AsyncImage(
-          model = photo.url,
-          contentDescription = label,
-          contentScale = ContentScale.Fit,
-          modifier = Modifier.fillMaxSize(),
-      )
-      IconButton(
-          onClick = onClose,
-          modifier =
-              Modifier.align(Alignment.TopEnd)
-                  .safeDrawingPadding()
-                  .padding(8.dp)
-                  .testTag(C.Tag.handover_photo_viewer_close),
-      ) {
-        Icon(
-            Icons.Default.Close,
-            contentDescription = stringResource(R.string.handover_close_photo),
-            tint = Color.White,
-        )
-      }
-      Text(
-          text = label,
-          style = MaterialTheme.typography.bodyMedium,
-          color = Color.White,
-          modifier =
-              Modifier.align(Alignment.BottomCenter)
-                  .safeDrawingPadding()
-                  .padding(16.dp)
-                  .testTag(C.Tag.handover_photo_viewer_label),
-      )
-    }
   }
 }
 
