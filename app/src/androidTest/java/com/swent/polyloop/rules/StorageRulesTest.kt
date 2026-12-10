@@ -13,6 +13,7 @@ import com.google.firebase.storage.StorageReference
 import com.google.firebase.storage.storage
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.utils.FirebaseEmulator
+import com.swent.polyloop.utils.FirebaseEmulator.MAX_BYTES
 import java.io.File
 import java.io.RandomAccessFile
 import java.time.LocalDate
@@ -472,7 +473,6 @@ class StorageRulesTest {
 
   private companion object {
     const val PASSWORD = "password123"
-    const val MAX_BYTES = 1024L
 
     // The custom metadata holding the uid of the user who uploaded a listing photo.
     const val UPLOADER = "uploader"

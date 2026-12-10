@@ -37,6 +37,8 @@ object FirebaseEmulator {
   private const val REQUEST_TIMEOUT_MS = 10_000
   internal const val TRIES = 5
   internal const val PAUSE_MS = 1000L
+  /** The most bytes a test downloads from the Storage emulator, more than any test file holds. */
+  internal const val MAX_BYTES = 1024L
   internal const val NOT_RUNNING =
       "The Firebase emulators are not running. Start them with: firebase emulators:start"
 
