@@ -11,11 +11,15 @@ import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.dispute.LlmProposal
 import com.swent.polyloop.model.dispute.LlmProposalStatus
+import com.swent.polyloop.model.dispute.PhotoRole
 import com.swent.polyloop.model.dispute.Proposal
 import com.swent.polyloop.model.handover.FakeHandoverRepository
+import com.swent.polyloop.model.handover.HandoverPhase
+import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
+import com.swent.polyloop.ui.components.ConditionPhoto
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -1162,6 +1166,63 @@ class DisputeViewModelTest {
 
     assertFalse(failed.uiState.value.canRetryLlm)
     assertEquals(1, disputes.disputes.single().llmProposal?.attempt)
+  }
+
+  // ---------- evidence photos ----------
+
+  private fun photo(id: String, takenBy: String, phase: HandoverPhase, minutes: Long = 0) =
+      FakeHandoverRepository.StoredPhoto(
+          "pump",
+          HandoverPhoto(
+              id,
+              takenBy,
+              phase,
+              now.plusSeconds(minutes * 60),
+              "https://photos.test/$id",
+          ),
+      )
+
+  @Test
+  fun eachPhotoIsTheLendersOrTheBorrowersByWhoTookIt() {
+    handovers.photos =
+        listOf(
+            photo("a", "lender", HandoverPhase.PICKUP),
+            photo("b", "me", HandoverPhase.RETURN, 5),
+        )
+
+    val evidence = viewModel().uiState.value.evidence
+
+    assertEquals(
+        listOf(
+            ConditionPhoto(HandoverPhase.PICKUP, PhotoRole.LENDER, "https://photos.test/a", now),
+            ConditionPhoto(
+                HandoverPhase.RETURN,
+                PhotoRole.BORROWER,
+                "https://photos.test/b",
+                now.plusSeconds(300),
+            ),
+        ),
+        evidence.photos,
+    )
+    assertFalse(evidence.isLoading)
+  }
+
+  @Test
+  fun aPhotoTakenByAnyoneElseIsLeftOut() {
+    handovers.photos =
+        listOf(photo("a", "lender", HandoverPhase.PICKUP), photo("b", "eve", HandoverPhase.PICKUP))
+
+    assertEquals(
+        listOf(PhotoRole.LENDER),
+        viewModel().uiState.value.evidence.photos.map { it.role },
+    )
+  }
+
+  @Test
+  fun anEmptyListShowsFourEmptyGroups() {
+    val evidence = viewModel().uiState.value.evidence
+
+    assertEquals(EvidenceState(isLoading = false), evidence)
   }
 
   // ---------- factory ----------
