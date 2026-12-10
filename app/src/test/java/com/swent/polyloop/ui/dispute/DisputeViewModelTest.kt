@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.connectivity.UNREACHABLE_AFTER_MS
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
@@ -1225,14 +1226,94 @@ class DisputeViewModelTest {
     assertEquals(EvidenceState(isLoading = false), evidence)
   }
 
+  /** Moves the test dispatcher on by [millis], for the waits of the evidence. */
+  private fun waitFor(millis: Long) {
+    dispatcher.scheduler.advanceTimeBy(millis)
+    dispatcher.scheduler.runCurrent()
+  }
+
   @Test
-  fun theEvidenceLoadsUntilTheServerAnswers() {
+  fun cachedPhotosOnlineShowTheNoteAfterASecond() {
+    handovers.rentalPhotosFromServer = false
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    waitFor(999)
+    assertFalse(vm.uiState.value.evidence.mayBeIncomplete)
+    waitFor(1)
+    assertTrue(vm.uiState.value.evidence.mayBeIncomplete)
+  }
+
+  @Test
+  fun theServersListShowsNoNote() {
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    waitFor(1_000)
+
+    assertFalse(vm.uiState.value.evidence.mayBeIncomplete)
+  }
+
+  @Test
+  fun theNoteStaysBackOnlineUntilTheServerConfirmsThePhotos() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    connectivity.setOnline(true)
+    assertTrue(vm.uiState.value.evidence.mayBeIncomplete)
+    handovers.rentalPhotosFromServer = true
+
+    assertFalse(vm.uiState.value.evidence.mayBeIncomplete)
+  }
+
+  @Test
+  fun noListAfterTenSecondsOnlineShowsTheErrorUntilOneArrives() {
     // An empty copy on the phone is not given until the server answers.
     handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
 
-    val evidence = viewModel().uiState.value.evidence
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+    waitFor(1)
+    assertEquals(EvidenceState(isLoading = false, loadFailed = true), vm.uiState.value.evidence)
 
-    assertEquals(EvidenceState(), evidence)
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    handovers.rentalPhotosFromServer = true
+    assertFalse(vm.uiState.value.evidence.loadFailed)
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+  }
+
+  @Test
+  fun theTenSecondsStartAgainOnceBackOnline() {
+    handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
+
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    connectivity.setOnline(false)
+    connectivity.setOnline(true)
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+  }
+
+  @Test
+  fun photosAreNotReadOutsideDirectSettlement() {
+    disputes = fakeDisputes(atLlm(ready))
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+
+    assertEquals(EvidenceState(), viewModel().uiState.value.evidence)
+  }
+
+  @Test
+  fun photosStopBeingReadOnceTheDisputeLeavesDirectSettlement() {
+    val vm = viewModel()
+
+    disputes.put(atLlm(null))
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+
+    assertEquals(EvidenceState(isLoading = false), vm.uiState.value.evidence)
   }
 
   @Test
@@ -1263,7 +1344,7 @@ class DisputeViewModelTest {
   }
 
   @Test
-  fun offlineShowsTheCachedPhotos() {
+  fun offlineShowsTheCachedPhotosWithTheNote() {
     connectivity.setOnline(false)
     handovers.rentalPhotosFromServer = false
     handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
@@ -1271,6 +1352,7 @@ class DisputeViewModelTest {
     val evidence = viewModel().uiState.value.evidence
 
     assertEquals(1, evidence.photos.size)
+    assertTrue(evidence.mayBeIncomplete)
     assertFalse(evidence.unavailableOffline)
     assertFalse(evidence.isLoading)
   }
@@ -1311,7 +1393,7 @@ class DisputeViewModelTest {
     val vm = viewModel()
 
     connectivity.setOnline(true)
-    // Loaded again from scratch: the spinner until the server answers.
+    // The spinner until the server answers.
     assertEquals(EvidenceState(), vm.uiState.value.evidence)
     handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
     handovers.rentalPhotosFromServer = true
