@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
 import com.swent.polyloop.model.connectivity.ConnectivityRepository
+import com.swent.polyloop.model.connectivity.UNREACHABLE_AFTER_MS
+import com.swent.polyloop.model.connectivity.onlineFor
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeRepository
 import com.swent.polyloop.model.dispute.DisputeStage
@@ -18,6 +20,7 @@ import com.swent.polyloop.model.dispute.ProposalChangedException
 import com.swent.polyloop.model.dispute.StageChangedException
 import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.handover.HandoverRepository
+import com.swent.polyloop.model.handover.RentalPhotos
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.ui.components.ConditionPhoto
@@ -29,7 +32,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -103,18 +109,23 @@ enum class DisputeActionError {
  *
  * @property photos the photos taken by the lender or the borrower; one taken by anyone else is left
  *   out.
- * @property isLoading true until a list is given (also while offline, where [unavailableOffline]
- *   takes precedence).
- * @property loadFailed true when they could not be read (e.g. the rules refused); a retry loads
- *   them again.
+ * @property isLoading true until a list is given, unless [loadFailed]; offline,
+ *   [unavailableOffline] takes precedence.
+ * @property loadFailed true when they could not be read (e.g. the rules refused), or when no list
+ *   came after the phone was online for [UNREACHABLE_AFTER_MS] (the server is not answering; a list
+ *   that arrives later replaces it); a retry loads them again.
  * @property unavailableOffline true while offline with no list given, since the phone has no copy
- *   of them; they load again once back online.
+ *   of them; they load once back online.
+ * @property mayBeIncomplete true while [photos] are the phone's copy, not confirmed by the server,
+ *   so some may be missing: at once offline, after a second online, then until the server confirms
+ *   them.
  */
 data class EvidenceState(
     val photos: List<ConditionPhoto> = emptyList(),
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
     val unavailableOffline: Boolean = false,
+    val mayBeIncomplete: Boolean = false,
 )
 
 /** How the dispute moved on to its current stage while the screen was open. */
@@ -310,7 +321,7 @@ class DisputeViewModel(
     private val rentalRepository: RentalRepository,
     private val handoverRepository: HandoverRepository,
     private val authRepository: AuthRepository,
-    connectivityRepository: ConnectivityRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val clock: () -> Instant = { Instant.now() },
 ) : ViewModel() {
 
@@ -331,14 +342,13 @@ class DisputeViewModel(
   /** The rental, once it is read: its lender and borrower sort the evidence photos. */
   private var rental: Rental? = null
 
-  /** Collects the evidence photos once the rental is read. */
+  /** Collects the evidence photos while the dispute is in direct settlement. */
   private var evidenceJob: Job? = null
 
   init {
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOnline = online) }
-        onConnectivity(online)
       }
     }
     observe()
@@ -348,10 +358,11 @@ class DisputeViewModel(
   fun retry() = observe()
 
   /**
-   * Loads the evidence photos again, e.g. after an error. Does nothing before the rental is read.
+   * Loads the evidence photos again, e.g. after an error. Does nothing outside direct settlement,
+   * where they are not shown.
    */
   fun retryEvidence() {
-    if (rental != null) observeEvidence()
+    if (shown?.stage == DisputeStage.SETTLE) observeEvidence()
   }
 
   /**
@@ -549,11 +560,7 @@ class DisputeViewModel(
         return@launch
       }
       otherUid = if (uid == rental.ownerId) rental.borrowerId else rental.ownerId
-      // Read once: loading the dispute again does not load the photos again.
-      if (this@DisputeViewModel.rental == null) {
-        this@DisputeViewModel.rental = rental
-        observeEvidence()
-      }
+      this@DisputeViewModel.rental = rental
       _uiState.update {
         it.copy(
             itemTitle = rental.listingTitle,
@@ -571,37 +578,60 @@ class DisputeViewModel(
   }
 
   /**
-   * Collects both parties' photos into [DisputeUiState.evidence], from scratch: a spinner online,
-   * or "unavailable offline" until a list is given, and the error when they cannot be read.
+   * Collects both parties' photos into [DisputeUiState.evidence], from scratch, with the
+   * connection: see [evidenceState]. The waits start again with each call.
    */
   private fun observeEvidence() {
     val rental = rental ?: return
     evidenceJob?.cancel()
-    setEvidence(EvidenceState(unavailableOffline = !_uiState.value.isOnline))
     evidenceJob = viewModelScope.launch {
-      handoverRepository
-          .observeRentalPhotos(rentalId)
-          .catch { setEvidence(EvidenceState(isLoading = false, loadFailed = true)) }
-          .collect { given ->
-            val photos = given.photos.mapNotNull { evidenceOf(it, rental) }
-            setEvidence(EvidenceState(photos = photos, isLoading = false))
+      // Once shown, the note stays until the server confirms the list, so it does not flash when
+      // the phone comes back online.
+      var noteShown = false
+      combine(
+              handoverRepository
+                  .observeRentalPhotos(rentalId)
+                  .map<RentalPhotos, RentalPhotos?> { it }
+                  // Silent until it has a list (e.g. offline with nothing cached).
+                  .onStart { emit(null) },
+              connectivityRepository.isOnline,
+              connectivityRepository.onlineFor(INCOMPLETE_NOTE_AFTER_MS),
+              connectivityRepository.onlineFor(UNREACHABLE_AFTER_MS),
+          ) { given, online, noteDue, unreachable ->
+            noteShown = given?.fromServer == false && (noteShown || !online || noteDue)
+            evidenceState(given, rental, online, unreachable, noteShown)
           }
+          .catch { emit(EvidenceState(isLoading = false, loadFailed = true)) }
+          .collect(::setEvidence)
     }
   }
 
   /**
-   * Waiting photos say "unavailable offline" once offline, since the phone has none of them, and
-   * load again once back online.
+   * The evidence for [given], the photos as the repository gives them (null until a list):
+   * - the photos once given, with the note when [mayBeIncomplete];
+   * - "unavailable offline" while offline without a list, as the phone has none of them;
+   * - the error once [unreachable] without a list, as the server is not answering; a list that
+   *   arrives later replaces it;
+   * - a spinner otherwise.
    */
-  private fun onConnectivity(online: Boolean) {
-    if (rental == null) return
-    val evidence = _uiState.value.evidence
-    if (!online && evidence.isLoading) {
-      setEvidence(evidence.copy(unavailableOffline = true))
-    } else if (online && evidence.unavailableOffline) {
-      observeEvidence()
-    }
-  }
+  private fun evidenceState(
+      given: RentalPhotos?,
+      rental: Rental,
+      online: Boolean,
+      unreachable: Boolean,
+      mayBeIncomplete: Boolean,
+  ): EvidenceState =
+      when {
+        given != null ->
+            EvidenceState(
+                photos = given.photos.mapNotNull { evidenceOf(it, rental) },
+                isLoading = false,
+                mayBeIncomplete = mayBeIncomplete,
+            )
+        !online -> EvidenceState(unavailableOffline = true)
+        unreachable -> EvidenceState(isLoading = false, loadFailed = true)
+        else -> EvidenceState()
+      }
 
   private fun setEvidence(evidence: EvidenceState) = _uiState.update {
     it.copy(evidence = evidence)
@@ -658,6 +688,9 @@ class DisputeViewModel(
       )
     }
     restartCountdown(dispute, stillSettling)
+    // The photos show only in direct settlement, which a dispute never comes back to.
+    if (dispute.stage != DisputeStage.SETTLE) evidenceJob?.cancel()
+    else if (evidenceJob == null) observeEvidence()
   }
 
   /**
@@ -789,5 +822,12 @@ class DisputeViewModel(
   private companion object {
     const val SECONDS_PER_DAY = 86_400L
     const val MILLIS_PER_MINUTE = 60_000L
+
+    /**
+     * How long photos not confirmed by the server show online before the note says some may be
+     * missing: the server's list usually follows the phone's copy within a moment, so the note
+     * would only flash.
+     */
+    const val INCOMPLETE_NOTE_AFTER_MS = 1_000L
   }
 }
