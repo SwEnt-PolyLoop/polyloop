@@ -601,6 +601,13 @@ object C {
     // Prefix: each photo is tagged admin_review_photo_ + PHASE_ROLE_index
     const val admin_review_photo_ = "admin_review_photo_"
 
+    // Both parties' condition photos in groups (Dispute, Admin review)
+    const val condition_photos_no_photos = "condition_photos_no_photos"
+    // Prefix: each photo group is tagged condition_photos_group_ + PHASE_ROLE, e.g. PICKUP_LENDER
+    const val condition_photos_group_ = "condition_photos_group_"
+    // Prefix: each photo is tagged condition_photos_photo_ + PHASE_ROLE_index
+    const val condition_photos_photo_ = "condition_photos_photo_"
+
     // The error of photos that could not be loaded, shared by Handover and Dispute
     const val photos_load_error = "photos_load_error"
     const val photos_retry_button = "photos_retry_button"

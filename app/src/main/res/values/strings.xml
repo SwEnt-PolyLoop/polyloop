@@ -895,8 +895,20 @@
 
     <!-- The ✕ of a photo shown full screen (Handover, Dispute, Admin review) -->
     <string name="close_photo">Close the photo</string>
+    <!-- Under a pickup photo shown full screen (Handover, Dispute), e.g. "Pickup · 14:02" -->
+    <string name="photo_label_pickup">Pickup · %1$s</string>
+    <!-- Under a return photo shown full screen (Handover, Dispute), e.g. "Return · 16:31" -->
+    <string name="photo_label_return">Return · %1$s</string>
     <!-- The Retry under photos that could not be loaded (Handover, Dispute) -->
     <string name="photos_retry">Retry</string>
+    <!-- Both parties' condition photos, in four groups (Dispute, Admin review) -->
+    <string name="condition_photos_lender_pickup">Lender\'s pickup photos</string>
+    <string name="condition_photos_borrower_pickup">Borrower\'s pickup photos</string>
+    <string name="condition_photos_lender_return">Lender\'s return photos</string>
+    <string name="condition_photos_borrower_return">Borrower\'s return photos</string>
+    <string name="condition_photos_none">No photos</string>
+    <!-- e.g. "Lender's pickup photos, photo 2" -->
+    <string name="condition_photos_description">%1$s, photo %2$d</string>
 
     <!-- Shown next to a button that does nothing yet (Map, Cancel request, Recharge, Disputes to review) -->
     <string name="not_available_yet">Not available yet</string>
