@@ -184,7 +184,10 @@ private fun SettleCards(uiState: DisputeUiState, actions: DisputeActions, today:
   if (uiState.history.isNotEmpty()) HistoryCard(uiState, today)
 }
 
-/** The LLM proposal: who escalated, the proposal, the answers once it has a split, the footnote. */
+/**
+ * The LLM proposal: who escalated, the proposal, its error while the LLM works, the answers once it
+ * has a split, and the footnote.
+ */
 @Composable
 private fun LlmProposalCards(uiState: DisputeUiState) {
   EscalationNoticeText(uiState)
