@@ -560,6 +560,7 @@ class DisputeScreenTest {
           status = RentalStatus.DISPUTED,
           pricePerDay = 2,
           totalPrice = 12,
+          deposit = 60,
           pickupArea = "Ecublens",
           dropOffArea = "Ecublens",
           createdAt = at,
