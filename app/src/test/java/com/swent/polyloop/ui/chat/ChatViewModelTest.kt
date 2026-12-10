@@ -15,6 +15,7 @@ import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InMemoryServerClockStore
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
+import com.swent.polyloop.model.wallet.FakeWalletRepository
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -89,7 +90,16 @@ class ChatViewModelTest {
       repository: ChatRepository = chat,
       rentalId: String = "tent",
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-  ) = ChatViewModel(rentalId, repository, auth, rentals, connectivity, serverClock)
+  ) =
+      ChatViewModel(
+          rentalId,
+          repository,
+          auth,
+          rentals,
+          connectivity,
+          FakeWalletRepository(),
+          serverClock,
+      )
 
   // ---------- loading ----------
 
@@ -691,6 +701,7 @@ class ChatViewModelTest {
                 auth,
                 rentals,
                 FakeConnectivityRepository(),
+                FakeWalletRepository(),
                 serverClock,
             )
             .create(ChatViewModel::class.java)
@@ -700,7 +711,15 @@ class ChatViewModelTest {
 
   @Test(expected = IllegalArgumentException::class)
   fun factoryRejectsOtherViewModels() {
-    ChatViewModel.Factory("tent", chat, auth, rentals, FakeConnectivityRepository(), serverClock)
+    ChatViewModel.Factory(
+            "tent",
+            chat,
+            auth,
+            rentals,
+            FakeConnectivityRepository(),
+            FakeWalletRepository(),
+            serverClock,
+        )
         .create(OtherViewModel::class.java)
   }
 

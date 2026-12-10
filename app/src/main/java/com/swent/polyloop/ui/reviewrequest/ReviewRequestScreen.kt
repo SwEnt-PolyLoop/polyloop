@@ -242,6 +242,8 @@ private fun Form(
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
       suffix = stringResource(R.string.review_request_deposit_suffix),
       hint = stringResource(R.string.review_request_deposit_hint),
+      error = stringResource(R.string.offer_amount_invalid).takeIf { uiState.isDepositInvalid },
+      errorTag = C.Tag.review_request_deposit_error,
   )
   Field(
       label = stringResource(R.string.review_request_pickup_label),
@@ -262,7 +264,10 @@ private fun Form(
   )
 }
 
-/** A label above a one-line field, with an optional hint under it. */
+/**
+ * A label above a one-line field, with an optional hint under it. An [error], tagged [errorTag],
+ * marks the field and shows under it, above the hint.
+ */
 @Composable
 private fun Field(
     label: String,
@@ -274,6 +279,8 @@ private fun Field(
     suffix: String? = null,
     placeholder: String? = null,
     hint: String? = null,
+    error: String? = null,
+    errorTag: String = "",
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(
@@ -289,6 +296,8 @@ private fun Field(
         keyboardOptions = keyboardOptions,
         suffix = suffix?.let { { Text(it) } },
         placeholder = placeholder?.let { { Text(it) } },
+        isError = error != null,
+        supportingText = error?.let { { Text(it, modifier = Modifier.testTag(errorTag)) } },
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )

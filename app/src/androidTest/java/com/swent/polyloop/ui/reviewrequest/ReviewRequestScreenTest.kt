@@ -167,6 +167,34 @@ class ReviewRequestScreenTest {
   }
 
   @Test
+  fun aDepositOutOfRangeSaysWhy() {
+    setContent(complete.copy(deposit = "100000"))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.review_request_deposit_error, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.offer_amount_invalid))
+    node(C.Tag.review_request_send).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aValidDepositShowsNoError() {
+    setContent(complete)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.review_request_deposit_error, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
+  fun anEmptyDepositShowsNoError() {
+    setContent(complete.copy(deposit = ""))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.review_request_deposit_error, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
   fun bothButtonsCallTheirAction() {
     setContent(complete)
 

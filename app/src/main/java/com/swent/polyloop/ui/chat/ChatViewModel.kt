@@ -14,6 +14,7 @@ import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
+import com.swent.polyloop.model.wallet.WalletRepository
 import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.components.isOfferExpired
 import com.swent.polyloop.ui.components.withNowAtExpiries
@@ -89,6 +90,14 @@ data class ChatOffer(
     get() = !isMine && !isCounter && !isExpired
 }
 
+/** Why the amount typed for a counteroffer cannot be sent. */
+enum class CounterError {
+  /** Not a whole number from 1 to the cap of one amount, `Listing.MAX_AMOUNT`. */
+  NOT_IN_RANGE,
+  /** More than the borrower's available balance, which the server would refuse. */
+  ABOVE_BALANCE,
+}
+
 /**
  * State of the Chat screen. [messages] are oldest first (the newest is shown at the bottom).
  *
@@ -98,10 +107,12 @@ data class ChatOffer(
  * could not be sent ([sendFailed]), so pressing Send again retries it.
  *
  * [offer] is the deposit offer waiting for an answer, if any. [isCountering] is true while the
- * borrower writes a counteroffer, whose amount is [counterDraft]. [isAnswering] is true while an
- * answer is being sent. [offerError] is non-null when an answer failed; it is blank when the
- * failure carried no message. [isOffline] is true while the phone has no connection, which disables
- * Send and the answers, and shows the offline banner.
+ * borrower writes a counteroffer, whose amount is [counterDraft]. [availableBalance] is the
+ * signed-in user's available balance, which a counteroffer cannot exceed, or null while it is
+ * unknown (loading, or the wallet cannot be read); the server checks it anyway. [isAnswering] is
+ * true while an answer is being sent. [offerError] is non-null when an answer failed; it is blank
+ * when the failure carried no message. [isOffline] is true while the phone has no connection, which
+ * disables Send and the answers, and shows the offline banner.
  *
  * [pickupDate] is the rental's first day while it is accepted, and null otherwise. [serverToday] is
  * today by the server's clock, read only for an accepted rental, and null until it is read or when
@@ -120,6 +131,7 @@ data class ChatUiState(
     val offer: ChatOffer? = null,
     val isCountering: Boolean = false,
     val counterDraft: String = "",
+    val availableBalance: Int? = null,
     val isAnswering: Boolean = false,
     val offerError: String? = null,
     val isOffline: Boolean = false,
@@ -146,9 +158,27 @@ data class ChatUiState(
   val canAnswerOffer: Boolean
     get() = offer != null && !offer.isMine && !offer.isExpired && !isOffline && !isAnswering
 
-  /** True when the counteroffer can be sent: a whole amount from 1 to the cap. */
+  /**
+   * What is wrong with the amount typed for the counteroffer, or null when it is fine or nothing
+   * was typed yet. The balance is checked only once it is known.
+   */
+  val counterError: CounterError?
+    get() =
+        when {
+          counterDraft.isEmpty() -> null
+          !counterDraft.isWholeNumberAboveZero() -> CounterError.NOT_IN_RANGE
+          availableBalance != null && counterDraft.toInt() > availableBalance ->
+              CounterError.ABOVE_BALANCE
+          else -> null
+        }
+
+  /** True when the counteroffer can be sent: an amount is typed and [counterError] is null. */
   val canSendCounter: Boolean
-    get() = canAnswerOffer && offer?.canCounter == true && counterDraft.isWholeNumberAboveZero()
+    get() =
+        canAnswerOffer &&
+            offer?.canCounter == true &&
+            counterDraft.isNotEmpty() &&
+            counterError == null
 }
 
 /**
@@ -160,6 +190,7 @@ data class ChatUiState(
  * @param authRepository tells who the signed-in user is.
  * @param rentalRepository gives the offer and sends the answers.
  * @param connectivityRepository tells whether the phone is online.
+ * @param walletRepository gives the available balance, which a counteroffer cannot exceed.
  * @param serverClock gives today by the server's clock, for Start pickup; an unknown day is read
  *   again when the phone comes back online, and online when the screen comes back to the front.
  * @param clock the current time, which tells when the offer has expired; tests pass their own.
@@ -170,6 +201,7 @@ class ChatViewModel(
     private val authRepository: AuthRepository,
     private val rentalRepository: RentalRepository,
     private val connectivityRepository: ConnectivityRepository,
+    private val walletRepository: WalletRepository,
     private val serverClock: ServerClock,
     private val clock: () -> Instant = Instant::now,
 ) : ViewModel() {
@@ -201,7 +233,22 @@ class ChatViewModel(
         wasOnline = online
       }
     }
+    observeBalance()
     observe()
+  }
+
+  /**
+   * Follows the available balance, which a counteroffer cannot exceed. A read error only makes it
+   * unknown: the counteroffer can still be sent, and the server checks the balance.
+   */
+  private fun observeBalance() {
+    val uid = authRepository.getCurrentUser()?.uid ?: return
+    viewModelScope.launch {
+      walletRepository
+          .observeWallet(uid)
+          .catch { _uiState.update { it.copy(availableBalance = null) } }
+          .collect { wallet -> _uiState.update { it.copy(availableBalance = wallet.available) } }
+    }
   }
 
   /** Reads today from [serverClock] for Start pickup, unless a read is already running. */
@@ -427,6 +474,7 @@ class ChatViewModel(
       private val authRepository: AuthRepository,
       private val rentalRepository: RentalRepository,
       private val connectivityRepository: ConnectivityRepository,
+      private val walletRepository: WalletRepository,
       private val serverClock: ServerClock,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -440,6 +488,7 @@ class ChatViewModel(
           authRepository,
           rentalRepository,
           connectivityRepository,
+          walletRepository,
           serverClock,
       )
           as T

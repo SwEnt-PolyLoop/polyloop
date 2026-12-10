@@ -443,6 +443,7 @@ private fun PolyLoopScaffold(
                         authRepository = RepositoryProvider.authRepository,
                         rentalRepository = RepositoryProvider.rentalRepository,
                         connectivityRepository = RepositoryProvider.connectivityRepository,
+                        walletRepository = RepositoryProvider.walletRepository,
                         serverClock = RepositoryProvider.serverClock,
                     )
             )

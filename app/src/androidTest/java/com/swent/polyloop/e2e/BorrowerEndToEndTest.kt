@@ -216,6 +216,8 @@ class BorrowerEndToEndTest : EndToEndTestBase() {
     seedProfile(lenderId, LENDER_NAME)
     val listing = seedListing()
     val uid = signInWithoutTheUi()
+    // The counteroffer typed below must fit the balance, or Send stays disabled.
+    seedWallet(uid, BALANCE)
     val start = firstDay.plusDays(1)
     // The offer fields the app reads, as makeOffer writes them (RentalFlowEndToEndTest sends a real
     // offer).

@@ -296,6 +296,20 @@ class ReviewRequestViewModelTest {
   }
 
   @Test
+  fun aDepositThatIsNotAWholeNumberFrom1To99999IsInvalidButAnEmptyOneIsNot() {
+    val vm = filled()
+
+    for (deposit in listOf("0", "100000", "12.5", "-5", "abc")) {
+      vm.onDepositChange(deposit)
+      assertTrue("deposit \"$deposit\"", vm.uiState.value.isDepositInvalid)
+    }
+    for (deposit in listOf("", "1", "180", "99999")) {
+      vm.onDepositChange(deposit)
+      assertFalse("deposit \"$deposit\"", vm.uiState.value.isDepositInvalid)
+    }
+  }
+
+  @Test
   fun bothActionsAreDisabledOfflineAndComeBackOnline() {
     val vm = filled()
 

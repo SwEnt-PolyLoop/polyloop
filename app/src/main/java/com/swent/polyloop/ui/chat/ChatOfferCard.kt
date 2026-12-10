@@ -212,6 +212,7 @@ private fun CounterForm(
       fontWeight = FontWeight.Bold,
       modifier = Modifier.testTag(C.Tag.chat_offer_title),
   )
+  val error = uiState.counterError
   OutlinedTextField(
       value = uiState.counterDraft,
       onValueChange = onDraftChange,
@@ -219,6 +220,24 @@ private fun CounterForm(
       singleLine = true,
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
       suffix = { Text(stringResource(R.string.chat_offer_suffix)) },
+      isError = error != null,
+      supportingText =
+          error?.let {
+            {
+              Text(
+                  text =
+                      when (it) {
+                        CounterError.NOT_IN_RANGE -> stringResource(R.string.offer_amount_invalid)
+                        CounterError.ABOVE_BALANCE ->
+                            stringResource(
+                                R.string.chat_offer_counter_above_balance,
+                                uiState.availableBalance ?: 0,
+                            )
+                      },
+                  modifier = Modifier.testTag(C.Tag.chat_offer_counter_error),
+              )
+            }
+          },
       shape = MaterialTheme.shapes.medium,
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.chat_offer_counter_field),
   )

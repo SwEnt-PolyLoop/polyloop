@@ -222,6 +222,55 @@ class ChatOfferCardTest {
 
     node(C.Tag.chat_offer_counter_send).assertIsNotEnabled()
     node(C.Tag.chat_offer_counter_back).assertIsEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.chat_offer_counter_error, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
+  fun anAmountOutOfRangeSaysWhy() {
+    setCard(received, base.copy(offer = received, isCountering = true, counterDraft = "12.5"))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.chat_offer_counter_error, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.offer_amount_invalid))
+    node(C.Tag.chat_offer_counter_send).assertIsNotEnabled()
+  }
+
+  @Test
+  fun anAmountAboveTheBalanceSaysWhy() {
+    setCard(
+        received,
+        base.copy(
+            offer = received,
+            isCountering = true,
+            counterDraft = "1500",
+            availableBalance = 1200,
+        ),
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.chat_offer_counter_error, useUnmergedTree = true)
+        .assertTextEquals(context.getString(R.string.chat_offer_counter_above_balance, 1200))
+    node(C.Tag.chat_offer_counter_send).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aValidAmountShowsNoError() {
+    setCard(
+        received,
+        base.copy(
+            offer = received,
+            isCountering = true,
+            counterDraft = "120",
+            availableBalance = 500,
+        ),
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.chat_offer_counter_error, useUnmergedTree = true)
+        .assertDoesNotExist()
+    node(C.Tag.chat_offer_counter_send).assertIsEnabled()
   }
 
   @Test
