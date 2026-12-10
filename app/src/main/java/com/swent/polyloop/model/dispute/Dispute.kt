@@ -14,12 +14,14 @@ import java.time.Instant
  * @property escalatesAt when the dispute moves on from direct settlement to the LLM proposal on its
  *   own if nobody agrees, or null when it never moves on by itself (as for the Cloud Functions); it
  *   no longer applies once the dispute left [DisputeStage.SETTLE].
- * @property agreedAt when one party accepted the other's latest proposal, or null while they
- *   disagree.
+ * @property agreedAt when a split, the LLM proposal or an admin's decision settled the dispute, or
+ *   null while it is still open.
  * @property escalatedBy the user who moved the dispute on to its current [stage], or null when it
  *   moved on by itself (and in [DisputeStage.SETTLE], where nobody escalated yet).
  * @property llmProposal the split proposed by the LLM while the dispute is in
  *   [DisputeStage.LLM_PROPOSAL], or null at the other stages.
+ * @property adminDecision the split decided by an admin while the dispute is in
+ *   [DisputeStage.ADMIN_REVIEW], or null until an admin decides (and at the other stages).
  */
 data class Dispute(
     val rentalId: String,
@@ -29,12 +31,13 @@ data class Dispute(
     val agreedAt: Instant? = null,
     val escalatedBy: String? = null,
     val llmProposal: LlmProposal? = null,
+    val adminDecision: AdminDecision? = null,
 ) {
   /** The proposal on the table: the last one sent, or null when nobody has proposed yet. */
   val latestProposal: Proposal?
     get() = proposals.lastOrNull()
 
-  /** True once both parties agreed on a split. */
+  /** True once a split, the LLM proposal or an admin's decision settled the dispute. */
   val isSettled: Boolean
     get() = agreedAt != null
 }
@@ -102,4 +105,22 @@ enum class LlmProposalStatus {
   READY,
   /** The LLM could not propose a split; the participants can try again or reject. */
   FAILED,
+}
+
+/**
+ * The final split decided by an admin in [DisputeStage.ADMIN_REVIEW]. Only Cloud Functions write it
+ * (`applyAdminDecision`).
+ *
+ * @property adminId the uid of the admin who decided, or `""` when missing in stored data.
+ * @property lenderPercent the percentage of the deposit awarded to the lender (0 to 100).
+ * @property decidedAt when the admin applied the decision, or null when missing in stored data.
+ */
+data class AdminDecision(
+    val adminId: String,
+    val lenderPercent: Int,
+    val decidedAt: Instant? = null,
+) {
+  init {
+    require(lenderPercent in 0..100) { "lenderPercent $lenderPercent is not between 0 and 100" }
+  }
 }

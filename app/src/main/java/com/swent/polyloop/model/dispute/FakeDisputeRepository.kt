@@ -141,11 +141,23 @@ class FakeDisputeRepository(
       val dispute = checkNotNull(stored.value[rentalId]) { "No dispute for rental $rentalId" }
       val decision = AdminDecisionSent(uid, lenderPercent)
       if (dispute.isSettled) {
-        if (decided[rentalId] != decision) throw StageChangedException()
+        val storedDecision = dispute.adminDecision
+        val sameDecision =
+            decided[rentalId] == decision ||
+                (storedDecision != null &&
+                    storedDecision.adminId == uid &&
+                    storedDecision.lenderPercent == lenderPercent)
+        if (!sameDecision) throw StageChangedException()
       } else {
         if (dispute.stage != DisputeStage.ADMIN_REVIEW) throw StageChangedException()
+        val now = clock()
         decided[rentalId] = decision
-        put(dispute.copy(agreedAt = clock()))
+        put(
+            dispute.copy(
+                agreedAt = now,
+                adminDecision = AdminDecision(uid, lenderPercent, now),
+            )
+        )
       }
     }
   }
