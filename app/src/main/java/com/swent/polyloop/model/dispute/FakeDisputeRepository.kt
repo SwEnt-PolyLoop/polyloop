@@ -31,7 +31,8 @@ import kotlinx.coroutines.flow.map
  * Functions, it does not check that the user is one of the rental's participants, nor the cap on
  * the number of proposals, and it opens a dispute without checking that the user is the lender or
  * that the rental is Returned, since it does not read rentals. When [failure] is set, every call
- * fails with it; an observer throws it when it subscribes or at the next change. When [gate] is
+ * fails with it; an observer throws it when it subscribes or at the next change.
+ * [adminReviewsFailure] fails only [getAdminReviews], and wins over [failure] there. When [gate] is
  * set, the suspending calls wait for it to complete, so tests can see a request in progress.
  * [clock] gives the current time, and the time of new proposals, agreements and escalations.
  */
