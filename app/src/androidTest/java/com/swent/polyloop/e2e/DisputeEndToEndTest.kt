@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.e2e
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -103,9 +104,14 @@ class DisputeEndToEndTest : EndToEndTestBase() {
     val lenderPickup = C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0"
     waitForTag(lenderPickup)
     waitForTag(C.Tag.condition_photos_photo_ + "RETURN_BORROWER_0")
+    // performScrollTo only scrolls the photo row, not the screen: bring the group into view first.
+    composeTestRule.onNodeWithTag(C.Tag.condition_photos_group_ + "PICKUP_LENDER").performScrollTo()
     composeTestRule.onNodeWithTag(lenderPickup).performScrollTo().performClick()
     val day = formatDay(photoTakenAt.atZone(ZoneId.systemDefault()).toLocalDate())
-    waitForText(C.Tag.photo_viewer_label, context.getString(R.string.photo_label_pickup, day))
+    waitForTag(C.Tag.photo_viewer)
+    composeTestRule
+        .onNodeWithTag(C.Tag.photo_viewer_label)
+        .assertTextEquals(context.getString(R.string.photo_label_pickup, day))
     composeTestRule.onNodeWithTag(C.Tag.photo_viewer_close).performClick()
     waitForNone(hasTestTag(C.Tag.photo_viewer))
     assertRoute(Screen.Dispute)
