@@ -91,9 +91,9 @@ fun DisputeScreen(viewModel: DisputeViewModel) {
  * button, or the header and the current stage. The settle stage shows the evidence, the proposal
  * and the history. The LLM proposal stage shows the proposal, who accepted it and what rejecting
  * does, with its answers pinned at the bottom until the dispute is settled. The admin review stage
- * shows "Coming soon" for now. Both later stages then tell how the dispute got there when the user
- * did not move it on. A failed refresh is told under the header. [today] decides which dates show
- * their year.
+ * shows that an admin will decide the split, then the admin's decision once settled. Both later
+ * stages then tell how the dispute got there when the user did not move it on. A failed refresh is
+ * told under the header. [today] decides which dates show their year.
  */
 @Composable
 fun DisputeContent(
@@ -155,8 +155,8 @@ private fun DisputeBody(uiState: DisputeUiState, actions: DisputeActions, today:
       DisputeStage.SETTLE -> SettleCards(uiState, actions, today)
       DisputeStage.LLM_PROPOSAL -> LlmProposalCards(uiState)
       DisputeStage.ADMIN_REVIEW -> {
-        ComingSoonCard()
         EscalationNoticeText(uiState)
+        AdminReviewCard(uiState)
       }
     }
     EscalationFooter(uiState, actions.onAskEscalate)

@@ -301,7 +301,7 @@ class DisputeScreenTest {
     setContent(open.copy(stage = DisputeStage.LLM_PROPOSAL))
 
     node(C.Tag.dispute_llm_card).assertIsDisplayed()
-    node(C.Tag.dispute_coming_soon).assertDoesNotExist()
+    node(C.Tag.dispute_admin_card).assertDoesNotExist()
     node(C.Tag.dispute_proposal_card).assertDoesNotExist()
     node(C.Tag.dispute_escalation).assertDoesNotExist()
     node(C.Tag.dispute_escalate_button).assertDoesNotExist()
@@ -341,14 +341,87 @@ class DisputeScreenTest {
   }
 
   @Test
-  fun adminReviewStageShowsComingSoonWithoutCountdownOrEscalation() {
+  fun adminReviewWaitingShowsFinalityNoticeAndPillWithoutCountdownOrEscalation() {
     setContent(open.copy(stage = DisputeStage.ADMIN_REVIEW))
 
     node(C.Tag.dispute_step_ + DisputeStage.ADMIN_REVIEW.name).assertIsSelected()
-    node(C.Tag.dispute_coming_soon).assertIsDisplayed()
+    node(C.Tag.dispute_admin_card).assertIsDisplayed()
+    node(C.Tag.dispute_admin_title).assertTextEquals(string(R.string.dispute_step_admin_review))
+    node(C.Tag.dispute_admin_waiting_pill)
+        .assertTextEquals(string(R.string.dispute_admin_waiting_pill))
+    node(C.Tag.dispute_admin_waiting_body)
+        .assertTextEquals(string(R.string.dispute_admin_waiting_body))
+    node(C.Tag.dispute_admin_shares).assertDoesNotExist()
+    node(C.Tag.dispute_settled_pill).assertDoesNotExist()
+    node(C.Tag.dispute_settled_footer).assertDoesNotExist()
     node(C.Tag.dispute_proposal_card).assertDoesNotExist()
     node(C.Tag.dispute_escalation).assertDoesNotExist()
     node(C.Tag.dispute_escalate_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun adminReviewDecidedShowsSplitSharesAndSettledFooter() {
+    setContent(
+        open.copy(
+            stage = DisputeStage.ADMIN_REVIEW,
+            isSettled = true,
+            adminDecisionLenderPercent = 55,
+        )
+    )
+
+    node(C.Tag.dispute_settled_pill).assertIsDisplayed()
+    node(C.Tag.dispute_admin_title).assertTextEquals(string(R.string.dispute_admin_decision_title))
+    textIn(C.Tag.dispute_admin_shares, string(R.string.dispute_llm_lender_share, 55))
+        .assertIsDisplayed()
+    textIn(C.Tag.dispute_admin_shares, string(R.string.dispute_llm_borrower_share, 45))
+        .assertIsDisplayed()
+    node(C.Tag.dispute_admin_lender_gets).assertTextEquals(string(R.string.dispute_amount, 33))
+    node(C.Tag.dispute_admin_borrower_gets).assertTextEquals(string(R.string.dispute_amount, 27))
+    node(C.Tag.dispute_admin_waiting_pill).assertDoesNotExist()
+    node(C.Tag.dispute_admin_waiting_body).assertDoesNotExist()
+    node(C.Tag.dispute_settled_footer).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun adminReviewDecidedWithUnknownDepositShowsDashesAndUnknownDescription() {
+    setContent(
+        open.copy(
+            deposit = null,
+            stage = DisputeStage.ADMIN_REVIEW,
+            isSettled = true,
+            adminDecisionLenderPercent = 55,
+        )
+    )
+
+    textIn(C.Tag.dispute_admin_shares, string(R.string.dispute_llm_lender_share, 55))
+        .assertIsDisplayed()
+    textIn(C.Tag.dispute_admin_shares, string(R.string.dispute_llm_borrower_share, 45))
+        .assertIsDisplayed()
+    node(C.Tag.dispute_admin_lender_gets)
+        .assertTextEquals(string(R.string.dispute_amount_unknown))
+        .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
+    node(C.Tag.dispute_admin_borrower_gets)
+        .assertTextEquals(string(R.string.dispute_amount_unknown))
+        .assert(hasContentDescription(string(R.string.dispute_amount_unknown_description)))
+  }
+
+  @Test
+  fun adminReviewSettledWithoutStoredDecisionShowsFallbackInsteadOfEmptyCard() {
+    setContent(
+        open.copy(
+            stage = DisputeStage.ADMIN_REVIEW,
+            isSettled = true,
+            adminDecisionLenderPercent = null,
+        )
+    )
+
+    node(C.Tag.dispute_settled_pill).assertIsDisplayed()
+    node(C.Tag.dispute_admin_title).assertTextEquals(string(R.string.dispute_admin_decision_title))
+    node(C.Tag.dispute_admin_decision_fallback)
+        .assertTextEquals(string(R.string.dispute_admin_decision_unavailable))
+    node(C.Tag.dispute_admin_shares).assertDoesNotExist()
+    node(C.Tag.dispute_admin_waiting_pill).assertDoesNotExist()
+    node(C.Tag.dispute_settled_footer).performScrollTo().assertIsDisplayed()
   }
 
   // ---------- offline and errors ----------
@@ -581,5 +654,32 @@ class DisputeScreenTest {
     node(C.Tag.dispute_escalate_error).assertDoesNotExist()
     node(C.Tag.dispute_llm_card).assertIsDisplayed()
     node(C.Tag.dispute_escalation_notice).assertDoesNotExist()
+  }
+
+  @Test
+  fun adminReviewUpdatesLiveFromWaitingToAdminsDecision() {
+    val disputes = setScreen()
+    disputes.put(
+        Dispute(
+            rentalId = "pump",
+            stage = DisputeStage.ADMIN_REVIEW,
+            proposals = emptyList(),
+            escalatesAt = null,
+            escalatedBy = "lender",
+        )
+    )
+
+    node(C.Tag.dispute_admin_waiting_pill)
+        .assertTextEquals(string(R.string.dispute_admin_waiting_pill))
+
+    actingUid = "admin"
+    runBlocking { disputes.applyAdminDecision("pump", 55) }
+    actingUid = "me"
+
+    node(C.Tag.dispute_settled_pill).assertIsDisplayed()
+    node(C.Tag.dispute_admin_title).assertTextEquals(string(R.string.dispute_admin_decision_title))
+    node(C.Tag.dispute_admin_lender_gets).assertTextEquals(string(R.string.dispute_amount, 33))
+    node(C.Tag.dispute_admin_borrower_gets).assertTextEquals(string(R.string.dispute_amount, 27))
+    node(C.Tag.dispute_settled_footer).performScrollTo().assertIsDisplayed()
   }
 }

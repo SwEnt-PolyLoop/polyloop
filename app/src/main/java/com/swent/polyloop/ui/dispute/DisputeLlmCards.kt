@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
 import com.swent.polyloop.model.dispute.LlmProposalStatus
@@ -107,39 +106,14 @@ private fun LlmFailed(canRetry: Boolean) {
 /** The split of a ready proposal, what each party gets, the reasoning and the AI note. */
 @Composable
 private fun LlmSplit(uiState: DisputeUiState, lenderPercent: Int, reasoning: String) {
-  ProposalSplitBar(lenderPercent = lenderPercent)
-  Column(modifier = Modifier.testTag(C.Tag.dispute_llm_shares)) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-      Text(
-          text = stringResource(R.string.dispute_llm_lender_share, lenderPercent),
-          style = MaterialTheme.typography.bodyLarge,
-          fontWeight = FontWeight.Bold,
-      )
-      Text(
-          text = stringResource(R.string.dispute_llm_borrower_share, 100 - lenderPercent),
-          style = MaterialTheme.typography.bodyLarge,
-          fontWeight = FontWeight.Bold,
-      )
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-      Text(
-          text = amountText(uiState.llmLenderGets),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier =
-              Modifier.testTag(C.Tag.dispute_llm_lender_gets)
-                  .unknownAmountDescription(uiState.llmLenderGets == null),
-      )
-      Text(
-          text = amountText(uiState.llmBorrowerGets),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier =
-              Modifier.testTag(C.Tag.dispute_llm_borrower_gets)
-                  .unknownAmountDescription(uiState.llmBorrowerGets == null),
-      )
-    }
-  }
+  DisputeSplitShares(
+      lenderPercent = lenderPercent,
+      lenderGets = uiState.llmLenderGets,
+      borrowerGets = uiState.llmBorrowerGets,
+      sharesTag = C.Tag.dispute_llm_shares,
+      lenderGetsTag = C.Tag.dispute_llm_lender_gets,
+      borrowerGetsTag = C.Tag.dispute_llm_borrower_gets,
+  )
   if (reasoning.isNotBlank()) {
     Text(
         text = reasoning,
