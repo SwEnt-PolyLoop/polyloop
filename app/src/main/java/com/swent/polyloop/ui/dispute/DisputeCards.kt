@@ -74,10 +74,10 @@ internal fun DisputeCard(
 }
 
 /**
- * The evidence card: both parties' pickup and return photos in four groups, with their times in
- * [zone] and a note when some may be missing, or a spinner while they load, "unavailable offline",
- * or the error with a Retry calling [onRetry]. Tapping a photo shows it full screen until ✕ or
- * Back.
+ * The evidence card: both parties' pickup and return photos in four groups, with a note when some
+ * may be missing, or a spinner while they load, "unavailable offline", or the error with a Retry
+ * calling [onRetry]. Tapping a photo shows it full screen with its phase and the day it was taken
+ * in [zone] ("Pickup · 2 Dec"), until ✕ or Back.
  */
 @Composable
 internal fun EvidenceCard(
@@ -122,7 +122,7 @@ internal fun EvidenceCard(
               modifier = Modifier.testTag(C.Tag.dispute_evidence_incomplete),
           )
         }
-        ConditionPhotoGroups(evidence.photos, zone, onPhoto = { viewedUrl = it.url })
+        ConditionPhotoGroups(evidence.photos, onPhoto = { viewedUrl = it.url })
       }
     }
   }
@@ -132,7 +132,10 @@ internal fun EvidenceCard(
   viewed?.let {
     PhotoViewer(
         it.url,
-        conditionPhotoLabel(it.phase, it.takenAt, zone),
+        conditionPhotoLabel(
+            it.phase,
+            it.takenAt?.let { at -> formatDay(at.atZone(zone).toLocalDate()) },
+        ),
         onClose = { viewedUrl = null },
     )
   }

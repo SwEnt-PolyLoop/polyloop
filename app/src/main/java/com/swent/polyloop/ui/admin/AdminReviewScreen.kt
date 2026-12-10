@@ -50,6 +50,7 @@ import com.swent.polyloop.ui.components.ConditionPhoto
 import com.swent.polyloop.ui.components.ConditionPhotoGroups
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PhotoViewer
+import com.swent.polyloop.ui.components.conditionPhotoLabel
 import com.swent.polyloop.ui.dispute.GetBackRow
 import com.swent.polyloop.ui.dispute.InlinePercent
 import com.swent.polyloop.ui.dispute.ProposalSplitBar
@@ -223,7 +224,12 @@ private fun Detail(review: AdminReview, uiState: AdminReviewUiState, actions: Ad
     )
     SplitEditor(uiState, actions)
   }
-  viewed?.let { url -> PhotoViewer(url, label = null, onClose = { viewed = null }) }
+  // The day each photo was taken is not given to the admin: the label is the phase alone.
+  review.photos
+      .find { it.url == viewed }
+      ?.let {
+        PhotoViewer(it.url, conditionPhotoLabel(it.phase, null), onClose = { viewed = null })
+      }
 }
 
 /**

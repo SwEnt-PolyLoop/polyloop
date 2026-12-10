@@ -28,12 +28,12 @@ import com.swent.polyloop.R
 import com.swent.polyloop.resources.C
 
 /**
- * The photo at [url] full screen on black, whole (not cropped), with [label] under it when there is
- * one, e.g. "Pickup · 14:02". ✕ or Back calls [onClose]. Shared by Handover, Dispute and Admin
- * review.
+ * The photo at [url] full screen on black, whole (not cropped), with [label] under it, e.g. "Pickup
+ * · 14:02", which also describes the photo to TalkBack. ✕ or Back calls [onClose]. Shared by
+ * Handover, Dispute and Admin review.
  */
 @Composable
-fun PhotoViewer(url: String, label: String?, onClose: () -> Unit) {
+fun PhotoViewer(url: String, label: String, onClose: () -> Unit) {
   Dialog(
       onDismissRequest = onClose,
       properties =
@@ -60,18 +60,16 @@ fun PhotoViewer(url: String, label: String?, onClose: () -> Unit) {
             tint = Color.White,
         )
       }
-      label?.let {
-        Text(
-            text = it,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White,
-            modifier =
-                Modifier.align(Alignment.BottomCenter)
-                    .safeDrawingPadding()
-                    .padding(dimensionResource(R.dimen.photo_viewer_label_padding))
-                    .testTag(C.Tag.photo_viewer_label),
-        )
-      }
+      Text(
+          text = label,
+          style = MaterialTheme.typography.bodyMedium,
+          color = Color.White,
+          modifier =
+              Modifier.align(Alignment.BottomCenter)
+                  .safeDrawingPadding()
+                  .padding(dimensionResource(R.dimen.photo_viewer_label_padding))
+                  .testTag(C.Tag.photo_viewer_label),
+      )
     }
   }
 }

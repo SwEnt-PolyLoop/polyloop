@@ -256,7 +256,7 @@ fun HandoverContent(
       ?.let {
         PhotoViewer(
             it.url,
-            conditionPhotoLabel(it.phase, it.takenAt, zone),
+            conditionPhotoLabel(it.phase, PHOTO_TIME.format(it.takenAt.atZone(zone))),
             onClose = { enlargedId = null },
         )
       }

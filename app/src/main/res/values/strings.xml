@@ -893,10 +893,13 @@
 
     <!-- The ✕ of a photo shown full screen (Handover, Dispute, Admin review) -->
     <string name="close_photo">Close the photo</string>
-    <!-- Under a pickup photo shown full screen (Handover, Dispute), e.g. "Pickup · 14:02" -->
+    <!-- Under a pickup photo shown full screen: its time on Handover ("Pickup · 14:02"), its day on Dispute ("Pickup · 2 Dec") -->
     <string name="photo_label_pickup">Pickup · %1$s</string>
-    <!-- Under a return photo shown full screen (Handover, Dispute), e.g. "Return · 16:31" -->
+    <!-- Under a return photo shown full screen: its time on Handover ("Return · 16:31"), its day on Dispute ("Return · 3 Dec") -->
     <string name="photo_label_return">Return · %1$s</string>
+    <!-- Under a photo shown full screen when its day is not known (Admin review) -->
+    <string name="photo_label_pickup_alone">Pickup</string>
+    <string name="photo_label_return_alone">Return</string>
     <!-- The Retry under photos that could not be loaded (Handover, Dispute) -->
     <string name="photos_retry">Retry</string>
     <!-- Both parties' condition photos, in four groups (Dispute, Admin review) -->
