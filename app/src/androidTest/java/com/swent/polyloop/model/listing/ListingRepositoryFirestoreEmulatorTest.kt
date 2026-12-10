@@ -16,8 +16,10 @@ import com.swent.polyloop.utils.FirebaseEmulator
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +65,13 @@ class ListingRepositoryFirestoreEmulatorTest {
       ListingAddresses(
           pickup = "Route Cantonale 1, Ecublens",
           dropOff = "Avenue Piccard 2, Lausanne",
+      )
+
+  // The addresses of a retry, other than the first create's: see settleGeocoding.
+  private val retryAddresses =
+      ListingAddresses(
+          pickup = "Chemin des Triaudes 4, Ecublens",
+          dropOff = "Rue du Lac 6, Lausanne",
       )
 
   private val createdIds = mutableListOf<String>()
@@ -218,6 +227,52 @@ class ListingRepositoryFirestoreEmulatorTest {
     }
   }
 
+  /**
+   * Leaves the addresses of listing [id] as [stored], with no run of the real
+   * geocodeListingAddresses trigger left that could change the listing's areas afterwards. Without
+   * a Geocoding key, as on CI, each run fails and deletes the areas, so a run still pending from
+   * the first create would wipe areas the test writes. Deleting a field that is not there changes
+   * nothing in the document, so the end of such a run cannot be seen; this makes it one that can:
+   * 1. Delete the addresses. A run writes areas only while the address still has the text it looked
+   *    up (see writeAreas), so every run of the first create can no longer write, and the run for
+   *    the deletion itself does nothing.
+   * 2. Put placeholder areas on the listing. No run can remove them yet.
+   * 3. Write [stored], which must differ from the first create's addresses so that its runs stay
+   *    dead. The one run this write starts is the only one left: it deletes the placeholders (or
+   *    replaces them, with a key), so they change once it has finished.
+   * 4. Wait for that change. A retry with the same [stored] then starts no lookup: no address
+   *    changed.
+   */
+  private suspend fun settleGeocoding(id: String, stored: ListingAddresses) {
+    val listingPath = "${ListingFields.COLLECTION}/$id"
+    val addressesPath =
+        "$listingPath/${ListingAddressFields.COLLECTION}/${ListingAddressFields.DOCUMENT}"
+    FirebaseEmulator.deleteDocumentAsAdmin(addressesPath)
+    FirebaseEmulator.updateDocumentAsAdmin(
+        listingPath,
+        mapOf(
+            ListingFields.PICKUP_AREA to PENDING_AREA,
+            ListingFields.DROP_OFF_AREA to PENDING_AREA,
+        ),
+    )
+    FirebaseEmulator.setDocumentAsAdmin(
+        addressesPath,
+        mapOf(
+            ListingAddressFields.PICKUP to stored.pickup,
+            ListingAddressFields.DROP_OFF to stored.dropOff,
+        ),
+    )
+    withTimeout(TIMEOUT_MS) { while (pickupAreaOnServer(id) == PENDING_AREA) delay(POLL_MS) }
+  }
+
+  private suspend fun pickupAreaOnServer(id: String): String? =
+      Firebase.firestore
+          .collection(ListingFields.COLLECTION)
+          .document(id)
+          .get(Source.SERVER)
+          .await()
+          .getString(ListingFields.PICKUP_AREA)
+
   @Test
   fun aRetryAfterTheCloudFunctionSetTheAreasSucceedsAndKeepsThem() {
     runBlocking {
@@ -226,6 +281,7 @@ class ListingRepositoryFirestoreEmulatorTest {
           .createListing(listing.copy(id = id), addresses, photos(Listing.MIN_PHOTOS))
           .onSuccess { createdIds += it }
           .getOrThrow()
+      settleGeocoding(id, retryAddresses)
       // What geocodeListingAddresses writes once the first attempt reached the server.
       FirebaseEmulator.updateDocumentAsAdmin(
           "${ListingFields.COLLECTION}/$id",
@@ -237,7 +293,11 @@ class ListingRepositoryFirestoreEmulatorTest {
       )
 
       val retried =
-          repository.createListing(listing.copy(id = id), addresses, photos(Listing.MIN_PHOTOS))
+          repository.createListing(
+              listing.copy(id = id),
+              retryAddresses,
+              photos(Listing.MIN_PHOTOS),
+          )
 
       assertEquals(id, retried.getOrThrow())
       assertEquals(1, listingCountForOwner())
@@ -334,5 +394,11 @@ class ListingRepositoryFirestoreEmulatorTest {
 
       assertTrue(owned.isEmpty())
     }
+  }
+
+  private companion object {
+    const val TIMEOUT_MS = 10_000L
+    const val POLL_MS = 50L
+    const val PENDING_AREA = "waiting for the geocoding trigger"
   }
 }
