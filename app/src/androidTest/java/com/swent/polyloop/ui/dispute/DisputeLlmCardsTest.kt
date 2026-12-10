@@ -27,6 +27,7 @@ import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.dispute.LlmProposal
 import com.swent.polyloop.model.dispute.LlmProposalStatus
+import com.swent.polyloop.model.handover.FakeHandoverRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
@@ -356,6 +357,7 @@ class DisputeLlmCardsTest {
             "pump",
             disputes,
             FakeRentalRepository(listOf(pump)),
+            FakeHandoverRepository(currentUid = "me"),
             FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me")),
             FakeConnectivityRepository(),
         )

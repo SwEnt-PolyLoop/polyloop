@@ -650,6 +650,9 @@
     <string name="dispute_step_admin_review">Admin review</string>
     <string name="dispute_evidence">Evidence</string>
     <string name="dispute_evidence_hint">pickup vs return</string>
+    <string name="dispute_evidence_offline">Photos are unavailable offline.</string>
+    <string name="dispute_evidence_error">Could not load the photos.</string>
+    <string name="dispute_evidence_incomplete">Some photos may be missing.</string>
     <string name="dispute_unknown_person">Unknown user</string>
     <string name="dispute_they_propose">%1$s proposes</string>
     <string name="dispute_you_propose">You propose</string>
@@ -780,11 +783,6 @@
     <string name="handover_not_return_day">Return is on %1$s</string>
     <!-- Shown on Handover instead, at return, when the server's date is unknown -->
     <string name="handover_return_needs_connection">Connect to the internet to check the return day.</string>
-    <!-- Under a pickup photo shown full screen, e.g. "Pickup · 14:02" -->
-    <string name="handover_photo_label">Pickup · %1$s</string>
-    <!-- Under a return photo shown full screen, e.g. "Return · 16:31" -->
-    <string name="handover_return_photo_label">Return · %1$s</string>
-    <string name="handover_close_photo">Close the photo</string>
     <string name="handover_deposit_held_lender">Deposit held</string>
     <string name="handover_deposit_held_borrower">Your deposit, held</string>
     <!-- The lender's footer once "Item is fine" was sent -->
@@ -893,6 +891,26 @@
     <string name="review_request_not_answerable">This request can no longer be answered here.</string>
 
 
+    <!-- The ✕ of a photo shown full screen (Handover, Dispute, Admin review) -->
+    <string name="close_photo">Close the photo</string>
+    <!-- Under a pickup photo shown full screen: its time on Handover ("Pickup · 14:02"), its day on Dispute ("Pickup · 2 Dec") -->
+    <string name="photo_label_pickup">Pickup · %1$s</string>
+    <!-- Under a return photo shown full screen: its time on Handover ("Return · 16:31"), its day on Dispute ("Return · 3 Dec") -->
+    <string name="photo_label_return">Return · %1$s</string>
+    <!-- Under a photo shown full screen when its day is not known (Admin review) -->
+    <string name="photo_label_pickup_alone">Pickup</string>
+    <string name="photo_label_return_alone">Return</string>
+    <!-- The Retry under photos that could not be loaded (Handover, Dispute) -->
+    <string name="photos_retry">Retry</string>
+    <!-- Both parties' condition photos, in four groups (Dispute, Admin review) -->
+    <string name="condition_photos_lender_pickup">Lender\'s pickup photos</string>
+    <string name="condition_photos_borrower_pickup">Borrower\'s pickup photos</string>
+    <string name="condition_photos_lender_return">Lender\'s return photos</string>
+    <string name="condition_photos_borrower_return">Borrower\'s return photos</string>
+    <string name="condition_photos_none">No photos</string>
+    <!-- e.g. "Lender's pickup photos, photo 2" -->
+    <string name="condition_photos_description">%1$s, photo %2$d</string>
+
     <!-- Shown next to a button that does nothing yet (Map, Cancel request, Recharge, Disputes to review) -->
     <string name="not_available_yet">Not available yet</string>
 
@@ -903,13 +921,6 @@
     <string name="admin_review_untitled">Untitled item</string>
     <string name="admin_review_deposit">Deposit · %1$d PP</string>
     <string name="admin_review_back">Back to the disputes</string>
-    <string name="admin_review_lender_pickup">Lender\'s pickup photos</string>
-    <string name="admin_review_borrower_pickup">Borrower\'s pickup photos</string>
-    <string name="admin_review_lender_return">Lender\'s return photos</string>
-    <string name="admin_review_borrower_return">Borrower\'s return photos</string>
-    <string name="admin_review_no_photos">No photos</string>
-    <string name="admin_review_photo_description">%1$s, photo %2$d</string>
-    <string name="admin_review_close_photo">Close photo</string>
     <string name="admin_review_split">Decide the split</string>
     <string name="admin_review_lender_gets">Lender gets</string>
     <string name="admin_review_borrower_gets">Borrower gets</string>

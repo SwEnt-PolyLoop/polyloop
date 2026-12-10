@@ -44,6 +44,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.PhotosLoadError
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import com.swent.polyloop.ui.theme.PositiveGreen
 import java.time.Instant
@@ -195,7 +196,8 @@ private fun BeforeAfterCard(
         fontWeight = FontWeight.Bold,
     )
     when {
-      uiState.photosFailed -> PhotosLoadError(onRetryPhotos)
+      uiState.photosFailed ->
+          PhotosLoadError(stringResource(R.string.handover_photos_error), onRetryPhotos)
       // "No photos" before they are read would tell the lender they took none.
       uiState.isLoadingPhotos ->
           CircularProgressIndicator(

@@ -12,18 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -41,26 +36,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.swent.polyloop.R
 import com.swent.polyloop.model.dispute.AdminReview
-import com.swent.polyloop.model.dispute.AdminReviewPhoto
-import com.swent.polyloop.model.dispute.PhotoRole
-import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.ConditionPhoto
+import com.swent.polyloop.ui.components.ConditionPhotoGroups
 import com.swent.polyloop.ui.components.OfflineBanner
+import com.swent.polyloop.ui.components.PhotoViewer
+import com.swent.polyloop.ui.components.conditionPhotoLabel
 import com.swent.polyloop.ui.dispute.GetBackRow
 import com.swent.polyloop.ui.dispute.InlinePercent
 import com.swent.polyloop.ui.dispute.ProposalSplitBar
@@ -192,15 +182,6 @@ private fun QueueRow(review: AdminReview, onClick: () -> Unit) {
 private fun titleOf(review: AdminReview): String =
     review.itemTitle.ifBlank { stringResource(R.string.admin_review_untitled) }
 
-/** The four photo groups, in the order the screen shows them, with their labels. */
-private val GROUPS =
-    listOf(
-        Triple(HandoverPhase.PICKUP, PhotoRole.LENDER, R.string.admin_review_lender_pickup),
-        Triple(HandoverPhase.PICKUP, PhotoRole.BORROWER, R.string.admin_review_borrower_pickup),
-        Triple(HandoverPhase.RETURN, PhotoRole.LENDER, R.string.admin_review_lender_return),
-        Triple(HandoverPhase.RETURN, PhotoRole.BORROWER, R.string.admin_review_borrower_return),
-    )
-
 @Composable
 private fun Detail(review: AdminReview, uiState: AdminReviewUiState, actions: AdminReviewActions) {
   var viewed by remember(review.rentalId) { mutableStateOf<String?>(null) }
@@ -237,57 +218,18 @@ private fun Detail(review: AdminReview, uiState: AdminReviewUiState, actions: Ad
         )
       }
     }
-    GROUPS.forEach { (phase, role, label) ->
-      PhotoGroup(
-          key = "${phase.name}_${role.name}",
-          label = stringResource(label),
-          photos = review.photos.filter { it.phase == phase && it.role == role },
-          onPhoto = { viewed = it },
-      )
-    }
+    ConditionPhotoGroups(
+        photos = review.photos.map { ConditionPhoto(it.phase, it.role, it.url) },
+        onPhoto = { viewed = it.url },
+    )
     SplitEditor(uiState, actions)
   }
-  viewed?.let { url -> PhotoViewer(url, onClose = { viewed = null }) }
-}
-
-@Composable
-private fun PhotoGroup(
-    key: String,
-    label: String,
-    photos: List<AdminReviewPhoto>,
-    onPhoto: (url: String) -> Unit,
-) {
-  Column(
-      modifier = Modifier.testTag(C.Tag.admin_review_group_ + key),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Text(text = label, style = MaterialTheme.typography.titleSmall)
-    if (photos.isEmpty()) {
-      Text(
-          text = stringResource(R.string.admin_review_no_photos),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.admin_review_no_photos),
-      )
-    } else {
-      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(photos) { index, photo ->
-          AsyncImage(
-              model = photo.url,
-              contentDescription =
-                  stringResource(R.string.admin_review_photo_description, label, index + 1),
-              contentScale = ContentScale.Crop,
-              modifier =
-                  Modifier.size(88.dp)
-                      .clip(RoundedCornerShape(8.dp))
-                      .background(MaterialTheme.colorScheme.surfaceVariant)
-                      .clickable { onPhoto(photo.url) }
-                      .testTag("${C.Tag.admin_review_photo_}${key}_$index"),
-          )
-        }
+  // The day each photo was taken is not given to the admin: the label is the phase alone.
+  review.photos
+      .find { it.url == viewed }
+      ?.let {
+        PhotoViewer(it.url, conditionPhotoLabel(it.phase, null), onClose = { viewed = null })
       }
-    }
-  }
 }
 
 /**
@@ -413,42 +355,6 @@ private fun ConfirmDialog(uiState: AdminReviewUiState, actions: AdminReviewActio
       },
       modifier = Modifier.testTag(C.Tag.admin_review_confirm_dialog),
   )
-}
-
-/** [url] full screen on black, whole (not cropped); ✕ or Back closes it. */
-@Composable
-private fun PhotoViewer(url: String, onClose: () -> Unit) {
-  Dialog(
-      onDismissRequest = onClose,
-      properties =
-          DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-  ) {
-    Box(
-        modifier =
-            Modifier.fillMaxSize().background(Color.Black).testTag(C.Tag.admin_review_photo_viewer)
-    ) {
-      AsyncImage(
-          model = url,
-          contentDescription = null,
-          contentScale = ContentScale.Fit,
-          modifier = Modifier.fillMaxSize(),
-      )
-      IconButton(
-          onClick = onClose,
-          modifier =
-              Modifier.align(Alignment.TopEnd)
-                  .safeDrawingPadding()
-                  .padding(8.dp)
-                  .testTag(C.Tag.admin_review_photo_viewer_close),
-      ) {
-        Icon(
-            Icons.Default.Close,
-            contentDescription = stringResource(R.string.admin_review_close_photo),
-            tint = Color.White,
-        )
-      }
-    }
-  }
 }
 
 /** Where the bar sits before the admin sets a split. */

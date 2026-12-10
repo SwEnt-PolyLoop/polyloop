@@ -6,15 +6,21 @@ import androidx.lifecycle.ViewModel
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.connectivity.UNREACHABLE_AFTER_MS
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.dispute.LlmProposal
 import com.swent.polyloop.model.dispute.LlmProposalStatus
+import com.swent.polyloop.model.dispute.PhotoRole
 import com.swent.polyloop.model.dispute.Proposal
+import com.swent.polyloop.model.handover.FakeHandoverRepository
+import com.swent.polyloop.model.handover.HandoverPhase
+import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
+import com.swent.polyloop.ui.components.ConditionPhoto
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -78,6 +84,7 @@ class DisputeViewModelTest {
   private val dispatcher = UnconfinedTestDispatcher()
   private lateinit var disputes: FakeDisputeRepository
   private lateinit var rentals: FakeRentalRepository
+  private lateinit var handovers: FakeHandoverRepository
   private lateinit var auth: FakeAuthRepository
   private lateinit var connectivity: FakeConnectivityRepository
 
@@ -86,6 +93,7 @@ class DisputeViewModelTest {
     Dispatchers.setMain(dispatcher)
     disputes = fakeDisputes(open)
     rentals = FakeRentalRepository(listOf(pump))
+    handovers = FakeHandoverRepository(currentUid = "me")
     auth = FakeAuthRepository(signedInUser = me)
     connectivity = FakeConnectivityRepository()
   }
@@ -112,7 +120,7 @@ class DisputeViewModelTest {
   }
 
   private fun viewModel(rentalId: String = "pump", clock: () -> Instant = { now }) =
-      DisputeViewModel(rentalId, disputes, rentals, auth, connectivity, clock)
+      DisputeViewModel(rentalId, disputes, rentals, handovers, auth, connectivity, clock)
 
   // ---------- loading ----------
 
@@ -1161,12 +1169,255 @@ class DisputeViewModelTest {
     assertEquals(1, disputes.disputes.single().llmProposal?.attempt)
   }
 
+  // ---------- evidence photos ----------
+
+  private fun photo(id: String, takenBy: String, phase: HandoverPhase, minutes: Long = 0) =
+      FakeHandoverRepository.StoredPhoto(
+          "pump",
+          HandoverPhoto(
+              id,
+              takenBy,
+              phase,
+              now.plusSeconds(minutes * 60),
+              "https://photos.test/$id",
+          ),
+      )
+
+  @Test
+  fun eachPhotoIsTheLendersOrTheBorrowersByWhoTookIt() {
+    handovers.photos =
+        listOf(
+            photo("a", "lender", HandoverPhase.PICKUP),
+            photo("b", "me", HandoverPhase.RETURN, 5),
+        )
+
+    val evidence = viewModel().uiState.value.evidence
+
+    assertEquals(
+        listOf(
+            ConditionPhoto(HandoverPhase.PICKUP, PhotoRole.LENDER, "https://photos.test/a", now),
+            ConditionPhoto(
+                HandoverPhase.RETURN,
+                PhotoRole.BORROWER,
+                "https://photos.test/b",
+                now.plusSeconds(300),
+            ),
+        ),
+        evidence.photos,
+    )
+    assertFalse(evidence.isLoading)
+  }
+
+  @Test
+  fun aPhotoTakenByAnyoneElseIsLeftOut() {
+    handovers.photos =
+        listOf(photo("a", "lender", HandoverPhase.PICKUP), photo("b", "eve", HandoverPhase.PICKUP))
+
+    assertEquals(
+        listOf(PhotoRole.LENDER),
+        viewModel().uiState.value.evidence.photos.map { it.role },
+    )
+  }
+
+  @Test
+  fun anEmptyListShowsFourEmptyGroups() {
+    val evidence = viewModel().uiState.value.evidence
+
+    assertEquals(EvidenceState(isLoading = false), evidence)
+  }
+
+  /** Moves the test dispatcher on by [millis], for the waits of the evidence. */
+  private fun waitFor(millis: Long) {
+    dispatcher.scheduler.advanceTimeBy(millis)
+    dispatcher.scheduler.runCurrent()
+  }
+
+  @Test
+  fun cachedPhotosOnlineShowTheNoteAfterASecond() {
+    handovers.rentalPhotosFromServer = false
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    waitFor(999)
+    assertFalse(vm.uiState.value.evidence.mayBeIncomplete)
+    waitFor(1)
+    assertTrue(vm.uiState.value.evidence.mayBeIncomplete)
+  }
+
+  @Test
+  fun theServersListShowsNoNote() {
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    waitFor(1_000)
+
+    assertFalse(vm.uiState.value.evidence.mayBeIncomplete)
+  }
+
+  @Test
+  fun theNoteStaysBackOnlineUntilTheServerConfirmsThePhotos() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    connectivity.setOnline(true)
+    assertTrue(vm.uiState.value.evidence.mayBeIncomplete)
+    handovers.rentalPhotosFromServer = true
+
+    assertFalse(vm.uiState.value.evidence.mayBeIncomplete)
+  }
+
+  @Test
+  fun noListAfterTenSecondsOnlineShowsTheErrorUntilOneArrives() {
+    // An empty copy on the phone is not given until the server answers.
+    handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
+
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+    waitFor(1)
+    assertEquals(EvidenceState(isLoading = false, loadFailed = true), vm.uiState.value.evidence)
+
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    handovers.rentalPhotosFromServer = true
+    assertFalse(vm.uiState.value.evidence.loadFailed)
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+  }
+
+  @Test
+  fun theTenSecondsStartAgainOnceBackOnline() {
+    handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
+
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    connectivity.setOnline(false)
+    connectivity.setOnline(true)
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+  }
+
+  @Test
+  fun photosAreNotReadOutsideDirectSettlement() {
+    disputes = fakeDisputes(atLlm(ready))
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+
+    assertEquals(EvidenceState(), viewModel().uiState.value.evidence)
+  }
+
+  @Test
+  fun photosStopBeingReadOnceTheDisputeLeavesDirectSettlement() {
+    val vm = viewModel()
+
+    disputes.put(atLlm(null))
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+
+    assertEquals(EvidenceState(isLoading = false), vm.uiState.value.evidence)
+  }
+
+  @Test
+  fun aFailedLoadShowsTheErrorAndRetryEvidenceLoadsAgain() {
+    handovers.failure = IOException("refused")
+    val vm = viewModel()
+    assertEquals(EvidenceState(isLoading = false, loadFailed = true), vm.uiState.value.evidence)
+
+    handovers.failure = null
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    vm.retryEvidence()
+
+    assertFalse(vm.uiState.value.evidence.loadFailed)
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+  }
+
+  @Test
+  fun retryingTheDisputeDoesNotLoadThePhotosAgain() {
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    // Read again, the photos would now fail.
+    handovers.failure = IOException("refused")
+    vm.retry()
+
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+    assertFalse(vm.uiState.value.evidence.loadFailed)
+  }
+
+  @Test
+  fun offlineShowsTheCachedPhotosWithTheNote() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+
+    val evidence = viewModel().uiState.value.evidence
+
+    assertEquals(1, evidence.photos.size)
+    assertTrue(evidence.mayBeIncomplete)
+    assertFalse(evidence.unavailableOffline)
+    assertFalse(evidence.isLoading)
+  }
+
+  @Test
+  fun offlineWithNothingCachedSaysUnavailable() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+
+    assertTrue(viewModel().uiState.value.evidence.unavailableOffline)
+  }
+
+  @Test
+  fun goingOfflineWhileThePhotosLoadSaysUnavailable() {
+    handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
+
+    connectivity.setOnline(false)
+
+    assertTrue(vm.uiState.value.evidence.unavailableOffline)
+  }
+
+  @Test
+  fun goingOfflineKeepsTheLoadedPhotos() {
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    connectivity.setOnline(false)
+
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+    assertFalse(vm.uiState.value.evidence.unavailableOffline)
+  }
+
+  @Test
+  fun comingBackOnlineLoadsThePhotos() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
+
+    connectivity.setOnline(true)
+    // The spinner until the server answers.
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    handovers.rentalPhotosFromServer = true
+
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+  }
+
+  @Test
+  fun withoutTheRentalThePhotosAreNeitherLoadedNorMarkedOffline() {
+    rentals.failure = IOException("offline")
+    val vm = viewModel()
+
+    vm.retryEvidence()
+    connectivity.setOnline(false)
+
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+  }
+
   // ---------- factory ----------
 
   @Test
   fun factoryCreatesTheViewModel() {
     val vm =
-        DisputeViewModel.Factory("pump", disputes, rentals, auth, connectivity)
+        DisputeViewModel.Factory("pump", disputes, rentals, handovers, auth, connectivity)
             .create(DisputeViewModel::class.java)
 
     assertEquals("Bike pump", vm.uiState.value.itemTitle)
@@ -1174,7 +1425,7 @@ class DisputeViewModelTest {
 
   @Test(expected = IllegalArgumentException::class)
   fun factoryRejectsOtherViewModels() {
-    DisputeViewModel.Factory("pump", disputes, rentals, auth, connectivity)
+    DisputeViewModel.Factory("pump", disputes, rentals, handovers, auth, connectivity)
         .create(OtherViewModel::class.java)
   }
 

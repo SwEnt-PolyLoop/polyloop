@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.swent.polyloop.R
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.handover.PhotoSync
@@ -101,6 +103,10 @@ class HandoverScreenTest {
             "https://example.com/r$it.jpg",
         )
       }
+
+  /** The app's text [id], read from strings.xml. */
+  private fun string(id: Int, vararg args: Any): String =
+      InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
   private fun text(tag: String, expected: String) =
       composeTestRule.onNodeWithTag(tag).assertTextEquals(expected)
@@ -343,13 +349,13 @@ class HandoverScreenTest {
     setContent(pickup.copy(photos = photos(2)))
 
     composeTestRule.onAllNodesWithTag(C.Tag.handover_photo)[1].performClick()
-    assertShown(C.Tag.handover_photo_viewer)
+    assertShown(C.Tag.photo_viewer)
     composeTestRule
-        .onNodeWithTag(C.Tag.handover_photo_viewer_label)
-        .assertTextEquals("Pickup · 14:03")
+        .onNodeWithTag(C.Tag.photo_viewer_label)
+        .assertTextEquals(string(R.string.photo_label_pickup, "14:03"))
 
-    composeTestRule.onNodeWithTag(C.Tag.handover_photo_viewer_close).performClick()
-    assertAbsent(C.Tag.handover_photo_viewer)
+    composeTestRule.onNodeWithTag(C.Tag.photo_viewer_close).performClick()
+    assertAbsent(C.Tag.photo_viewer)
   }
 
   @Test
@@ -371,10 +377,10 @@ class HandoverScreenTest {
   fun photosThatCannotBeLoadedShowAnErrorWithRetryInsteadOfTheTiles() {
     setContent(pickup.copy(photosFailed = true))
 
-    assertShown(C.Tag.handover_photos_error)
+    assertShown(C.Tag.photos_load_error)
     assertTiles(photos = 0, empty = 0)
     assertAbsent(C.Tag.handover_photos_status)
-    composeTestRule.onNodeWithTag(C.Tag.handover_photos_retry_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.photos_retry_button).performClick()
     assertEquals(1, retries)
   }
 
@@ -501,7 +507,7 @@ class HandoverScreenTest {
     setContent(returning.copy(photos = returnPhotos(1)))
 
     composeTestRule.onNodeWithTag(C.Tag.handover_photo).performClick()
-    text(C.Tag.handover_photo_viewer_label, "Return · 16:31")
+    text(C.Tag.photo_viewer_label, string(R.string.photo_label_return, "16:31"))
   }
 
   @Test

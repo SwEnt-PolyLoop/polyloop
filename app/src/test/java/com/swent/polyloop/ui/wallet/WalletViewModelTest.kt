@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.connectivity.UNREACHABLE_AFTER_MS
 import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.model.wallet.WalletRepository
@@ -625,7 +626,7 @@ class WalletViewModelTest {
 
   // ---------- unreachable: online, but the server never confirms ----------
 
-  private val unreachableAfterMs = 10_000L
+  private val unreachableAfterMs = UNREACHABLE_AFTER_MS
 
   @Test
   fun beforeTheTimeoutAnUnconfirmedWalletIsStillLoadingAndNotUnreachable() = runTest {
