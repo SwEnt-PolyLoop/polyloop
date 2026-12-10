@@ -652,6 +652,7 @@
     <string name="dispute_evidence_hint">pickup vs return</string>
     <string name="dispute_evidence_offline">Photos are unavailable offline.</string>
     <string name="dispute_evidence_error">Could not load the photos.</string>
+    <string name="dispute_evidence_incomplete">Some photos may be missing.</string>
     <string name="dispute_unknown_person">Unknown user</string>
     <string name="dispute_they_propose">%1$s proposes</string>
     <string name="dispute_you_propose">You propose</string>

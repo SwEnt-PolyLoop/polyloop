@@ -496,6 +496,17 @@ class DisputeScreenTest {
 
     node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().assertIsDisplayed()
     node(C.Tag.condition_photos_photo_ + "RETURN_BORROWER_0").performScrollTo().assertIsDisplayed()
+    node(C.Tag.dispute_evidence_incomplete).assertDoesNotExist()
+  }
+
+  @Test
+  fun evidenceThatMayBeIncompleteSaysSoAboveThePhotos() {
+    setContent(withPhotos.copy(evidence = withPhotos.evidence.copy(mayBeIncomplete = true)))
+
+    node(C.Tag.dispute_evidence_incomplete)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.dispute_evidence_incomplete))
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().assertIsDisplayed()
   }
 
   @Test

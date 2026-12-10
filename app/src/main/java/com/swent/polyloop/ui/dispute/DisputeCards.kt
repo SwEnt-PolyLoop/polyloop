@@ -75,8 +75,9 @@ internal fun DisputeCard(
 
 /**
  * The evidence card: both parties' pickup and return photos in four groups, with their times in
- * [zone], or a spinner while they load, "unavailable offline", or the error with a Retry calling
- * [onRetry]. Tapping a photo shows it full screen until ✕ or Back.
+ * [zone] and a note when some may be missing, or a spinner while they load, "unavailable offline",
+ * or the error with a Retry calling [onRetry]. Tapping a photo shows it full screen until ✕ or
+ * Back.
  */
 @Composable
 internal fun EvidenceCard(
@@ -112,7 +113,17 @@ internal fun EvidenceCard(
           Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(modifier = Modifier.testTag(C.Tag.dispute_evidence_loading))
           }
-      else -> ConditionPhotoGroups(evidence.photos, zone, onPhoto = { viewedUrl = it.url })
+      else -> {
+        if (evidence.mayBeIncomplete) {
+          Text(
+              text = stringResource(R.string.dispute_evidence_incomplete),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.testTag(C.Tag.dispute_evidence_incomplete),
+          )
+        }
+        ConditionPhotoGroups(evidence.photos, zone, onPhoto = { viewedUrl = it.url })
+      }
     }
   }
   val viewed = evidence.photos.find { it.url == viewedUrl }
