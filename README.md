@@ -19,13 +19,16 @@ PolyLoop turns every campus into a shared closet.
 ## Designs 
 [Figma mockups, page M3](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=914-260): the current design, which the app follows. Earlier milestones keep their own pages in the same file: M1 (“Page 1”) and M2.
 
+## Download
+The APK of the latest version is published under [GitHub Releases](https://github.com/SwEnt-PolyLoop/polyloop/releases/latest). Pushing a `v*` tag on `main` (for example `v0.9.0`) runs `.github/workflows/apk.yml`, builds the APK, and attaches it to the release for that tag (tags with a `-`, such as `v1.0.0-rc1`, are published as prereleases). Running the workflow by hand builds an APK without publishing it.
+
 ## Google Maps key
 
 The maps use the Maps SDK for Android, which needs an API key. The key stays out of git: put it in `local.properties` (already ignored), as `MAPS_API_KEY=<your key>`. Without it the app still builds and the tests pass, but the maps show no tiles. This is how CI builds the app.
 
 To get a key, once, in the project's Google Cloud console (the same project as Firebase): enable the **Maps SDK for Android**, then create an API key restricted to Android apps, with the package `com.swent.polyloop` and the SHA-1 of your debug certificate (shown by `./gradlew signingReport`). Each teammate adds their own SHA-1 to the key.
 
-The **Build APK** workflow (`.github/workflows/apk.yml`) reads two repository secrets, so its APK shows the maps: `MAPS_API_KEY`, the key, and `DEBUG_KEYSTORE`, a debug keystore encoded in base64, so that every run signs with the same certificate. Its SHA-1 must be on the key too. Without these secrets the workflow still builds an APK, with a warning, and its maps show no tiles.
+The **Build APK** workflow (`.github/workflows/apk.yml`) reads two repository secrets, so its APK shows the maps: `MAPS_API_KEY`, the key, and `DEBUG_KEYSTORE`, a debug keystore encoded in base64, so that every run signs with the same certificate. Its SHA-1 must be on the key too. Without these secrets, manual runs still build an APK with a warning (whose maps show no tiles), while `v*` tag builds fail so no broken release is published.
 
 ## Firebase emulator (local testing)
 
