@@ -19,6 +19,9 @@ PolyLoop turns every campus into a shared closet.
 ## Designs 
 [Figma mockups, page M3](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=914-260): the current design, which the app follows. Earlier milestones keep their own pages in the same file: M1 (“Page 1”) and M2.
 
+## Download
+The latest CI-built APK is published under [GitHub Releases](https://github.com/SwEnt-PolyLoop/polyloop/releases/latest). Pushing a `v*` tag (for example `v0.9.0`) runs `.github/workflows/apk.yml`, builds the APK, and attaches it to the release for that tag.
+
 ## Google Maps key
 
 The maps use the Maps SDK for Android, which needs an API key. The key stays out of git: put it in `local.properties` (already ignored), as `MAPS_API_KEY=<your key>`. Without it the app still builds and the tests pass, but the maps show no tiles. This is how CI builds the app.
