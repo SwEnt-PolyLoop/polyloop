@@ -98,12 +98,6 @@ class PolyLoopDrawerTest {
   private fun badge() =
       composeTestRule.onNodeWithTag(C.Tag.drawer_admin_badge, useUnmergedTree = true)
 
-  private fun notAvailableYet() =
-      composeTestRule.onNodeWithTag(
-          C.Tag.drawer_admin_review_not_available,
-          useUnmergedTree = true,
-      )
-
   // ---------- header ----------
 
   @Test
@@ -263,7 +257,6 @@ class PolyLoopDrawerTest {
 
     item(Screen.AdminReview).assertDoesNotExist()
     badge().assertDoesNotExist()
-    notAvailableYet().assertDoesNotExist()
   }
 
   @Test
@@ -275,19 +268,16 @@ class PolyLoopDrawerTest {
   }
 
   @Test
-  fun onlyDisputesToReviewSaysItIsNotAvailableYet() {
+  fun noItemSaysItIsNotAvailableYet() {
     setDrawer(isAdmin = true)
 
     item(Screen.AdminReview).performScrollTo()
-    notAvailableYet()
-        .assertIsDisplayed()
-        .assertTextEquals(context.getString(R.string.not_available_yet))
     composeTestRule
         .onAllNodesWithText(
             context.getString(R.string.not_available_yet),
             useUnmergedTree = true,
         )
-        .assertCountEquals(1)
+        .assertCountEquals(0)
   }
 
   // ---------- width ----------

@@ -895,4 +895,30 @@
 
     <!-- Shown next to a button that does nothing yet (Map, Cancel request, Recharge, Disputes to review) -->
     <string name="not_available_yet">Not available yet</string>
+
+    <!-- Admin review (an admin decides the split of a dispute from the photos) -->
+    <string name="admin_review_empty">No disputes to review</string>
+    <string name="admin_review_error">Could not load the disputes to review.</string>
+    <string name="admin_review_retry">Retry</string>
+    <string name="admin_review_untitled">Untitled item</string>
+    <string name="admin_review_deposit">Deposit · %1$d PP</string>
+    <string name="admin_review_back">Back to the disputes</string>
+    <string name="admin_review_lender_pickup">Lender\'s pickup photos</string>
+    <string name="admin_review_borrower_pickup">Borrower\'s pickup photos</string>
+    <string name="admin_review_lender_return">Lender\'s return photos</string>
+    <string name="admin_review_borrower_return">Borrower\'s return photos</string>
+    <string name="admin_review_no_photos">No photos</string>
+    <string name="admin_review_photo_description">%1$s, photo %2$d</string>
+    <string name="admin_review_close_photo">Close photo</string>
+    <string name="admin_review_split">Decide the split</string>
+    <string name="admin_review_lender_gets">Lender gets</string>
+    <string name="admin_review_borrower_gets">Borrower gets</string>
+    <string name="admin_review_apply">Apply split</string>
+    <string name="admin_review_confirm_title">Apply this split?</string>
+    <string name="admin_review_confirm_text">The lender gets %1$d PP and the borrower %2$d PP. The decision is final and cannot be undone.</string>
+    <string name="admin_review_confirm">Apply</string>
+    <string name="admin_review_cancel">Cancel</string>
+    <string name="admin_review_already_decided">Another admin already decided this dispute. Nothing was applied.</string>
+    <string name="admin_review_failed">Could not apply the split. Try again.</string>
+    <string name="admin_review_offline">Connect to the internet to apply the split.</string>
 </resources>
