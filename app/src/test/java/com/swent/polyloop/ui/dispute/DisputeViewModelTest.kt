@@ -1225,6 +1225,43 @@ class DisputeViewModelTest {
     assertEquals(EvidenceState(isLoading = false), evidence)
   }
 
+  @Test
+  fun theEvidenceLoadsUntilTheServerAnswers() {
+    // An empty copy on the phone is not given until the server answers.
+    handovers.rentalPhotosFromServer = false
+
+    val evidence = viewModel().uiState.value.evidence
+
+    assertEquals(EvidenceState(), evidence)
+  }
+
+  @Test
+  fun aFailedLoadShowsTheErrorAndRetryEvidenceLoadsAgain() {
+    handovers.failure = IOException("refused")
+    val vm = viewModel()
+    assertEquals(EvidenceState(isLoading = false, loadFailed = true), vm.uiState.value.evidence)
+
+    handovers.failure = null
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    vm.retryEvidence()
+
+    assertFalse(vm.uiState.value.evidence.loadFailed)
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+  }
+
+  @Test
+  fun retryingTheDisputeDoesNotLoadThePhotosAgain() {
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    // Read again, the photos would now fail.
+    handovers.failure = IOException("refused")
+    vm.retry()
+
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+    assertFalse(vm.uiState.value.evidence.loadFailed)
+  }
+
   // ---------- factory ----------
 
   @Test
