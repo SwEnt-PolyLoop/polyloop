@@ -312,16 +312,23 @@ private fun EscalateDialog(uiState: DisputeUiState, actions: DisputeActions) {
 }
 
 /**
- * Under the cards: the settled text once both parties agreed; otherwise, in direct settlement, the
- * only stage that escalates, the days left before it escalates on its own and "Escalate now", which
- * asks to confirm.
+ * Under the cards: the settled text once settled (as agreed, or as the admin decided in admin
+ * review); otherwise, in direct settlement, the only stage that escalates, the days left before it
+ * escalates on its own and "Escalate now", which asks to confirm.
  */
 @Composable
 private fun EscalationFooter(uiState: DisputeUiState, onAskEscalate: () -> Unit) {
   when {
     uiState.isSettled ->
         Text(
-            text = stringResource(R.string.dispute_settled_footer),
+            text =
+                stringResource(
+                    if (uiState.stage == DisputeStage.ADMIN_REVIEW) {
+                      R.string.dispute_settled_footer_admin
+                    } else {
+                      R.string.dispute_settled_footer
+                    }
+                ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

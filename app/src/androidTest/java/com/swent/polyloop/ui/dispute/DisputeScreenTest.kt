@@ -163,7 +163,9 @@ class DisputeScreenTest {
     node(C.Tag.dispute_counter_button).assertDoesNotExist()
     node(C.Tag.dispute_accept_button).assertDoesNotExist()
     node(C.Tag.dispute_escalate_button).assertDoesNotExist()
-    node(C.Tag.dispute_settled_footer).performScrollTo().assertIsDisplayed()
+    node(C.Tag.dispute_settled_footer)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.dispute_settled_footer))
   }
 
   @Test
@@ -379,7 +381,9 @@ class DisputeScreenTest {
     node(C.Tag.dispute_admin_borrower_gets).assertTextEquals(string(R.string.dispute_amount, 27))
     node(C.Tag.dispute_admin_waiting_pill).assertDoesNotExist()
     node(C.Tag.dispute_admin_waiting_body).assertDoesNotExist()
-    node(C.Tag.dispute_settled_footer).performScrollTo().assertIsDisplayed()
+    node(C.Tag.dispute_settled_footer)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.dispute_settled_footer_admin))
   }
 
   @Test
@@ -421,7 +425,9 @@ class DisputeScreenTest {
         .assertTextEquals(string(R.string.dispute_admin_decision_unavailable))
     node(C.Tag.dispute_admin_shares).assertDoesNotExist()
     node(C.Tag.dispute_admin_waiting_pill).assertDoesNotExist()
-    node(C.Tag.dispute_settled_footer).performScrollTo().assertIsDisplayed()
+    node(C.Tag.dispute_settled_footer)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.dispute_settled_footer_admin))
   }
 
   // ---------- offline and errors ----------
@@ -681,6 +687,8 @@ class DisputeScreenTest {
     node(C.Tag.dispute_admin_title).assertTextEquals(string(R.string.dispute_admin_decision_title))
     node(C.Tag.dispute_admin_lender_gets).assertTextEquals(string(R.string.dispute_amount, 33))
     node(C.Tag.dispute_admin_borrower_gets).assertTextEquals(string(R.string.dispute_amount, 27))
-    node(C.Tag.dispute_settled_footer).performScrollTo().assertIsDisplayed()
+    node(C.Tag.dispute_settled_footer)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.dispute_settled_footer_admin))
   }
 }
