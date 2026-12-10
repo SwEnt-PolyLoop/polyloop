@@ -69,7 +69,6 @@ import com.swent.polyloop.model.handover.PhotoSync
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.OfflineBanner
-import com.swent.polyloop.ui.components.PHOTO_TIME
 import com.swent.polyloop.ui.components.PhotoViewer
 import com.swent.polyloop.ui.components.PhotosLoadError
 import com.swent.polyloop.ui.components.conditionPhotoLabel
@@ -82,6 +81,7 @@ import com.swent.polyloop.ui.theme.PositiveGreen
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * The Handover screen of one rental, backed by [viewModel]. An empty tile asks for the camera
@@ -372,6 +372,7 @@ private fun otherPersonLine(isLender: Boolean, isPickup: Boolean, name: String):
 
 private val TILE_CORNER = 12.dp
 private const val TILES_PER_ROW = 4
+private val PHOTO_TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * How many dashed camera tiles follow the [shownCount] photos (uploaded, uploading or failed):

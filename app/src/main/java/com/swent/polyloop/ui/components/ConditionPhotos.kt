@@ -25,10 +25,6 @@ import com.swent.polyloop.model.dispute.PhotoRole
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.resources.C
 import java.time.Instant
-import java.time.format.DateTimeFormatter
-
-/** How the time a condition photo was taken is shown, e.g. "14:02". */
-internal val PHOTO_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * A condition photo as Dispute and Admin review show it: its [phase], who took it ([role]), its

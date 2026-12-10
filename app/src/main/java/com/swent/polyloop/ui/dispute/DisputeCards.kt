@@ -99,9 +99,7 @@ internal fun EvidenceCard(
   ) {
     when {
       evidence.loadFailed ->
-          Column(modifier = Modifier.testTag(C.Tag.dispute_evidence_error)) {
-            PhotosLoadError(stringResource(R.string.dispute_evidence_error), onRetry)
-          }
+          PhotosLoadError(stringResource(R.string.dispute_evidence_error), onRetry)
       evidence.unavailableOffline ->
           Text(
               text = stringResource(R.string.dispute_evidence_offline),

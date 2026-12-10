@@ -517,7 +517,7 @@ class DisputeScreenTest {
   fun aFailedLoadOffersRetry() {
     setContent(withPhotos.copy(evidence = withPhotos.evidence.copy(loadFailed = true)))
 
-    node(C.Tag.dispute_evidence_error).performScrollTo().assertIsDisplayed()
+    node(C.Tag.photos_load_error).performScrollTo().assertIsDisplayed()
     node(C.Tag.condition_photos_group_ + "PICKUP_LENDER").assertDoesNotExist()
     node(C.Tag.photos_retry_button).performScrollTo().performClick()
     assertEquals(listOf("retryEvidence"), calls)

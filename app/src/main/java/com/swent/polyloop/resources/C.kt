@@ -523,7 +523,6 @@ object C {
     const val dispute_evidence_card = "dispute_evidence_card"
     const val dispute_evidence_loading = "dispute_evidence_loading"
     const val dispute_evidence_offline = "dispute_evidence_offline"
-    const val dispute_evidence_error = "dispute_evidence_error"
     const val dispute_evidence_incomplete = "dispute_evidence_incomplete"
     const val dispute_proposal_card = "dispute_proposal_card"
     const val dispute_proposal_title = "dispute_proposal_title"
