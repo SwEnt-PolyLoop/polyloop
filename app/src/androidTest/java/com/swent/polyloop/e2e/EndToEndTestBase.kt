@@ -424,6 +424,9 @@ abstract class EndToEndTestBase {
   protected fun timestamp(instant: Instant) = Timestamp(instant.epochSecond, instant.nano)
 
   protected fun openFromMenu(screen: Screen.TopLevel) {
+    // Just after setApp, a signed-in user still waits on Auth's profile check, which has no top
+    // bar: on a slow device the first step would look for the menu before Browse shows it.
+    waitForTag(C.Tag.top_bar_menu_button)
     composeTestRule.onNodeWithTag(C.Tag.top_bar_menu_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.drawerItem(screen.route)).performScrollTo().performClick()
   }
