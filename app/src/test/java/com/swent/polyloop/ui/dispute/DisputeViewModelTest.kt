@@ -1293,6 +1293,43 @@ class DisputeViewModelTest {
     assertTrue(vm.uiState.value.evidence.unavailableOffline)
   }
 
+  @Test
+  fun goingOfflineKeepsTheLoadedPhotos() {
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    val vm = viewModel()
+
+    connectivity.setOnline(false)
+
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+    assertFalse(vm.uiState.value.evidence.unavailableOffline)
+  }
+
+  @Test
+  fun comingBackOnlineLoadsThePhotos() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
+
+    connectivity.setOnline(true)
+    // Loaded again from scratch: the spinner until the server answers.
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+    handovers.rentalPhotosFromServer = true
+
+    assertEquals(1, vm.uiState.value.evidence.photos.size)
+  }
+
+  @Test
+  fun withoutTheRentalThePhotosAreNeitherLoadedNorMarkedOffline() {
+    rentals.failure = IOException("offline")
+    val vm = viewModel()
+
+    vm.retryEvidence()
+    connectivity.setOnline(false)
+
+    assertEquals(EvidenceState(), vm.uiState.value.evidence)
+  }
+
   // ---------- factory ----------
 
   @Test
