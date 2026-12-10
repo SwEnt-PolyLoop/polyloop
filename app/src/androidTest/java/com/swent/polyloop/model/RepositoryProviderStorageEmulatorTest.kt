@@ -8,6 +8,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.storage.StorageException
 import com.google.firebase.storage.storageMetadata
 import com.swent.polyloop.utils.FirebaseEmulator
+import com.swent.polyloop.utils.FirebaseEmulator.MAX_BYTES
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
@@ -98,6 +99,5 @@ class RepositoryProviderStorageEmulatorTest {
 
   private companion object {
     const val PASSWORD = "password123"
-    const val MAX_BYTES = 1024L
   }
 }

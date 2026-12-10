@@ -12,6 +12,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.storage
 import com.swent.polyloop.utils.FirebaseEmulator
+import com.swent.polyloop.utils.FirebaseEmulator.MAX_BYTES
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -59,10 +60,14 @@ class ProfileRepositoryFirestoreEmulatorTest {
   @After
   fun tearDown() {
     runBlocking { runCatching { photoRef().delete().await() } }
+    photoFiles.forEach { it.delete() }
     Firebase.auth.signOut()
   }
 
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+  // The photo files this test wrote in the app's cache, deleted after it.
+  private val photoFiles = mutableListOf<File>()
 
   private fun photoRef() = Firebase.storage.reference.child("users/$uid/profile.jpg")
 
@@ -70,6 +75,7 @@ class ProfileRepositoryFirestoreEmulatorTest {
   private fun photoFile(bytes: ByteArray): String {
     val file = File(context.cacheDir, "photo-${UUID.randomUUID()}.jpg")
     file.writeBytes(bytes)
+    photoFiles += file
     return Uri.fromFile(file).toString()
   }
 
@@ -336,7 +342,6 @@ class ProfileRepositoryFirestoreEmulatorTest {
 
   private companion object {
     const val TIMEOUT_MS = 10_000L
-    const val MAX_BYTES = 1024L
     // How long an offline read from the server is given to (wrongly) answer.
     const val OFFLINE_WAIT_MS = 2_000L
   }
