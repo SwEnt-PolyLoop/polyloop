@@ -10,6 +10,7 @@ import com.swent.polyloop.model.dispute.AdminReview
 import com.swent.polyloop.model.dispute.DisputeRepository
 import com.swent.polyloop.model.dispute.StageChangedException
 import com.swent.polyloop.ui.dispute.splitDeposit
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,6 +87,8 @@ class AdminReviewViewModel(
   private val _uiState = MutableStateFlow(AdminReviewUiState())
   val uiState: StateFlow<AdminReviewUiState> = _uiState.asStateFlow()
 
+  private var loadJob: Job? = null
+
   init {
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
@@ -130,9 +133,10 @@ class AdminReviewViewModel(
   }
 
   /**
-   * Applies the split once confirmed. On success, the queue opens again and is read again. If
-   * another admin decided the dispute first, the detail stays with [ApplyError.ALREADY_DECIDED] and
-   * the queue is read again; any other failure keeps the split, so it can be sent again.
+   * Applies the split once confirmed. On success, the decided dispute leaves the queue at once,
+   * even if the reload that follows fails, and the queue opens again. If another admin decided the
+   * dispute first, the detail stays with [ApplyError.ALREADY_DECIDED] and the queue is read again;
+   * any other failure keeps the split, so it can be sent again.
    */
   fun confirmApply() {
     val state = _uiState.value
@@ -144,7 +148,13 @@ class AdminReviewViewModel(
       val error = disputeRepository.applyAdminDecision(review.rentalId, percent).exceptionOrNull()
       _uiState.update {
         when {
-          error == null -> it.copy(isApplying = false, selected = null, lenderPercent = null)
+          error == null ->
+              it.copy(
+                  reviews = it.reviews.filterNot { r -> r.rentalId == review.rentalId },
+                  isApplying = false,
+                  selected = null,
+                  lenderPercent = null,
+              )
           error is StageChangedException ->
               it.copy(isApplying = false, applyError = ApplyError.ALREADY_DECIDED)
           else -> it.copy(isApplying = false, applyError = ApplyError.FAILED)
@@ -155,8 +165,9 @@ class AdminReviewViewModel(
   }
 
   private fun load() {
+    loadJob?.cancel()
     _uiState.update { it.copy(isLoading = true, loadFailed = false) }
-    viewModelScope.launch {
+    loadJob = viewModelScope.launch {
       val result = disputeRepository.getAdminReviews()
       _uiState.update { state ->
         result.fold(

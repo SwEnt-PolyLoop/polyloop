@@ -39,6 +39,7 @@ class FakeDisputeRepository(
     disputes: List<Dispute> = emptyList(),
     private val currentUid: () -> String?,
     var failure: Throwable? = null,
+    var adminReviewsFailure: Throwable? = null,
     var gate: CompletableDeferred<Unit>? = null,
     private val clock: () -> Instant = { Instant.now() },
     var adminReviews: List<AdminReview> = emptyList(),
@@ -150,7 +151,7 @@ class FakeDisputeRepository(
 
   override suspend fun getAdminReviews(): Result<List<AdminReview>> {
     gate?.await()
-    failure?.let {
+    (adminReviewsFailure ?: failure)?.let {
       return Result.failure(it)
     }
     return runCatching {

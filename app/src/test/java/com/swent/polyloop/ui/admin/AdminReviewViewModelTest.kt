@@ -178,6 +178,43 @@ class AdminReviewViewModelTest {
   }
 
   @Test
+  fun aDecidedDisputeLeavesTheQueueEvenWhenTheReloadFails() {
+    val viewModel = viewModel()
+    viewModel.open("tent")
+    viewModel.setLenderPercent(50)
+    viewModel.askToApply()
+    disputes.adminReviewsFailure = IOException("offline")
+
+    viewModel.confirmApply()
+
+    assertEquals(mapOf("tent" to AdminDecisionSent("admin", 50)), disputes.adminDecisions)
+    val state = viewModel.uiState.value
+    assertNull(state.selected)
+    assertNull(state.applyError)
+    assertEquals(listOf(pump), state.reviews)
+    assertTrue(state.loadFailed)
+    assertFalse(state.isLoading)
+  }
+
+  @Test
+  fun aNewerLoadCancelsAnEarlierOneInFlight() {
+    val firstGate = CompletableDeferred<Unit>()
+    disputes.gate = firstGate
+    val viewModel = viewModel()
+    assertTrue(viewModel.uiState.value.isLoading)
+
+    disputes.gate = null
+    disputes.adminReviews = listOf(pump)
+    viewModel.retry()
+    assertEquals(listOf(pump), viewModel.uiState.value.reviews)
+
+    // Completing the cancelled first load must not overwrite the newer result.
+    disputes.adminReviews = listOf(tent, pump)
+    firstGate.complete(Unit)
+    assertEquals(listOf(pump), viewModel.uiState.value.reviews)
+  }
+
+  @Test
   fun whileApplyingNothingElseCanBeSentAndTheDetailStays() {
     val viewModel = viewModel()
     viewModel.open("tent")

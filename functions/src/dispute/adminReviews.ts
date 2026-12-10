@@ -42,10 +42,14 @@ export interface AdminReview {
  * @param adminId the admin asking, already checked by `requireAdmin`.
  */
 export async function listAdminReviews(db: Firestore, adminId: string): Promise<AdminReview[]> {
-  const waiting = await db.collection(DISPUTES).where("stage", "==", ADMIN_REVIEW).get();
-  const open = waiting.docs
-    .filter((doc) => !doc.get("agreedAt"))
-    .sort((a, b) => escalationMillis(a.get("escalatesAt")) - escalationMillis(b.get("escalatesAt")));
+  const waiting = await db
+    .collection(DISPUTES)
+    .where("stage", "==", ADMIN_REVIEW)
+    .where("agreedAt", "==", null)
+    .get();
+  const open = waiting.docs.sort(
+    (a, b) => escalationMillis(a.get("escalatesAt")) - escalationMillis(b.get("escalatesAt")),
+  );
   const reviews = await Promise.all(open.map((doc) => reviewOf(db, doc.id, adminId)));
   return reviews.filter((review): review is AdminReview => review !== null);
 }

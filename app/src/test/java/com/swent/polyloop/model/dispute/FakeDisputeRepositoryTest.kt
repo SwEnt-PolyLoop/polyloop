@@ -495,6 +495,11 @@ class FakeDisputeRepositoryTest {
     assertEquals(error, repository.getAdminReviews().exceptionOrNull())
 
     repository.failure = null
+    val readError = IOException("reload failed")
+    repository.adminReviewsFailure = readError
+    assertEquals(readError, repository.getAdminReviews().exceptionOrNull())
+
+    repository.adminReviewsFailure = null
     uid = null
     assertTrue(repository.getAdminReviews().isFailure)
   }
