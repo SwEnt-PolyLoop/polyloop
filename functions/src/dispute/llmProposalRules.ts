@@ -14,10 +14,10 @@ import { JsonSchema, PromptPart } from "./splitAdvisor";
 export const PICKUP = "PICKUP";
 export const RETURN = "RETURN";
 const PHASES = [PICKUP, RETURN] as const;
-type Phase = (typeof PHASES)[number];
+export type Phase = (typeof PHASES)[number];
 
 /** Who took a photo, from the rental's point of view. */
-type Role = "lender" | "borrower";
+export type Role = "lender" | "borrower";
 const ROLES: readonly Role[] = ["lender", "borrower"];
 
 /**

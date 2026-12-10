@@ -31,7 +31,8 @@ import kotlinx.coroutines.flow.map
  * Functions, it does not check that the user is one of the rental's participants, nor the cap on
  * the number of proposals, and it opens a dispute without checking that the user is the lender or
  * that the rental is Returned, since it does not read rentals. When [failure] is set, every call
- * fails with it; an observer throws it when it subscribes or at the next change. When [gate] is
+ * fails with it; an observer throws it when it subscribes or at the next change.
+ * [adminReviewsFailure] fails only [getAdminReviews], and wins over [failure] there. When [gate] is
  * set, the suspending calls wait for it to complete, so tests can see a request in progress.
  * [clock] gives the current time, and the time of new proposals, agreements and escalations.
  */
@@ -39,8 +40,10 @@ class FakeDisputeRepository(
     disputes: List<Dispute> = emptyList(),
     private val currentUid: () -> String?,
     var failure: Throwable? = null,
+    var adminReviewsFailure: Throwable? = null,
     var gate: CompletableDeferred<Unit>? = null,
     private val clock: () -> Instant = { Instant.now() },
+    var adminReviews: List<AdminReview> = emptyList(),
 ) : DisputeRepository {
 
   private val stored = MutableStateFlow(disputes.associateBy { it.rentalId })
@@ -144,6 +147,17 @@ class FakeDisputeRepository(
         decided[rentalId] = decision
         put(dispute.copy(agreedAt = clock()))
       }
+    }
+  }
+
+  override suspend fun getAdminReviews(): Result<List<AdminReview>> {
+    gate?.await()
+    (adminReviewsFailure ?: failure)?.let {
+      return Result.failure(it)
+    }
+    return runCatching {
+      checkNotNull(currentUid()) { NOT_SIGNED_IN }
+      adminReviews.filter { stored.value[it.rentalId]?.isSettled != true }
     }
   }
 
