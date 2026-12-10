@@ -915,13 +915,6 @@
     <string name="admin_review_untitled">Untitled item</string>
     <string name="admin_review_deposit">Deposit · %1$d PP</string>
     <string name="admin_review_back">Back to the disputes</string>
-    <string name="admin_review_lender_pickup">Lender\'s pickup photos</string>
-    <string name="admin_review_borrower_pickup">Borrower\'s pickup photos</string>
-    <string name="admin_review_lender_return">Lender\'s return photos</string>
-    <string name="admin_review_borrower_return">Borrower\'s return photos</string>
-    <string name="admin_review_no_photos">No photos</string>
-    <string name="admin_review_photo_description">%1$s, photo %2$d</string>
-    <string name="admin_review_close_photo">Close photo</string>
     <string name="admin_review_split">Decide the split</string>
     <string name="admin_review_lender_gets">Lender gets</string>
     <string name="admin_review_borrower_gets">Borrower gets</string>

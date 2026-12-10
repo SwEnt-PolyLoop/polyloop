@@ -578,9 +578,6 @@ object C {
     const val admin_review_detail = "admin_review_detail"
     const val admin_review_title = "admin_review_title"
     const val admin_review_deposit = "admin_review_deposit"
-    const val admin_review_no_photos = "admin_review_no_photos"
-    const val admin_review_photo_viewer = "admin_review_photo_viewer"
-    const val admin_review_photo_viewer_close = "admin_review_photo_viewer_close"
     const val admin_review_lender_gets = "admin_review_lender_gets"
     const val admin_review_borrower_gets = "admin_review_borrower_gets"
     const val admin_review_apply_button = "admin_review_apply_button"
@@ -591,10 +588,6 @@ object C {
     const val admin_review_cancel_button = "admin_review_cancel_button"
     // Prefix: each queue row is tagged admin_review_row_ + rental id
     const val admin_review_row_ = "admin_review_row_"
-    // Prefix: each photo group is tagged admin_review_group_ + PHASE_ROLE, e.g. PICKUP_LENDER
-    const val admin_review_group_ = "admin_review_group_"
-    // Prefix: each photo is tagged admin_review_photo_ + PHASE_ROLE_index
-    const val admin_review_photo_ = "admin_review_photo_"
 
     // Both parties' condition photos in groups (Dispute, Admin review)
     const val condition_photos_no_photos = "condition_photos_no_photos"

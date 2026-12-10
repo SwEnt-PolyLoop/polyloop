@@ -130,10 +130,10 @@ class AdminReviewScreenTest {
     node(C.Tag.admin_review_title).assertTextEquals("Camping tent")
     node(C.Tag.admin_review_deposit)
         .assertTextEquals(context.getString(R.string.admin_review_deposit, 33))
-    node(C.Tag.admin_review_photo_ + "PICKUP_LENDER_0").performScrollTo().assertIsDisplayed()
-    node(C.Tag.admin_review_photo_ + "RETURN_BORROWER_0").performScrollTo().assertIsDisplayed()
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().assertIsDisplayed()
+    node(C.Tag.condition_photos_photo_ + "RETURN_BORROWER_0").performScrollTo().assertIsDisplayed()
     // The borrower's pickup photos and the lender's return photos are missing.
-    composeTestRule.onAllNodesWithTag(C.Tag.admin_review_no_photos).assertCountEquals(2)
+    composeTestRule.onAllNodesWithTag(C.Tag.condition_photos_no_photos).assertCountEquals(2)
   }
 
   @Test
@@ -141,11 +141,11 @@ class AdminReviewScreenTest {
     setScreen()
     openTent()
 
-    node(C.Tag.admin_review_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
-    node(C.Tag.admin_review_photo_viewer).assertIsDisplayed()
-    node(C.Tag.admin_review_photo_viewer_close).performClick()
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
+    node(C.Tag.photo_viewer).assertIsDisplayed()
+    node(C.Tag.photo_viewer_close).performClick()
 
-    node(C.Tag.admin_review_photo_viewer).assertDoesNotExist()
+    node(C.Tag.photo_viewer).assertDoesNotExist()
   }
 
   @Test
