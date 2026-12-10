@@ -12,6 +12,7 @@ import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.dispute.LlmProposal
 import com.swent.polyloop.model.dispute.LlmProposalStatus
 import com.swent.polyloop.model.dispute.Proposal
+import com.swent.polyloop.model.handover.FakeHandoverRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
@@ -78,6 +79,7 @@ class DisputeViewModelTest {
   private val dispatcher = UnconfinedTestDispatcher()
   private lateinit var disputes: FakeDisputeRepository
   private lateinit var rentals: FakeRentalRepository
+  private lateinit var handovers: FakeHandoverRepository
   private lateinit var auth: FakeAuthRepository
   private lateinit var connectivity: FakeConnectivityRepository
 
@@ -86,6 +88,7 @@ class DisputeViewModelTest {
     Dispatchers.setMain(dispatcher)
     disputes = fakeDisputes(open)
     rentals = FakeRentalRepository(listOf(pump))
+    handovers = FakeHandoverRepository(currentUid = "me")
     auth = FakeAuthRepository(signedInUser = me)
     connectivity = FakeConnectivityRepository()
   }
@@ -112,7 +115,7 @@ class DisputeViewModelTest {
   }
 
   private fun viewModel(rentalId: String = "pump", clock: () -> Instant = { now }) =
-      DisputeViewModel(rentalId, disputes, rentals, auth, connectivity, clock)
+      DisputeViewModel(rentalId, disputes, rentals, handovers, auth, connectivity, clock)
 
   // ---------- loading ----------
 
@@ -1166,7 +1169,7 @@ class DisputeViewModelTest {
   @Test
   fun factoryCreatesTheViewModel() {
     val vm =
-        DisputeViewModel.Factory("pump", disputes, rentals, auth, connectivity)
+        DisputeViewModel.Factory("pump", disputes, rentals, handovers, auth, connectivity)
             .create(DisputeViewModel::class.java)
 
     assertEquals("Bike pump", vm.uiState.value.itemTitle)
@@ -1174,7 +1177,7 @@ class DisputeViewModelTest {
 
   @Test(expected = IllegalArgumentException::class)
   fun factoryRejectsOtherViewModels() {
-    DisputeViewModel.Factory("pump", disputes, rentals, auth, connectivity)
+    DisputeViewModel.Factory("pump", disputes, rentals, handovers, auth, connectivity)
         .create(OtherViewModel::class.java)
   }
 

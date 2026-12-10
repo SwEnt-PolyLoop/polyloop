@@ -32,6 +32,7 @@ import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.dispute.Proposal
+import com.swent.polyloop.model.handover.FakeHandoverRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
@@ -516,6 +517,7 @@ class DisputeScreenTest {
             "pump",
             disputes,
             FakeRentalRepository(listOf(pump)),
+            FakeHandoverRepository(currentUid = "me"),
             FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me")),
             FakeConnectivityRepository(),
         )

@@ -13,9 +13,14 @@ import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.LlmProposal
 import com.swent.polyloop.model.dispute.LlmProposalChangedException
 import com.swent.polyloop.model.dispute.LlmProposalStatus
+import com.swent.polyloop.model.dispute.PhotoRole
 import com.swent.polyloop.model.dispute.ProposalChangedException
 import com.swent.polyloop.model.dispute.StageChangedException
+import com.swent.polyloop.model.handover.HandoverPhoto
+import com.swent.polyloop.model.handover.HandoverRepository
+import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
+import com.swent.polyloop.ui.components.ConditionPhoto
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.Job
@@ -93,6 +98,25 @@ enum class DisputeActionError {
   LLM_RETRY,
 }
 
+/**
+ * Both parties' pickup and return photos, shown as evidence.
+ *
+ * @property photos the photos taken by the lender or the borrower; one taken by anyone else is left
+ *   out.
+ * @property isLoading true until a list is given (also while offline, where [unavailableOffline]
+ *   takes precedence).
+ * @property loadFailed true when they could not be read (e.g. the rules refused); a retry loads
+ *   them again.
+ * @property unavailableOffline true while offline with no list given, since the phone has no copy
+ *   of them; they load again once back online.
+ */
+data class EvidenceState(
+    val photos: List<ConditionPhoto> = emptyList(),
+    val isLoading: Boolean = true,
+    val loadFailed: Boolean = false,
+    val unavailableOffline: Boolean = false,
+)
+
 /** How the dispute moved on to its current stage while the screen was open. */
 enum class EscalationNotice {
   /** The other person escalated it. */
@@ -129,6 +153,8 @@ enum class EscalationNotice {
  * accepted it, and null at the other stages. [isConfirmingReject] is true while the user is asked
  * to confirm rejecting it, which sends the dispute to admin review.
  *
+ * [evidence] holds both parties' condition photos, loaded once the rental is read.
+ *
  * What the other person did while the screen is open, never what the user did or what was there
  * when the screen opened: [offerUpdated] is true when they sent a new proposal, until the user
  * opens the split editor or sends something, or the dispute leaves direct settlement;
@@ -155,6 +181,7 @@ data class DisputeUiState(
     val escalationNotice: EscalationNotice? = null,
     val llmProposal: LlmProposalRow? = null,
     val isConfirmingReject: Boolean = false,
+    val evidence: EvidenceState = EvidenceState(),
     val actionError: DisputeActionError? = null,
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
@@ -281,6 +308,7 @@ class DisputeViewModel(
     private val rentalId: String,
     private val disputeRepository: DisputeRepository,
     private val rentalRepository: RentalRepository,
+    private val handoverRepository: HandoverRepository,
     private val authRepository: AuthRepository,
     connectivityRepository: ConnectivityRepository,
     private val clock: () -> Instant = { Instant.now() },
@@ -300,17 +328,31 @@ class DisputeViewModel(
   /** The other participant of the rental, once it is read. */
   private var otherUid: String? = null
 
+  /** The rental, once it is read: its lender and borrower sort the evidence photos. */
+  private var rental: Rental? = null
+
+  /** Collects the evidence photos once the rental is read. */
+  private var evidenceJob: Job? = null
+
   init {
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOnline = online) }
+        onConnectivity(online)
       }
     }
     observe()
   }
 
-  /** Loads the dispute again, e.g. after an error. */
+  /** Loads the dispute again, e.g. after an error. Leaves the evidence photos as they are. */
   fun retry() = observe()
+
+  /**
+   * Loads the evidence photos again, e.g. after an error. Does nothing before the rental is read.
+   */
+  fun retryEvidence() {
+    if (rental != null) observeEvidence()
+  }
 
   /**
    * Opens the split editor on the proposal on the table, or on 50/50 without one. Does nothing
@@ -507,6 +549,11 @@ class DisputeViewModel(
         return@launch
       }
       otherUid = if (uid == rental.ownerId) rental.borrowerId else rental.ownerId
+      // Read once: loading the dispute again does not load the photos again.
+      if (this@DisputeViewModel.rental == null) {
+        this@DisputeViewModel.rental = rental
+        observeEvidence()
+      }
       _uiState.update {
         it.copy(
             itemTitle = rental.listingTitle,
@@ -521,6 +568,54 @@ class DisputeViewModel(
           .catch { fail() }
           .collect { dispute -> if (dispute == null) fail() else show(dispute, uid) }
     }
+  }
+
+  /**
+   * Collects both parties' photos into [DisputeUiState.evidence], from scratch: a spinner online,
+   * or "unavailable offline" until a list is given, and the error when they cannot be read.
+   */
+  private fun observeEvidence() {
+    val rental = rental ?: return
+    evidenceJob?.cancel()
+    setEvidence(EvidenceState(unavailableOffline = !_uiState.value.isOnline))
+    evidenceJob = viewModelScope.launch {
+      handoverRepository
+          .observeRentalPhotos(rentalId)
+          .catch { setEvidence(EvidenceState(isLoading = false, loadFailed = true)) }
+          .collect { given ->
+            val photos = given.photos.mapNotNull { evidenceOf(it, rental) }
+            setEvidence(EvidenceState(photos = photos, isLoading = false))
+          }
+    }
+  }
+
+  /**
+   * Waiting photos say "unavailable offline" once offline, since the phone has none of them, and
+   * load again once back online.
+   */
+  private fun onConnectivity(online: Boolean) {
+    if (rental == null) return
+    val evidence = _uiState.value.evidence
+    if (!online && evidence.isLoading) {
+      setEvidence(evidence.copy(unavailableOffline = true))
+    } else if (online && evidence.unavailableOffline) {
+      observeEvidence()
+    }
+  }
+
+  private fun setEvidence(evidence: EvidenceState) = _uiState.update {
+    it.copy(evidence = evidence)
+  }
+
+  /** [photo] as evidence, by who took it in [rental]; null when neither party took it. */
+  private fun evidenceOf(photo: HandoverPhoto, rental: Rental): ConditionPhoto? {
+    val role =
+        when (photo.takenBy) {
+          rental.ownerId -> PhotoRole.LENDER
+          rental.borrowerId -> PhotoRole.BORROWER
+          else -> return null
+        }
+    return ConditionPhoto(photo.phase, role, photo.url, photo.takenAt)
   }
 
   private fun show(dispute: Dispute, uid: String) {
@@ -652,6 +747,7 @@ class DisputeViewModel(
       private val rentalId: String,
       private val disputeRepository: DisputeRepository,
       private val rentalRepository: RentalRepository,
+      private val handoverRepository: HandoverRepository,
       private val authRepository: AuthRepository,
       private val connectivityRepository: ConnectivityRepository,
   ) : ViewModelProvider.Factory {
@@ -664,6 +760,7 @@ class DisputeViewModel(
           rentalId,
           disputeRepository,
           rentalRepository,
+          handoverRepository,
           authRepository,
           connectivityRepository,
       )
