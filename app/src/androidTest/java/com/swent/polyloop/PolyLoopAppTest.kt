@@ -1258,9 +1258,9 @@ class PolyLoopAppTest {
     waitForTag(C.Tag.dispute_counter_button)
 
     // I counter with 50/50 and wait for the lender.
-    composeTestRule.onNodeWithTag(C.Tag.dispute_counter_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.dispute_counter_button).performScrollTo().performClick()
     composeTestRule.onNodeWithTag(C.Tag.dispute_split_lender_field).performTextReplacement("50")
-    composeTestRule.onNodeWithTag(C.Tag.dispute_split_send).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.dispute_split_send).performScrollTo().performClick()
     waitForTag(C.Tag.dispute_waiting)
 
     // The lender counters with 60, then changes it to 65 while my acceptance is on its way.
@@ -1268,14 +1268,14 @@ class PolyLoopAppTest {
     waitForTag(C.Tag.dispute_accept_button)
     val gate = CompletableDeferred<Unit>()
     disputes.gate = gate
-    composeTestRule.onNodeWithTag(C.Tag.dispute_accept_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.dispute_accept_button).performScrollTo().performClick()
     lenderProposes(65)
     gate.complete(Unit)
     waitForTag(C.Tag.dispute_proposal_error)
     assertNull(disputes.disputes.single().agreedAt)
 
     // I accept the new split.
-    composeTestRule.onNodeWithTag(C.Tag.dispute_accept_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.dispute_accept_button).performScrollTo().performClick()
     waitForTag(C.Tag.dispute_settled_pill)
     assertEquals(65, disputes.disputes.single().latestProposal?.lenderPercent)
   }

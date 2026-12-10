@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.e2e
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -10,13 +11,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.swent.polyloop.R
 import com.swent.polyloop.model.dispute.DisputeFields
 import com.swent.polyloop.model.dispute.DisputeStage
+import com.swent.polyloop.model.handover.HandoverFields
+import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.rental.RentalFields
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.navigation.Screen
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -25,7 +30,7 @@ import org.junit.runner.RunWith
 class DisputeEndToEndTest : EndToEndTestBase() {
 
   @Test
-  fun anOpenDisputeKeepsTheChatOpenAndShowsTheLendersProposal() {
+  fun anOpenDisputeKeepsTheChatOpenAndShowsTheLendersProposalAndBothPartiesPhotos() {
     seedProfile(lenderId, LENDER_NAME)
     val listing = seedListing()
     val uid = signInWithoutTheUi()
@@ -41,6 +46,8 @@ class DisputeEndToEndTest : EndToEndTestBase() {
             extra = mapOf(RentalFields.DEPOSIT to DEPOSIT),
         )
     seedDispute(rentalId)
+    seedPhoto(rentalId, lenderId, HandoverPhase.PICKUP)
+    seedPhoto(rentalId, uid, HandoverPhase.RETURN)
     setApp()
     val row = C.Tag.my_rentals_row_ + rentalId
 
@@ -91,6 +98,44 @@ class DisputeEndToEndTest : EndToEndTestBase() {
         )
     composeTestRule.onNodeWithTag(C.Tag.dispute_escalate_button).assertIsEnabled()
     // Accepting, countering and escalating call Cloud Functions: not covered yet.
+
+    // The evidence: the lender's pickup photo and my return photo, each in its group; a tap shows
+    // it full screen with the day it was taken, until closed.
+    val lenderPickup = C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0"
+    waitForTag(lenderPickup)
+    waitForTag(C.Tag.condition_photos_photo_ + "RETURN_BORROWER_0")
+    // performScrollTo only scrolls the photo row, not the screen: bring the group into view first.
+    composeTestRule.onNodeWithTag(C.Tag.condition_photos_group_ + "PICKUP_LENDER").performScrollTo()
+    composeTestRule.onNodeWithTag(lenderPickup).performScrollTo().performClick()
+    val day = formatDay(photoTakenAt.atZone(ZoneId.systemDefault()).toLocalDate())
+    waitForTag(C.Tag.photo_viewer)
+    composeTestRule
+        .onNodeWithTag(C.Tag.photo_viewer_label)
+        .assertTextEquals(context.getString(R.string.photo_label_pickup, day))
+    composeTestRule.onNodeWithTag(C.Tag.photo_viewer_close).performClick()
+    waitForNone(hasTestTag(C.Tag.photo_viewer))
+    assertRoute(Screen.Dispute)
+  }
+
+  /** When the seeded condition photos were taken. */
+  private val photoTakenAt = Instant.parse("2026-12-01T14:02:00Z")
+
+  /**
+   * A condition photo of [rentalId] taken by [takenBy] in [phase], as the upload queue writes it.
+   */
+  private fun seedPhoto(rentalId: String, takenBy: String, phase: HandoverPhase) {
+    val path =
+        "${HandoverFields.RENTALS}/$rentalId/${HandoverFields.PHOTOS}/${takenBy}_${phase.name}_0"
+    FirebaseEmulator.createDocumentAsAdmin(
+        path,
+        mapOf(
+            HandoverFields.TAKEN_BY to takenBy,
+            HandoverFields.PHASE to phase.name,
+            HandoverFields.TAKEN_AT to timestamp(photoTakenAt),
+            HandoverFields.URL to "https://photos.test/${takenBy}_${phase.name}",
+        ),
+    )
+    trackDocument(path)
   }
 
   /**

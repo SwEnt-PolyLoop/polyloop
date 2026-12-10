@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.dispute
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -31,11 +32,15 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
+import com.swent.polyloop.model.dispute.PhotoRole
 import com.swent.polyloop.model.dispute.Proposal
+import com.swent.polyloop.model.handover.FakeHandoverRepository
+import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.ConditionPhoto
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.io.IOException
@@ -91,6 +96,7 @@ class DisputeScreenTest {
                     onDismissEscalate = { calls += "dismissEscalate" },
                     onEscalate = { calls += "escalate" },
                     onRetry = { calls += "retry" },
+                    onRetryEvidence = { calls += "retryEvidence" },
                 ),
             today = today,
         )
@@ -550,6 +556,101 @@ class DisputeScreenTest {
         )
   }
 
+  // ---------- evidence card ----------
+
+  private val lenderPickup =
+      ConditionPhoto(HandoverPhase.PICKUP, PhotoRole.LENDER, "https://photos.test/1", at)
+  private val borrowerReturn =
+      ConditionPhoto(HandoverPhase.RETURN, PhotoRole.BORROWER, "https://photos.test/2", at)
+  private val withPhotos =
+      open.copy(evidence = EvidenceState(listOf(lenderPickup, borrowerReturn), isLoading = false))
+
+  @Test
+  fun evidenceShowsBothPartiesPhotosByPhase() {
+    setContent(withPhotos)
+
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().assertIsDisplayed()
+    node(C.Tag.condition_photos_photo_ + "RETURN_BORROWER_0").performScrollTo().assertIsDisplayed()
+    node(C.Tag.dispute_evidence_incomplete).assertDoesNotExist()
+  }
+
+  @Test
+  fun evidenceThatMayBeIncompleteSaysSoAboveThePhotos() {
+    setContent(withPhotos.copy(evidence = withPhotos.evidence.copy(mayBeIncomplete = true)))
+
+    node(C.Tag.dispute_evidence_incomplete)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.dispute_evidence_incomplete))
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun evidenceShowsASpinnerWhileLoading() {
+    setContent(open.copy(evidence = EvidenceState()))
+
+    node(C.Tag.dispute_evidence_loading).assertIsDisplayed()
+    node(C.Tag.condition_photos_group_ + "PICKUP_LENDER").assertDoesNotExist()
+  }
+
+  @Test
+  fun aFailedLoadOffersRetry() {
+    setContent(withPhotos.copy(evidence = withPhotos.evidence.copy(loadFailed = true)))
+
+    node(C.Tag.photos_load_error).performScrollTo().assertIsDisplayed()
+    node(C.Tag.condition_photos_group_ + "PICKUP_LENDER").assertDoesNotExist()
+    node(C.Tag.photos_retry_button).performScrollTo().performClick()
+    assertEquals(listOf("retryEvidence"), calls)
+  }
+
+  @Test
+  fun offlineWithNothingCachedSaysUnavailable() {
+    setContent(open.copy(isOnline = false, evidence = EvidenceState(unavailableOffline = true)))
+
+    node(C.Tag.dispute_evidence_offline).assertTextEquals(string(R.string.dispute_evidence_offline))
+    node(C.Tag.dispute_evidence_loading).assertDoesNotExist()
+    node(C.Tag.photos_retry_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun tappingAPhotoShowsItFullScreen() {
+    setContent(withPhotos)
+
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
+    node(C.Tag.photo_viewer).assertIsDisplayed()
+    node(C.Tag.photo_viewer_close).performClick()
+
+    node(C.Tag.photo_viewer).assertDoesNotExist()
+  }
+
+  @Test
+  fun aPhotoGoneFromTheListIsNotReopenedWhenItComesBack() {
+    val state = mutableStateOf(withPhotos)
+    composeTestRule.setContent {
+      PolyLoopTheme { DisputeContent(state.value, DisputeActions(), today) }
+    }
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
+    node(C.Tag.photo_viewer).assertExists()
+
+    // The photos fail to load, then load again after Retry.
+    state.value = withPhotos.copy(evidence = EvidenceState(isLoading = false, loadFailed = true))
+    node(C.Tag.photo_viewer).assertDoesNotExist()
+    state.value = withPhotos
+
+    node(C.Tag.photo_viewer).assertDoesNotExist()
+  }
+
+  @Test
+  fun evidenceIsOnlyShownWhileSettling() {
+    val state = mutableStateOf(withPhotos.copy(isSettled = true))
+    composeTestRule.setContent {
+      PolyLoopTheme { DisputeContent(state.value, DisputeActions(), today) }
+    }
+    node(C.Tag.dispute_evidence_card).assertExists()
+
+    state.value = withPhotos.copy(stage = DisputeStage.ADMIN_REVIEW)
+    node(C.Tag.dispute_evidence_card).assertDoesNotExist()
+  }
+
   // ---------- whole paths ----------
 
   private val pump =
@@ -596,6 +697,7 @@ class DisputeScreenTest {
             "pump",
             disputes,
             FakeRentalRepository(listOf(pump)),
+            FakeHandoverRepository(currentUid = "me"),
             FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me")),
             FakeConnectivityRepository(),
         )

@@ -60,6 +60,16 @@
     <dimen name="auth_tab_min_height">48dp</dimen>
     <dimen name="auth_field_min_height">62dp</dimen>
     <dimen name="auth_button_min_height">52dp</dimen>
+    <!-- Both parties' condition photos in groups (Dispute, Admin review) -->
+    <dimen name="condition_photos_size">88dp</dimen>
+    <dimen name="condition_photos_corner">8dp</dimen>
+    <dimen name="condition_photos_spacing">8dp</dimen>
+    <dimen name="condition_photos_group_spacing">16dp</dimen>
+    <!-- A photo shown full screen: around its close button and its label -->
+    <dimen name="photo_viewer_close_padding">8dp</dimen>
+    <dimen name="photo_viewer_label_padding">16dp</dimen>
+    <!-- Between the "could not load the photos" text and its Retry button -->
+    <dimen name="photos_load_error_spacing">12dp</dimen>
     <!-- Create listing: around the form, and around the card that replaces it at the limit -->
     <dimen name="create_listing_padding">16dp</dimen>
     <!-- Create listing at the limit of listings per user (Figma frame 09b) -->

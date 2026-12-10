@@ -498,6 +498,7 @@ private fun PolyLoopScaffold(
                         rentalId = entry.stringArg(Screen.ARG_RENTAL_ID),
                         disputeRepository = RepositoryProvider.disputeRepository,
                         rentalRepository = RepositoryProvider.rentalRepository,
+                        handoverRepository = RepositoryProvider.handoverRepository,
                         authRepository = RepositoryProvider.authRepository,
                         connectivityRepository = RepositoryProvider.connectivityRepository,
                     )

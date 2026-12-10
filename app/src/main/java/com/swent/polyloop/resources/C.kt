@@ -404,17 +404,12 @@ object C {
     const val handover_photos_status = "handover_photos_status"
     const val handover_photo_not_synced = "handover_photo_not_synced"
     const val handover_photos_refused = "handover_photos_refused"
-    const val handover_photos_error = "handover_photos_error"
-    const val handover_photos_retry_button = "handover_photos_retry_button"
     const val handover_not_pickup_day = "handover_not_pickup_day"
     const val handover_pickup_needs_connection = "handover_pickup_needs_connection"
     const val handover_pickup_day_retry = "handover_pickup_day_retry"
     const val handover_not_return_day = "handover_not_return_day"
     const val handover_return_needs_connection = "handover_return_needs_connection"
     const val handover_return_day_retry = "handover_return_day_retry"
-    const val handover_photo_viewer = "handover_photo_viewer"
-    const val handover_photo_viewer_close = "handover_photo_viewer_close"
-    const val handover_photo_viewer_label = "handover_photo_viewer_label"
     const val handover_deposit_label = "handover_deposit_label"
     const val handover_deposit = "handover_deposit"
     const val handover_code_card = "handover_code_card"
@@ -526,6 +521,9 @@ object C {
     // Prefix: each step of the stepper is tagged dispute_step_ + stage name
     const val dispute_step_ = "dispute_step_"
     const val dispute_evidence_card = "dispute_evidence_card"
+    const val dispute_evidence_loading = "dispute_evidence_loading"
+    const val dispute_evidence_offline = "dispute_evidence_offline"
+    const val dispute_evidence_incomplete = "dispute_evidence_incomplete"
     const val dispute_proposal_card = "dispute_proposal_card"
     const val dispute_proposal_title = "dispute_proposal_title"
     const val dispute_split_bar = "dispute_split_bar"
@@ -590,9 +588,6 @@ object C {
     const val admin_review_detail = "admin_review_detail"
     const val admin_review_title = "admin_review_title"
     const val admin_review_deposit = "admin_review_deposit"
-    const val admin_review_no_photos = "admin_review_no_photos"
-    const val admin_review_photo_viewer = "admin_review_photo_viewer"
-    const val admin_review_photo_viewer_close = "admin_review_photo_viewer_close"
     const val admin_review_lender_gets = "admin_review_lender_gets"
     const val admin_review_borrower_gets = "admin_review_borrower_gets"
     const val admin_review_apply_button = "admin_review_apply_button"
@@ -603,10 +598,22 @@ object C {
     const val admin_review_cancel_button = "admin_review_cancel_button"
     // Prefix: each queue row is tagged admin_review_row_ + rental id
     const val admin_review_row_ = "admin_review_row_"
-    // Prefix: each photo group is tagged admin_review_group_ + PHASE_ROLE, e.g. PICKUP_LENDER
-    const val admin_review_group_ = "admin_review_group_"
-    // Prefix: each photo is tagged admin_review_photo_ + PHASE_ROLE_index
-    const val admin_review_photo_ = "admin_review_photo_"
+
+    // Both parties' condition photos in groups (Dispute, Admin review)
+    const val condition_photos_no_photos = "condition_photos_no_photos"
+    // Prefix: each photo group is tagged condition_photos_group_ + PHASE_ROLE, e.g. PICKUP_LENDER
+    const val condition_photos_group_ = "condition_photos_group_"
+    // Prefix: each photo is tagged condition_photos_photo_ + PHASE_ROLE_index
+    const val condition_photos_photo_ = "condition_photos_photo_"
+
+    // The error of photos that could not be loaded, shared by Handover and Dispute
+    const val photos_load_error = "photos_load_error"
+    const val photos_retry_button = "photos_retry_button"
+
+    // The photo viewer shared by Handover, Dispute and Admin review
+    const val photo_viewer = "photo_viewer"
+    const val photo_viewer_close = "photo_viewer_close"
+    const val photo_viewer_label = "photo_viewer_label"
 
     const val dummy_screen = "dummy_screen"
     const val dummy_screen_text = "dummy_screen_text"
