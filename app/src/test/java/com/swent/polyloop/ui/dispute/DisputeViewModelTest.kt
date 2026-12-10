@@ -1262,6 +1262,37 @@ class DisputeViewModelTest {
     assertFalse(vm.uiState.value.evidence.loadFailed)
   }
 
+  @Test
+  fun offlineShowsTheCachedPhotos() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+    handovers.photos = listOf(photo("a", "lender", HandoverPhase.PICKUP))
+
+    val evidence = viewModel().uiState.value.evidence
+
+    assertEquals(1, evidence.photos.size)
+    assertFalse(evidence.unavailableOffline)
+    assertFalse(evidence.isLoading)
+  }
+
+  @Test
+  fun offlineWithNothingCachedSaysUnavailable() {
+    connectivity.setOnline(false)
+    handovers.rentalPhotosFromServer = false
+
+    assertTrue(viewModel().uiState.value.evidence.unavailableOffline)
+  }
+
+  @Test
+  fun goingOfflineWhileThePhotosLoadSaysUnavailable() {
+    handovers.rentalPhotosFromServer = false
+    val vm = viewModel()
+
+    connectivity.setOnline(false)
+
+    assertTrue(vm.uiState.value.evidence.unavailableOffline)
+  }
+
   // ---------- factory ----------
 
   @Test
