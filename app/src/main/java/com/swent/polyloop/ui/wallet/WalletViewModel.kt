@@ -7,16 +7,16 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
 import com.swent.polyloop.model.connectivity.ConnectivityRepository
+import com.swent.polyloop.model.connectivity.UNREACHABLE_AFTER_MS
+import com.swent.polyloop.model.connectivity.onlineFor
 import com.swent.polyloop.model.wallet.Wallet
 import com.swent.polyloop.model.wallet.WalletRepository
 import com.swent.polyloop.model.wallet.WalletTransaction
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -232,17 +232,15 @@ class WalletViewModel(
       // A child of this job, so a restart (retry) cancels it and starts a new wait.
       launch {
         // Counts only while online, and starts again each time the phone comes back online.
-        connectivityRepository.isOnline.collectLatest { online ->
-          if (!online) {
-            _uiState.update { it.copy(isUnreachable = false) }
-            return@collectLatest
-          }
-          delay(UNREACHABLE_AFTER_MS)
+        connectivityRepository.onlineFor(UNREACHABLE_AFTER_MS).collect { unreachable ->
           _uiState.update {
-            // Ignored once both are known or an error is shown; known values are never touched.
-            if (it.errorMsg == null && (it.wallet == null || it.history == null)) {
-              it.copy(isUnreachable = true)
-            } else it
+            when {
+              !unreachable -> it.copy(isUnreachable = false)
+              // Ignored once both are known or an error is shown; known values are never touched.
+              it.errorMsg == null && (it.wallet == null || it.history == null) ->
+                  it.copy(isUnreachable = true)
+              else -> it
+            }
           }
         }
       }
@@ -292,15 +290,6 @@ class WalletViewModel(
   }
 
   private companion object {
-    /**
-     * How long the wallet or the history may stay unknown before the screen calls the server
-     * unreachable. A first answer on a working connection takes a few seconds at most, even on a
-     * bad mobile one, while a captive-portal Wi-Fi or a router without internet never answers, so a
-     * longer wait only keeps the spinner on dead Wi-Fi. Being wrong is cheap: a confirmed snapshot
-     * that arrives later shows the real values at once.
-     */
-    const val UNREACHABLE_AFTER_MS = 10_000L
-
     /** Newest first; for the same date, the highest id first, so the order is deterministic. */
     val NEWEST_FIRST = compareByDescending<WalletTransaction> { it.date }.thenByDescending { it.id }
   }
