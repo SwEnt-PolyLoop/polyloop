@@ -35,6 +35,7 @@ export { draftLlmProposal } from "./dispute/draftLlmProposal";
 export { acceptLlmProposal } from "./dispute/acceptLlmProposal";
 export { rejectLlmProposal } from "./dispute/rejectLlmProposal";
 export { retryLlmProposal } from "./dispute/retryLlmProposal";
+export { applyAdminDecision } from "./dispute/applyAdminDecision";
 export { submitReview } from "./review/submitReview";
 export { deleteListing } from "./listing/deleteListing";
 export { rechargeWallet } from "./wallet/rechargeWallet";

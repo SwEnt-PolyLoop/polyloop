@@ -104,6 +104,12 @@ class DisputeRepositoryFirestoreTest {
     assertCalled("retryLlmProposal", mapOf("rentalId" to "r1"))
   }
 
+  @Test
+  fun applyAdminDecisionSendsTheSplit() = runTest {
+    assertTrue(repository.applyAdminDecision("r1", 55).isSuccess)
+    assertCalled("applyAdminDecision", mapOf("rentalId" to "r1", "lenderPercent" to 55))
+  }
+
   /** Makes the next call refused with [code] and [details], as an HttpsError from a Function. */
   private fun refusedWith(
       details: Any?,
@@ -135,6 +141,14 @@ class DisputeRepositoryFirestoreTest {
             repository.retryLlmProposal("r1"),
         )
         .forEach { assertTrue(it.exceptionOrNull() is LlmProposalChangedException) }
+  }
+
+  @Test
+  fun anAdminDecisionOnADisputeDecidedMeanwhileIsAStageChange() = runTest {
+    // E.g. another admin decided it first.
+    refusedWith(mapOf("reason" to "STAGE_CHANGED"))
+
+    assertTrue(repository.applyAdminDecision("r1", 55).exceptionOrNull() is StageChangedException)
   }
 
   @Test

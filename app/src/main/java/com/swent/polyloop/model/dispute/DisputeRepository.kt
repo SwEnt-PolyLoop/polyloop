@@ -6,9 +6,10 @@ import com.swent.polyloop.model.handover.RentalChangedException
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The disputes of the rentals the signed-in user takes part in. The app only sends proposals and
- * requests; Cloud Functions open and move the dispute on and split the deposit. Every action but
- * [openDispute] also fails if the rental is no longer disputed.
+ * The disputes of the rentals the signed-in user takes part in, and an admin's decision on the
+ * disputes waiting for one. The app only sends proposals and requests; Cloud Functions open and
+ * move the dispute on and split the deposit. Every action but [openDispute] also fails if the
+ * rental is no longer disputed.
  */
 interface DisputeRepository {
 
@@ -91,6 +92,18 @@ interface DisputeRepository {
    * attempt is left ([MAX_LLM_ATTEMPTS]), or it cannot be sent.
    */
   suspend fun retryLlmProposal(rentalId: String): Result<Unit>
+
+  /**
+   * Decides, as the signed-in admin, the split of a dispute waiting for an admin
+   * ([DisputeStage.ADMIN_REVIEW]), giving [lenderPercent] percent of the deposit to the lender: the
+   * dispute is settled, the rental closes and the deposit is split, as after an agreement. The
+   * decision is final. The same admin sending the same split again succeeds without a change, so a
+   * retry after a lost answer is harmless. Fails with [StageChangedException] if the dispute is not
+   * in admin review, or is settled otherwise (e.g. another admin decided it meanwhile). Also fails
+   * if nobody is signed in, the user is not an admin or takes part in the rental, [lenderPercent]
+   * is not from 0 to 100, the dispute does not exist, or it cannot be sent.
+   */
+  suspend fun applyAdminDecision(rentalId: String, lenderPercent: Int): Result<Unit>
 }
 
 /** Thrown when the user accepts a proposal that is no longer the one on the table. */

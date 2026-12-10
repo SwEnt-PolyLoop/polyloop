@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.map
  * "Firestore schema" in docs/ARCHITECTURE.md). The app only reads it; proposals, agreements and
  * escalations go through the Cloud Functions `proposeSplit`, `acceptSplit` and `escalateDispute`,
  * the answers to the LLM proposal through `acceptLlmProposal`, `rejectLlmProposal` and
- * `retryLlmProposal`, and opening one through `openDispute`, which act as the signed-in user and
- * are the only writers of disputes.
+ * `retryLlmProposal`, opening one through `openDispute`, and an admin's decision through
+ * `applyAdminDecision`, which act as the signed-in user and are the only writers of disputes.
  *
  * @param db the Firestore database.
  * @param functions gives the Cloud Functions client. A provider, not an instance, so that Firebase
@@ -80,6 +80,12 @@ class DisputeRepositoryFirestore(
 
   override suspend fun retryLlmProposal(rentalId: String): Result<Unit> =
       callFunction("retryLlmProposal", mapOf("rentalId" to rentalId))
+
+  override suspend fun applyAdminDecision(rentalId: String, lenderPercent: Int): Result<Unit> =
+      callFunction(
+          "applyAdminDecision",
+          mapOf("rentalId" to rentalId, "lenderPercent" to lenderPercent),
+      )
 
   /**
    * Calls the Cloud Function [name] with [data]. A refusal or a lost connection is a failure; a

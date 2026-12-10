@@ -1570,6 +1570,12 @@ class FirestoreRulesTest {
           assertDenied {
             dispute.update("llmProposal", mapOf("status" to "PENDING", "attempt" to 2)).await()
           }
+          // An admin's decision goes through applyAdminDecision only.
+          assertDenied {
+            dispute
+                .update("adminDecision", mapOf("adminId" to account.uid, "lenderPercent" to 100))
+                .await()
+          }
           assertDenied { dispute.delete().await() }
           assertDenied { noDispute.set(mapOf("stage" to "SETTLE")).await() }
         }
