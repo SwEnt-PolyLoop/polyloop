@@ -37,18 +37,46 @@ interface ListingRepository {
    * id gets a new one. An id that is not a valid document id fails with an
    * IllegalArgumentException.
    *
+   * A new listing raises its owner's listing count in the same write, as the Security Rules
+   * require; a retry of a listing already saved at its id does not count it again.
+   *
    * Fails with an IllegalArgumentException, before anything is uploaded, if the listing cannot be
-   * published (see [Listing.canPublish]). Fails with the cause if a photo cannot be uploaded or the
-   * listing cannot be saved, and with a TimeoutException if the server has not confirmed the save
-   * in time (offline, or the connection dropped): Firestore still sends it later, so a retry must
-   * use the same id. Nothing is saved on the other failures, but photos already uploaded stay in
-   * Storage.
+   * published (see [Listing.canPublish]) or its ownerId is blank or contains "/". Before anything
+   * is uploaded, a listing with a given id is read from the server, to tell a retry of a listing
+   * already saved (or whose earlier save still waits on the phone, which that read shows too) from
+   * a new one, and fails with the cause if it cannot be read. For a new listing, the owner's
+   * profile is then read from the server: fails with the cause if it cannot be read, with a
+   * [ListingCountUnreadableException] if there is none or its count is not stored as an integer
+   * from 0 up, and with a [ListingLimitReachedException] if the owner already has
+   * [Listing.MAX_LISTINGS_PER_USER] listings. Fails with the cause if a photo cannot be uploaded or
+   * the listing cannot be saved, and with a TimeoutException if the server has not confirmed the
+   * save in time (offline, or the connection dropped): Firestore still sends it later, so a retry
+   * must use the same id. If the server refuses a new listing, the uploaded photos are deleted
+   * (once; a photo that cannot be deleted, or whose listing cannot be read again, stays in
+   * Storage), and it fails with a [ListingLimitReachedException] if the owner reached the limit
+   * meanwhile, else with the cause. A retry whose earlier save, still waiting when the retry read
+   * it, was refused later (e.g. another phone published the 10th listing meanwhile) is refused too,
+   * as it does not count the listing, and its photos are deleted the same way. The photos are kept
+   * if a listing exists at that id when read again, such as someone else's: they are its own.
+   * Photos uploaded before a photo upload fails stay in Storage.
    */
   suspend fun createListing(
       listing: Listing,
       addresses: ListingAddresses,
       photos: List<Uri>,
   ): Result<String>
+
+  /**
+   * How many listings [ownerId] has created, as counted in their profile, to tell them before they
+   * fill in the form that they reached [Listing.MAX_LISTINGS_PER_USER]. Read from the server, or
+   * from the cache when the server cannot be reached, so it may be out of date: [createListing]
+   * checks the count again on the server. A missing count is 0. Fails with an
+   * IllegalArgumentException for a blank id or one containing "/", with a
+   * [ListingCountUnreadableException] if there is no profile or its count is not stored as an
+   * integer from 0 up, with a TimeoutException if the read takes too long, and with the cause if it
+   * cannot be read, e.g. offline with nothing in the cache.
+   */
+  suspend fun getListingCount(ownerId: String): Result<Int>
 
   /**
    * The exact addresses of the listing with this [id], which only its owner can read. Null if it
@@ -80,6 +108,26 @@ interface ListingRepository {
       addresses: ListingAddresses,
       photos: List<String>,
   ): Result<Unit> = Result.failure(UnsupportedOperationException("updateListing"))
+
+  /**
+   * Sets the status of the owner's listing with this [id] and changes nothing else:
+   * [ListingStatus.DRAFT] hides it from Browse and stops new requests, while its rentals and
+   * pending requests carry on; [ListingStatus.PUBLISHED] shows it again. Fails with the cause if
+   * the server refuses it or has not confirmed it within the write timeout (it may still be saved
+   * later). Fails by default, for the test repositories that do not implement it.
+   */
+  suspend fun setStatus(id: String, status: ListingStatus): Result<Unit> =
+      Result.failure(UnsupportedOperationException("setStatus"))
+
+  /**
+   * Deletes the owner's listing with this [id] through the `deleteListing` Cloud Function, which
+   * also declines every request waiting on it and gives their held prices back. A listing already
+   * deleted succeeds. Fails with the cause if the server refuses it (someone else's listing, or a
+   * booked one, whose accepted rental ends today or later) or cannot be reached; nothing changes
+   * then. Fails by default, for the test repositories that do not implement it.
+   */
+  suspend fun deleteListing(id: String): Result<Unit> =
+      Result.failure(UnsupportedOperationException("deleteListing"))
 
   /**
    * The listings put up by [ownerId], whatever their status (their owner also sees drafts), in no

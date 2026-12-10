@@ -270,14 +270,14 @@ describe("acceptLlmProposal", () => {
 });
 
 describe("rejectLlmProposal", () => {
-  it("sends a ready or a failed proposal to court, with the caller and a chat message", async () => {
+  it("sends a ready or a failed proposal to admin review, with the caller and a chat message", async () => {
     for (const proposal of [ready(), failed(3)]) {
       const { id, who } = await escalated(proposal);
 
       await rejectLlmProposal(db, who.borrower, id);
 
       expect(await dispute(id)).toMatchObject({
-        stage: "COURT",
+        stage: "ADMIN_REVIEW",
         escalatedBy: who.borrower,
         agreedAt: null,
         llmProposal: proposal,
@@ -298,7 +298,7 @@ describe("rejectLlmProposal", () => {
 
     await rejectLlmProposal(db, who.lender, id);
 
-    expect(await dispute(id)).toMatchObject({ stage: "COURT", agreedAt: null });
+    expect(await dispute(id)).toMatchObject({ stage: "ADMIN_REVIEW", agreedAt: null });
   });
 
   it("refuses a pending proposal as changed: the other party asked for a new attempt", async () => {
@@ -341,8 +341,8 @@ describe("rejectLlmProposal", () => {
       reason: { code: "failed-precondition", details: { reason: "STAGE_CHANGED" } },
     });
     const after = await dispute(id);
-    // Either settled on the LLM proposal, or in court: never both.
-    expect(after?.stage === "COURT").toBe(!after?.agreedAt);
+    // Either settled on the LLM proposal, or in admin review: never both.
+    expect(after?.stage === "ADMIN_REVIEW").toBe(!after?.agreedAt);
     expect(await systemMessages(id)).toHaveLength(1);
   });
 
@@ -359,8 +359,8 @@ describe("rejectLlmProposal", () => {
     const loser = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
     expect(["STAGE_CHANGED", "LLM_PROPOSAL_CHANGED"]).toContain(loser.reason.details?.reason);
     const after = await dispute(id);
-    // Either in court with the failed proposal, or waiting for the second attempt: never both.
-    expect(after?.stage === "COURT").toBe(after?.llmProposal.status === "FAILED");
+    // Either in admin review with the failed proposal, or waiting for the second attempt: never both.
+    expect(after?.stage === "ADMIN_REVIEW").toBe(after?.llmProposal.status === "FAILED");
   });
 });
 
@@ -465,7 +465,7 @@ describe("every answer", () => {
     for (const answer of answers) {
       for (const fields of [
         { stage: "SETTLE" },
-        { stage: "COURT" },
+        { stage: "ADMIN_REVIEW" },
         { agreedAt: Timestamp.fromDate(NOW) },
       ]) {
         const { id, who } = await escalated(failed(1), fields);

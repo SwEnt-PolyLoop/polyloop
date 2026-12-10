@@ -204,7 +204,7 @@ describe("the whole LLM proposal stage", () => {
     });
   });
 
-  it("retries a failed proposal, then sends the dispute to court when a party rejects", async () => {
+  it("retries a failed proposal, then sends the dispute to admin review when a party rejects", async () => {
     const id = await disputed();
     await escalateDispute.run(asUser(LENDER, { rentalId: id }));
     // No model is configured in the tests: the proposal fails as draftLlmProposal would write it.
@@ -223,6 +223,6 @@ describe("the whole LLM proposal stage", () => {
 
     expect(retried).toEqual({});
     expect(rejected).toEqual({});
-    expect(await dispute(id)).toMatchObject({ stage: "COURT", escalatedBy: BORROWER });
+    expect(await dispute(id)).toMatchObject({ stage: "ADMIN_REVIEW", escalatedBy: BORROWER });
   });
 });

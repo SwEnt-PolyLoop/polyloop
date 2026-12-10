@@ -48,6 +48,15 @@ interface RentalRepository {
   fun observeRentalsAsLender(uid: String): Flow<List<Rental>>
 
   /**
+   * The rentals of the listing [listingId] lent by [ownerId], whatever their status, read once from
+   * the server and never from the phone's cache, so what is counted or checked on them is up to
+   * date. Fails with the cause if the server cannot be reached, offline included. Fails by default,
+   * for the test repositories that do not implement it.
+   */
+  suspend fun getListingRentals(listingId: String, ownerId: String): Result<List<Rental>> =
+      Result.failure(UnsupportedOperationException("getListingRentals"))
+
+  /**
    * The rental with this [id], read once, or null if there is none. Fails with the cause if it
    * cannot be read.
    */

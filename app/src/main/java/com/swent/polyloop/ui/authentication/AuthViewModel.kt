@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.model.auth.AuthError
 import com.swent.polyloop.model.auth.AuthRepository
-import com.swent.polyloop.model.auth.AuthRepositoryFirebase
 import com.swent.polyloop.model.auth.AuthResult
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.EpflEmail
@@ -207,9 +206,12 @@ class AuthViewModel(
     it.copy(password = password, error = null)
   }
 
-  /** Switches between the log-in and sign-up forms, keeping what was typed. */
+  /**
+   * Switches between the log-in and sign-up forms, keeping what was typed. Tapping the form already
+   * shown changes nothing, so its error stays until the user has read it.
+   */
   fun switchMode(mode: AuthMode) = _uiState.update {
-    it.copy(mode = mode, error = null, hasAttemptedSubmit = false)
+    if (it.mode == mode) it else it.copy(mode = mode, error = null, hasAttemptedSubmit = false)
   }
 
   /** Logs in or signs up, depending on the mode. Only marks the attempt if a field is invalid. */
@@ -505,7 +507,7 @@ class AuthViewModel(
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
   class Factory(
-      private val authRepository: AuthRepository = AuthRepositoryFirebase(),
+      private val authRepository: AuthRepository = RepositoryProvider.authRepository,
       private val profileRepository: ProfileRepository = RepositoryProvider.profileRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {

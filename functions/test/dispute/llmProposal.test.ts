@@ -273,7 +273,7 @@ describe("when nothing is asked", () => {
       // Its own result.
       [after, { ...after, llmProposal: { ...pending, status: "READY", lenderPercent: 60 } }],
       // Not in the LLM proposal stage, or no proposal at all.
-      [SETTLING, { ...after, stage: "COURT" }],
+      [SETTLING, { ...after, stage: "ADMIN_REVIEW" }],
       [SETTLING, { ...after, llmProposal: undefined }],
       [SETTLING, { ...after, llmProposal: { status: "PENDING", attempt: "1" } }],
     ];
@@ -301,7 +301,7 @@ describe("when nothing is asked", () => {
 
   it("writes nothing when the dispute no longer waits for this attempt", async () => {
     const movedOn = [
-      { stage: "COURT" },
+      { stage: "ADMIN_REVIEW" },
       { agreedAt: Timestamp.now() },
       { llmProposal: { status: "PENDING", attempt: 2 } },
     ];
@@ -318,10 +318,10 @@ describe("when nothing is asked", () => {
 });
 
 describe("when the dispute changes while the model thinks", () => {
-  it("drops the answer when the dispute went to court meanwhile", async () => {
+  it("drops the answer when the dispute went to admin review meanwhile", async () => {
     const { id, after } = await escalated();
     const advisor = fakeAdvisor(async () => {
-      await db.collection("disputes").doc(id).update({ stage: "COURT" });
+      await db.collection("disputes").doc(id).update({ stage: "ADMIN_REVIEW" });
       return FAIR;
     });
 

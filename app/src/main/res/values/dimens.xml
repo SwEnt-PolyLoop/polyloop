@@ -56,4 +56,16 @@
     <dimen name="handover_slide_knob_corner">6dp</dimen>
     <dimen name="handover_slide_padding">6dp</dimen>
     <dimen name="handover_slide_divider_height">32dp</dimen>
+    <!-- Sign-up / login: minimum heights, which grow with a large font size -->
+    <dimen name="auth_tab_min_height">48dp</dimen>
+    <dimen name="auth_field_min_height">62dp</dimen>
+    <dimen name="auth_button_min_height">52dp</dimen>
+    <!-- Create listing: around the form, and around the card that replaces it at the limit -->
+    <dimen name="create_listing_padding">16dp</dimen>
+    <!-- Create listing at the limit of listings per user (Figma frame 09b) -->
+    <dimen name="create_listing_limit_padding">20dp</dimen>
+    <dimen name="create_listing_limit_spacing">12dp</dimen>
+    <dimen name="create_listing_limit_icon_circle">56dp</dimen>
+    <dimen name="create_listing_limit_icon_size">28dp</dimen>
+    <dimen name="create_listing_limit_button_height">48dp</dimen>
 </resources>

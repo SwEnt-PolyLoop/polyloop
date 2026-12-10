@@ -58,6 +58,12 @@ data class Listing(
 
     /** Longest description, in characters, counted like [MAX_TITLE_LENGTH]. */
     const val MAX_DESCRIPTION_LENGTH = 2_000
+
+    /**
+     * Most listings one user may have, drafts included. The Security Rules check the same number
+     * against the owner's listing count (firestore.rules, users/{uid}).
+     */
+    const val MAX_LISTINGS_PER_USER = 10
   }
 }
 

@@ -127,7 +127,7 @@ enum class EscalationNotice {
  *
  * [llmProposal] is the LLM proposal while the dispute is in [DisputeStage.LLM_PROPOSAL], with who
  * accepted it, and null at the other stages. [isConfirmingReject] is true while the user is asked
- * to confirm rejecting it, which sends the dispute to court.
+ * to confirm rejecting it, which sends the dispute to admin review.
  *
  * What the other person did while the screen is open, never what the user did or what was there
  * when the screen opened: [offerUpdated] is true when they sent a new proposal, until the user
@@ -228,7 +228,7 @@ data class DisputeUiState(
 
   /**
    * True when the user can reject the LLM proposal: ready (even once accepted) or failed, the way
-   * to court once no attempt is left.
+   * to admin review once no attempt is left.
    */
   val canRejectLlm: Boolean
     get() = canAnswerLlm && llmProposal?.status != LlmProposalStatus.PENDING
@@ -418,9 +418,9 @@ class DisputeViewModel(
   fun dismissReject() = _uiState.update { it.copy(isConfirmingReject = false) }
 
   /**
-   * Closes the confirmation and rejects the LLM proposal, which sends the dispute to court. Does
-   * nothing else unless the confirmation is still open (a new stage or LLM proposal closes it) and
-   * [DisputeUiState.canRejectLlm]. If a new attempt reached the server but not yet the screen,
+   * Closes the confirmation and rejects the LLM proposal, which sends the dispute to admin review.
+   * Does nothing else unless the confirmation is still open (a new stage or LLM proposal closes it)
+   * and [DisputeUiState.canRejectLlm]. If a new attempt reached the server but not yet the screen,
    * nothing changes and the error asks to check the new proposal, as for an acceptance.
    */
   fun reject() {

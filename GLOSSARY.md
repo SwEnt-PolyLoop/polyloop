@@ -43,6 +43,6 @@ _Avoid_: Negotiation (that is the deposit negotiation before acceptance)
 The split, with its reasoning, that the LLM gives from the condition photos once a dispute leaves direct settlement; both parties accept or reject it. Also the name of that stage.
 _Avoid_: Gemini proposal, AI proposal, recommendation, verdict
 
-**Court**:
-The last stage of a dispute, reached when a party rejects the LLM proposal, where a court ruling is uploaded and reviewed by an admin.
-_Avoid_: Arbitration
+**Admin review**:
+The last stage of a dispute, reached when a party rejects the LLM proposal, where an admin decides the split from the condition photos. The decision is final.
+_Avoid_: Court, court ruling, arbitration

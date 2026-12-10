@@ -830,7 +830,7 @@ class DisputeViewModelTest {
     disputes.put(open.copy(stage = DisputeStage.LLM_PROPOSAL, escalatedBy = "lender"))
     assertEquals(EscalationNotice.BY_OTHER, vm.uiState.value.escalationNotice)
 
-    disputes.put(open.copy(stage = DisputeStage.COURT))
+    disputes.put(open.copy(stage = DisputeStage.ADMIN_REVIEW))
     assertEquals(EscalationNotice.AUTOMATIC, vm.uiState.value.escalationNotice)
   }
 
@@ -978,7 +978,7 @@ class DisputeViewModelTest {
   }
 
   @Test
-  fun rejectingAsksForAConfirmationThenSendsTheDisputeToCourt() {
+  fun rejectingAsksForAConfirmationThenSendsTheDisputeToAdminReview() {
     disputes = fakeDisputes(atLlm(ready))
     val vm = viewModel()
 
@@ -991,7 +991,7 @@ class DisputeViewModelTest {
     confirmReject(vm)
 
     val state = vm.uiState.value
-    assertEquals(DisputeStage.COURT, state.stage)
+    assertEquals(DisputeStage.ADMIN_REVIEW, state.stage)
     assertNull(state.llmProposal)
     assertNull(state.escalationNotice)
     assertFalse(state.isConfirmingReject)
@@ -1008,7 +1008,7 @@ class DisputeViewModelTest {
 
     val state = vm.uiState.value
     assertFalse(state.isConfirmingReject)
-    assertEquals(DisputeStage.COURT, state.stage)
+    assertEquals(DisputeStage.ADMIN_REVIEW, state.stage)
     assertEquals(EscalationNotice.BY_OTHER, state.escalationNotice)
     assertEquals("lender", disputes.disputes.single().escalatedBy)
   }

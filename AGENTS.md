@@ -8,8 +8,8 @@ Durable rules for any AI agent (and human) working in this repository. Read this
 **PolyLoop** is a peer-to-peer rental app for EPFL students (`com.swent.polyloop`): students rent out unused belongings and borrow what they need, protected by verified profiles, an in-app wallet (PolyPoints) and a refundable deposit. EPFL SwEnt course project, team of 7, 10 weeks.
 
 - Android, Kotlin, Jetpack Compose, Material 3. minSdk 28.
-- Backend is Firebase: Auth (email/password, verified `@epfl.ch` only), Firestore, Cloud Storage (photos, court-ruling PDFs), Cloud Functions (trusted logic; Gemini for dispute proposals and reading court rulings), Cloud Messaging.
-- Rental flow: request (rental price reserved) -> lender offers a deposit and gives the addresses -> borrower accepts, declines or counters once -> lender answers a counteroffer -> accepted (deposit reserved) -> pickup: condition photos + QR scan -> return: condition photos + QR scan -> lender confirms or flags damage -> direct settlement (auto-escalates after 30 days) -> Gemini proposes a split -> court ruling uploaded as PDF, reviewed by an admin. Late items are lost after a 3-day grace period.
+- Backend is Firebase: Auth (email/password, verified `@epfl.ch` only), Firestore, Cloud Storage (photos), Cloud Functions (trusted logic; Gemini for dispute proposals), Cloud Messaging.
+- Rental flow: request (rental price reserved) -> lender offers a deposit and gives the addresses -> borrower accepts, declines or counters once -> lender answers a counteroffer -> accepted (deposit reserved) -> pickup: condition photos + QR scan -> return: condition photos + QR scan -> lender confirms or flags damage -> direct settlement (auto-escalates after 30 days) -> Gemini proposes a split -> if either party rejects it, an admin decides the split from the condition photos. Late items are lost after a 3-day grace period.
 
 Before writing any code, read `docs/ARCHITECTURE.md` and `docs/SCREENS.md`. They are the source of truth for the architecture, the product rules and every screen.
 
@@ -27,7 +27,7 @@ Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is th
 - **Rental status, reserved amounts, deposits, wallet balances and dispute outcomes change only in Cloud Functions.** The client never writes them, and the Firestore Security Rules block it.
 - The EPFL domain and email verification are enforced in the Security Rules too, not only in the app.
 - A rental's chat and exact pickup location are visible only to its two participants, and the location only once the rental is accepted. Browsing shows approximate areas only.
-- A listing can be edited or deleted only by its owner. While a rental of it is accepted or active, it cannot be deleted, and an edit must keep every booked day inside its availability window.
+- A listing can be edited, unpublished or deleted only by its owner. While a rental of it is accepted, active, overdue, returned or disputed, it cannot be deleted, and an edit must keep every booked day inside its availability window.
 - All photos (listing and condition photos) come only from the in-app camera, never from the gallery.
 - Offline mode: current rentals, lent items, own listings, the wallet and recent chats stay readable; photos and QR scans are stored in the local upload queue and synced later; show the offline banner; disable browsing, recharging, payments and messaging while offline.
 

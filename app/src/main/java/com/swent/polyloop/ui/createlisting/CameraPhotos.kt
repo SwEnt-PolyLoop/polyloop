@@ -40,7 +40,7 @@ internal const val FLASH_DURATION_MS = 150
 
 /**
  * The flash's opacity when it starts: white at 60% over the preview, under the controls (Figma
- * frame 09c). It stays there for [FLASH_HOLD_FRAMES] frames, then fades to 0 in
+ * frame 29b). It stays there for [FLASH_HOLD_FRAMES] frames, then fades to 0 in
  * [FLASH_DURATION_MS].
  */
 internal const val FLASH_ALPHA = 0.6f

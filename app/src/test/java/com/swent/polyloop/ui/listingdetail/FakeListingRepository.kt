@@ -24,6 +24,22 @@ class FakeListingRepository(
     var gate: CompletableDeferred<Unit>? = null,
 ) : ListingRepository {
 
+  // What getListingCount gives; it ignores [failure] and [gate], so a test of a failing publish
+  // still sees the form.
+  var listingCount: Result<Int> = Result.success(0)
+
+  // When set, getListingCount waits until it is completed, so tests can see the count loading.
+  var countGate: CompletableDeferred<Unit>? = null
+
+  // The owners whose count was asked for, in order, e.g. to check it is the signed-in user's.
+  val countOwners = mutableListOf<String>()
+
+  override suspend fun getListingCount(ownerId: String): Result<Int> {
+    countOwners += ownerId
+    countGate?.await()
+    return listingCount
+  }
+
   // How many times getListing was called, e.g. to check that retry loads again.
   var getListingCalls = 0
     private set
@@ -126,6 +142,31 @@ class FakeListingRepository(
     }
     listings = listings.map { if (it.id == saved.id) saved else it }
     createdAddresses[saved.id] = addresses
+    return Result.success(Unit)
+  }
+
+  /** Sets the stored listing's status, as the Firestore update does; nothing for a missing id. */
+  override suspend fun setStatus(id: String, status: ListingStatus): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    listings = listings.map { if (it.id == id) it.copy(status = status) else it }
+    return Result.success(Unit)
+  }
+
+  // The ids passed to deleteListing, oldest first.
+  val deletedIds = mutableListOf<String>()
+
+  /** Removes the listing with this [id], if any, as the deleteListing Cloud Function does. */
+  override suspend fun deleteListing(id: String): Result<Unit> {
+    gate?.await()
+    failure?.let {
+      return Result.failure(it)
+    }
+    deletedIds += id
+    listings = listings.filterNot { it.id == id }
+    createdAddresses.remove(id)
     return Result.success(Unit)
   }
 

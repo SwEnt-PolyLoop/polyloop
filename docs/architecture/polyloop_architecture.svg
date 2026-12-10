@@ -38,7 +38,7 @@
 <text x="1233.8" y="123.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Dispute</text>
 <text x="1233.8" y="142.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">stages 2 + 3 coming soon</text>
 <rect x="1149.0" y="168.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1233.8" y="187.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Admin court ruling</text>
+<text x="1233.8" y="187.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Admin review</text>
 <text x="1233.8" y="206.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">placeholder for now</text>
 <rect x="1330.5" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
 <text x="1415.2" y="123.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Wallet</text>
@@ -96,7 +96,7 @@
 <text x="1233.8" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Dispute</text>
 <text x="1233.8" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
 <rect x="1149.0" y="456.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1233.8" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">AdminCourtRuling</text>
+<text x="1233.8" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">AdminReview</text>
 <text x="1233.8" y="494.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
 <rect x="1330.5" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
 <text x="1415.2" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Wallet</text>
@@ -158,7 +158,7 @@
 <text x="489.6" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">source of truth, security rules</text>
 <rect x="640.8" y="950" width="278.4" height="60.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
 <text x="780.0" y="972" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Cloud Storage</text>
-<text x="780.0" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">photos + ruling PDFs</text>
+<text x="780.0" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">condition and listing photos</text>
 <rect x="931.2" y="950" width="278.4" height="60.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
 <text x="1070.4" y="972" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Cloud Functions</text>
 <text x="1070.4" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">20 deployed, listed below</text>
@@ -179,5 +179,5 @@
 <text x="417" y="1269" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">Maps SDK in the app; Geocoding API via geocodeListingAddresses</text>
 <rect x="786.0" y="1228" width="714.0" height="60.0" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1" stroke-dasharray="6 4"/>
 <text x="1143.0" y="1250" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#633806">Gemini API</text>
-<text x="1143" y="1269" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">LLM judge + ruling reading, called by Cloud Functions</text>
+<text x="1143" y="1269" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">LLM proposal for disputes, called by Cloud Functions</text>
 </svg>

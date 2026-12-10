@@ -107,6 +107,17 @@ class FakeRentalRepository(
     it.ownerId == uid
   }
 
+  override suspend fun getListingRentals(
+      listingId: String,
+      ownerId: String,
+  ): Result<List<Rental>> {
+    gate?.await()
+    return failure?.let { Result.failure(it) }
+        ?: Result.success(
+            stored.value.filter { it.listingId == listingId && it.ownerId == ownerId }
+        )
+  }
+
   override suspend fun getRental(id: String): Result<Rental?> {
     gate?.await()
     return failure?.let { Result.failure(it) } ?: Result.success(stored.value.find { it.id == id })

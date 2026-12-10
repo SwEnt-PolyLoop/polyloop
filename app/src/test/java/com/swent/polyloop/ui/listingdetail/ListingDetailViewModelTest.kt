@@ -15,11 +15,14 @@ import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InsufficientFundsException
 import com.swent.polyloop.model.rental.ListingUnavailableException
+import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalDatesUnavailableException
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.wallet.FakeWalletRepository
 import com.swent.polyloop.model.wallet.Wallet
+import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -791,5 +794,228 @@ class ListingDetailViewModelTest {
     vm.retry()
 
     assertEquals(489, vm.uiState.value.availableBalance)
+  }
+
+  /** A rental of [listingId] lent by "me", in [status]. */
+  private fun myRental(id: String, listingId: String, status: RentalStatus) =
+      Rental(
+          id = id,
+          listingId = listingId,
+          listingTitle = listing.title,
+          ownerId = me.uid,
+          ownerName = me.name,
+          borrowerId = "borrower",
+          borrowerName = "Bo",
+          startDate = oct6,
+          endDate = oct8,
+          status = status,
+          pricePerDay = 15,
+          totalPrice = 45,
+          pickupArea = "",
+          dropOffArea = "",
+          createdAt = Instant.EPOCH,
+      )
+
+  @Test
+  fun aDraftShowsOnlyToItsOwner() {
+    repository.listings = listOf(listing.copy(ownerId = me.uid, status = ListingStatus.DRAFT))
+    val mine = viewModel().uiState.value
+    repository.listings = listOf(listing.copy(ownerId = "owner", status = ListingStatus.DRAFT))
+    val theirs = viewModel().uiState.value
+
+    assertEquals(ListingStatus.DRAFT, mine.listing?.status)
+    assertTrue(mine.isOwnListing)
+    assertTrue(theirs.listingNotFound)
+    assertNull(theirs.listing)
+  }
+
+  @Test
+  fun togglePublishedUnpublishesThenPublishesAgain() {
+    val vm = myListing()
+
+    vm.togglePublished()
+    assertEquals(ListingStatus.DRAFT, vm.uiState.value.listing?.status)
+    assertEquals(ListingStatus.DRAFT, repository.listings.single().status)
+
+    vm.togglePublished()
+    assertEquals(ListingStatus.PUBLISHED, vm.uiState.value.listing?.status)
+    assertFalse(vm.uiState.value.isChangingStatus)
+  }
+
+  @Test
+  fun aFailedStatusChangeKeepsTheStatusAndSaysSoUntilTheNextTry() {
+    val vm = myListing()
+    repository.failure = IllegalStateException("denied")
+
+    vm.togglePublished()
+    assertTrue(vm.uiState.value.statusChangeFailed)
+    assertEquals(ListingStatus.PUBLISHED, vm.uiState.value.listing?.status)
+
+    repository.failure = null
+    vm.togglePublished()
+    assertFalse(vm.uiState.value.statusChangeFailed)
+    assertEquals(ListingStatus.DRAFT, vm.uiState.value.listing?.status)
+  }
+
+  @Test
+  fun aStatusChangeNotConfirmedInTimeSaysItMayStillApplyInsteadOfFailing() {
+    val vm = myListing()
+    repository.failure = TimeoutException("not confirmed")
+
+    vm.togglePublished()
+    assertTrue(vm.uiState.value.statusMayApplyLater)
+    assertFalse(vm.uiState.value.statusChangeFailed)
+    assertEquals(ListingStatus.PUBLISHED, vm.uiState.value.listing?.status)
+
+    repository.failure = null
+    vm.togglePublished()
+    assertFalse(vm.uiState.value.statusMayApplyLater)
+  }
+
+  @Test
+  fun togglePublishedIsIgnoredOnSomeoneElsesListingOfflineAndWhileSent() {
+    viewModel().togglePublished()
+    assertEquals(ListingStatus.PUBLISHED, repository.listings.single().status)
+
+    val offlineVm = myListing()
+    connectivityRepository.setOnline(false)
+    offlineVm.togglePublished()
+    assertEquals(ListingStatus.PUBLISHED, repository.listings.single().status)
+
+    connectivityRepository.setOnline(true)
+    val gate = CompletableDeferred<Unit>()
+    val vm = myListing()
+    repository.gate = gate
+    vm.togglePublished()
+    vm.togglePublished()
+    assertTrue(vm.uiState.value.isChangingStatus)
+    gate.complete(Unit)
+    // Only the first was sent, so the listing is a draft, not published again.
+    assertEquals(ListingStatus.DRAFT, vm.uiState.value.listing?.status)
+  }
+
+  /** A view model on the listing owned by "me". */
+  private fun myListing(): ListingDetailViewModel {
+    repository.listings = listOf(listing.copy(ownerId = me.uid))
+    return viewModel()
+  }
+
+  @Test
+  fun aRentalInProgressBlocksDeleteButNotAFinishedOneAnotherListingsOrAFailedRead() {
+    fun canDeleteWith(rentals: FakeRentalRepository): Boolean {
+      rentalRepository = rentals
+      return myListing().uiState.value.canDelete
+    }
+    val blocking =
+        listOf(
+            RentalStatus.ACCEPTED,
+            RentalStatus.ACTIVE,
+            RentalStatus.OVERDUE,
+            RentalStatus.RETURNED,
+            RentalStatus.DISPUTED,
+        )
+
+    for (status in RentalStatus.entries) {
+      val rentals = FakeRentalRepository(listOf(myRental("r", listing.id, status)))
+      assertEquals(status.name, status !in blocking, canDeleteWith(rentals))
+    }
+    val elsewhere = listOf(myRental("r", "otherListing", RentalStatus.ACTIVE))
+    assertTrue(canDeleteWith(FakeRentalRepository(elsewhere)))
+    assertTrue(canDeleteWith(FakeRentalRepository(failure = IllegalStateException("offline"))))
+  }
+
+  @Test
+  fun deleteConfirmCountsOnlyTheRequestsWaitingOnThisListing() {
+    rentalRepository =
+        FakeRentalRepository(
+            listOf(
+                myRental("r1", listing.id, RentalStatus.REQUESTED),
+                myRental("r2", listing.id, RentalStatus.REQUESTED),
+                myRental("r3", listing.id, RentalStatus.CLOSED),
+                myRental("r4", "otherListing", RentalStatus.REQUESTED),
+            )
+        )
+    val vm = myListing()
+
+    vm.openDeleteConfirm()
+
+    assertTrue(vm.uiState.value.isDeleteConfirmOpen)
+    assertEquals(2, vm.uiState.value.pendingRequestCount)
+  }
+
+  @Test
+  fun deleteConfirmReadsTheRentalsAgainAndBlocksARentalAcceptedSinceTheScreenLoaded() {
+    rentalRepository =
+        FakeRentalRepository(listOf(myRental("r1", listing.id, RentalStatus.REQUESTED)))
+    val vm = myListing()
+    rentalRepository.setStatus("r1", RentalStatus.ACCEPTED)
+
+    vm.openDeleteConfirm()
+
+    assertEquals(0, vm.uiState.value.pendingRequestCount)
+    assertTrue(vm.uiState.value.hasRentalInProgress)
+    assertFalse(vm.uiState.value.canDelete)
+  }
+
+  @Test
+  fun deleteConfirmLeavesTheCountUnknownWhenTheRentalsCannotBeRead() {
+    rentalRepository = FakeRentalRepository(failure = IllegalStateException("offline"))
+    val vm = myListing()
+
+    vm.openDeleteConfirm()
+
+    assertTrue(vm.uiState.value.isDeleteConfirmOpen)
+    assertNull(vm.uiState.value.pendingRequestCount)
+  }
+
+  @Test
+  fun deleteConfirmDoesNotOpenOnSomeoneElsesInProgressOrOfflineListing() {
+    // Online, so someone else's and the listing in progress are each refused for their own reason.
+    val othersVm = viewModel().also { it.openDeleteConfirm() }
+    rentalRepository = FakeRentalRepository(listOf(myRental("r", listing.id, RentalStatus.ACTIVE)))
+    val inProgressVm = myListing().also { it.openDeleteConfirm() }
+    rentalRepository = FakeRentalRepository()
+    val offlineVm = myListing()
+    connectivityRepository.setOnline(false)
+    offlineVm.openDeleteConfirm()
+
+    for (vm in listOf(othersVm, inProgressVm, offlineVm)) {
+      assertFalse(vm.uiState.value.isDeleteConfirmOpen)
+    }
+  }
+
+  @Test
+  fun deleteListingDeletesItAndClosesTheSheet() {
+    val vm = myListing()
+    vm.openDeleteConfirm()
+
+    vm.deleteListing()
+
+    assertEquals(listOf(listing.id), repository.deletedIds)
+    assertTrue(vm.uiState.value.isDeleted)
+    assertFalse(vm.uiState.value.isDeleteConfirmOpen)
+  }
+
+  @Test
+  fun aFailedDeleteKeepsTheSheetOpenWithItsErrorUntilDismissed() {
+    val vm = myListing()
+    vm.openDeleteConfirm()
+    repository.failure = IllegalStateException("refused")
+
+    vm.deleteListing()
+
+    assertTrue(vm.uiState.value.deleteFailed)
+    assertTrue(vm.uiState.value.isDeleteConfirmOpen)
+    assertFalse(vm.uiState.value.isDeleted)
+    vm.dismissDeleteConfirm()
+    assertFalse(vm.uiState.value.deleteFailed)
+    assertFalse(vm.uiState.value.isDeleteConfirmOpen)
+  }
+
+  @Test
+  fun deleteListingIsIgnoredWhileTheSheetIsClosed() {
+    myListing().deleteListing()
+
+    assertTrue(repository.deletedIds.isEmpty())
   }
 }

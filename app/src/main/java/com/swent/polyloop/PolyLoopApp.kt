@@ -233,6 +233,7 @@ private fun PolyLoopScaffold(
               }
             },
             onNavigateBack = { navController.popBackStack() },
+            onGoToMyListings = { navigationActions.navigateTo(Screen.Profile) },
         )
       }
       composable(Screen.MyRentals.route) {
@@ -304,7 +305,7 @@ private fun PolyLoopScaffold(
             onNavigateBack = { navController.popBackStack() },
         )
       }
-      composable(Screen.AdminCourtRuling.route) { DummyScreen(Screen.AdminCourtRuling.route) }
+      composable(Screen.AdminReview.route) { DummyScreen(Screen.AdminReview.route) }
 
       composable(Screen.ListingDetail.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->
         val listingDetailViewModel: ListingDetailViewModel =
@@ -339,6 +340,8 @@ private fun PolyLoopScaffold(
                 navController.navigate(Screen.EditListing.createRoute(id))
               }
             },
+            // Back to where the listing was opened from, such as the profile's listings.
+            onDeleted = { navController.popBackStack() },
         )
       }
       composable(Screen.EditListing.route, stringArgument(Screen.ARG_LISTING_ID)) { entry ->

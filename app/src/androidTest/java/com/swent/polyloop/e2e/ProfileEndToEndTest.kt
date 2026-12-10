@@ -46,7 +46,7 @@ class ProfileEndToEndTest : EndToEndTestBase() {
     setApp()
 
     composeTestRule.onNodeWithTag(C.Tag.top_bar_profile_button).performClick()
-    waitForText(C.Tag.profile_listings_count, "4")
+    waitForText(C.Tag.profile_listings_count, "4 / ${Listing.MAX_LISTINGS_PER_USER}")
     assertPill(requested, R.string.rental_status_requested)
     assertPill(booked, R.string.profile_listing_status_booked)
     assertPill(onLoan, R.string.profile_listing_status_on_loan)
