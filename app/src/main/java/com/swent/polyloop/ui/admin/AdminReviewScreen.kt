@@ -80,7 +80,7 @@ data class AdminReviewActions(
 
 /** The Admin review screen, showing the state held by [viewModel]. */
 @Composable
-fun AdminReviewScreen(viewModel: AdminReviewViewModel) {
+fun AdminReviewScreen(viewModel: AdminReviewViewModel, modifier: Modifier = Modifier) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val actions =
       remember(viewModel) {
@@ -94,7 +94,7 @@ fun AdminReviewScreen(viewModel: AdminReviewViewModel) {
             onConfirmApply = viewModel::confirmApply,
         )
       }
-  AdminReviewContent(uiState, actions)
+  AdminReviewContent(uiState, actions, modifier)
 }
 
 /**
@@ -102,11 +102,16 @@ fun AdminReviewScreen(viewModel: AdminReviewViewModel) {
  * editor (see "Admin review" in docs/SCREENS.md). Back on an opened dispute returns to the queue.
  */
 @Composable
-fun AdminReviewContent(uiState: AdminReviewUiState, actions: AdminReviewActions) {
+fun AdminReviewContent(
+    uiState: AdminReviewUiState,
+    actions: AdminReviewActions,
+    modifier: Modifier = Modifier,
+) {
   BackHandler(enabled = uiState.selected != null, onBack = actions.onClose)
   Column(
       modifier =
-          Modifier.fillMaxSize()
+          modifier
+              .fillMaxSize()
               .background(MaterialTheme.colorScheme.background)
               .testTag(C.Tag.admin_review_screen)
   ) {
