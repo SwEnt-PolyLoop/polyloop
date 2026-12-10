@@ -3,17 +3,20 @@
 package com.swent.polyloop.ui.dispute
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,6 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.swent.polyloop.R
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.ConditionPhotoGroups
+import com.swent.polyloop.ui.components.PhotoViewer
+import com.swent.polyloop.ui.components.PhotosLoadError
+import com.swent.polyloop.ui.components.conditionPhotoLabel
 import com.swent.polyloop.ui.components.formatDay
 import java.time.LocalDate
 import java.time.ZoneId
@@ -66,9 +73,18 @@ internal fun DisputeCard(
   }
 }
 
-/** The evidence card; it stays empty until the pickup and return photos exist (Handover). */
+/**
+ * The evidence card: both parties' pickup and return photos in four groups, with their times in
+ * [zone], or a spinner while they load, "unavailable offline", or the error with a Retry calling
+ * [onRetry]. Tapping a photo shows it full screen until ✕ or Back.
+ */
 @Composable
-internal fun EvidenceCard() {
+internal fun EvidenceCard(
+    evidence: EvidenceState,
+    onRetry: () -> Unit,
+    zone: ZoneId = ZoneId.systemDefault(),
+) {
+  var viewedUrl by rememberSaveable { mutableStateOf<String?>(null) }
   DisputeCard(
       title = stringResource(R.string.dispute_evidence),
       modifier = Modifier.testTag(C.Tag.dispute_evidence_card),
@@ -79,7 +95,36 @@ internal fun EvidenceCard() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       },
-  )
+  ) {
+    when {
+      evidence.loadFailed ->
+          Column(modifier = Modifier.testTag(C.Tag.dispute_evidence_error)) {
+            PhotosLoadError(stringResource(R.string.dispute_evidence_error), onRetry)
+          }
+      evidence.unavailableOffline ->
+          Text(
+              text = stringResource(R.string.dispute_evidence_offline),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.testTag(C.Tag.dispute_evidence_offline),
+          )
+      evidence.isLoading ->
+          Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(modifier = Modifier.testTag(C.Tag.dispute_evidence_loading))
+          }
+      else -> ConditionPhotoGroups(evidence.photos, zone, onPhoto = { viewedUrl = it.url })
+    }
+  }
+  val viewed = evidence.photos.find { it.url == viewedUrl }
+  // A photo gone from the list (an error, a reload) is closed for good, not reopened once back.
+  LaunchedEffect(viewed) { if (viewed == null) viewedUrl = null }
+  viewed?.let {
+    PhotoViewer(
+        it.url,
+        conditionPhotoLabel(it.phase, it.takenAt, zone),
+        onClose = { viewedUrl = null },
+    )
+  }
 }
 
 /**

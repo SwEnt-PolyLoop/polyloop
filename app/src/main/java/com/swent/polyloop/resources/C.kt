@@ -521,6 +521,9 @@ object C {
     // Prefix: each step of the stepper is tagged dispute_step_ + stage name
     const val dispute_step_ = "dispute_step_"
     const val dispute_evidence_card = "dispute_evidence_card"
+    const val dispute_evidence_loading = "dispute_evidence_loading"
+    const val dispute_evidence_offline = "dispute_evidence_offline"
+    const val dispute_evidence_error = "dispute_evidence_error"
     const val dispute_proposal_card = "dispute_proposal_card"
     const val dispute_proposal_title = "dispute_proposal_title"
     const val dispute_split_bar = "dispute_split_bar"

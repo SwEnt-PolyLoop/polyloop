@@ -53,6 +53,7 @@ class DisputeActions(
     val onDismissEscalate: () -> Unit = {},
     val onEscalate: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onRetryEvidence: () -> Unit = {},
     val onAcceptLlm: () -> Unit = {},
     val onAskReject: () -> Unit = {},
     val onDismissReject: () -> Unit = {},
@@ -76,6 +77,7 @@ fun DisputeScreen(viewModel: DisputeViewModel) {
             onDismissEscalate = viewModel::dismissEscalate,
             onEscalate = viewModel::escalate,
             onRetry = viewModel::retry,
+            onRetryEvidence = viewModel::retryEvidence,
             onAcceptLlm = viewModel::acceptLlm,
             onAskReject = viewModel::askReject,
             onDismissReject = viewModel::dismissReject,
@@ -132,7 +134,7 @@ fun DisputeContent(
               if (uiState.refreshFailed) RefreshFailed(actions.onRetry)
               when (uiState.stage) {
                 DisputeStage.SETTLE -> {
-                  EvidenceCard()
+                  EvidenceCard(uiState.evidence, actions.onRetryEvidence)
                   ProposalCard(
                       uiState,
                       onStartEditing = actions.onStartEditing,
