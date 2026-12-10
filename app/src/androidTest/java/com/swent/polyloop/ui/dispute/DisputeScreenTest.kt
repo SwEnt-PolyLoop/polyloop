@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.dispute
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -522,6 +523,48 @@ class DisputeScreenTest {
     node(C.Tag.dispute_evidence_offline).assertTextEquals(string(R.string.dispute_evidence_offline))
     node(C.Tag.dispute_evidence_loading).assertDoesNotExist()
     node(C.Tag.photos_retry_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun tappingAPhotoShowsItFullScreen() {
+    setContent(withPhotos)
+
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
+    node(C.Tag.photo_viewer_label).assertTextEquals(string(R.string.photo_label_pickup, timeOf(at)))
+    node(C.Tag.photo_viewer_close).performClick()
+
+    node(C.Tag.photo_viewer).assertDoesNotExist()
+  }
+
+  @Test
+  fun aPhotoGoneFromTheListIsNotReopenedWhenItComesBack() {
+    val state = mutableStateOf(withPhotos)
+    composeTestRule.setContent {
+      PolyLoopTheme { DisputeContent(state.value, DisputeActions(), today) }
+    }
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
+    node(C.Tag.photo_viewer).assertExists()
+
+    // The photos fail to load, then load again after Retry.
+    state.value = withPhotos.copy(evidence = EvidenceState(isLoading = false, loadFailed = true))
+    node(C.Tag.photo_viewer).assertDoesNotExist()
+    state.value = withPhotos
+
+    node(C.Tag.photo_viewer).assertDoesNotExist()
+  }
+
+  @Test
+  fun evidenceIsOnlyShownWhileSettling() {
+    val state = mutableStateOf(withPhotos.copy(isSettled = true))
+    composeTestRule.setContent {
+      PolyLoopTheme { DisputeContent(state.value, DisputeActions(), today) }
+    }
+    node(C.Tag.dispute_evidence_card).assertExists()
+
+    state.value = withPhotos.copy(stage = DisputeStage.LLM_PROPOSAL)
+    node(C.Tag.dispute_evidence_card).assertDoesNotExist()
+    state.value = withPhotos.copy(stage = DisputeStage.ADMIN_REVIEW)
+    node(C.Tag.dispute_evidence_card).assertDoesNotExist()
   }
 
   // ---------- whole paths ----------
