@@ -46,7 +46,7 @@ In the composables, everything that depends on the phone's date (greyed-out past
 
 ## ViewModels: one per screen
 
-Each screen has its own ViewModel, which holds that screen's state and calls the repositories it needs through their interfaces. ViewModels never call each other, and there is no use-case layer for now. Every ViewModel may read the signed-in user from AuthRepository and the online/offline status from ConnectivityRepository (for the offline banner and the actions disabled offline); that is not repeated below.
+Each screen has its own ViewModel, which holds that screen's state and calls the repositories it needs through their interfaces. ViewModels never call each other, and there is no use-case layer for now. Every ViewModel may read the signed-in user from AuthRepository and the online/offline status from ConnectivityRepository (for the offline banner and the actions disabled offline); that is not repeated below. A screen that waits for the server while the phone counts as online (captive-portal Wi-Fi, a router without internet) uses `onlineFor(UNREACHABLE_AFTER_MS)`, next to ConnectivityRepository, so Profile, Wallet and Dispute share the same 10-second wait, counted only while online.
 
 | Screen | ViewModel | Repositories it uses |
 | --- | --- | --- |
