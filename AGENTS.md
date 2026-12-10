@@ -13,7 +13,7 @@ Durable rules for any AI agent (and human) working in this repository. Read this
 
 Before writing any code, read `docs/ARCHITECTURE.md` and `docs/SCREENS.md`. They are the source of truth for the architecture, the product rules and every screen.
 
-Diagram: `docs/architecture/polyloop_architecture.png` (the SVG next to it is the editable version).
+Diagram: [`docs/architecture/polyloop_architecture.png`](docs/architecture/polyloop_architecture.png) (its editable source: [`polyloop_architecture.svg`](docs/architecture/polyloop_architecture.svg)).
 
 ## Rules for agents
 

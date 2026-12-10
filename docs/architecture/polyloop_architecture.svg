@@ -3,181 +3,208 @@
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <rect width="1560" height="1348" fill="#FFFFFF"/>
 <text x="40" y="40" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="bold" fill="#2C2C2A">PolyLoop architecture</text>
-<rect x="1150" y="22" width="34" height="20" rx="5" fill="#FFFFFF" stroke="#5F5E5A" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1194" y="32" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">dashed: planned, not built yet (state of main, M2)</text>
-<rect x="40" y="64" width="1480" height="242" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
-<text x="60" y="86" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">UI layer: screens (Compose)</text>
-<rect x="60.0" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="144.8" y="131.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Sign-up / login</text>
-<rect x="241.5" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="326.2" y="131.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Profile &amp; reviews</text>
-<rect x="241.5" y="168.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="326.2" y="195.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Edit profile</text>
-<rect x="423.0" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="507.8" y="131.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Chat list</text>
-<rect x="423.0" y="168.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="507.8" y="195.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Chat</text>
-<rect x="604.5" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="689.2" y="123.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Browse</text>
-<text x="689.2" y="142.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">map + list</text>
-<rect x="604.5" y="168.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="689.2" y="195.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Listing detail</text>
-<rect x="604.5" y="232.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="689.2" y="251.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Create listing</text>
-<text x="689.2" y="270.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">+ edit (not yet)</text>
-<rect x="786.0" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="870.8" y="131.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">My rentals</text>
-<rect x="786.0" y="168.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="870.8" y="195.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Rental detail</text>
-<rect x="786.0" y="232.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="870.8" y="259.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Review request</text>
-<rect x="967.5" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="1052.2" y="123.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Handover</text>
-<text x="1052.2" y="142.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">pickup + return</text>
-<rect x="1149.0" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="1233.8" y="123.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Dispute</text>
-<text x="1233.8" y="142.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">stages 2 + 3 coming soon</text>
-<rect x="1149.0" y="168.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1233.8" y="187.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Admin review</text>
-<text x="1233.8" y="206.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">placeholder for now</text>
-<rect x="1330.5" y="104.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="1415.2" y="123.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Wallet</text>
-<text x="1415.2" y="142.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">balance, recharge</text>
-<rect x="1330.5" y="168.0" width="169.5" height="54.0" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="1415.2" y="187.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Navigation drawer</text>
-<text x="1415.2" y="206.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">on every screen</text>
-<line x1="144.8" y1="312" x2="144.8" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="326.2" y1="312" x2="326.2" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="507.8" y1="312" x2="507.8" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="689.2" y1="312" x2="689.2" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="870.8" y1="312" x2="870.8" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="1052.2" y1="312" x2="1052.2" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="1233.8" y1="312" x2="1233.8" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="1415.2" y1="312" x2="1415.2" y2="346" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<rect x="40" y="352" width="1480" height="242" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
-<text x="60" y="374" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">ViewModel layer: one per screen, plus the drawer's (UI state + user actions)</text>
-<rect x="60.0" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="144.8" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Auth</text>
-<text x="144.8" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="241.5" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="326.2" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Profile</text>
-<text x="326.2" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="241.5" y="456.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="326.2" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">EditProfile</text>
-<text x="326.2" y="494.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="423.0" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="507.8" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">ChatList</text>
-<text x="507.8" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="423.0" y="456.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="507.8" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Chat</text>
-<text x="507.8" y="494.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="604.5" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="689.2" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Browse</text>
-<text x="689.2" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="604.5" y="456.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="689.2" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">ListingDetail</text>
-<text x="689.2" y="494.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="604.5" y="520.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="689.2" y="539.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">CreateListing</text>
-<text x="689.2" y="558.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="786.0" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="870.8" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">MyRentals</text>
-<text x="870.8" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="786.0" y="456.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="870.8" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">RentalDetail</text>
-<text x="870.8" y="494.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="786.0" y="520.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="870.8" y="539.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">ReviewRequest</text>
-<text x="870.8" y="558.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="967.5" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="1052.2" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Handover</text>
-<text x="1052.2" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="1149.0" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="1233.8" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Dispute</text>
-<text x="1233.8" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="1149.0" y="456.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1233.8" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">AdminReview</text>
-<text x="1233.8" y="494.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="1330.5" y="392.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="1415.2" y="411.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Wallet</text>
-<text x="1415.2" y="430.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="1330.5" y="456.0" width="169.5" height="54.0" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="1415.2" y="475.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Drawer</text>
-<text x="1415.2" y="494.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel, every screen</text>
-<line x1="780.0" y1="600" x2="780.0" y2="634" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
-<text x="796" y="617" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">each ViewModel calls the repositories it needs (table in ARCHITECTURE.md)</text>
-<rect x="40" y="640" width="1480" height="224" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
-<text x="60" y="662" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">Data layer: feature repositories (on device)</text>
-<rect x="60.0" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="144.8" y="707" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">AuthRepository</text>
-<text x="144.8" y="750" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firebase Auth</text>
-<rect x="241.5" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="326.2" y="707" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ProfileRepository</text>
-<text x="326.2" y="750" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firestore, Storage</text>
-<rect x="423.0" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="507.8" y="707" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ChatRepository</text>
-<text x="507.8" y="750" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firestore</text>
-<rect x="604.5" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="689.2" y="707" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ListingRepository</text>
-<text x="689.2" y="750" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firestore, Storage</text>
-<rect x="786.0" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="870.8" y="707" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">RentalRepository</text>
-<text x="870.8" y="750" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firestore, Storage, Functions</text>
-<path d="M870.8 760V797H963" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
-<rect x="967.5" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="1052.2" y="699" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">HandoverRepository</text>
-<text x="1052.2" y="718" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firestore, Storage, Functions</text>
-<rect x="1149.0" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="1233.8" y="707" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">DisputeRepository</text>
-<text x="1233.8" y="750" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firestore, Functions</text>
-<rect x="1330.5" y="680" width="169.5" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="1415.2" y="707" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">WalletRepository</text>
-<text x="1415.2" y="750" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Firestore, Functions</text>
-<line x1="1052.2" y1="738" x2="1052.2" y2="766" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
-<rect x="967.5" y="770" width="169.5" height="54.0" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1052.2" y="789" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">Local upload queue</text>
-<text x="1052.2" y="808" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">WorkManager: photos + QR</text>
-<text x="1052.2" y="840" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Storage, Functions</text>
-<rect x="60.0" y="770.0" width="351.0" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="235.5" y="789.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">LocationRepository</text>
-<text x="235.5" y="808.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">the phone's GPS</text>
-<rect x="423.0" y="770.0" width="351.0" height="54.0" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
-<text x="598.5" y="789.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ConnectivityRepository</text>
-<text x="598.5" y="808.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">the phone's network status</text>
-<rect x="1149.0" y="770.0" width="351.0" height="54.0" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="1"/>
-<text x="1324.5" y="789.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ServerClock (not a repository)</text>
-<text x="1324.5" y="808.0" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">today by the server's clock (serverToday), offline too</text>
-<line x1="780.0" y1="870" x2="780.0" y2="904" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
-<rect x="40" y="910" width="1480" height="232" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
-<text x="60" y="932" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">Firebase backend</text>
-<rect x="60.0" y="950" width="278.4" height="60.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
-<text x="199.2" y="972" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Firebase Auth</text>
-<text x="199.2" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">EPFL email, admin claim</text>
-<rect x="350.4" y="950" width="278.4" height="60.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
-<text x="489.6" y="972" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Firestore</text>
-<text x="489.6" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">source of truth, security rules</text>
-<rect x="640.8" y="950" width="278.4" height="60.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
-<text x="780.0" y="972" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Cloud Storage</text>
-<text x="780.0" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">condition and listing photos</text>
-<rect x="931.2" y="950" width="278.4" height="60.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
-<text x="1070.4" y="972" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Cloud Functions</text>
-<text x="1070.4" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">20 deployed, listed below</text>
-<rect x="1221.6" y="950" width="278.4" height="60.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
-<text x="1360.8" y="972" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">FCM</text>
-<text x="1360.8" y="991" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">push notifications to app</text>
-<rect x="60.0" y="1022" width="1440.0" height="104.0" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
-<text x="76" y="1042" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#2C2C2A">Cloud Functions (functions/src, europe-west1): the only writers of rental status, deposits and balances</text>
-<text x="76" y="1064" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">Accounts: deleteExpiredSignUpsEvery5Minutes (every 5 min)  ·  Listings: geocodeListingAddresses  ·  Clock: serverToday  ·  Rentals: requestRental, cancelRental · Negotiation: makeOffer, respondToOffer, declineRequest, expireOffers (hourly)</text>
-<text x="76" y="1086" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">Money: reserveDeposit, payLender, createWalletOnProfile, chargeLateFees (midnight, 1 a.m.) + lost items  ·  Handover: confirmHandover, confirmReturnOk</text>
-<text x="76" y="1108" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">Disputes: openDispute, proposeSplit, acceptSplit, escalateDispute, escalateDisputes (hourly), draftLlmProposal  ·  Not written yet, among others: reminders and auto-cancel, recharge, the Gemini client (#452)</text>
-<line x1="417.0" y1="1130" x2="417.0" y2="1224" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
-<line x1="1143.0" y1="1130" x2="1143.0" y2="1224" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
-<rect x="40" y="1188" width="1480" height="120" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
-<text x="60" y="1210" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">External services</text>
-<rect x="60.0" y="1228" width="714.0" height="60.0" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
-<text x="417.0" y="1250" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#633806">Google Maps Platform</text>
-<text x="417" y="1269" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">Maps SDK in the app; Geocoding API via geocodeListingAddresses</text>
-<rect x="786.0" y="1228" width="714.0" height="60.0" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1143.0" y="1250" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#633806">Gemini API</text>
-<text x="1143" y="1269" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">LLM proposal for disputes, called by Cloud Functions</text>
+<text x="314" y="40" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#5F5E5A">state of main, M3 (11 Dec 2026)</text>
+<rect x="1290" y="22" width="34" height="20" rx="5" fill="#FFFFFF" stroke="#5F5E5A" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="1334" y="32" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">dashed: planned, not built yet</text>
+<rect x="40" y="64" width="1480" height="238" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
+<text x="60" y="86" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">UI layer: 15 screens (Compose), plus the navigation drawer</text>
+<rect x="60.0" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="144.8" y="131" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Sign-up / login</text>
+<rect x="241.5" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="326.2" y="131" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Profile &amp; reviews</text>
+<rect x="241.5" y="168" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="326.2" y="195" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Edit profile</text>
+<rect x="423.0" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="507.8" y="131" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Chat list</text>
+<rect x="423.0" y="168" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="507.8" y="195" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Chat</text>
+<rect x="604.5" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="689.2" y="123" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Browse</text>
+<text x="689.2" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">map + list</text>
+<rect x="604.5" y="168" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="689.2" y="195" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Listing detail</text>
+<rect x="604.5" y="232" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="689.2" y="251" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Create listing</text>
+<text x="689.2" y="270" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">+ edit listing</text>
+<rect x="786.0" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="870.8" y="131" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">My rentals</text>
+<rect x="786.0" y="168" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="870.8" y="195" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Rental detail</text>
+<rect x="786.0" y="232" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="870.8" y="259" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Review request</text>
+<rect x="967.5" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="1052.2" y="123" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Handover</text>
+<text x="1052.2" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">pickup + return</text>
+<rect x="1149.0" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="1233.8" y="123" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Dispute</text>
+<text x="1233.8" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">settle + LLM proposal</text>
+<line x1="1233.8" y1="158" x2="1233.8" y2="168" stroke="#3B6D11" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="1149.0" y="168" width="169.5" height="54" rx="8" fill="#FFFFFF" stroke="#3B6D11" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="1233.8" y="187" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Dispute: stage 3</text>
+<text x="1233.8" y="206" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">admin review card, #779</text>
+<rect x="1149.0" y="232" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="1233.8" y="251" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Admin review</text>
+<text x="1233.8" y="270" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">admins decide a split</text>
+<rect x="1330.5" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="1415.2" y="123" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Wallet</text>
+<text x="1415.2" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">balance, recharge</text>
+<rect x="1330.5" y="168" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="1415.2" y="187" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Navigation drawer</text>
+<text x="1415.2" y="206" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">on every screen</text>
+<line x1="144.8" y1="308" x2="144.8" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="326.2" y1="308" x2="326.2" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="507.8" y1="308" x2="507.8" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="689.2" y1="308" x2="689.2" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="870.8" y1="308" x2="870.8" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="1052.2" y1="308" x2="1052.2" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="1233.8" y1="308" x2="1233.8" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="1415.2" y1="308" x2="1415.2" y2="336" stroke="#888780" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="40" y="342" width="1480" height="238" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
+<text x="60" y="364" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">ViewModel layer: 15 screen ViewModels, one per screen, plus DrawerViewModel (UI state + user actions)</text>
+<rect x="60.0" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="144.8" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Auth</text>
+<text x="144.8" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="241.5" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="326.2" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Profile</text>
+<text x="326.2" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="241.5" y="446" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="326.2" y="465" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">EditProfile</text>
+<text x="326.2" y="484" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="423.0" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="507.8" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">ChatList</text>
+<text x="507.8" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="423.0" y="446" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="507.8" y="465" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Chat</text>
+<text x="507.8" y="484" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="604.5" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="689.2" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Browse</text>
+<text x="689.2" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="604.5" y="446" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="689.2" y="465" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">ListingDetail</text>
+<text x="689.2" y="484" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="604.5" y="510" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="689.2" y="529" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">CreateListing</text>
+<text x="689.2" y="548" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="786.0" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="870.8" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">MyRentals</text>
+<text x="870.8" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="786.0" y="446" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="870.8" y="465" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">RentalDetail</text>
+<text x="870.8" y="484" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="786.0" y="510" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="870.8" y="529" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">ReviewRequest</text>
+<text x="870.8" y="548" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="967.5" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="1052.2" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Handover</text>
+<text x="1052.2" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="1149.0" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="1233.8" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Dispute</text>
+<text x="1233.8" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="1149.0" y="510" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="1233.8" y="529" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">AdminReview</text>
+<text x="1233.8" y="548" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="1330.5" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="1415.2" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Wallet</text>
+<text x="1415.2" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="1330.5" y="446" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="1415.2" y="465" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Drawer</text>
+<text x="1415.2" y="484" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel, every screen</text>
+<line x1="780.0" y1="586" x2="780.0" y2="614" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="796" y="600" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">each ViewModel calls the repositories it needs (table in ARCHITECTURE.md)</text>
+<rect x="40" y="620" width="1480" height="210" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
+<text x="60" y="642" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">Data layer (on device): 10 feature repositories, plus ServerClock and the local upload queue (white: not a repository)</text>
+<rect x="60.0" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="144.8" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">AuthRepository</text>
+<text x="144.8" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firebase Auth</text>
+<rect x="241.5" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="326.2" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ProfileRepository</text>
+<text x="326.2" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Storage, Functions</text>
+<rect x="423.0" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="507.8" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ChatRepository</text>
+<text x="507.8" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Auth</text>
+<rect x="604.5" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="689.2" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ListingRepository</text>
+<text x="689.2" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Storage, Functions</text>
+<rect x="786.0" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="870.8" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">RentalRepository</text>
+<text x="870.8" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Functions</text>
+<rect x="967.5" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="1052.2" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">HandoverRepository</text>
+<text x="1052.2" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Functions, Auth</text>
+<rect x="1149.0" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="1233.8" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">DisputeRepository</text>
+<text x="1233.8" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Storage, Functions</text>
+<rect x="1330.5" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="1415.2" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">WalletRepository</text>
+<text x="1415.2" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Functions</text>
+<rect x="60.0" y="744" width="351.0" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="235.5" y="763" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">LocationRepository</text>
+<text x="235.5" y="782" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">the phone's position (coarse location)</text>
+<rect x="423.0" y="744" width="351.0" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="598.5" y="763" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ConnectivityRepository</text>
+<text x="598.5" y="782" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">the phone's network status</text>
+<path d="M930 718V771H963" fill="none" stroke="#888780" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="922" y="744" text-anchor="end" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">mid-rental photos</text>
+<text x="922" y="760" text-anchor="end" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">(not yet)</text>
+<line x1="1052.2" y1="718" x2="1052.2" y2="740" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="967.5" y="744" width="169.5" height="54" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="1"/>
+<text x="1052.2" y="763" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">Local upload queue</text>
+<text x="1052.2" y="782" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">WorkManager: photos + QR</text>
+<text x="1052.2" y="814" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">Storage, Firestore, Functions</text>
+<rect x="1149.0" y="744" width="351.0" height="54" rx="8" fill="#FFFFFF" stroke="#185FA5" stroke-width="1"/>
+<text x="1324.5" y="763" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ServerClock</text>
+<text x="1324.5" y="782" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">today by the server's clock (serverToday), offline too</text>
+<line x1="780.0" y1="836" x2="780.0" y2="864" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="40" y="870" width="1480" height="292" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
+<text x="60" y="892" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">Firebase backend</text>
+<rect x="60.0" y="910" width="278.4" height="54" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="199.2" y="928" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Firebase Auth</text>
+<text x="199.2" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">EPFL email, admin claim</text>
+<rect x="350.4" y="910" width="278.4" height="54" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="489.6" y="928" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Firestore</text>
+<text x="489.6" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">source of truth, security rules</text>
+<rect x="640.8" y="910" width="278.4" height="54" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="780.0" y="928" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Cloud Storage</text>
+<text x="780.0" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">listing, condition and profile photos</text>
+<rect x="931.2" y="910" width="278.4" height="54" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="1070.4" y="928" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Cloud Functions</text>
+<text x="1070.4" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">31 exported, listed below</text>
+<rect x="1221.6" y="910" width="278.4" height="54" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="1360.8" y="928" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">FCM</text>
+<text x="1360.8" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">push notifications, none sent yet</text>
+<rect x="60.0" y="976" width="1440.0" height="170" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
+<text x="76" y="996" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#2C2C2A">Cloud Functions (functions/src, by folder, europe-west1): the only writers of rental status, deposits and balances</text>
+<text x="1484" y="996" text-anchor="end" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">callable unless marked: trigger, or schedule (Zurich time)</text>
+<text x="76" y="1020" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">rental</text>
+<text x="166" y="1020" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">requestRental, cancelRental, autoCancelRentals (hourly), chargeLateFees (midnight + 1 a.m.)</text>
+<text x="76" y="1040" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">negotiation</text>
+<text x="166" y="1040" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">makeOffer, respondToOffer, declineRequest, expireOffers (hourly), declineRequestsOutsideWindow (trigger)</text>
+<text x="76" y="1060" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">handover</text>
+<text x="166" y="1060" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">confirmHandover, confirmReturnOk</text>
+<text x="76" y="1080" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">wallet</text>
+<text x="166" y="1080" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">reserveDeposit, payLender, rechargeWallet, createWalletOnProfile (trigger)</text>
+<text x="76" y="1100" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">listing</text>
+<text x="166" y="1100" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">deleteListing, geocodeListingAddresses (trigger)</text>
+<text x="800" y="1020" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">dispute</text>
+<text x="878" y="1020" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">openDispute, proposeSplit, acceptSplit, escalateDispute, escalateDisputes (hourly),</text>
+<text x="878" y="1040" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">draftLlmProposal (trigger), acceptLlmProposal, rejectLlmProposal, retryLlmProposal,</text>
+<text x="878" y="1060" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">getAdminReviews, applyAdminDecision</text>
+<text x="800" y="1080" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">profile</text>
+<text x="878" y="1080" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">deleteExpiredSignUpsEvery5Minutes (every 5 min)</text>
+<text x="800" y="1100" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">review</text>
+<text x="878" y="1100" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">submitReview</text>
+<text x="1000" y="1100" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">shared</text>
+<text x="1056" y="1100" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">serverToday</text>
+<rect x="76" y="1114" width="272" height="22" rx="6" fill="#FFFFFF" stroke="#5F5E5A" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="88" y="1125" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441"><tspan font-weight="bold" fill="#2C2C2A">Not written yet:</tspan> deadline reminders (hourly)</text>
+<line x1="417.0" y1="1150" x2="417.0" y2="1238" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="1143.0" y1="1150" x2="1143.0" y2="1238" stroke="#888780" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="40" y="1202" width="1480" height="110" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
+<text x="60" y="1224" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">External services</text>
+<rect x="60.0" y="1242" width="714.0" height="54" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
+<text x="417.0" y="1260" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#633806">Google Maps Platform</text>
+<text x="417.0" y="1279" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">Maps SDK in the app; Geocoding API via geocodeListingAddresses</text>
+<rect x="786.0" y="1242" width="714.0" height="54" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
+<text x="1143.0" y="1260" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#633806">Gemini on Vertex AI</text>
+<text x="1143.0" y="1279" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">gemini-3.8-flash, no API key (ADR 0001): LLM proposal for disputes, called by draftLlmProposal</text>
 </svg>
