@@ -142,7 +142,9 @@ class AdminReviewScreenTest {
     openTent()
 
     node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
-    node(C.Tag.photo_viewer).assertIsDisplayed()
+    // The admin is not given the day: the label, also read by TalkBack, is the phase alone.
+    node(C.Tag.photo_viewer_label)
+        .assertTextEquals(context.getString(R.string.photo_label_pickup_alone))
     node(C.Tag.photo_viewer_close).performClick()
 
     node(C.Tag.photo_viewer).assertDoesNotExist()

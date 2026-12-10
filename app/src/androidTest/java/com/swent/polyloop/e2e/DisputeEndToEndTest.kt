@@ -15,7 +15,7 @@ import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.rental.RentalFields
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
-import com.swent.polyloop.ui.components.PHOTO_TIME
+import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.navigation.Screen
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.time.Duration
@@ -99,13 +99,13 @@ class DisputeEndToEndTest : EndToEndTestBase() {
     // Accepting, countering and escalating call Cloud Functions: not covered yet.
 
     // The evidence: the lender's pickup photo and my return photo, each in its group; a tap shows
-    // it full screen with its time, until closed.
+    // it full screen with the day it was taken, until closed.
     val lenderPickup = C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0"
     waitForTag(lenderPickup)
     waitForTag(C.Tag.condition_photos_photo_ + "RETURN_BORROWER_0")
     composeTestRule.onNodeWithTag(lenderPickup).performScrollTo().performClick()
-    val time = PHOTO_TIME.format(photoTakenAt.atZone(ZoneId.systemDefault()))
-    waitForText(C.Tag.photo_viewer_label, context.getString(R.string.photo_label_pickup, time))
+    val day = formatDay(photoTakenAt.atZone(ZoneId.systemDefault()).toLocalDate())
+    waitForText(C.Tag.photo_viewer_label, context.getString(R.string.photo_label_pickup, day))
     composeTestRule.onNodeWithTag(C.Tag.photo_viewer_close).performClick()
     waitForNone(hasTestTag(C.Tag.photo_viewer))
     assertRoute(Screen.Dispute)

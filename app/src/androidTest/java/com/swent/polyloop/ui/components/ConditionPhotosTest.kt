@@ -6,7 +6,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,9 +17,7 @@ import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.Instant
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,9 +40,7 @@ class ConditionPhotosTest {
       ConditionPhoto(HandoverPhase.PICKUP, PhotoRole.BORROWER, "https://photos.test/2")
 
   private fun setGroups(photos: List<ConditionPhoto>, onPhoto: (ConditionPhoto) -> Unit = {}) {
-    composeTestRule.setContent {
-      PolyLoopTheme { ConditionPhotoGroups(photos, zone = ZoneOffset.UTC, onPhoto = onPhoto) }
-    }
+    composeTestRule.setContent { PolyLoopTheme { ConditionPhotoGroups(photos, onPhoto = onPhoto) } }
   }
 
   @Test
@@ -66,24 +61,23 @@ class ConditionPhotosTest {
   }
 
   @Test
-  fun theTimeIsShownUnderAPhotoOnlyWhenKnown() {
-    setGroups(listOf(first, second))
+  fun noTimeIsShownUnderThePhotos() {
+    setGroups(listOf(first))
 
-    composeTestRule.onNodeWithText("14:02").assertIsDisplayed()
-    composeTestRule.onAllNodesWithText(":", substring = true).assertCountEquals(1)
+    composeTestRule.onNodeWithText("14:02").assertDoesNotExist()
   }
 
   @Test
-  fun theLabelOfAPhotoNamesItsPhaseAndTimeOrIsNullWithoutATime() {
-    var withTime: String? = null
-    var withoutTime: String? = ""
+  fun theLabelOfAPhotoNamesItsPhaseThenTheDetailWhenGiven() {
+    var withDetail = ""
+    var alone = ""
     composeTestRule.setContent {
-      withTime = conditionPhotoLabel(HandoverPhase.RETURN, first.takenAt, ZoneOffset.UTC)
-      withoutTime = conditionPhotoLabel(HandoverPhase.PICKUP, null, ZoneOffset.UTC)
+      withDetail = conditionPhotoLabel(HandoverPhase.RETURN, "2 Dec")
+      alone = conditionPhotoLabel(HandoverPhase.PICKUP, null)
     }
     composeTestRule.waitForIdle()
 
-    assertEquals(context.getString(R.string.photo_label_return, "14:02"), withTime)
-    assertNull(withoutTime)
+    assertEquals(context.getString(R.string.photo_label_return, "2 Dec"), withDetail)
+    assertEquals(context.getString(R.string.photo_label_pickup_alone), alone)
   }
 }

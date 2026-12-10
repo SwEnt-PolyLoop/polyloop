@@ -3,7 +3,9 @@
 package com.swent.polyloop.ui.components
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.swent.polyloop.resources.C
@@ -18,12 +20,12 @@ class PhotoViewerTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   @Test
-  fun theViewerHasNoLabelWhenNoneIsGiven() {
+  fun theLabelShowsUnderThePhotoAndDescribesItToTalkBack() {
     composeTestRule.setContent {
-      PolyLoopTheme { PhotoViewer("https://photos.test/1", null, onClose = {}) }
+      PolyLoopTheme { PhotoViewer("https://photos.test/1", "Pickup", onClose = {}) }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.photo_viewer).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.photo_viewer_label).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.photo_viewer_label).assertTextEquals("Pickup")
+    composeTestRule.onNodeWithContentDescription("Pickup").assertIsDisplayed()
   }
 }
