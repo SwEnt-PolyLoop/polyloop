@@ -31,12 +31,16 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
+import com.swent.polyloop.model.dispute.PhotoRole
 import com.swent.polyloop.model.dispute.Proposal
 import com.swent.polyloop.model.handover.FakeHandoverRepository
+import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.ConditionPhoto
+import com.swent.polyloop.ui.components.PHOTO_TIME
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.io.IOException
@@ -92,6 +96,7 @@ class DisputeScreenTest {
                     onDismissEscalate = { calls += "dismissEscalate" },
                     onEscalate = { calls += "escalate" },
                     onRetry = { calls += "retry" },
+                    onRetryEvidence = { calls += "retryEvidence" },
                 ),
             today = today,
         )
@@ -470,6 +475,34 @@ class DisputeScreenTest {
         .assertTextEquals(
             string(R.string.dispute_they_propose, string(R.string.dispute_unknown_person))
         )
+  }
+
+  // ---------- evidence card ----------
+
+  private val lenderPickup =
+      ConditionPhoto(HandoverPhase.PICKUP, PhotoRole.LENDER, "https://photos.test/1", at)
+  private val borrowerReturn =
+      ConditionPhoto(HandoverPhase.RETURN, PhotoRole.BORROWER, "https://photos.test/2", at)
+  private val withPhotos =
+      open.copy(evidence = EvidenceState(listOf(lenderPickup, borrowerReturn), isLoading = false))
+
+  /** The time the card shows for [instant], whatever the phone's time zone. */
+  private fun timeOf(instant: Instant) = PHOTO_TIME.format(instant.atZone(ZoneId.systemDefault()))
+
+  @Test
+  fun evidenceShowsBothPartiesPhotosByPhase() {
+    setContent(withPhotos)
+
+    node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().assertIsDisplayed()
+    node(C.Tag.condition_photos_photo_ + "RETURN_BORROWER_0").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun evidenceShowsASpinnerWhileLoading() {
+    setContent(open.copy(evidence = EvidenceState()))
+
+    node(C.Tag.dispute_evidence_loading).assertIsDisplayed()
+    node(C.Tag.condition_photos_group_ + "PICKUP_LENDER").assertDoesNotExist()
   }
 
   // ---------- whole paths ----------
