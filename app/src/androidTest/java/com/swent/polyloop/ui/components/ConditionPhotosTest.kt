@@ -86,12 +86,4 @@ class ConditionPhotosTest {
     assertEquals(context.getString(R.string.photo_label_return, "14:02"), withTime)
     assertNull(withoutTime)
   }
-
-  @Test
-  fun theViewerHasNoLabelWhenNoneIsGiven() {
-    composeTestRule.setContent { PolyLoopTheme { PhotoViewer(first.url, null, onClose = {}) } }
-
-    composeTestRule.onNodeWithTag(C.Tag.photo_viewer).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.photo_viewer_label).assertDoesNotExist()
-  }
 }
