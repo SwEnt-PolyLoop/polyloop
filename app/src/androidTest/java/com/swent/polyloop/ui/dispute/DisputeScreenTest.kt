@@ -505,6 +505,25 @@ class DisputeScreenTest {
     node(C.Tag.condition_photos_group_ + "PICKUP_LENDER").assertDoesNotExist()
   }
 
+  @Test
+  fun aFailedLoadOffersRetry() {
+    setContent(withPhotos.copy(evidence = withPhotos.evidence.copy(loadFailed = true)))
+
+    node(C.Tag.dispute_evidence_error).performScrollTo().assertIsDisplayed()
+    node(C.Tag.condition_photos_group_ + "PICKUP_LENDER").assertDoesNotExist()
+    node(C.Tag.photos_retry_button).performScrollTo().performClick()
+    assertEquals(listOf("retryEvidence"), calls)
+  }
+
+  @Test
+  fun offlineWithNothingCachedSaysUnavailable() {
+    setContent(open.copy(isOnline = false, evidence = EvidenceState(unavailableOffline = true)))
+
+    node(C.Tag.dispute_evidence_offline).assertTextEquals(string(R.string.dispute_evidence_offline))
+    node(C.Tag.dispute_evidence_loading).assertDoesNotExist()
+    node(C.Tag.photos_retry_button).assertDoesNotExist()
+  }
+
   // ---------- whole paths ----------
 
   private val pump =
