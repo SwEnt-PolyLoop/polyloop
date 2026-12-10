@@ -7,6 +7,7 @@ import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.connectivity.UNREACHABLE_AFTER_MS
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
@@ -1122,7 +1123,7 @@ class ProfileViewModelTest {
 
   // ---------- reviews, server out of reach ----------
 
-  private val unreachableAfterMs = ProfileViewModel.UNREACHABLE_AFTER_MS
+  private val unreachableAfterMs = UNREACHABLE_AFTER_MS
 
   /** Reviews that never arrive, like a server that does not answer. */
   private fun silentReviews() = profilesReading { _, _ -> flow { awaitCancellation() } }
