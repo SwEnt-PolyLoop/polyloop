@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
+import com.swent.polyloop.model.dispute.AdminDecision
 import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeStage
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
@@ -1159,6 +1160,83 @@ class DisputeViewModelTest {
 
     assertFalse(failed.uiState.value.canRetryLlm)
     assertEquals(1, disputes.disputes.single().llmProposal?.attempt)
+  }
+
+  // ---------- admin review ----------
+
+  private fun atAdminReview(
+      agreedAt: Instant? = null,
+      adminDecision: AdminDecision? = null,
+  ) =
+      open.copy(
+          stage = DisputeStage.ADMIN_REVIEW,
+          escalatedBy = "lender",
+          agreedAt = agreedAt,
+          adminDecision = adminDecision,
+      )
+
+  @Test
+  fun waitingAdminReviewExposesStageWithoutDecision() {
+    disputes = fakeDisputes(atAdminReview())
+
+    val state = viewModel().uiState.value
+
+    assertEquals(DisputeStage.ADMIN_REVIEW, state.stage)
+    assertFalse(state.isSettled)
+    assertNull(state.adminDecisionLenderPercent)
+    assertNull(state.adminLenderGets)
+    assertNull(state.adminBorrowerGets)
+  }
+
+  @Test
+  fun adminDecisionExposesSplitAndSharesWhenSettled() {
+    disputes = fakeDisputes(atAdminReview())
+    val vm = viewModel()
+
+    // Apply an admin decision as an admin (different from both parties).
+    disputes.put(
+        atAdminReview(
+            agreedAt = now,
+            adminDecision = AdminDecision("admin", 55, now),
+        )
+    )
+
+    val state = vm.uiState.value
+    assertEquals(DisputeStage.ADMIN_REVIEW, state.stage)
+    assertTrue(state.isSettled)
+    assertEquals(55, state.adminDecisionLenderPercent)
+    assertEquals(45, state.adminDecisionBorrowerPercent)
+    assertEquals(33, state.adminLenderGets)
+    assertEquals(27, state.adminBorrowerGets)
+  }
+
+  @Test
+  fun settledAdminReviewWithoutStoredDecisionLeavesSplitNull() {
+    disputes = fakeDisputes(atAdminReview(agreedAt = now, adminDecision = null))
+
+    val state = viewModel().uiState.value
+
+    assertEquals(DisputeStage.ADMIN_REVIEW, state.stage)
+    assertTrue(state.isSettled)
+    assertNull(state.adminDecisionLenderPercent)
+    assertNull(state.adminLenderGets)
+    assertNull(state.adminBorrowerGets)
+  }
+
+  @Test
+  fun unsettledAdminReviewIgnoresStoredAdminDecision() {
+    disputes =
+        fakeDisputes(
+            atAdminReview(
+                agreedAt = null,
+                adminDecision = AdminDecision("admin", 55, now),
+            )
+        )
+
+    val state = viewModel().uiState.value
+
+    assertFalse(state.isSettled)
+    assertNull(state.adminDecisionLenderPercent)
   }
 
   // ---------- factory ----------
