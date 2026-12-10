@@ -205,7 +205,7 @@ data class RentalDetailUiState(
   /**
    * What is left of the deposit once the late fees are taken from it, never below 0, as on
    * Handover's deposit footer. On a closed rental it is what was released or split, as
-   * `depositToSettle` in functions/src/wallet.ts settles it.
+   * `depositToSettle` in functions/src/wallet/wallet.ts settles it.
    */
   val depositLeft: Int
     get() = Rental.depositLeft(deposit, lateFees)

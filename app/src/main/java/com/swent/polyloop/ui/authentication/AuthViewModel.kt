@@ -522,7 +522,7 @@ class AuthViewModel(
   companion object {
     /**
      * How long a new account has to verify its email. After that a Cloud Function deletes it
-     * (`functions/src/expiredSignUps.ts`, `SIGN_UP_EXPIRY_MS`); keep both in sync.
+     * (`functions/src/profile/expiredSignUps.ts`, `SIGN_UP_EXPIRY_MS`); keep both in sync.
      */
     const val SIGN_UP_EXPIRY_MINUTES = 5
 

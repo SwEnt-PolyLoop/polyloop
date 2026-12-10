@@ -52,9 +52,9 @@ enum class DistanceRadius(val meters: Int?) {
 
 /**
  * One pin on the Browse map, at [point], a listing's pickup point rounded by `blurPoint`
- * (`functions/src/blur.ts`) to a 0.01° grid, about 1.1 × 0.8 km around EPFL. That rounding gives
- * every listing in the same cell exactly the same point, so a pin holds all of them: [listings] is
- * never empty, in the order of the list.
+ * (`functions/src/listing/blur.ts`) to a 0.01° grid, about 1.1 × 0.8 km around EPFL. That rounding
+ * gives every listing in the same cell exactly the same point, so a pin holds all of them:
+ * [listings] is never empty, in the order of the list.
  */
 data class BrowsePin(val point: MapPoint, val listings: List<Listing>)
 

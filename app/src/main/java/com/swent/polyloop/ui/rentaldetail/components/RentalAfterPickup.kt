@@ -297,9 +297,9 @@ private fun ClosedDepositRows(uiState: RentalDetailUiState) {
       valueTag = C.Tag.rental_detail_late_fees,
   )
   // What was left after the late fees, since that is what was released or split: the late-fee job
-  // already paid the fees to the lender, and depositToSettle in functions/src/wallet.ts settles
-  // only the rest. A deposit fully taken by late fees still shows "0 PP · released": it is known,
-  // only nothing was left of it.
+  // already paid the fees to the lender, and depositToSettle in functions/src/wallet/wallet.ts
+  // settles only the rest. A deposit fully taken by late fees still shows "0 PP · released": it is
+  // known, only nothing was left of it.
   val left = uiState.depositLeft
   InfoRow(
       label = stringResource(R.string.rental_detail_accepted_deposit_label),

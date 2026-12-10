@@ -90,7 +90,7 @@ data class Rental(
     /**
      * What is left of [deposit] once [lateFees] are taken from it, never below 0: the amount still
      * held, and the one a closing rental releases or splits, as `depositToSettle` in
-     * functions/src/wallet.ts settles it.
+     * functions/src/wallet/wallet.ts settles it.
      */
     fun depositLeft(deposit: Int, lateFees: Int): Int = (deposit - lateFees).coerceAtLeast(0)
   }

@@ -108,7 +108,7 @@ fun bufferDays(disabledDates: Set<LocalDate>): Set<LocalDate> =
  * True if the stays [a] and [b] cannot both be booked: a day of [a] is a day of [b] or one of its
  * buffer days. Two stays with one free day between them do not conflict; two stays that touch
  * through a buffer day do. Same rule as the Cloud Function `acceptRental`
- * (functions/src/rentalRules.ts).
+ * (functions/src/shared/rentalRules.ts).
  */
 fun conflictsWithBuffer(a: BookedRange, b: BookedRange): Boolean {
   val stayB = bookedDays(listOf(b))
