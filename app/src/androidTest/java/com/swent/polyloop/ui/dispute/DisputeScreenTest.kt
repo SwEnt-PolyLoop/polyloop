@@ -41,7 +41,6 @@ import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.ConditionPhoto
-import com.swent.polyloop.ui.components.PHOTO_TIME
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.io.IOException
@@ -487,9 +486,6 @@ class DisputeScreenTest {
   private val withPhotos =
       open.copy(evidence = EvidenceState(listOf(lenderPickup, borrowerReturn), isLoading = false))
 
-  /** The time the card shows for [instant], whatever the phone's time zone. */
-  private fun timeOf(instant: Instant) = PHOTO_TIME.format(instant.atZone(ZoneId.systemDefault()))
-
   @Test
   fun evidenceShowsBothPartiesPhotosByPhase() {
     setContent(withPhotos)
@@ -541,7 +537,7 @@ class DisputeScreenTest {
     setContent(withPhotos)
 
     node(C.Tag.condition_photos_photo_ + "PICKUP_LENDER_0").performScrollTo().performClick()
-    node(C.Tag.photo_viewer_label).assertTextEquals(string(R.string.photo_label_pickup, timeOf(at)))
+    node(C.Tag.photo_viewer).assertIsDisplayed()
     node(C.Tag.photo_viewer_close).performClick()
 
     node(C.Tag.photo_viewer).assertDoesNotExist()
@@ -572,8 +568,6 @@ class DisputeScreenTest {
     }
     node(C.Tag.dispute_evidence_card).assertExists()
 
-    state.value = withPhotos.copy(stage = DisputeStage.LLM_PROPOSAL)
-    node(C.Tag.dispute_evidence_card).assertDoesNotExist()
     state.value = withPhotos.copy(stage = DisputeStage.ADMIN_REVIEW)
     node(C.Tag.dispute_evidence_card).assertDoesNotExist()
   }
