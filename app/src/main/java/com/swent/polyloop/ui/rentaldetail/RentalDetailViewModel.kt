@@ -686,7 +686,7 @@ class RentalDetailViewModel(
           }
           // Likewise, or an overdue rental the late-fee job marked lost: asked once, as neither a
           // closed nor a lost rental changes again.
-          if (live != null && isReviewable(live.status) && !reviewAsked) {
+          if (isReviewable(live.status) && !reviewAsked) {
             reviewAsked = true
             readReview(otherUid)
           }

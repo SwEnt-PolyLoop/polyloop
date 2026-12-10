@@ -1,0 +1,29 @@
+# Edited with Claude.
+
+name: Write google-services.json
+description: >-
+  Writes app/google-services.json from the GOOGLE_SERVICES secret (base64), which the app needs to
+  reach Firebase. Fails the job with an error when the secret is not set. Composite actions cannot
+  read secrets themselves, so each job passes it in.
+
+inputs:
+  google-services:
+    description: The GOOGLE_SERVICES secret, the base64 of google-services.json.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Decode secrets
+      shell: bash
+      # Through an environment variable, never ${{ }} inside the script, so the secret is not
+      # pasted into the command line.
+      env:
+        GOOGLE_SERVICES: ${{ inputs.google-services }}
+      run: |
+        if [ -n "$GOOGLE_SERVICES" ]; then
+          echo "$GOOGLE_SERVICES" | base64 --decode > ./app/google-services.json
+        else
+          echo "::error::GOOGLE_SERVICES secret is not set. google-services.json will not be created."
+          exit 1
+        fi
