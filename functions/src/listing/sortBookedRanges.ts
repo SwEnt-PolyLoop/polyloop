@@ -14,9 +14,9 @@ import { bookedRanges, dayNumber, sortedRanges } from "../shared/rentalRules";
  * the number of listings rewritten; a second run rewrites none.
  *
  * Run it once against the project, after the Cloud Functions that keep the order are deployed. In
- * functions/: `npm run build`, then `node lib/sortBookedRanges.js`, with GOOGLE_CLOUD_PROJECT set to
- * the project id and GOOGLE_APPLICATION_CREDENTIALS to a service account key of the project (never
- * committed).
+ * functions/: `npm run build`, then `node lib/listing/sortBookedRanges.js`, with
+ * GOOGLE_CLOUD_PROJECT set to the project id and GOOGLE_APPLICATION_CREDENTIALS to a service
+ * account key of the project (never committed).
  */
 export async function sortBookedRanges(db: Firestore): Promise<number> {
   const listings = await db.collection("listings").get();

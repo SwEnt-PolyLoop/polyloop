@@ -11,7 +11,7 @@ import { FieldValue, Firestore, getFirestore } from "firebase-admin/firestore";
  * second run cleans none, unless an older app version created a profile with an email meanwhile.
  *
  * Run it against the project after the app update is out. In functions/: `npm run build`, then
- * `node lib/deleteProfileEmails.js`, with GOOGLE_CLOUD_PROJECT set to the project id and
+ * `node lib/profile/deleteProfileEmails.js`, with GOOGLE_CLOUD_PROJECT set to the project id and
  * GOOGLE_APPLICATION_CREDENTIALS to a service account key of the project (never committed).
  */
 export async function deleteProfileEmails(db: Firestore): Promise<number> {

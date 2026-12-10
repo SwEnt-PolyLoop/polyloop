@@ -15,9 +15,9 @@ export const LEGACY_COURT = "COURT";
  * renamed; a second run renames none, as the Functions no longer write `COURT`.
  *
  * Run it against the project once the Functions that write `ADMIN_REVIEW` are deployed. In
- * functions/: `npm run build`, then `node lib/dispute/renameCourtStage.js`, with GOOGLE_CLOUD_PROJECT set
- * to the project id and GOOGLE_APPLICATION_CREDENTIALS to a service account key of the project
- * (never committed).
+ * functions/: `npm run build`, then `node lib/dispute/renameCourtStage.js`, with
+ * GOOGLE_CLOUD_PROJECT set to the project id and GOOGLE_APPLICATION_CREDENTIALS to a service
+ * account key of the project (never committed).
  */
 export async function renameCourtStage(db: Firestore): Promise<number> {
   const inCourt = await db.collection("disputes").where("stage", "==", LEGACY_COURT).get();
