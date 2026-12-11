@@ -16,6 +16,9 @@ We target budget-conscious university students:
 
 PolyLoop turns every campus into a shared closet.
 
+## Architecture
+[Architecture diagram](docs/architecture/polyloop_architecture.png) (PNG; its editable source is the [SVG](docs/architecture/polyloop_architecture.svg)): the state of `main` at M3. The layers, the repositories and the product rules are described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and every screen in [`docs/SCREENS.md`](docs/SCREENS.md).
+
 ## Designs 
 [Figma mockups, page M3](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=914-260): the current design, which the app follows. Earlier milestones keep their own pages in the same file: M1 (“Page 1”) and M2.
 
