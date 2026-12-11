@@ -37,14 +37,10 @@
 <text x="1052.2" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">pickup + return</text>
 <rect x="1149.0" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
 <text x="1233.8" y="123" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Dispute</text>
-<text x="1233.8" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">settle + LLM proposal</text>
-<line x1="1233.8" y1="158" x2="1233.8" y2="168" stroke="#3B6D11" stroke-width="1" stroke-dasharray="3 3"/>
-<rect x="1149.0" y="168" width="169.5" height="54" rx="8" fill="#FFFFFF" stroke="#3B6D11" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="1233.8" y="187" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Dispute: stage 3</text>
-<text x="1233.8" y="206" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">admin review card, #779</text>
-<rect x="1149.0" y="232" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
-<text x="1233.8" y="251" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Admin review</text>
-<text x="1233.8" y="270" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">admins decide a split</text>
+<text x="1233.8" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">settle + LLM + admin</text>
+<rect x="1149.0" y="168" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
+<text x="1233.8" y="187" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Admin review</text>
+<text x="1233.8" y="206" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">admins decide a split</text>
 <rect x="1330.5" y="104" width="169.5" height="54" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1"/>
 <text x="1415.2" y="123" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#27500A">Wallet</text>
 <text x="1415.2" y="142" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#3B6D11">balance, recharge</text>
@@ -100,9 +96,9 @@
 <rect x="1149.0" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
 <text x="1233.8" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Dispute</text>
 <text x="1233.8" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
-<rect x="1149.0" y="510" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
-<text x="1233.8" y="529" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">AdminReview</text>
-<text x="1233.8" y="548" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
+<rect x="1149.0" y="446" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
+<text x="1233.8" y="465" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">AdminReview</text>
+<text x="1233.8" y="484" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
 <rect x="1330.5" y="382" width="169.5" height="54" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="1"/>
 <text x="1415.2" y="401" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#791F1F">Wallet</text>
 <text x="1415.2" y="420" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#A32D2D">ViewModel</text>
@@ -133,7 +129,7 @@
 <text x="1052.2" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Functions, Auth</text>
 <rect x="1149.0" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
 <text x="1233.8" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">DisputeRepository</text>
-<text x="1233.8" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Storage, Functions</text>
+<text x="1233.8" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Functions</text>
 <rect x="1330.5" y="660" width="169.5" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
 <text x="1415.2" y="679" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">WalletRepository</text>
 <text x="1415.2" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Functions</text>
