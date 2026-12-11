@@ -27,6 +27,12 @@ class PasswordRuleTest {
 
   @Test fun noLowercaseBreaksLowercase() = assertFails("SECRET12!", PasswordRule.LOWERCASE)
 
+  // Firebase counts accented letters too (checked on the project in #187), so "É" is the only
+  // uppercase letter here and "é" the only lowercase one below.
+  @Test fun accentedUppercaseFollowsUppercase() = assertFails("écrit12!É")
+
+  @Test fun accentedLowercaseFollowsLowercase() = assertFails("ÉCRIT12!é")
+
   @Test fun noNumberBreaksDigit() = assertFails("Secretxy!", PasswordRule.DIGIT)
 
   @Test fun noSpecialCharacterBreaksSpecial() = assertFails("Secret123", PasswordRule.SPECIAL)
@@ -34,12 +40,12 @@ class PasswordRuleTest {
   @Test
   fun everyAcceptedSpecialCharacterFollowsSpecial() {
     // Written out again rather than read from PasswordRule, so a changed list fails the test.
-    "^$*.[]{}()?\"!@#%&/\\,><':;|_~`".forEach { assertFails("Secret12$it") }
+    "^$*.[]{}()?\"!@#%&/\\,><':;|_~`-".forEach { assertFails("Secret12$it") }
   }
 
   @Test
   fun otherSymbolsBreakSpecial() {
-    listOf(" ", "-", "€", "😀", "é").forEach { assertFails("Secret12$it", PasswordRule.SPECIAL) }
+    listOf(" ", "+", "€", "😀", "é").forEach { assertFails("Secret12$it", PasswordRule.SPECIAL) }
   }
 
   @Test
