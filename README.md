@@ -18,6 +18,42 @@ PolyLoop turns every campus into a shared closet.
 
 PolyLoop is built by a team of 7 for EPFL's Software Enterprise course (SwEnt). It is an Android app in Kotlin and Jetpack Compose. Firebase is its backend, and Cloud Functions hold the server logic.
 
+## What the app does
+
+A rental goes through these steps:
+
+1. **Request.** A borrower picks the days on a listing and sends a request. The rental price is held from their wallet.
+2. **Deposit negotiation.** The lender offers a deposit and gives the pickup and return addresses. The borrower accepts, declines or counters once, and the lender answers a counteroffer. Accepting holds the deposit.
+3. **Pickup.** Both people take condition photos, and the borrower scans the lender's QR code. The scan proves they met, and pays the lender.
+4. **Return.** Both take photos again, and the lender scans the borrower's code. The lender then checks the item: "Item is fine" gives the deposit back, less any late fees, and "Flag damage" opens a dispute.
+5. **Dispute.** The two people propose splits of the deposit. If they don't agree within 30 days, or one of them escalates sooner, Gemini proposes a split from the condition photos. If either person rejects it, an admin decides from the photos, and that decision is final.
+6. **Review.** Once the rental closes, or the item is counted as lost, each person rates the other from 1 to 5 stars.
+
+The app's epics, as on the [Scrum board](https://github.com/orgs/SwEnt-PolyLoop/projects/1):
+
+| Epic | What the app does |
+| --- | --- |
+| Profile and account | Sign-up with a verified `@epfl.ch` email, a profile with a photo taken in the app, editing it, resetting and changing the password |
+| Listings | Putting an item up for rent with 3 to 10 photos taken in the app, a price per day, the item's value, the days it is available and the addresses. Editing, unpublishing or deleting it, with at most 10 listings per person |
+| Find items nearby | Browse as a list sorted by distance, or as a map with pins on approximate areas. Search, and filters on category, price, dates and distance |
+| Rentals | Requests, My rentals, Rental detail, cancelling until the day before pickup |
+| Deposit negotiation | The lender's offer, one counteroffer, accepting or declining, offers that expire |
+| Messaging | One chat per rental from the request on, with the offer card, a message for each step and unread dots |
+| Wallet | PolyPoints (1 CHF = 1 PP), 120 PP to start, simulated recharges, and a history of every payment and hold |
+| Handover | Condition photos and QR scans at pickup and return, and the lender's check after the return |
+| Late returns | Each late day takes the price per day + 2 PP from the deposit. After 3 days the item is lost, and the rest of the deposit goes to the lender |
+| Disputes | Direct settlement, Gemini's proposal, and the admin's decision on the Admin review screen |
+| Reviews and trust | Stars for the other person once a rental closes or the item is lost, shown on profiles and as the lender's rating on a listing |
+| Offline | See below |
+
+**Offline.** Current rentals, the items you lend, your own listings, the wallet and recent chats stay readable from Firestore's cache, under an offline banner. Condition photos and the pickup scan go into a local upload queue (WorkManager), which sends them once the phone is back online, even after the app was closed or the phone restarted. A photo still waiting shows a "Not synced" badge. Browsing, requesting, recharging, answering offers and sending messages need a connection, and are disabled offline. The pickup and return days follow the server's clock, which the phone keeps counting offline, so changing the phone's date cannot open a handover early.
+
+**Sensors.** Every photo is taken with the in-app camera (CameraX), never picked from the gallery: listing photos, condition photos and the profile photo. QR codes are scanned with the ML Kit code scanner. The phone's coarse location gives the distances on Browse.
+
+**Cloud services.** Firebase Auth, Firestore, Cloud Storage and Cloud Functions; Google Maps Platform (the Maps SDK in the app, the Geocoding API from the Functions); Gemini on Vertex AI, from the Functions.
+
+**Not built yet:** push notifications and deadline reminders, condition photos taken mid-rental, the return scan offline, and the admin's decision on the parties' Dispute screen (#779, in review).
+
 ## Designs 
 [Figma mockups, page M3](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=914-260): the current design, which the app follows. Earlier milestones keep their own pages in the same file: M1 (“Page 1”) and M2.
 
@@ -50,7 +86,7 @@ PolyLoop follows MVVM, with no domain layer. Paths under `ui/` and `model/` are 
 Three rules shape the code:
 
 - **The app expresses intent, Cloud Functions decide.** The app writes only what it owns: listings, profiles, messages and photos. Rental status, held amounts, deposits, wallet balances and dispute outcomes change only in Cloud Functions, and the Security Rules refuse client writes to them.
-- **ViewModels never import Firebase.** They depend on repository interfaces, so their tests use fakes (`Fake<Name>Repository`, next to each interface). Firebase, the phone's position and its network status are read only in `model/`.
+- **ViewModels never import Firebase.** They depend on repository interfaces, so their tests use fakes (`Fake<Name>Repository`) rather than Firebase. Firebase, the phone's position and its network status are read only in `model/`.
 - **Dependencies come through constructors.** `RepositoryProvider` creates one instance of each repository for the whole app, and each ViewModel gets its repositories through a `ViewModelProvider.Factory`. There is no DI framework.
 
 `AGENTS.md` lists the other rules that must never be broken, such as photos from the in-app camera only, chats and exact addresses visible only to a rental's two participants, and what stays usable offline.
@@ -87,6 +123,41 @@ The server logic is a separate TypeScript project in `functions/`. It runs on No
 | `shared` | `serverToday`, and the helpers several features use |
 
 The app calls them only from its repositories. `docs/ARCHITECTURE.md` describes each one: who may call it, what it checks, what it writes and how it fails. Their tests are in `functions/test/`, in the same folders (see [Tests](#tests)), and deploying them is described in [Deploying the Cloud Functions](#deploying-the-cloud-functions).
+
+### Repository layout
+
+```
+polyloop/
+├── app/
+│   ├── google-services.json        Firebase config, not in git (see Setup)
+│   └── src/
+│       ├── main/java/com/swent/polyloop/
+│       │   ├── MainActivity.kt         the single activity
+│       │   ├── PolyLoopApp.kt          the navigation graph, inside the drawer and the top bar
+│       │   ├── model/
+│       │   │   ├── <feature>/          data classes, the repository's interface and implementation,
+│       │   │   │                       and, for most features, its fake
+│       │   │   ├── firestore/          Firestore helpers the repositories share
+│       │   │   └── RepositoryProvider.kt   one instance of each repository
+│       │   ├── ui/
+│       │   │   ├── <screen>/           a screen and its ViewModel
+│       │   │   ├── components/         composables several screens share
+│       │   │   ├── navigation/         routes, the drawer, the top bar, LeaveGuard
+│       │   │   └── theme/              colours, type and theme
+│       │   └── resources/C.kt          test tags
+│       ├── main/res/                   strings.xml, dimensions, icons
+│       ├── test/                       unit tests, mirroring the source packages
+│       └── androidTest/                Compose and repository tests, Security Rules (rules/),
+│                                       end-to-end tests (e2e/), FirebaseEmulator (utils/)
+├── functions/                      Cloud Functions: src/<feature>/, and their tests in test/<feature>/
+├── firestore.rules, storage.rules  Security Rules
+├── firebase.json, .firebaserc      the Firebase project and the emulators' ports
+├── docs/                           ARCHITECTURE.md, SCREENS.md, adr/, architecture/ (the diagram),
+│                                   agents/ (the issue tracker and the domain docs, for agents)
+├── .github/                        CI (workflows/ci.yml), Build APK (workflows/apk.yml)
+├── gradle/libs.versions.toml       dependency versions
+└── AGENTS.md, CLAUDE.md, GLOSSARY.md
+```
 
 ## Setup
 
@@ -204,9 +275,14 @@ Gemini needs no key, as the Functions call Vertex AI with their service account.
 1. **Issue.** Every change starts from a GitHub issue, tracked on the [PolyLoop Scrum Board](https://github.com/orgs/SwEnt-PolyLoop/projects/1). A task has its context, its goal, its acceptance criteria as checkboxes, and an estimate in hours in its title. When you close a task, fill in its `Actual Time` (see [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md)).
 2. **Branch.** Use one branch per issue, named `<type>/<issue>-<short-description>` in lowercase, e.g. `feat/664-browse-distance-filter`. The types are those of the commits: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `chore`.
 3. **Commits.** Follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `build:`, `style:` or `docs:`, then an imperative subject of at most 72 characters, with a body when the subject is not enough. Stage only the files you changed, never with `git add .` or `git add -A`, so `local.properties` and `google-services.json` stay out.
-4. **Pull request.** Each PR is one bounded, reviewable change, tied to one issue, with `Closes #<N>` in its description. Aim for under about 800 changed lines, and split larger work. Say what changed, why, and how you tested it, with screenshots for UI changes. New code comes with tests. A change to the architecture or a product rule also updates `docs/ARCHITECTURE.md`, `docs/SCREENS.md`, the diagram and, if a rule changes, `AGENTS.md`, in the same PR.
+4. **Pull request.** Each PR is one bounded, reviewable change, tied to one issue, with `Closes #<N>` in its description. Aim for under about 800 changed lines, and split larger work. Say what changed, why, and how you tested it, with screenshots for UI changes, compared with their Figma frame. New code comes with tests. A change to the architecture or a product rule also updates `docs/ARCHITECTURE.md`, `docs/SCREENS.md`, the diagram and, if a rule changes, `AGENTS.md`, in the same PR.
 5. **CI.** [`ci.yml`](.github/workflows/ci.yml) runs on every PR to `main`: Checks (ktfmt, build, lint, unit tests), the instrumented tests in two shards on an API 34 emulator, and the Cloud Functions job. Then the CI job sends the coverage to SonarCloud, whose Quality Gate needs at least 80% coverage on new code and a Security rating of A. Sonar counts every changed line as new code, so touch only what you need. Never lower a threshold, add a Sonar exclusion, disable a test or use `--no-verify` to get green.
 6. **Review and merge.** `main` is protected: it needs CI green and one approving review, and a new push dismisses the approvals already given. Reviewers answer within 24 hours on weekdays, read the whole diff, and start their comments with `Important:`, `Question:`, `Suggestion:` or `Nitpick:`. The author merges once the PR is approved and green, which closes the issue.
+
+### How Figma and the diagram drive development
+
+- **The UI is drawn first.** A UI change starts on the Figma page M3. Its issue names the frames its acceptance criteria follow, and when a frame does not exist yet, drawing it comes first (e.g. #577, #728). `docs/SCREENS.md` names the frame of the screen states it describes (e.g. "Figma frame 13.03-overdue"), and the PR compares its screenshots with that frame. When building shows that a frame is wrong, the frame is fixed too (e.g. #590), so Figma always shows what the app shows. The page's note "M3 · what changed" lists every change since M2.
+- **The architecture is agreed first.** A new ViewModel or repository is agreed with the team before it is written, and so is any Cloud Function not yet listed in `docs/ARCHITECTURE.md`. The PR that changes the architecture also updates `docs/ARCHITECTURE.md`, `docs/SCREENS.md` and the diagram, so the diagram always shows `main` (e.g. #802).
 
 ### Ask first, and never do
 
