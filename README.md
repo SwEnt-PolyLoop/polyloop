@@ -52,7 +52,7 @@ The app's epics, as on the [Scrum board](https://github.com/orgs/SwEnt-PolyLoop/
 
 **Cloud services.** Firebase Auth, Firestore, Cloud Storage and Cloud Functions; Google Maps Platform (the Maps SDK in the app, the Geocoding API from the Functions); Gemini on Vertex AI, from the Functions.
 
-**Not built yet:** push notifications and deadline reminders, condition photos taken mid-rental, the return scan offline, and the admin's decision on the parties' Dispute screen (#779, in review).
+**Not built yet:** push notifications and deadline reminders, condition photos taken mid-rental, and the return scan offline.
 
 ## Designs 
 [Figma mockups, page M3](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=914-260): the current design, which the app follows. Earlier milestones keep their own pages in the same file: M1 (“Page 1”) and M2.
