@@ -30,7 +30,7 @@ enum class PasswordRule(private val isMet: (String) -> Boolean) {
     /**
      * The special characters accepted at sign-up; the Firebase password policy accepts them all.
      */
-    const val SPECIAL_CHARACTERS = "^$*.[]{}()?\"!@#%&/\\,><':;|_~`"
+    const val SPECIAL_CHARACTERS = "^$*.[]{}()?\"!@#%&/\\,><':;|_~`-"
 
     /** The rules [password] breaks, in declaration order; empty when it follows them all. */
     fun failedRules(password: String): List<PasswordRule> = entries.filterNot { it.isMet(password) }
