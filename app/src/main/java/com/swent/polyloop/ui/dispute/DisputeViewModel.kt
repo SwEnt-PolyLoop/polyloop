@@ -698,12 +698,7 @@ class DisputeViewModel(
                   dispute.stage == it.stage &&
                   !llmChanged,
           llmProposal = dispute.llmProposal?.let { llm -> llmRow(llm, uid) },
-          adminDecisionLenderPercent =
-              if (dispute.stage == DisputeStage.ADMIN_REVIEW && dispute.isSettled) {
-                dispute.adminDecision?.lenderPercent
-              } else {
-                null
-              },
+          adminDecisionLenderPercent = adminDecisionPercentOf(dispute),
           draftLenderPercent = it.draftLenderPercent.takeIf { stillSettling },
           history =
               dispute.proposals.reversed().map { p ->
@@ -721,6 +716,12 @@ class DisputeViewModel(
     if (dispute.stage != DisputeStage.SETTLE) evidenceJob?.cancel()
     else if (evidenceJob == null) observeEvidence()
   }
+
+  /** The admin's split once [dispute] is settled in admin review, or null otherwise. */
+  private fun adminDecisionPercentOf(dispute: Dispute): Int? =
+      dispute.adminDecision?.lenderPercent?.takeIf {
+        dispute.stage == DisputeStage.ADMIN_REVIEW && dispute.isSettled
+      }
 
   /**
    * What changed in [dispute] since [before], the dispute shown until now (null when the screen
