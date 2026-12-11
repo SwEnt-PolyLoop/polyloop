@@ -131,13 +131,21 @@ data class PasswordChangeState(
  * Edits the signed-in user's profile: loads it once, then saves the name and, if one was taken, a
  * new photo (uploaded first, then saved with the name).
  *
+ * The new photo's file is deleted through [deletePhoto] when a second photo replaces it, when the
+ * screen is left without saving it, and once a Save has uploaded it and saved the profile. It is
+ * kept while a Save runs and after one that failed, as the circle still shows it and a retry may
+ * upload it; a Save that fails once the screen is left deletes it, as nobody can retry. Deleting
+ * touches the disk, so it runs on [fileScope], never on the main thread.
+ *
  * @param profileRepository where the profile is loaded and saved.
  * @param authRepository where the signed-in user is read and the password changed.
  * @param connectivityRepository whether the phone is online, as a password change needs it.
  * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
- * @param fileScope the scope the deletion runs in, so the disk is never touched on the main thread.
- *   Production uses a [SupervisorJob] on [Dispatchers.IO]; tests pass a scope on a test dispatcher
- *   to control when the deletion runs.
+ * @param fileScope the scope the deletions run in. It is the ViewModel's own, not [viewModelScope],
+ *   because clearing the ViewModel cancels [viewModelScope] before [onCleared] runs, and the new
+ *   photo must be deleted there. It is never cancelled: each job is one deletion and ends by
+ *   itself. Production uses a [SupervisorJob] on [Dispatchers.IO]; tests pass a scope on a test
+ *   dispatcher to control when the deletions run.
  */
 class EditProfileViewModel(
     private val profileRepository: ProfileRepository,
@@ -154,6 +162,10 @@ class EditProfileViewModel(
   // upload already made the old URL stop working, so a retry saves this URL instead of uploading
   // the same photo again.
   private var uploadedPhoto: Pair<String, String>? = null
+
+  // True once the screen is left. A Save still running then deletes its photo's file when it ends,
+  // even if it fails, as nobody can press Save again.
+  private var cleared = false
 
   init {
     load()
@@ -187,18 +199,20 @@ class EditProfileViewModel(
    *
    * @param uri the `file:` URI the camera had prepared for the shot.
    */
-  fun onCaptureFailed(uri: String) {
-    fileScope.launch { deletePhoto(uri) }
-  }
+  fun onCaptureFailed(uri: String) = deleteFile(uri)
 
   /** Closes the camera without changing the photo. */
   fun closeCamera() = _uiState.update { it.copy(isCameraOpen = false) }
 
   /**
-   * Keeps the photo taken at [uri] to upload on Save, replacing any earlier one. The camera stays
-   * open until its flash is over; it then closes through [closeCamera].
+   * Keeps the photo taken at [uri] to upload on Save, replacing any earlier one, whose file is
+   * deleted. The camera stays open until its flash is over; it then closes through [closeCamera].
    */
-  fun onPhotoTaken(uri: String) = _uiState.update { it.copy(newPhotoUri = uri, saveFailed = false) }
+  fun onPhotoTaken(uri: String) {
+    val replaced = _uiState.value.newPhotoUri
+    _uiState.update { it.copy(newPhotoUri = uri, saveFailed = false) }
+    replaced?.let(::deleteFile)
+  }
 
   /**
    * Saves the trimmed name and, if a new photo was taken, uploads it first and saves its URL. A
@@ -234,7 +248,7 @@ class EditProfileViewModel(
               alreadyUploaded != null -> alreadyUploaded
               else ->
                   profileRepository.uploadProfilePhoto(uid, newPhotoUri).getOrElse {
-                    onSaveFailed()
+                    onSaveFailed(newPhotoUri)
                     return@withContext
                   }
             }
@@ -253,8 +267,10 @@ class EditProfileViewModel(
                     savedName = name,
                 )
               }
+              // The profile now shows the uploaded copy: the file is no longer needed.
+              newPhotoUri?.let(::deleteFile)
             }
-            .onFailure { onSaveFailed() }
+            .onFailure { onSaveFailed(newPhotoUri) }
       }
     }
   }
@@ -305,8 +321,36 @@ class EditProfileViewModel(
         it.copy(password = change(it.password))
       }
 
-  /** Keeps the edits, so Save can be pressed again. */
-  private fun onSaveFailed() = _uiState.update { it.copy(isSaving = false, saveFailed = true) }
+  /**
+   * Keeps the edits, so Save can be pressed again. Once the screen is left, nobody can, so the new
+   * photo's file is deleted instead.
+   *
+   * @param photo the new photo the failed Save tried to save; null when it kept the saved one.
+   */
+  private fun onSaveFailed(photo: String?) {
+    _uiState.update { it.copy(isSaving = false, saveFailed = true) }
+    if (cleared) photo?.let(::deleteFile)
+  }
+
+  /**
+   * The screen is left: deletes the new photo's file, which was never saved. While a Save runs, its
+   * upload may still read the file, so that Save deletes it when it ends instead.
+   */
+  override fun onCleared() {
+    cleared = true
+    val state = _uiState.value
+    if (!state.isSaving) state.newPhotoUri?.let(::deleteFile)
+  }
+
+  /**
+   * Deletes the photo file at [uri] on [fileScope], off the main thread. It also works from
+   * [onCleared], where [viewModelScope] is already cancelled.
+   *
+   * @param uri the `file:` URI of the photo to delete.
+   */
+  private fun deleteFile(uri: String) {
+    fileScope.launch { deletePhoto(uri) }
+  }
 
   private fun load() {
     _uiState.update { it.copy(isLoading = true, loadFailed = false) }
