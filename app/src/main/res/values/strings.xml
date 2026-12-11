@@ -685,7 +685,7 @@
     <string name="dispute_auto_escalates_today">Auto-escalates today</string>
     <string name="dispute_escalate_now">Escalate now</string>
     <string name="dispute_settled_footer">This dispute is settled. The deposit will be split as agreed.</string>
-    <string name="dispute_coming_soon">Coming soon</string>
+    <string name="dispute_settled_footer_admin">This dispute is settled. The deposit was split as the admin decided.</string>
     <string name="dispute_error_fallback">Could not load this dispute. Try again.</string>
     <string name="dispute_refresh_failed">Could not refresh the dispute. This is the last version loaded. Try again.</string>
     <string name="dispute_propose_failed">Could not send your proposal. Try again.</string>
@@ -730,6 +730,11 @@
     <string name="dispute_llm_retry_failed">Could not ask the AI again. Try again.</string>
     <string name="dispute_reject_title">Reject the LLM proposal?</string>
     <string name="dispute_reject_text">An admin will decide the split from the photos, and their decision is final. This cannot be undone.</string>
+    <!-- Admin review stage -->
+    <string name="dispute_admin_waiting_pill">Waiting for an admin</string>
+    <string name="dispute_admin_waiting_body">An admin decides the split from the photos. Their decision is final.</string>
+    <string name="dispute_admin_decision_title">Admin\'s decision</string>
+    <string name="dispute_admin_decision_unavailable">The admin\'s decision was applied, but the split could not be read.</string>
 
     <!-- Handover -->
     <string name="handover_error">Could not load this rental.</string>

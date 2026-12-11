@@ -93,9 +93,9 @@ fun DisputeScreen(viewModel: DisputeViewModel) {
  * button, or the header and the current stage. The settle stage shows the evidence, the proposal
  * and the history. The LLM proposal stage shows the proposal, who accepted it and what rejecting
  * does, with its answers pinned at the bottom until the dispute is settled. The admin review stage
- * shows "Coming soon" for now. Both later stages then tell how the dispute got there when the user
- * did not move it on. A failed refresh is told under the header. [today] decides which dates show
- * their year.
+ * shows that an admin will decide the split, then the admin's decision once settled. Both later
+ * stages then tell how the dispute got there when the user did not move it on. A failed refresh is
+ * told under the header. [today] decides which dates show their year.
  */
 @Composable
 fun DisputeContent(
@@ -157,8 +157,8 @@ private fun DisputeBody(uiState: DisputeUiState, actions: DisputeActions, today:
       DisputeStage.SETTLE -> SettleCards(uiState, actions, today)
       DisputeStage.LLM_PROPOSAL -> LlmProposalCards(uiState)
       DisputeStage.ADMIN_REVIEW -> {
-        ComingSoonCard()
         EscalationNoticeText(uiState)
+        AdminReviewCard(uiState)
       }
     }
     EscalationFooter(uiState, actions.onAskEscalate)
@@ -314,16 +314,23 @@ private fun EscalateDialog(uiState: DisputeUiState, actions: DisputeActions) {
 }
 
 /**
- * Under the cards: the settled text once both parties agreed; otherwise, in direct settlement, the
- * only stage that escalates, the days left before it escalates on its own and "Escalate now", which
- * asks to confirm.
+ * Under the cards: the settled text once settled (as agreed, or as the admin decided in admin
+ * review); otherwise, in direct settlement, the only stage that escalates, the days left before it
+ * escalates on its own and "Escalate now", which asks to confirm.
  */
 @Composable
 private fun EscalationFooter(uiState: DisputeUiState, onAskEscalate: () -> Unit) {
   when {
     uiState.isSettled ->
         Text(
-            text = stringResource(R.string.dispute_settled_footer),
+            text =
+                stringResource(
+                    if (uiState.stage == DisputeStage.ADMIN_REVIEW) {
+                      R.string.dispute_settled_footer_admin
+                    } else {
+                      R.string.dispute_settled_footer
+                    }
+                ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

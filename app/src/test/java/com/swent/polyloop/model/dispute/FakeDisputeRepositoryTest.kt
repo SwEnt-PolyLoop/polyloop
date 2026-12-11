@@ -401,7 +401,10 @@ class FakeDisputeRepositoryTest {
 
     assertTrue(repository.applyAdminDecision("rental", 55).isSuccess)
 
-    assertEquals(inAdminReview.copy(agreedAt = now), repository.current())
+    assertEquals(
+        inAdminReview.copy(agreedAt = now, adminDecision = AdminDecision("admin", 55, now)),
+        repository.current(),
+    )
     assertEquals(mapOf("rental" to AdminDecisionSent("admin", 55)), repository.adminDecisions)
   }
 
@@ -417,6 +420,7 @@ class FakeDisputeRepositoryTest {
     assertTrue(repository.applyAdminDecision("rental", 55).isSuccess)
 
     assertEquals(now, repository.current().agreedAt)
+    assertEquals(AdminDecision("admin", 55, now), repository.current().adminDecision)
     assertEquals(mapOf("rental" to AdminDecisionSent("admin", 55)), repository.adminDecisions)
   }
 
@@ -435,6 +439,20 @@ class FakeDisputeRepositoryTest {
     )
 
     assertEquals(mapOf("rental" to AdminDecisionSent("admin", 55)), repository.adminDecisions)
+  }
+
+  @Test
+  fun aStoredDecisionSentAgainByItsAdminSucceeds() = runTest {
+    uid = "admin"
+    val decided =
+        inAdminReview.copy(agreedAt = now, adminDecision = AdminDecision("admin", 55, now))
+    val repository = repository(decided)
+
+    assertTrue(repository.applyAdminDecision("rental", 55).isSuccess)
+    assertTrue(
+        repository.applyAdminDecision("rental", 60).exceptionOrNull() is StageChangedException
+    )
+    assertEquals(decided, repository.current())
   }
 
   @Test

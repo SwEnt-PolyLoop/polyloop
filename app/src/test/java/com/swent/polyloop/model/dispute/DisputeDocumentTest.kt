@@ -182,4 +182,83 @@ class DisputeDocumentTest {
     assertEquals("", read?.reasoning)
     assertEquals(emptySet<String>(), llmRead(llm("acceptedBy" to "lender"))?.acceptedBy)
   }
+
+  /** An admin decision as the Cloud Functions store it, with [changes] applied. */
+  private fun adminDecision(vararg changes: Pair<String, Any?>): Map<String, Any?> =
+      mapOf(
+          DisputeFields.ADMIN_DECISION_ADMIN_ID to "admin",
+          DisputeFields.ADMIN_DECISION_LENDER_PERCENT to 65L,
+          DisputeFields.ADMIN_DECISION_DECIDED_AT to Timestamp(at),
+      ) + changes
+
+  /** The admin decision read from a dispute in ADMIN_REVIEW that stores [value]. */
+  private fun adminDecisionRead(value: Any?): AdminDecision? =
+      disputeFromDocument(
+              "r1",
+              stored(
+                  DisputeFields.STAGE to "ADMIN_REVIEW",
+                  DisputeFields.ADMIN_DECISION to value,
+              ),
+          )
+          .adminDecision
+
+  @Test
+  fun readsAdminDecisionInAdminReviewStage() {
+    assertEquals(
+        AdminDecision(adminId = "admin", lenderPercent = 65, decidedAt = at),
+        adminDecisionRead(adminDecision()),
+    )
+  }
+
+  @Test
+  fun adminDecisionIsReadOnlyInTheAdminReviewStage() {
+    listOf("SETTLE", "LLM_PROPOSAL").forEach { stage ->
+      assertNull(
+          disputeFromDocument(
+                  "r1",
+                  stored(
+                      DisputeFields.STAGE to stage,
+                      DisputeFields.ADMIN_DECISION to adminDecision(),
+                  ),
+              )
+              .adminDecision
+      )
+    }
+  }
+
+  @Test
+  fun missingOrMalformedAdminDecisionReadsAsNull() {
+    listOf(
+            null,
+            "65",
+            listOf(65L),
+            adminDecision(DisputeFields.ADMIN_DECISION_LENDER_PERCENT to null),
+            adminDecision(DisputeFields.ADMIN_DECISION_LENDER_PERCENT to -1L),
+            adminDecision(DisputeFields.ADMIN_DECISION_LENDER_PERCENT to 101L),
+            adminDecision(DisputeFields.ADMIN_DECISION_LENDER_PERCENT to 65.5),
+            adminDecision(DisputeFields.ADMIN_DECISION_LENDER_PERCENT to "65"),
+        )
+        .forEach { value -> assertNull(adminDecisionRead(value)) }
+  }
+
+  @Test
+  fun adminDecisionWithMissingOptionalFieldsKeepsItsSplit() {
+    assertEquals(
+        AdminDecision(adminId = "", lenderPercent = 0, decidedAt = null),
+        adminDecisionRead(
+            adminDecision(
+                DisputeFields.ADMIN_DECISION_ADMIN_ID to null,
+                DisputeFields.ADMIN_DECISION_LENDER_PERCENT to 0L,
+                DisputeFields.ADMIN_DECISION_DECIDED_AT to "not-a-timestamp",
+            )
+        ),
+    )
+  }
+
+  @Test
+  fun adminDecisionRejectsOutOfRangeLenderPercent() {
+    listOf(-1, 101).forEach { invalid ->
+      assertThrows(IllegalArgumentException::class.java) { AdminDecision("admin", invalid, at) }
+    }
+  }
 }

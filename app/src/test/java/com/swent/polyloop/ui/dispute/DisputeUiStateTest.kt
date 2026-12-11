@@ -61,12 +61,27 @@ class DisputeUiStateTest {
             deposit = null,
             draftLenderPercent = 60,
             llmProposal = LlmProposalRow(LlmProposalStatus.READY, attempt = 1, lenderPercent = 55),
+            adminDecisionLenderPercent = 65,
         )
 
     assertNull(unknown.youGetBack)
     assertNull(unknown.draftGetBack)
     assertNull(unknown.llmLenderGets)
     assertNull(unknown.llmBorrowerGets)
+    assertNull(unknown.adminLenderGets)
+    assertNull(unknown.adminBorrowerGets)
+  }
+
+  @Test
+  fun adminDecisionSharesRoundBorrowerDownAndGiveRestToLender() {
+    val decided = open.copy(deposit = 33, adminDecisionLenderPercent = 50)
+
+    assertEquals(50, decided.adminDecisionBorrowerPercent)
+    assertEquals(17, decided.adminLenderGets)
+    assertEquals(16, decided.adminBorrowerGets)
+    assertNull(open.adminDecisionBorrowerPercent)
+    assertNull(open.adminLenderGets)
+    assertNull(open.adminBorrowerGets)
   }
 
   @Test

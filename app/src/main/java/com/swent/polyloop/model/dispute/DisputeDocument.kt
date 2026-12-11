@@ -23,6 +23,10 @@ internal object DisputeFields {
   const val LLM_LENDER_PERCENT = "lenderPercent"
   const val LLM_REASONING = "reasoning"
   const val LLM_ACCEPTED_BY = "acceptedBy"
+  const val ADMIN_DECISION = "adminDecision"
+  const val ADMIN_DECISION_ADMIN_ID = "adminId"
+  const val ADMIN_DECISION_LENDER_PERCENT = "lenderPercent"
+  const val ADMIN_DECISION_DECIDED_AT = "decidedAt"
 }
 
 /**
@@ -33,7 +37,8 @@ internal object DisputeFields {
  * Functions, missing `proposals` read as none, and a missing `escalatesAt` reads as null: the
  * dispute never moves on by itself. A missing `agreedAt` or `escalatedBy` reads as null. The LLM
  * proposal is read only in [DisputeStage.LLM_PROPOSAL] and never throws (see
- * [llmProposalFromDocument]).
+ * [llmProposalFromDocument]); the admin's decision is read only in [DisputeStage.ADMIN_REVIEW] and
+ * never throws (see [adminDecisionFromDocument]).
  */
 internal fun disputeFromDocument(rentalId: String, data: Map<String, Any?>): Dispute {
   val proposals = data[DisputeFields.PROPOSALS]?.let { it as? List<*> ?: malformed("proposals") }
@@ -49,6 +54,10 @@ internal fun disputeFromDocument(rentalId: String, data: Map<String, Any?>): Dis
       llmProposal =
           if (stage == DisputeStage.LLM_PROPOSAL)
               llmProposalFromDocument(data[DisputeFields.LLM_PROPOSAL])
+          else null,
+      adminDecision =
+          if (stage == DisputeStage.ADMIN_REVIEW)
+              adminDecisionFromDocument(data[DisputeFields.ADMIN_DECISION])
           else null,
   )
 }
@@ -86,6 +95,24 @@ internal fun llmProposalFromDocument(value: Any?): LlmProposal {
     status == LlmProposalStatus.FAILED -> LlmProposal(LlmProposalStatus.FAILED, attempt)
     else -> LlmProposal(LlmProposalStatus.PENDING, attempt)
   }
+}
+
+/**
+ * The admin's decision stored as [value] on a dispute in [DisputeStage.ADMIN_REVIEW]. It never
+ * throws: a missing or non-map value, or one without a whole `lenderPercent` from 0 to 100, reads
+ * as null so the UI falls back safely. A missing or non-string `adminId` reads as `""`, and a
+ * missing or invalid `decidedAt` reads as null.
+ */
+internal fun adminDecisionFromDocument(value: Any?): AdminDecision? {
+  val fields = value as? Map<*, *> ?: return null
+  val lenderPercent =
+      intOrNull(fields[DisputeFields.ADMIN_DECISION_LENDER_PERCENT])?.takeIf { it in 0..100 }
+          ?: return null
+  return AdminDecision(
+      adminId = fields[DisputeFields.ADMIN_DECISION_ADMIN_ID] as? String ?: "",
+      lenderPercent = lenderPercent,
+      decidedAt = instantOrNull(fields[DisputeFields.ADMIN_DECISION_DECIDED_AT]),
+  )
 }
 
 /** One entry of `proposals`; throws an [IllegalStateException] if it breaks the schema. */

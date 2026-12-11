@@ -127,7 +127,7 @@ class DisputeLlmCardsTest {
     node(C.Tag.dispute_llm_reasoning).assertTextEquals(reasoning)
     node(C.Tag.dispute_llm_ai_note).assertTextEquals(string(R.string.dispute_llm_ai_note))
     node(C.Tag.dispute_llm_footnote).assertTextEquals(string(R.string.dispute_llm_footnote))
-    node(C.Tag.dispute_coming_soon).assertDoesNotExist()
+    node(C.Tag.dispute_admin_card).assertDoesNotExist()
     node(C.Tag.dispute_evidence_card).assertDoesNotExist()
   }
 
@@ -389,7 +389,9 @@ class DisputeLlmCardsTest {
     node(C.Tag.dispute_reject_confirm).performClick()
 
     node(C.Tag.dispute_reject_dialog).assertDoesNotExist()
-    node(C.Tag.dispute_coming_soon).assertIsDisplayed()
+    node(C.Tag.dispute_admin_card).assertIsDisplayed()
+    node(C.Tag.dispute_admin_waiting_pill)
+        .assertTextEquals(string(R.string.dispute_admin_waiting_pill))
     node(C.Tag.dispute_llm_card).assertDoesNotExist()
     node(C.Tag.dispute_llm_reject).assertDoesNotExist()
   }

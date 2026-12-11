@@ -164,6 +164,10 @@ enum class EscalationNotice {
  * accepted it, and null at the other stages. [isConfirmingReject] is true while the user is asked
  * to confirm rejecting it, which sends the dispute to admin review.
  *
+ * [adminDecisionLenderPercent] is the lender's share decided by an admin once a dispute in
+ * [DisputeStage.ADMIN_REVIEW] is settled, or null while waiting for an admin, at other stages, or
+ * if the stored decision is missing or malformed.
+ *
  * [evidence] holds both parties' condition photos, loaded once the rental is read.
  *
  * What the other person did while the screen is open, never what the user did or what was there
@@ -191,6 +195,7 @@ data class DisputeUiState(
     val acceptedByOther: Boolean = false,
     val escalationNotice: EscalationNotice? = null,
     val llmProposal: LlmProposalRow? = null,
+    val adminDecisionLenderPercent: Int? = null,
     val isConfirmingReject: Boolean = false,
     val evidence: EvidenceState = EvidenceState(),
     val actionError: DisputeActionError? = null,
@@ -259,6 +264,24 @@ data class DisputeUiState(
   /** What the borrower would get back if the LLM proposal were applied; see [llmLenderGets]. */
   val llmBorrowerGets: Int?
     get() = llmProposal?.lenderPercent?.let { shareOf(it, toLender = false) }
+
+  /**
+   * The borrower's share of the deposit in percent from the admin's decision, or null until an
+   * admin decides (or when the stored decision has no valid split).
+   */
+  val adminDecisionBorrowerPercent: Int?
+    get() = adminDecisionLenderPercent?.let { 100 - it }
+
+  /**
+   * What the lender gets from the deposit under the admin's decision, in PolyPoints, or null until
+   * an admin decides or while [deposit] is not known. See [splitDeposit].
+   */
+  val adminLenderGets: Int?
+    get() = adminDecisionLenderPercent?.let { shareOf(it, toLender = true) }
+
+  /** What the borrower gets back under the admin's decision; see [adminLenderGets]. */
+  val adminBorrowerGets: Int?
+    get() = adminDecisionLenderPercent?.let { shareOf(it, toLender = false) }
 
   /** True when the user can accept the LLM proposal: it is ready and they have not accepted it. */
   val canAcceptLlm: Boolean
@@ -675,6 +698,12 @@ class DisputeViewModel(
                   dispute.stage == it.stage &&
                   !llmChanged,
           llmProposal = dispute.llmProposal?.let { llm -> llmRow(llm, uid) },
+          adminDecisionLenderPercent =
+              if (dispute.stage == DisputeStage.ADMIN_REVIEW && dispute.isSettled) {
+                dispute.adminDecision?.lenderPercent
+              } else {
+                null
+              },
           draftLenderPercent = it.draftLenderPercent.takeIf { stillSettling },
           history =
               dispute.proposals.reversed().map { p ->

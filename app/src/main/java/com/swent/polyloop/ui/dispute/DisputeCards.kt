@@ -420,11 +420,54 @@ internal fun HistoryCard(uiState: DisputeUiState, today: LocalDate) {
   }
 }
 
-/** What the admin review stage shows until it is built. */
+/**
+ * Read-only split bar with "Lender X%" and "Borrower Y%" and what each party gets in whole
+ * PolyPoints (or "—" while the deposit is unknown). Reused by the LLM proposal card and the Admin's
+ * decision card.
+ */
 @Composable
-internal fun ComingSoonCard() {
-  DisputeCard(
-      title = stringResource(R.string.dispute_coming_soon),
-      modifier = Modifier.testTag(C.Tag.dispute_coming_soon),
-  )
+internal fun DisputeSplitShares(
+    lenderPercent: Int,
+    lenderGets: Int?,
+    borrowerGets: Int?,
+    sharesTag: String,
+    lenderGetsTag: String,
+    borrowerGetsTag: String,
+    modifier: Modifier = Modifier,
+) {
+  Column(
+      modifier = modifier,
+      verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.dispute_card_spacing)),
+  ) {
+    ProposalSplitBar(lenderPercent = lenderPercent)
+    Column(modifier = Modifier.testTag(sharesTag)) {
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            text = stringResource(R.string.dispute_llm_lender_share, lenderPercent),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = stringResource(R.string.dispute_llm_borrower_share, 100 - lenderPercent),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold,
+        )
+      }
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            text = amountText(lenderGets),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(lenderGetsTag).unknownAmountDescription(lenderGets == null),
+        )
+        Text(
+            text = amountText(borrowerGets),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier =
+                Modifier.testTag(borrowerGetsTag).unknownAmountDescription(borrowerGets == null),
+        )
+      }
+    }
+  }
 }
