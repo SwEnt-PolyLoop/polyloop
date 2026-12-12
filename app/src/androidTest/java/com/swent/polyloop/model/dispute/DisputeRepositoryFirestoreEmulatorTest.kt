@@ -151,6 +151,44 @@ class DisputeRepositoryFirestoreEmulatorTest {
     }
   }
 
+  /**
+   * The class of the failure [call] gives once the Function answered, or null on success: a refusal
+   * reaches the app only as the SDK decodes it, which the mocks of `DisputeRepositoryFirestoreTest`
+   * cannot show.
+   */
+  private fun failureOf(call: suspend () -> Result<Unit>) = runBlocking {
+    withTimeout(FUNCTION_TIMEOUT_MS) { call().exceptionOrNull()?.let { it::class } }
+  }
+
+  @Test
+  fun acceptingASplitThatChangedFailsWithProposalChanged() {
+    seedLiveDispute()
+
+    // The caller saw 60 %, but the latest proposal is the lender's 70 %.
+    assertEquals(ProposalChangedException::class, failureOf { repository.accept(rentalId, 60) })
+  }
+
+  @Test
+  fun proposeSplitOnASettledDisputeFailsWithStageChanged() {
+    seedLiveDispute(agreedAt = Instant.now())
+
+    assertEquals(StageChangedException::class, failureOf { repository.propose(rentalId, 50) })
+  }
+
+  @Test
+  fun acceptSplitOnASettledDisputeFailsWithStageChanged() {
+    seedLiveDispute(agreedAt = Instant.now())
+
+    assertEquals(StageChangedException::class, failureOf { repository.accept(rentalId, 70) })
+  }
+
+  @Test
+  fun escalateOnASettledDisputeFailsWithStageChanged() {
+    seedLiveDispute(agreedAt = Instant.now())
+
+    assertEquals(StageChangedException::class, failureOf { repository.escalate(rentalId) })
+  }
+
   private companion object {
     const val PASSWORD = "password123"
     const val TIMEOUT_MS = 10_000L
