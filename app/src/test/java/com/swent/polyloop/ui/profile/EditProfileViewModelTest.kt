@@ -13,8 +13,10 @@ import com.swent.polyloop.model.auth.PasswordRule
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
+import com.swent.polyloop.ui.createlisting.PhotoFileDeleter
 import com.swent.polyloop.ui.navigation.LeaveMode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -38,7 +40,11 @@ class EditProfileViewModelTest {
   private val oldPhoto = "https://example.com/old.jpg"
   private val me = UserProfile(uid = "me", name = "John", photoUrl = oldPhoto)
   private val newPhoto = "file:///data/listing_photos/new.jpg"
+  private val firstPhoto = "file:///data/listing_photos/first.jpg"
   private val failure = IllegalStateException("offline")
+
+  /** The photo files the test's ViewModels deleted, in order. */
+  private val deletedFiles = mutableListOf<String>()
 
   private lateinit var profiles: FakeProfileRepository
   private lateinit var auth: FakeAuthRepository
@@ -59,21 +65,42 @@ class EditProfileViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun viewModel() = EditProfileViewModel(profiles, auth, connectivity)
+  /**
+   * Records the photo files a ViewModel deletes in [deletedFiles] instead of deleting them.
+   *
+   * @param scope where the deletions run; by default at once, so a test sees them done when the
+   *   call returns. Tests that check the timing pass a [TestScope].
+   */
+  private fun recordingPhotoFiles(scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined)) =
+      PhotoFileDeleter({ deletedFiles += it }, scope)
+
+  /**
+   * A ViewModel built by [EditProfileViewModel.Factory], as the app does, and held by [store], so a
+   * test can leave the screen with `store.clear()`, as the navigation does.
+   *
+   * @param photoFiles where the ViewModel deletes its photo files; by default they are recorded.
+   */
+  private fun viewModel(
+      store: ViewModelStore = ViewModelStore(),
+      photoFiles: PhotoFileDeleter = recordingPhotoFiles(),
+  ): EditProfileViewModel =
+      ViewModelProvider(
+          store,
+          EditProfileViewModel.Factory(profiles, auth, connectivity, photoFiles),
+      )[EditProfileViewModel::class.java]
 
   private fun savedProfile(): UserProfile = profiles.profiles.single { it.uid == "me" }
 
   @Test
   fun aFailedCaptureDeletesItsFileOnTheFileScopeAndKeepsThePhoto() {
-    val deleted = mutableListOf<String>()
     val fileScope = TestScope(StandardTestDispatcher())
-    val vm = EditProfileViewModel(profiles, auth, connectivity, { deleted += it }, fileScope)
+    val vm = viewModel(photoFiles = recordingPhotoFiles(fileScope))
 
     vm.onCaptureFailed("file:///data/listing_photos/failed.jpg")
-    assertTrue(deleted.isEmpty())
+    assertTrue(deletedFiles.isEmpty())
     fileScope.advanceUntilIdle()
 
-    assertEquals(listOf("file:///data/listing_photos/failed.jpg"), deleted)
+    assertEquals(listOf("file:///data/listing_photos/failed.jpg"), deletedFiles)
     assertNull(vm.uiState.value.newPhotoUri)
   }
 
@@ -321,9 +348,7 @@ class EditProfileViewModelTest {
   fun leavingTheScreenDuringASaveStillSavesTheNameAndThePhoto() {
     // Like Navigation dropping the screen from the back stack: its ViewModelStore is cleared.
     val store = ViewModelStore()
-    val vm =
-        ViewModelProvider(store, EditProfileViewModel.Factory(profiles, auth, connectivity))[
-            EditProfileViewModel::class.java]
+    val vm = viewModel(store)
     vm.onNameChange("Johnny")
     vm.onPhotoTaken(newPhoto)
     val gate = CompletableDeferred<Unit>()
@@ -479,6 +504,184 @@ class EditProfileViewModelTest {
     assertEquals("Johnny", savedProfile().name)
   }
 
+  // ---------- photo files ----------
+
+  @Test
+  fun aSecondPhotoDeletesTheFileOfTheFirst() {
+    val vm = viewModel()
+    vm.onPhotoTaken(firstPhoto)
+    assertTrue(deletedFiles.isEmpty())
+
+    vm.onPhotoTaken(newPhoto)
+
+    assertEquals(listOf(firstPhoto), deletedFiles)
+    assertEquals(newPhoto, vm.uiState.value.newPhotoUri)
+  }
+
+  @Test
+  fun leavingWithoutSavingDeletesTheNewPhotosFile() {
+    val store = ViewModelStore()
+    val vm = viewModel(store)
+    vm.onNameChange("Johnny")
+    vm.onPhotoTaken(newPhoto)
+
+    store.clear()
+
+    assertEquals(listOf(newPhoto), deletedFiles)
+    assertEquals(me, savedProfile())
+  }
+
+  @Test
+  fun leavingDeletesTheNewPhotosFileOnTheFileScope() {
+    val store = ViewModelStore()
+    val fileScope = TestScope(StandardTestDispatcher())
+    viewModel(store, recordingPhotoFiles(fileScope)).onPhotoTaken(newPhoto)
+
+    store.clear()
+    assertTrue(deletedFiles.isEmpty())
+    fileScope.advanceUntilIdle()
+
+    assertEquals(listOf(newPhoto), deletedFiles)
+  }
+
+  @Test
+  fun leavingWithoutANewPhotoDeletesNothing() {
+    val store = ViewModelStore()
+    viewModel(store).onNameChange("Johnny")
+
+    store.clear()
+
+    assertTrue(deletedFiles.isEmpty())
+  }
+
+  @Test
+  fun aSuccessfulSaveDeletesTheUploadedPhotosFileOnce() {
+    val store = ViewModelStore()
+    val vm = viewModel(store)
+    vm.onPhotoTaken(newPhoto)
+
+    vm.save()
+
+    assertTrue(vm.uiState.value.isSaved)
+    assertEquals(listOf(newPhoto), deletedFiles)
+    // Leaving after the Save finds no new photo left to delete.
+    store.clear()
+    assertEquals(listOf(newPhoto), deletedFiles)
+  }
+
+  @Test
+  fun savingOnlyTheNameDeletesNoFile() {
+    val vm = viewModel()
+    vm.onNameChange("Johnny")
+
+    vm.save()
+
+    assertTrue(vm.uiState.value.isSaved)
+    assertTrue(deletedFiles.isEmpty())
+  }
+
+  @Test
+  fun aRunningSaveKeepsThePhotoFileUntilItSucceeds() {
+    val vm = viewModel()
+    vm.onPhotoTaken(newPhoto)
+    val gate = CompletableDeferred<Unit>()
+    profiles.gate = gate
+
+    vm.save()
+    assertTrue(vm.uiState.value.isSaving)
+    assertTrue(deletedFiles.isEmpty())
+    gate.complete(Unit)
+
+    assertEquals(listOf(newPhoto), deletedFiles)
+  }
+
+  @Test
+  fun aFailedSaveKeepsThePhotoFileForARetryThatDeletesIt() {
+    val vm = viewModel()
+    vm.onPhotoTaken(newPhoto)
+    profiles.uploadFailure = failure
+    vm.save()
+    assertTrue(vm.uiState.value.saveFailed)
+    assertTrue(deletedFiles.isEmpty())
+
+    profiles.uploadFailure = null
+    profiles.updateFailure = failure
+    vm.save()
+    assertTrue(vm.uiState.value.saveFailed)
+    assertEquals(newPhoto, vm.uiState.value.newPhotoUri)
+    assertTrue(deletedFiles.isEmpty())
+
+    profiles.updateFailure = null
+    vm.save()
+    assertTrue(vm.uiState.value.isSaved)
+    assertEquals(listOf(newPhoto), deletedFiles)
+  }
+
+  @Test
+  fun leavingDuringASaveDeletesThePhotoFileOnlyOnceTheSaveSucceeds() {
+    val store = ViewModelStore()
+    val vm = viewModel(store)
+    vm.onPhotoTaken(newPhoto)
+    val gate = CompletableDeferred<Unit>()
+    profiles.gate = gate
+
+    vm.save()
+    store.clear()
+    assertTrue(deletedFiles.isEmpty())
+    gate.complete(Unit)
+
+    assertEquals(FakeProfileRepository.uploadedUrl(newPhoto), savedProfile().photoUrl)
+    assertEquals(listOf(newPhoto), deletedFiles)
+  }
+
+  @Test
+  fun leavingDuringASaveWhoseUploadFailsDeletesThePhotoFileWhenItEnds() {
+    leaveDuringAFailingSave { profiles.uploadFailure = failure }
+  }
+
+  @Test
+  fun leavingDuringASaveWhoseProfileUpdateFailsDeletesThePhotoFileWhenItEnds() {
+    leaveDuringAFailingSave { profiles.updateFailure = failure }
+  }
+
+  /**
+   * Takes a photo, starts a Save that [makeItFail] makes fail, and leaves the screen while it runs:
+   * the file is kept until the Save ends, then deleted, as nobody can retry.
+   */
+  private fun leaveDuringAFailingSave(makeItFail: () -> Unit) {
+    val store = ViewModelStore()
+    val vm = viewModel(store)
+    vm.onPhotoTaken(newPhoto)
+    val gate = CompletableDeferred<Unit>()
+    profiles.gate = gate
+    makeItFail()
+
+    vm.save()
+    store.clear()
+    assertTrue(deletedFiles.isEmpty())
+    gate.complete(Unit)
+
+    assertTrue(vm.uiState.value.saveFailed)
+    assertEquals(listOf(newPhoto), deletedFiles)
+  }
+
+  @Test
+  fun leavingDuringANameOnlySaveThatFailsDeletesNothing() {
+    val store = ViewModelStore()
+    val vm = viewModel(store)
+    vm.onNameChange("Johnny")
+    val gate = CompletableDeferred<Unit>()
+    profiles.gate = gate
+    profiles.updateFailure = failure
+
+    vm.save()
+    store.clear()
+    gate.complete(Unit)
+
+    assertTrue(vm.uiState.value.saveFailed)
+    assertTrue(deletedFiles.isEmpty())
+  }
+
   // ---------- change password ----------
 
   /** Opens the password form and fills it with a valid change. */
@@ -579,9 +782,7 @@ class EditProfileViewModelTest {
   fun leavingTheScreenDuringAPasswordChangeStillFinishesIt() {
     // Like Navigation dropping the screen from the back stack: its ViewModelStore is cleared.
     val store = ViewModelStore()
-    val vm =
-        ViewModelProvider(store, EditProfileViewModel.Factory(profiles, auth, connectivity))[
-            EditProfileViewModel::class.java]
+    val vm = viewModel(store)
     vm.fillPasswordForm()
     val gate = CompletableDeferred<Unit>()
     auth.gate = gate
