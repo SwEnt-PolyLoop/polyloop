@@ -13,12 +13,9 @@ import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.ui.components.cutTo
-import com.swent.polyloop.ui.createlisting.deletePhotoFile
+import com.swent.polyloop.ui.createlisting.PhotoFileDeleter
 import com.swent.polyloop.ui.navigation.LeaveMode
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,28 +128,22 @@ data class PasswordChangeState(
  * Edits the signed-in user's profile: loads it once, then saves the name and, if one was taken, a
  * new photo (uploaded first, then saved with the name).
  *
- * The new photo's file is deleted through [deletePhoto] when a second photo replaces it, when the
+ * The new photo's file is deleted through [photoFiles] when a second photo replaces it, when the
  * screen is left without saving it, and once a Save has uploaded it and saved the profile. It is
  * kept while a Save runs and after one that failed, as the circle still shows it and a retry may
- * upload it; a Save that fails once the screen is left deletes it, as nobody can retry. Deleting
- * touches the disk, so it runs on [fileScope], never on the main thread.
+ * upload it; a Save that fails once the screen is left deletes it, as nobody can retry.
  *
  * @param profileRepository where the profile is loaded and saved.
  * @param authRepository where the signed-in user is read and the password changed.
  * @param connectivityRepository whether the phone is online, as a password change needs it.
- * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
- * @param fileScope the scope the deletions run in. It is the ViewModel's own, not [viewModelScope],
- *   because clearing the ViewModel cancels [viewModelScope] before [onCleared] runs, and the new
- *   photo must be deleted there. It is never cancelled: each job is one deletion and ends by
- *   itself. Production uses a [SupervisorJob] on [Dispatchers.IO]; tests pass a scope on a test
- *   dispatcher to control when the deletions run.
+ * @param photoFiles deletes the photo files off the main thread, also from [onCleared]; tests pass
+ *   one that records them.
  */
 class EditProfileViewModel(
     private val profileRepository: ProfileRepository,
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
-    private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
-    private val fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val photoFiles: PhotoFileDeleter = PhotoFileDeleter(),
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -199,7 +190,7 @@ class EditProfileViewModel(
    *
    * @param uri the `file:` URI the camera had prepared for the shot.
    */
-  fun onCaptureFailed(uri: String) = deleteFile(uri)
+  fun onCaptureFailed(uri: String) = photoFiles.delete(uri)
 
   /** Closes the camera without changing the photo. */
   fun closeCamera() = _uiState.update { it.copy(isCameraOpen = false) }
@@ -211,7 +202,7 @@ class EditProfileViewModel(
   fun onPhotoTaken(uri: String) {
     val replaced = _uiState.value.newPhotoUri
     _uiState.update { it.copy(newPhotoUri = uri, saveFailed = false) }
-    replaced?.let(::deleteFile)
+    replaced?.let(photoFiles::delete)
   }
 
   /**
@@ -268,7 +259,7 @@ class EditProfileViewModel(
                 )
               }
               // The profile now shows the uploaded copy: the file is no longer needed.
-              newPhotoUri?.let(::deleteFile)
+              newPhotoUri?.let(photoFiles::delete)
             }
             .onFailure { onSaveFailed(newPhotoUri) }
       }
@@ -329,7 +320,7 @@ class EditProfileViewModel(
    */
   private fun onSaveFailed(photo: String?) {
     _uiState.update { it.copy(isSaving = false, saveFailed = true) }
-    if (cleared) photo?.let(::deleteFile)
+    if (cleared) photo?.let(photoFiles::delete)
   }
 
   /**
@@ -339,17 +330,7 @@ class EditProfileViewModel(
   override fun onCleared() {
     cleared = true
     val state = _uiState.value
-    if (!state.isSaving) state.newPhotoUri?.let(::deleteFile)
-  }
-
-  /**
-   * Deletes the photo file at [uri] on [fileScope], off the main thread. It also works from
-   * [onCleared], where [viewModelScope] is already cancelled.
-   *
-   * @param uri the `file:` URI of the photo to delete.
-   */
-  private fun deleteFile(uri: String) {
-    fileScope.launch { deletePhoto(uri) }
+    if (!state.isSaving) state.newPhotoUri?.let(photoFiles::delete)
   }
 
   private fun load() {
@@ -374,18 +355,29 @@ class EditProfileViewModel(
     }
   }
 
-  /** Builds the ViewModel with its dependencies (manual constructor injection). */
+  /**
+   * Builds the ViewModel with its dependencies (manual constructor injection).
+   *
+   * @param photoFiles deletes the photo files; tests pass one that records them.
+   */
   class Factory(
       private val profileRepository: ProfileRepository,
       private val authRepository: AuthRepository,
       private val connectivityRepository: ConnectivityRepository,
+      private val photoFiles: PhotoFileDeleter = PhotoFileDeleter(),
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(EditProfileViewModel::class.java)) {
         "Unknown ViewModel class: ${modelClass.name}"
       }
       @Suppress("UNCHECKED_CAST")
-      return EditProfileViewModel(profileRepository, authRepository, connectivityRepository) as T
+      return EditProfileViewModel(
+          profileRepository,
+          authRepository,
+          connectivityRepository,
+          photoFiles,
+      )
+          as T
     }
   }
 }

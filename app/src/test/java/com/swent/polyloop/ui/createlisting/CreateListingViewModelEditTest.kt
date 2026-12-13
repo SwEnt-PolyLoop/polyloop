@@ -78,8 +78,11 @@ class CreateListingViewModelEditTest {
           repository,
           FakeAuthRepository(signedInUser = me),
           connectivity,
-          deletePhoto = { deleted += it },
-          fileScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+          photoFiles =
+              PhotoFileDeleter(
+                  { deleted += it },
+                  CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+              ),
           listingId = listingId,
           today = today,
       )

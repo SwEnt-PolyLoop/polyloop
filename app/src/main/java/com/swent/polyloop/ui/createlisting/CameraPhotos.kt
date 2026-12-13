@@ -12,6 +12,10 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Folder inside the app's files directory where the in-app camera saves its photos, listing and
@@ -90,6 +94,33 @@ internal fun deletePhotoFile(uri: String): Boolean = runCatching {
   file.parentFile?.name == LISTING_PHOTOS_DIR && file.delete()
 }
     .getOrDefault(false)
+
+/**
+ * Deletes the files of photos taken with the in-app camera, off the main thread, for the ViewModels
+ * that hold them until they are saved (Create listing, Edit profile).
+ *
+ * Each deletion runs on [scope], which belongs to this deleter, not to a ViewModel's
+ * `viewModelScope`: clearing a ViewModel cancels its `viewModelScope` before `onCleared` runs, and
+ * the photos the screen still holds must be deleted there. [scope] is never cancelled: each job is
+ * one deletion and ends by itself.
+ *
+ * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
+ * @param scope where the deletions run. Production uses a [SupervisorJob] on [Dispatchers.IO];
+ *   tests pass a scope on a test dispatcher to control when they run.
+ */
+class PhotoFileDeleter(
+    private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) {
+  /**
+   * Deletes the photo file at [uri] on [scope]. It also works from a ViewModel's `onCleared`.
+   *
+   * @param uri the `file:` URI of the photo to delete.
+   */
+  fun delete(uri: String) {
+    scope.launch { deletePhoto(uri) }
+  }
+}
 
 /**
  * A new, unique JPEG file in [photosDir], which is created if needed. The name holds the time of

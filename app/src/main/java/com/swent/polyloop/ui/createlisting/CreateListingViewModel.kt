@@ -256,21 +256,16 @@ data class CreateListingUiState(
  * changes. A new listing's form first reads how many listings the user has, and says so instead of
  * showing the form once they have [Listing.MAX_LISTINGS_PER_USER].
  *
- * The photo files are deleted through [deletePhoto] when a photo is removed, when the form is
- * closed without publishing, and after a successful publish; they are kept when publishing fails,
- * so the user can try again. Deleting touches the disk, so it runs on [fileScope], never on the
- * main thread.
+ * The photo files are deleted through [photoFiles] when a photo is removed, when the form is closed
+ * without publishing, and after a successful publish; they are kept when publishing fails, so the
+ * user can try again.
  *
  * @param listingRepository where the listing is published, or loaded and saved when editing.
  * @param authRepository where the signed-in owner is read.
  * @param connectivityRepository where the online/offline status is read; "Publish" needs a
  *   connection.
- * @param deletePhoto deletes the photo file at a `file:` URI; production uses [deletePhotoFile].
- * @param fileScope the scope the photo deletions run in. It is the ViewModel's own, not
- *   [viewModelScope], because clearing the ViewModel cancels [viewModelScope] before [onCleared]
- *   runs, and the photos still in the form must be deleted there. It is never cancelled: each job
- *   is a few deletions and ends by itself. Production uses a [SupervisorJob] on [Dispatchers.IO];
- *   tests pass a scope on a test dispatcher to control when the deletions run.
+ * @param photoFiles deletes the photo files off the main thread, also from [onCleared]; tests pass
+ *   one that records them.
  * @param listingId the listing to edit, or null to create a new one.
  * @param today today's date on the phone, for which bookings of the listing being edited are over.
  */
@@ -278,8 +273,7 @@ class CreateListingViewModel(
     private val listingRepository: ListingRepository,
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
-    private val deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
-    private val fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val photoFiles: PhotoFileDeleter = PhotoFileDeleter(),
     private val listingId: String? = null,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
@@ -601,15 +595,13 @@ class CreateListingViewModel(
   }
 
   /**
-   * Deletes the photo files at [uris] on [fileScope], off the main thread. It also works from
-   * [onCleared], where [viewModelScope] is already cancelled.
+   * Deletes the photo files at [uris] through [photoFiles].
    *
-   * @param uris the `file:` URIs of the photos to delete.
+   * @param uris the photos to delete, as `file:` URIs or, when editing, URLs of photos already
+   *   uploaded, which have no file on the phone and are skipped.
    */
   private fun deleteFiles(uris: List<String>) {
-    // A photo already uploaded lives in Storage, not on the phone: there is no file to delete.
-    val onPhone = uris.filterNot(::isUploadedPhoto)
-    fileScope.launch { onPhone.forEach(deletePhoto) }
+    uris.filterNot(::isUploadedPhoto).forEach(photoFiles::delete)
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
@@ -669,8 +661,7 @@ internal fun storedCreateListingViewModel(
                   listingRepository,
                   authRepository,
                   connectivityRepository,
-                  deletePhoto,
-                  fileScope,
+                  PhotoFileDeleter(deletePhoto, fileScope),
               )
                   as T
         },

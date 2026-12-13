@@ -63,7 +63,7 @@ class CreateListingViewModelLimitTest {
           listingRepository,
           authRepository,
           FakeConnectivityRepository(),
-          deletePhoto = { deleted += it },
+          photoFiles = PhotoFileDeleter({ deleted += it }),
           listingId = listingId,
       )
 
