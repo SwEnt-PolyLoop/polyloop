@@ -213,8 +213,8 @@ class AuthScreenTest {
   @Test
   fun specialCharacterRuleListsTheAcceptedCharactersUntilItIsMet() {
     tap(C.Tag.auth_signup_tab)
-    // "+" is not an accepted special character, so only that rule is broken.
-    type(C.Tag.auth_password_field, "Passw0rd+")
+    // "€" is not an accepted special character, so only that rule is broken.
+    type(C.Tag.auth_password_field, "Passw0rd€")
 
     assertPasswordErrors(R.string.auth_password_rule_special)
     composeTestRule
