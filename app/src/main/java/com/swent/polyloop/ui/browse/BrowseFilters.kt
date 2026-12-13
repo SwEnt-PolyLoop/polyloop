@@ -97,6 +97,8 @@ fun BrowseFilters(
     hasPosition: Boolean = false,
     isLocating: Boolean = false,
     onRadiusClick: (DistanceRadius) -> Unit = {},
+    // Shown by default, so that the previews and the tests of the filters alone see them,
+    // unlike the screen, which opens with them hidden (BrowseUiState.filtersShown).
     filtersShown: Boolean = true,
     activeFilterCount: Int = 0,
     onToggleFilters: () -> Unit = {},

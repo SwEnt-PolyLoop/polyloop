@@ -91,8 +91,8 @@ fun BrowseScreen(
   // the position again (LifecycleResumeEffect below); a refusal leaves no distances.
   val context = LocalContext.current
   val locationPermissionLauncher =
-      rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        viewModel.refreshLocation()
+      rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.refreshLocation(hasPermission = granted)
       }
   var locationPermissionAsked by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(Unit) {
@@ -103,7 +103,7 @@ fun BrowseScreen(
   }
   // Read the position each time Browse comes back on screen.
   LifecycleResumeEffect(Unit) {
-    viewModel.refreshLocation()
+    viewModel.refreshLocation(hasPermission = hasLocationPermission(context))
     onPauseOrDispose {}
   }
   // Leave out the listings that ended and check the days against today's date each time it changes
