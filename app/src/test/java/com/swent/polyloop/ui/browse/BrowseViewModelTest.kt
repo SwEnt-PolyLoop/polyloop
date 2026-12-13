@@ -1322,6 +1322,26 @@ class BrowseViewModelTest {
   }
 
   @Test
+  fun withoutThePermissionTheStateIsNotLocatingUntilItIsGranted() {
+    val gated = GatedLocationRepository()
+    repository.listings = listOf(at("near", 350.0))
+    val vm = BrowseViewModel(repository, authRepository, connectivity, gated, { oct(1) })
+    assertTrue(vm.uiState.value.isLocating)
+
+    // The reads still wait, yet without the permission they give null at once: not locating.
+    vm.refreshLocation(hasPermission = false)
+    assertFalse(vm.uiState.value.isLocating)
+
+    // A reload reads the position again, still without the permission.
+    vm.refresh()
+    assertEquals(3, gated.reads.size)
+    assertFalse(vm.uiState.value.isLocating)
+
+    vm.refreshLocation(hasPermission = true)
+    assertTrue(vm.uiState.value.isLocating)
+  }
+
+  @Test
   fun factoryCreatesBrowseViewModel() {
     // The Factory reads the phone's date, so the listings end on a day that never passes.
     val neverEnding = listings.map { it.copy(availableTo = LocalDate.MAX) }

@@ -998,7 +998,12 @@ class BrowseScreenTest {
   @Test
   fun distanceChipsAreGreyedOutWithTheReasonUntilThePositionIsKnown() {
     val location = GatedLocationRepository()
-    val viewModel = setContentWithViewModel(listings, locationRepository = location)
+    val viewModel =
+        setContentWithViewModel(
+            listings,
+            locationRepository = location,
+            hasLocationPermission = { true },
+        )
     waitForTag(C.Tag.browse_list)
     composeTestRule.onNodeWithTag(C.Tag.browse_filters_button).performClick()
     val chips = DistanceRadius.entries.map { C.Tag.browseDistanceChip(it) }
@@ -1021,6 +1026,24 @@ class BrowseScreenTest {
     chips.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
     composeTestRule.onNodeWithTag(C.Tag.browse_distance_locating).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.browse_distance_unavailable).assertDoesNotExist()
+  }
+
+  @Test
+  fun withoutThePermissionTheDistanceChipsOnlySayToTurnOnLocation() {
+    val location = GatedLocationRepository()
+    setContentWithViewModel(
+        listings,
+        locationRepository = location,
+        hasLocationPermission = { false },
+        wrap = withRegistry(RecordingRegistry(granted = false)),
+    )
+    waitForTag(C.Tag.browse_list)
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_button).performClick()
+
+    // A read still waits, but without the permission it is not shown as getting the position.
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { location.reads >= 1 }
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_unavailable).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_locating).assertDoesNotExist()
   }
 
   /** An [AuthRepository] where [user] is signed in, or nobody when null; Browse only reads it. */

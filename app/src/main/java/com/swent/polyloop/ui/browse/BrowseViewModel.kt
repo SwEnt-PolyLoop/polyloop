@@ -152,11 +152,9 @@ data class BrowseUiState(
    * How many kinds of filter are on, from 0 to 3: categories, [dates] and a [radius] other than
    * [DistanceRadius.ANY]. The search is left out, as its bar always shows.
    */
-  val activeFilterCount: Int
-    get() =
-        listOf(filter.categories.isNotEmpty(), dates != null, radius != DistanceRadius.ANY).count {
-          it
-        }
+  val activeFilterCount: Int by lazy {
+    listOf(filter.categories.isNotEmpty(), dates != null, radius != DistanceRadius.ANY).count { it }
+  }
 }
 
 /**
@@ -210,6 +208,10 @@ class BrowseViewModel(
   // The position read in progress, cancelled when a newer one starts so the latest read wins.
   private var locationJob: Job? = null
 
+  // Whether the app may read the position, as the screen last said; kept for the reads that follow
+  // a load, which the screen does not start.
+  private var mayLocate = true
+
   init {
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
@@ -235,10 +237,15 @@ class BrowseViewModel(
    * cannot be read (null) means no distances. While no position is known, the state is
    * [BrowseUiState.isLocating] until the read ends; a position already known stays in use
    * meanwhile.
+   *
+   * [hasPermission] is whether the app may read the position, which the screen knows. Without it
+   * the read gives null at once, so the state is not locating, and "Getting your position…" never
+   * flashes before "Turn on location…". It is kept for the reads that follow each load.
    */
-  fun refreshLocation() {
+  fun refreshLocation(hasPermission: Boolean = mayLocate) {
+    mayLocate = hasPermission
     locationJob?.cancel()
-    if (position == null) _uiState.update { it.copy(isLocating = true) }
+    _uiState.update { it.copy(isLocating = position == null && hasPermission) }
     locationJob = viewModelScope.launch {
       val read = locationRepository.currentPosition()
       // Sorted again only when the position changed, so an equal one costs nothing.
