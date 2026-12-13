@@ -33,6 +33,12 @@ object FirebaseEmulator {
   internal const val FIRESTORE_PORT = 8080
   internal const val STORAGE_PORT = 9199
   internal const val FUNCTIONS_PORT = 5001
+
+  /**
+   * The emulators every emulator test needs. The Functions emulator is left out: only the
+   * end-to-end tests call Functions, so only they need `functions/` built (see [connect]).
+   */
+  internal val PORTS = listOf(AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT)
   private const val TIMEOUT_MS = 2000
   private const val REQUEST_TIMEOUT_MS = 10_000
   internal const val TRIES = 5
@@ -52,10 +58,16 @@ object FirebaseEmulator {
   var connected = false
     private set
 
-  /** Fails the test with a clear message if the emulators are not running. */
-  fun connect() {
+  /**
+   * Fails the test with a clear message if the emulators of [PORTS] are not running, and the
+   * Functions emulator too if [withFunctions], for the tests that call Cloud Functions.
+   */
+  fun connect(withFunctions: Boolean = false) {
     try {
-      requireRunning(tries = if (foundDown) 1 else TRIES)
+      requireRunning(
+          ports = if (withFunctions) PORTS + FUNCTIONS_PORT else PORTS,
+          tries = if (foundDown) 1 else TRIES,
+      )
       foundDown = false
     } catch (e: AssertionError) {
       foundDown = true
@@ -240,16 +252,16 @@ object FirebaseEmulator {
       }
 
   /**
-   * Fails the test unless each emulator answers [isUp] within [tries] tries, [pause]d [PAUSE_MS]
-   * apart: on a busy CI runner, a running emulator can be too slow to answer once.
+   * Fails the test unless the emulator on each of [ports] answers [isUp] within [tries] tries,
+   * [pause]d [PAUSE_MS] apart: on a busy CI runner, a running emulator can be too slow to answer
+   * once.
    */
   internal fun requireRunning(
+      ports: List<Int> = PORTS,
       isUp: (Int) -> Boolean = ::isRunning,
       pause: (Long) -> Unit = Thread::sleep,
       tries: Int = TRIES,
   ) {
-    // Functions too: the end-to-end tests call them (see RentalFlowEndToEndTest).
-    val ports = listOf(AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT, FUNCTIONS_PORT)
     if (!ports.all { port -> answers(port, isUp, pause, tries) }) fail(NOT_RUNNING)
   }
 
