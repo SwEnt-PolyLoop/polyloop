@@ -92,7 +92,9 @@ data class BrowseDates(val start: LocalDate, val end: LocalDate, val today: Loca
  * the listings of every day, and [isDatePickerOpen] is true while the date picker is shown.
  * [hasPosition] is true once the phone's position is known; only then can the user pick a [radius]
  * other than [DistanceRadius.ANY], which hides the listings farther than it, as their card shows
- * the distance ([shownMeters]), and those without a distance.
+ * the distance ([shownMeters]), and those without a distance. [isLocating] is true while the
+ * position is read and none is known yet. [filtersShown] is whether the filters under the search
+ * bar show; Browse opens with them hidden, and hiding them changes nothing to what they keep.
  */
 data class BrowseUiState(
     val isLoading: Boolean = false,
@@ -107,6 +109,8 @@ data class BrowseUiState(
     val radius: DistanceRadius = DistanceRadius.ANY,
     val dates: BrowseDates? = null,
     val isDatePickerOpen: Boolean = false,
+    val isLocating: Boolean = false,
+    val filtersShown: Boolean = false,
 ) {
   // The values below are computed from the fields above, once per state: being declared in the
   // body, they are not part of equals or copy, and each copy computes its own on first use.
@@ -143,6 +147,16 @@ data class BrowseUiState(
    * or no visible listing is at that point.
    */
   val selectedPin: BrowsePin? by lazy { pins.find { it.point == selectedPoint } }
+
+  /**
+   * How many kinds of filter are on, from 0 to 3: categories, [dates] and a [radius] other than
+   * [DistanceRadius.ANY]. The search is left out, as its bar always shows.
+   */
+  val activeFilterCount: Int
+    get() =
+        listOf(filter.categories.isNotEmpty(), dates != null, radius != DistanceRadius.ANY).count {
+          it
+        }
 }
 
 /**
@@ -218,10 +232,13 @@ class BrowseViewModel(
   /**
    * Reads the phone's position again and sorts the listings by it if it changed, e.g. after the
    * user answered the location permission or when Browse comes back on screen. A position that
-   * cannot be read (null) means no distances.
+   * cannot be read (null) means no distances. While no position is known, the state is
+   * [BrowseUiState.isLocating] until the read ends; a position already known stays in use
+   * meanwhile.
    */
   fun refreshLocation() {
     locationJob?.cancel()
+    if (position == null) _uiState.update { it.copy(isLocating = true) }
     locationJob = viewModelScope.launch {
       val read = locationRepository.currentPosition()
       // Sorted again only when the position changed, so an equal one costs nothing.
@@ -229,8 +246,12 @@ class BrowseViewModel(
         position = read
         _uiState.update { it.withLoadedListings() }
       }
+      _uiState.update { it.copy(isLocating = false) }
     }
   }
+
+  /** Shows the filters under the search bar if they are hidden, hides them otherwise. */
+  fun toggleFilters() = _uiState.update { it.copy(filtersShown = !it.filtersShown) }
 
   /**
    * Shows only the listings matching [query], cut to [ListingFilter.MAX_QUERY_LENGTH] characters,
@@ -326,8 +347,8 @@ class BrowseViewModel(
    * distances in meters. The sort is stable and the listings without a distance come last, so ties
    * keep the repository's order; `search` is stable too, so equal matches keep the distance order.
    * Listings whose availability ended by [currentDay] are left out. Without a position the radius
-   * goes back to [DistanceRadius.ANY], since the screen hides it and it would otherwise hide every
-   * listing.
+   * goes back to [DistanceRadius.ANY], since the screen disables its chips and it would otherwise
+   * hide every listing.
    */
   private fun BrowseUiState.withLoadedListings(): BrowseUiState {
     val here = position

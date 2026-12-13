@@ -49,9 +49,10 @@ class BorrowerEndToEndTest : EndToEndTestBase() {
     waitForTag(C.Tag.browse_empty)
     composeTestRule.onNodeWithTag(C.Tag.browse_clear_search).performClick()
 
-    // Categories: another category hides it, "All" brings it back.
+    // Categories: another category hides it, "All" brings it back. The filters start hidden.
     composeTestRule.onNodeWithTag(C.Tag.browse_search_bar).performTextInput(titleWord)
     waitForTag(card)
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_button).performClick()
     composeTestRule
         .onNodeWithTag(C.Tag.browseCategoryChip(ListingCategory.ELECTRONICS))
         .performScrollTo()

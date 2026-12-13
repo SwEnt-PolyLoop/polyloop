@@ -11,6 +11,18 @@
     <!-- Browse distance chips: the farthest a listing may be, e.g. "5 km", or no limit -->
     <string name="browse_distance_km">%1$d km</string>
     <string name="browse_distance_any">Any</string>
+    <!-- Under the greyed-out distance chips, while the phone's position is read -->
+    <string name="browse_distance_locating">Getting your position…</string>
+    <!-- Under the greyed-out distance chips, when the phone's position could not be read -->
+    <string name="browse_distance_unavailable">Turn on location to filter by distance.</string>
+    <!-- What a screen reader says for the button right of the Browse search bar -->
+    <string name="browse_filters_show">Show filters</string>
+    <string name="browse_filters_hide">Hide filters</string>
+    <!-- The same, while hidden filters are on, e.g. "Show filters, 2 on" -->
+    <plurals name="browse_filters_show_active">
+        <item quantity="one">Show filters, %d on</item>
+        <item quantity="other">Show filters, %d on</item>
+    </plurals>
     <!-- The Browse chip that opens the date picker, before any day is chosen -->
     <string name="browse_dates">Dates</string>
     <!-- The days chosen on Browse, e.g. "15 – 17 Oct" -->

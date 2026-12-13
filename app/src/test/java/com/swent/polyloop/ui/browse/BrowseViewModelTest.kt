@@ -1225,6 +1225,102 @@ class BrowseViewModelTest {
     assertEquals(emptyList<String>(), vm.visibleIds())
   }
 
+  // ---------- hiding the filters ----------
+
+  @Test
+  fun browseOpensWithTheFiltersHidden() {
+    assertFalse(filterViewModel().uiState.value.filtersShown)
+  }
+
+  @Test
+  fun toggleFiltersShowsThenHidesThemAndKeepsEveryFilter() {
+    val vm = distanceViewModel(at("near", 350.0), at("far", 3300.0))
+    vm.setQuery("item")
+    vm.toggleCategory(ListingCategory.OTHER)
+    vm.setRadius(DistanceRadius.KM_1)
+    vm.setDates(oct(8), oct(10))
+    val chosen = vm.uiState.value
+
+    vm.toggleFilters()
+    assertTrue(vm.uiState.value.filtersShown)
+    assertEquals(chosen.copy(filtersShown = true), vm.uiState.value)
+
+    vm.toggleFilters()
+    assertFalse(vm.uiState.value.filtersShown)
+    assertEquals(chosen, vm.uiState.value)
+    // Hidden, they still apply.
+    assertEquals(listOf("near"), vm.visibleIds())
+  }
+
+  @Test
+  fun theFiltersStayShownOnTheMapAndBackOnTheList() {
+    val vm = filterViewModel()
+    vm.toggleFilters()
+
+    vm.showMap()
+    assertTrue(vm.uiState.value.filtersShown)
+
+    vm.showList()
+    assertTrue(vm.uiState.value.filtersShown)
+  }
+
+  @Test
+  fun activeFilterCountCountsEachKindOfFilterOnce() {
+    val none = BrowseUiState()
+    assertEquals(0, none.activeFilterCount)
+    // The search bar always shows, so the query is not counted.
+    assertEquals(0, none.copy(filter = ListingFilter(query = "tent")).activeFilterCount)
+
+    val twoCategories =
+        none.copy(
+            filter =
+                ListingFilter(
+                    categories = setOf(ListingCategory.ELECTRONICS, ListingCategory.MUSIC)
+                )
+        )
+    assertEquals(1, twoCategories.activeFilterCount)
+    val withDates = twoCategories.copy(dates = BrowseDates(oct(8), oct(10), oct(1)))
+    assertEquals(2, withDates.activeFilterCount)
+    assertEquals(3, withDates.copy(radius = DistanceRadius.KM_5).activeFilterCount)
+    assertEquals(1, none.copy(radius = DistanceRadius.KM_10).activeFilterCount)
+  }
+
+  // ---------- locating ----------
+
+  @Test
+  fun theStateIsLocatingWhileNoPositionIsKnownAndTheReadRuns() {
+    val gated = GatedLocationRepository()
+    repository.listings = listOf(at("near", 350.0))
+    // The load reads the position at once.
+    val vm = BrowseViewModel(repository, authRepository, connectivity, gated, { oct(1) })
+    assertTrue(vm.uiState.value.isLocating)
+
+    gated.reads.last().complete(null)
+    assertFalse(vm.uiState.value.isLocating)
+    assertFalse(vm.uiState.value.hasPosition)
+
+    vm.refreshLocation()
+    assertTrue(vm.uiState.value.isLocating)
+
+    gated.reads.last().complete(phone)
+    assertFalse(vm.uiState.value.isLocating)
+    assertTrue(vm.uiState.value.hasPosition)
+  }
+
+  @Test
+  fun readingAKnownPositionAgainIsNotLocating() {
+    val gated = GatedLocationRepository()
+    repository.listings = listOf(at("near", 350.0))
+    val vm = BrowseViewModel(repository, authRepository, connectivity, gated, { oct(1) })
+    gated.reads.last().complete(phone)
+
+    vm.refreshLocation()
+
+    // The position known stays in use, so the distance chips stay enabled.
+    assertFalse(vm.uiState.value.isLocating)
+    assertTrue(vm.uiState.value.hasPosition)
+  }
+
   @Test
   fun factoryCreatesBrowseViewModel() {
     // The Factory reads the phone's date, so the listings end on a day that never passes.
