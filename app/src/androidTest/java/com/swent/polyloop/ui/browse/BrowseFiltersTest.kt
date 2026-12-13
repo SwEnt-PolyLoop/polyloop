@@ -6,9 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -70,8 +73,16 @@ class BrowseFiltersTest {
   private var clearDatesClicks = 0
   private val today = LocalDate.of(2026, 10, 13)
 
-  private fun setFilters(initial: ListingFilter = ListingFilter(), showDistance: Boolean = false) {
+  /** The position and the filters' visibility drawn by [BrowseFilters], like [filter]. */
+  private var hasPosition by mutableStateOf(false)
+  private var isLocating by mutableStateOf(false)
+  private var filtersShown by mutableStateOf(true)
+  private var activeFilterCount by mutableStateOf(0)
+  private var toggleClicks = 0
+
+  private fun setFilters(initial: ListingFilter = ListingFilter(), hasPosition: Boolean = false) {
     filter = initial
+    this.hasPosition = hasPosition
     composeTestRule.setContent {
       PolyLoopTheme {
         BrowseFilters(
@@ -84,8 +95,13 @@ class BrowseFiltersTest {
             onClearDates = { clearDatesClicks++ },
             today = today,
             radius = radius,
-            showDistance = showDistance,
+            // The property, not the parameter, so that tests can change it.
+            hasPosition = this.hasPosition,
+            isLocating = isLocating,
             onRadiusClick = { clickedRadii.add(it) },
+            filtersShown = filtersShown,
+            activeFilterCount = activeFilterCount,
+            onToggleFilters = { toggleClicks++ },
         )
       }
     }
@@ -208,16 +224,59 @@ class BrowseFiltersTest {
 
   // --- Distance chips ---
 
-  @Test
-  fun distanceChipsAreHiddenWithoutAPosition() {
-    setFilters(showDistance = false)
+  private fun locatingLine() = composeTestRule.onNodeWithTag(C.Tag.browse_distance_locating)
 
-    composeTestRule.onNodeWithTag(C.Tag.browse_distance_chips).assertDoesNotExist()
+  private fun unavailableLine() = composeTestRule.onNodeWithTag(C.Tag.browse_distance_unavailable)
+
+  @Test
+  fun withoutAPositionTheDistanceChipsAreGreyedOutAndSayToTurnOnLocation() {
+    setFilters(hasPosition = false)
+
+    DistanceRadius.entries.forEach { distanceChip(it).assertIsDisplayed().assertIsNotEnabled() }
+    distanceChip(DistanceRadius.ANY).assertIsSelected()
+    unavailableLine()
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.browse_distance_unavailable))
+    locatingLine().assertDoesNotExist()
+  }
+
+  @Test
+  fun whileThePositionIsReadTheGreyedOutChipsSaySo() {
+    isLocating = true
+    setFilters(hasPosition = false)
+
+    DistanceRadius.entries.forEach { distanceChip(it).assertIsNotEnabled() }
+    locatingLine()
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.browse_distance_locating))
+    unavailableLine().assertDoesNotExist()
+  }
+
+  @Test
+  fun greyedOutDistanceChipsIgnoreTaps() {
+    setFilters(hasPosition = false)
+
+    distanceChip(DistanceRadius.KM_1).performClick()
+
+    assertEquals(emptyList<DistanceRadius>(), clickedRadii)
+  }
+
+  @Test
+  fun onceThePositionIsKnownTheChipsAreEnabledWithoutASentence() {
+    isLocating = true
+    setFilters(hasPosition = false)
+
+    isLocating = false
+    hasPosition = true
+
+    DistanceRadius.entries.forEach { distanceChip(it).assertIsEnabled() }
+    locatingLine().assertDoesNotExist()
+    unavailableLine().assertDoesNotExist()
   }
 
   @Test
   fun distanceChipsShowTheirLabelsWithAnySelected() {
-    setFilters(showDistance = true)
+    setFilters(hasPosition = true)
 
     distanceChip(DistanceRadius.KM_1)
         .assertTextEquals(context.getString(R.string.browse_distance_km, 1))
@@ -235,7 +294,7 @@ class BrowseFiltersTest {
 
   @Test
   fun theSelectionFollowsTheRadius() {
-    setFilters(showDistance = true)
+    setFilters(hasPosition = true)
 
     radius = DistanceRadius.KM_5
 
@@ -245,7 +304,7 @@ class BrowseFiltersTest {
 
   @Test
   fun clickingADistanceChipReportsItsRadius() {
-    setFilters(showDistance = true)
+    setFilters(hasPosition = true)
 
     distanceChip(DistanceRadius.KM_10).performClick()
     distanceChip(DistanceRadius.KM_1).performClick()
@@ -329,5 +388,80 @@ class BrowseFiltersTest {
 
     assertEquals(1, clearDatesClicks)
     assertEquals(0, datesClicks)
+  }
+
+  // --- Hiding the filters ---
+
+  private fun filtersButton() = composeTestRule.onNodeWithTag(C.Tag.browse_filters_button)
+
+  private fun badge() = composeTestRule.onNodeWithTag(C.Tag.browse_filters_badge)
+
+  @Test
+  fun tappingTheFiltersButtonReportsEachTap() {
+    setFilters()
+
+    filtersButton().assertIsDisplayed().performClick()
+    filtersButton().performClick()
+
+    assertEquals(2, toggleClicks)
+  }
+
+  @Test
+  fun hiddenFiltersLeaveOnlyTheSearchBarAndTheButton() {
+    filtersShown = false
+    setFilters(hasPosition = true)
+
+    composeTestRule.onNodeWithTag(C.Tag.browse_search_bar).assertIsDisplayed()
+    filtersButton()
+        .assertIsDisplayed()
+        .assertContentDescriptionEquals(context.getString(R.string.browse_filters_show))
+    listOf(
+            C.Tag.browse_filters_panel,
+            C.Tag.browse_category_chips,
+            C.Tag.browse_dates_chip,
+            C.Tag.browse_distance_chips,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
+  }
+
+  @Test
+  fun showingTheFiltersAgainShowsThemWithTheirChoices() {
+    filtersShown = false
+    setFilters(ListingFilter(categories = setOf(sports)), hasPosition = true)
+    radius = DistanceRadius.KM_5
+
+    filtersShown = true
+
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_panel).assertIsDisplayed()
+    filtersButton().assertContentDescriptionEquals(context.getString(R.string.browse_filters_hide))
+    chip(sports).assertIsSelected()
+    distanceChip(DistanceRadius.KM_5).assertIsSelected()
+  }
+
+  @Test
+  fun whileHiddenTheBadgeCountsTheKindsOfFilterOn() {
+    filtersShown = false
+    activeFilterCount = 2
+    setFilters()
+
+    badge().assertTextEquals("2")
+    filtersButton()
+        .assertContentDescriptionEquals(
+            context.resources.getQuantityString(R.plurals.browse_filters_show_active, 2, 2)
+        )
+
+    activeFilterCount = 1
+    badge().assertTextEquals("1")
+  }
+
+  @Test
+  fun noBadgeShowsWithoutAFilterOnOrWhileTheFiltersShow() {
+    filtersShown = false
+    setFilters()
+    badge().assertDoesNotExist()
+
+    activeFilterCount = 2
+    filtersShown = true
+    badge().assertDoesNotExist()
   }
 }

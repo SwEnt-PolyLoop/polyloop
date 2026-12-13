@@ -51,12 +51,14 @@ import com.swent.polyloop.model.listing.ListingFilter
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.location.FakeLocationRepository
+import com.swent.polyloop.model.location.LocationRepository
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.location.hasCoarseLocationPermission
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.createlisting.UnusedListingRepository
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -95,16 +97,19 @@ class BrowseScreenTest {
         )
       }
 
+  // What the header shows when Browse opens, with the filters hidden.
   private val headerTags =
       listOf(
           C.Tag.browse_title,
           C.Tag.browse_search_bar,
-          C.Tag.browse_category_chips,
-          C.Tag.browse_category_all,
-          C.Tag.browse_dates_chip,
+          C.Tag.browse_filters_button,
           C.Tag.browse_map_toggle,
           C.Tag.browse_list_toggle,
       )
+
+  // The filters, hidden until the filters button is tapped.
+  private val filterTags =
+      listOf(C.Tag.browse_category_chips, C.Tag.browse_category_all, C.Tag.browse_dates_chip)
 
   private fun setContent(
       uiState: BrowseUiState = BrowseUiState(listings = listings),
@@ -118,7 +123,7 @@ class BrowseScreenTest {
   private fun setContentWithViewModel(
       listings: List<Listing>,
       onListingClick: (String) -> Unit = {},
-      locationRepository: FakeLocationRepository = FakeLocationRepository(),
+      locationRepository: LocationRepository = FakeLocationRepository(),
       online: Boolean = true,
       hasLocationPermission: (Context) -> Boolean = ::hasCoarseLocationPermission,
       wrap: @Composable (@Composable () -> Unit) -> Unit = { it() },
@@ -257,6 +262,14 @@ class BrowseScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.browse_screen).assertIsDisplayed()
     headerTags.forEach { composeTestRule.onNodeWithTag(it).assertIsDisplayed() }
+    filterTags.forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
+  }
+
+  @Test
+  fun shownFiltersAreDisplayedUnderTheSearchBar() {
+    setContent(uiState = BrowseUiState(listings = listings, filtersShown = true))
+
+    (headerTags + filterTags).forEach { composeTestRule.onNodeWithTag(it).assertIsDisplayed() }
   }
 
   @Test
@@ -333,7 +346,7 @@ class BrowseScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.browse_title).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.browse_offline).assertIsDisplayed()
     // Browsing needs a connection: no filters and no listings, even the ones already loaded.
-    (headerTags - C.Tag.browse_title + C.Tag.browse_list).forEach {
+    (headerTags + filterTags - C.Tag.browse_title + C.Tag.browse_list).forEach {
       composeTestRule.onNodeWithTag(it).assertDoesNotExist()
     }
 
@@ -703,6 +716,7 @@ class BrowseScreenTest {
     )
     waitForTag(C.Tag.listing_card_ + "tent")
 
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.browse_dates_chip).performClick()
     composeTestRule.onNodeWithTag(C.Tag.datePickerDay(LocalDate.of(2026, 10, 15))).performClick()
     composeTestRule.onNodeWithTag(C.Tag.datePickerDay(LocalDate.of(2026, 10, 18))).performClick()
@@ -920,6 +934,7 @@ class BrowseScreenTest {
     val electronicsChip = C.Tag.browseCategoryChip(ListingCategory.ELECTRONICS)
     val sportsChip = C.Tag.browseCategoryChip(ListingCategory.SPORTS_OUTDOOR)
 
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_button).performClick()
     clickChip(electronicsChip)
     assertShownListings("projector")
 
@@ -932,6 +947,80 @@ class BrowseScreenTest {
     clickChip(electronicsChip)
     clickChip(C.Tag.browse_category_all)
     assertShownListings(*listings.map { it.id }.toTypedArray())
+  }
+
+  // ---------- hiding the filters ----------
+
+  @Test
+  fun hiddenFiltersKeepApplyingInTheListAndOnTheMapWithTheirCountOnTheButton() {
+    setContentWithViewModel(
+        listings.map {
+          if (it.id == "projector") it.copy(category = ListingCategory.ELECTRONICS) else it
+        }
+    )
+    waitForTag(C.Tag.browse_list)
+    val filtersButton = composeTestRule.onNodeWithTag(C.Tag.browse_filters_button)
+    val electronicsChip = C.Tag.browseCategoryChip(ListingCategory.ELECTRONICS)
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_badge).assertDoesNotExist()
+
+    filtersButton.performClick()
+    clickChip(electronicsChip)
+    filtersButton.performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_panel).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_badge).assertTextEquals("1")
+    assertShownListings("projector")
+
+    // On the map and back, the filters stay hidden and on.
+    composeTestRule.onNodeWithTag(C.Tag.browse_map_toggle).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.browse_map).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_badge).assertTextEquals("1")
+    filtersButton.performClick()
+    composeTestRule.onNodeWithTag(electronicsChip).assertIsSelected()
+    composeTestRule.onNodeWithTag(C.Tag.browse_list_toggle).performClick()
+    assertShownListings("projector")
+  }
+
+  /** A [LocationRepository] whose reads wait until the test answers them. */
+  private class GatedLocationRepository : LocationRepository {
+    private val pending = mutableListOf<CompletableDeferred<MapPoint?>>()
+
+    val reads
+      get() = pending.size
+
+    override suspend fun currentPosition(): MapPoint? =
+        CompletableDeferred<MapPoint?>().also { pending += it }.await()
+
+    /** Answers every read still waiting with [position]. */
+    fun answer(position: MapPoint?) = pending.forEach { it.complete(position) }
+  }
+
+  @Test
+  fun distanceChipsAreGreyedOutWithTheReasonUntilThePositionIsKnown() {
+    val location = GatedLocationRepository()
+    val viewModel = setContentWithViewModel(listings, locationRepository = location)
+    waitForTag(C.Tag.browse_list)
+    composeTestRule.onNodeWithTag(C.Tag.browse_filters_button).performClick()
+    val chips = DistanceRadius.entries.map { C.Tag.browseDistanceChip(it) }
+
+    // Reading the first position.
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { location.reads >= 1 }
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_locating).assertIsDisplayed()
+    chips.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+
+    // No position.
+    composeTestRule.runOnIdle { location.answer(null) }
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_unavailable).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_locating).assertDoesNotExist()
+    chips.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+
+    // Read again, and found.
+    composeTestRule.runOnIdle { viewModel.refreshLocation() }
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_locating).assertIsDisplayed()
+    composeTestRule.runOnIdle { location.answer(ecublens) }
+    chips.forEach { composeTestRule.onNodeWithTag(it).assertIsEnabled() }
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_locating).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.browse_distance_unavailable).assertDoesNotExist()
   }
 
   /** An [AuthRepository] where [user] is signed in, or nobody when null; Browse only reads it. */
