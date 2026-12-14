@@ -33,9 +33,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The meeting point's map on Rental detail: the listing's public pickup area for an accepted rental,
- * and its public drop-off area for an active or overdue one, or the placeholder with the area name
- * offline or without a point. The exact address and "Navigate" stay under it.
+ * The meeting point's map on Rental detail: the listing's public pickup area for an accepted
+ * rental, and its public drop-off area for an active or overdue one, or the placeholder with the
+ * area name offline or without a point. The exact address and "Navigate" stay under it.
  */
 @RunWith(AndroidJUnit4::class)
 class RentalDetailMeetingPointTest {
@@ -117,9 +117,7 @@ class RentalDetailMeetingPointTest {
    * Checks that the meeting point's box shows the map, read as [description], not the placeholder.
    */
   private fun assertMapShown(description: String) {
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_map, useUnmergedTree = true)
-        .performScrollTo()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_map, useUnmergedTree = true).performScrollTo()
     composeTestRule
         .onNode(
             hasTestTag(C.Tag.pickup_map) and hasAnyAncestor(hasTestTag(C.Tag.rental_detail_map)),
@@ -137,9 +135,7 @@ class RentalDetailMeetingPointTest {
    * the map.
    */
   private fun assertPlaceholderShown(area: String?) {
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_map, useUnmergedTree = true)
-        .performScrollTo()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_map, useUnmergedTree = true).performScrollTo()
     composeTestRule
         .onNode(
             hasTestTag(C.Tag.pickup_map_placeholder) and

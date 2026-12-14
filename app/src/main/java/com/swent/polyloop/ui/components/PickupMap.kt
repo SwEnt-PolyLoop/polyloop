@@ -74,10 +74,10 @@ fun PickupMap(
 }
 
 /**
- * A map centered on [point], with a circle over the area, read by screen readers as
- * [description]. It is a lite-mode map: a still picture that cannot be scrolled or zoomed, so it
- * never takes over the screen's scrolling, and tapping it does nothing instead of opening Google
- * Maps. It shows no exact address.
+ * A map centered on [point], with a circle over the area, read by screen readers as [description].
+ * It is a lite-mode map: a still picture that cannot be scrolled or zoomed, so it never takes over
+ * the screen's scrolling, and tapping it does nothing instead of opening Google Maps. It shows no
+ * exact address.
  */
 @Composable
 private fun PickupGoogleMap(point: MapPoint, description: String) {
