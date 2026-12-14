@@ -7,7 +7,9 @@ import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 
 /**
@@ -31,7 +33,8 @@ import kotlinx.coroutines.flow.map
  * Functions, it does not check that the user is one of the rental's participants, nor the cap on
  * the number of proposals, and it opens a dispute without checking that the user is the lender or
  * that the rental is Returned, since it does not read rentals. When [failure] is set, every call
- * fails with it; an observer throws it when it subscribes or at the next change.
+ * fails with it; an observer throws it when it subscribes or at the next change. While
+ * [disputeFromServer] is false, an observer is not given a missing dispute.
  * [adminReviewsFailure] fails only [getAdminReviews], and wins over [failure] there. When [gate] is
  * set, the suspending calls wait for it to complete, so tests can see a request in progress.
  * [clock] gives the current time, and the time of new proposals, agreements and escalations.
@@ -47,6 +50,20 @@ class FakeDisputeRepository(
 ) : DisputeRepository {
 
   private val stored = MutableStateFlow(disputes.associateBy { it.rentalId })
+
+  private val fromServer = MutableStateFlow(true)
+
+  /**
+   * Whether the server answers [observeDispute]. While false, a missing dispute is not emitted at
+   * all, as Firestore leaves out a "missing" it only read from the phone's cache, so tests can play
+   * a phone offline or on a network without internet; a stored dispute is still emitted. Setting it
+   * back to true emits again.
+   */
+  var disputeFromServer: Boolean
+    get() = fromServer.value
+    set(value) {
+      fromServer.value = value
+    }
 
   private val decided = mutableMapOf<String, AdminDecisionSent>()
 
@@ -73,10 +90,12 @@ class FakeDisputeRepository(
 
   override fun observeDispute(rentalId: String): Flow<Dispute?> =
       stored
-          .map {
+          .combine(fromServer) { disputes, confirmed ->
             failure?.let { throw it }
-            it[rentalId]
+            disputes[rentalId] to confirmed
           }
+          .filter { (dispute, confirmed) -> dispute != null || confirmed }
+          .map { (dispute, _) -> dispute }
           .distinctUntilChanged()
 
   override suspend fun propose(rentalId: String, lenderPercent: Int) =
