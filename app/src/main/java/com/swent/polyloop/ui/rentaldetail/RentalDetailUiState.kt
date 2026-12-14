@@ -214,16 +214,15 @@ data class OtherPerson(
 
 /**
  * Whether [status] shows something that goes by the server's day: Start Pickup and the cancel
- * window (Accepted), Start Return (Active), or the late day, "Day n of 3" (Overdue), read from
- * the server because the phone's date can be changed. Start Return on an overdue rental does
- * not use it: the rental is past its last day by definition, so it never waits for a day. A
- * request has no deadline, so it needs no day, and nothing on a cancelled or a declined rental
- * goes by a day: it has no button and no cancel row. Nor on a returned one: "Check the item"
- * opens at any time, and there is no cancel row. Nor on a closed one: nothing is left to do.
- * Nor on a lost one: it has no button, and its late-day bar is full whatever the day is. A
- * rental that turns Returned, Closed or Lost while the screen is open keeps the day it had,
- * which nothing reads any more. A request never reads the day, so one declined while the screen
- * is open reads none either.
+ * window (Accepted), Start Return (Active), or the late day, "Day n of 3" (Overdue), read from the
+ * server because the phone's date can be changed. Start Return on an overdue rental does not use
+ * it: the rental is past its last day by definition, so it never waits for a day. A request has no
+ * deadline, so it needs no day, and nothing on a cancelled or a declined rental goes by a day: it
+ * has no button and no cancel row. Nor on a returned one: "Check the item" opens at any time, and
+ * there is no cancel row. Nor on a closed one: nothing is left to do. Nor on a lost one: it has no
+ * button, and its late-day bar is full whatever the day is. A rental that turns Returned, Closed or
+ * Lost while the screen is open keeps the day it had, which nothing reads any more. A request never
+ * reads the day, so one declined while the screen is open reads none either.
  */
 internal fun needsServerToday(status: RentalStatus?): Boolean =
     status == RentalStatus.ACCEPTED ||
@@ -231,8 +230,8 @@ internal fun needsServerToday(status: RentalStatus?): Boolean =
         status == RentalStatus.OVERDUE
 
 /**
- * Whether the user is asked to rate the other person of a rental in [status]: once it is
- * closed, however it closed, or lost, the two statuses `submitReview` accepts.
+ * Whether the user is asked to rate the other person of a rental in [status]: once it is closed,
+ * however it closed, or lost, the two statuses `submitReview` accepts.
  */
 internal fun isReviewable(status: RentalStatus?): Boolean =
     status == RentalStatus.CLOSED || status == RentalStatus.LOST

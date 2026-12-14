@@ -70,7 +70,9 @@ internal class ReviewPromptController(
     updateReviewPrompt { it.copy(isOpen = false, failed = false) }
   }
 
-  /** "Rate [name]": opens the review prompt again (see [RentalDetailViewModel.openReviewPrompt]). */
+  /**
+   * "Rate [name]": opens the review prompt again (see [RentalDetailViewModel.openReviewPrompt]).
+   */
   fun open() {
     updateReviewPrompt { it.copy(isOpen = true) }
   }
@@ -110,8 +112,8 @@ internal class ReviewPromptController(
   }
 
   /**
-   * Reads whether the user already rated [otherUid] again, only if the last read failed: called when
-   * the phone comes back online.
+   * Reads whether the user already rated [otherUid] again, only if the last read failed: called
+   * when the phone comes back online.
    */
   fun readAgainIfFailed(otherUid: String) {
     if (hasReviewReadFailed) read(otherUid)
