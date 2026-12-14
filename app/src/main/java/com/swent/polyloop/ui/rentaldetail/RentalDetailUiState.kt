@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.ui.rentaldetail
 
+import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.model.profile.REVIEW_STARS
 import com.swent.polyloop.model.rental.DepositOffer
@@ -210,3 +211,100 @@ data class OtherPerson(
     val averageRating: Double?,
     val reviewCount: Int?,
 )
+
+/**
+ * Whether [status] shows something that goes by the server's day: Start Pickup and the cancel
+ * window (Accepted), Start Return (Active), or the late day, "Day n of 3" (Overdue), read from
+ * the server because the phone's date can be changed. Start Return on an overdue rental does
+ * not use it: the rental is past its last day by definition, so it never waits for a day. A
+ * request has no deadline, so it needs no day, and nothing on a cancelled or a declined rental
+ * goes by a day: it has no button and no cancel row. Nor on a returned one: "Check the item"
+ * opens at any time, and there is no cancel row. Nor on a closed one: nothing is left to do.
+ * Nor on a lost one: it has no button, and its late-day bar is full whatever the day is. A
+ * rental that turns Returned, Closed or Lost while the screen is open keeps the day it had,
+ * which nothing reads any more. A request never reads the day, so one declined while the screen
+ * is open reads none either.
+ */
+internal fun needsServerToday(status: RentalStatus?): Boolean =
+    status == RentalStatus.ACCEPTED ||
+        status == RentalStatus.ACTIVE ||
+        status == RentalStatus.OVERDUE
+
+/**
+ * Whether the user is asked to rate the other person of a rental in [status]: once it is
+ * closed, however it closed, or lost, the two statuses `submitReview` accepts.
+ */
+internal fun isReviewable(status: RentalStatus?): Boolean =
+    status == RentalStatus.CLOSED || status == RentalStatus.LOST
+
+/**
+ * The state of a freshly read rental, which keeps from [previous] what a reload must not reset:
+ * whether the phone is offline, whether the offer has expired, the review prompt, the server's day
+ * and whether it is being read, and a cancel still running.
+ *
+ * @param rental the rental just read.
+ * @param uid the signed-in user, to tell whether they lend and whether the offer is theirs.
+ * @param listing the rental's listing, or null when it is missing or could not be read.
+ * @param otherPerson the other participant, for the person card.
+ * @param previous the state before this load.
+ */
+internal fun loadedUiState(
+    rental: Rental,
+    uid: String,
+    listing: Listing?,
+    otherPerson: OtherPerson,
+    previous: RentalDetailUiState,
+): RentalDetailUiState =
+    RentalDetailUiState(
+        isLender = uid == rental.ownerId,
+        itemTitle = rental.listingTitle,
+        status = rental.status,
+        sentAt = rental.createdAt,
+        startDate = rental.startDate,
+        endDate = rental.endDate,
+        rentalPrice = rental.totalPrice,
+        suggestedDeposit = listing?.itemValue,
+        // A request sent before the listing was geocoded has a blank copy of the area.
+        pickupArea = rental.pickupArea.ifBlank { listing?.pickupArea.orEmpty() },
+        pickupPoint = listing?.pickupPoint,
+        otherPerson = otherPerson,
+        isOffline = previous.isOffline,
+        offer = rental.offer,
+        isOfferMine = rental.offer?.authorId == uid,
+        // Kept, as the expiry check only runs again when the offer's expiry changes.
+        isOfferExpired = previous.isOfferExpired,
+        deposit = rental.deposit,
+        pickupAddress = rental.pickupAddress,
+        returnAddress = rental.returnAddress,
+        lateFees = rental.lateFees,
+        cancelledAt = rental.cancelledAt,
+        returnedAt = rental.returnedAt,
+        closedAt = rental.closedAt,
+        // closedBy is not kept from before a retry: this load reads the dispute again.
+        // Kept from before a retry, with its stars and "Later"; ReviewPromptController.read
+        // only clears it if a review is found.
+        reviewPrompt = previous.reviewPrompt,
+        // Kept from before a retry, so a read still running or a date already known stays.
+        serverToday = previous.serverToday,
+        isReadingServerToday = previous.isReadingServerToday,
+        // A cancel still running keeps the button disabled, so it cannot be sent twice.
+        isCancelling = previous.isCancelling,
+    )
+
+/**
+ * The fields a live update of the rental changes; the listing, the other person and the reads are
+ * not among them.
+ */
+internal fun RentalDetailUiState.withLive(live: Rental, uid: String): RentalDetailUiState =
+    copy(
+        status = live.status,
+        offer = live.offer,
+        isOfferMine = live.offer?.authorId == uid,
+        deposit = live.deposit,
+        pickupAddress = live.pickupAddress,
+        returnAddress = live.returnAddress,
+        lateFees = live.lateFees,
+        cancelledAt = live.cancelledAt,
+        returnedAt = live.returnedAt,
+        closedAt = live.closedAt,
+    )

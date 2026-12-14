@@ -299,43 +299,7 @@ class RentalDetailViewModel(
               averageRating = profile?.averageRating,
               reviewCount = profile?.reviewCount,
           )
-      _uiState.update {
-        RentalDetailUiState(
-            isLender = isLender,
-            itemTitle = rental.listingTitle,
-            status = rental.status,
-            sentAt = rental.createdAt,
-            startDate = rental.startDate,
-            endDate = rental.endDate,
-            rentalPrice = rental.totalPrice,
-            suggestedDeposit = listing?.itemValue,
-            // A request sent before the listing was geocoded has a blank copy of the area.
-            pickupArea = rental.pickupArea.ifBlank { listing?.pickupArea.orEmpty() },
-            pickupPoint = listing?.pickupPoint,
-            otherPerson = otherPerson,
-            isOffline = it.isOffline,
-            offer = rental.offer,
-            isOfferMine = rental.offer?.authorId == uid,
-            // Kept, as the expiry check only runs again when the offer's expiry changes.
-            isOfferExpired = it.isOfferExpired,
-            deposit = rental.deposit,
-            pickupAddress = rental.pickupAddress,
-            returnAddress = rental.returnAddress,
-            lateFees = rental.lateFees,
-            cancelledAt = rental.cancelledAt,
-            returnedAt = rental.returnedAt,
-            closedAt = rental.closedAt,
-            // closedBy is not kept from before a retry: this load reads the dispute again.
-            // Kept from before a retry, with its stars and "Later"; ReviewPromptController.read
-            // only clears it if a review is found.
-            reviewPrompt = it.reviewPrompt,
-            // Kept from before a retry, so a read still running or a date already known stays.
-            serverToday = it.serverToday,
-            isReadingServerToday = it.isReadingServerToday,
-            // A cancel still running keeps the button disabled, so it cannot be sent twice.
-            isCancelling = it.isCancelling,
-        )
-      }
+      _uiState.update { loadedUiState(rental, uid, listing, otherPerson, it) }
       followRental(
           uid,
           otherUid,
@@ -396,20 +360,7 @@ class RentalDetailViewModel(
         }
         .collect { live ->
           if (live == null) return@collect
-          _uiState.update {
-            it.copy(
-                status = live.status,
-                offer = live.offer,
-                isOfferMine = live.offer?.authorId == uid,
-                deposit = live.deposit,
-                pickupAddress = live.pickupAddress,
-                returnAddress = live.returnAddress,
-                lateFees = live.lateFees,
-                cancelledAt = live.cancelledAt,
-                returnedAt = live.returnedAt,
-                closedAt = live.closedAt,
-            )
-          }
+          _uiState.update { it.withLive(live, uid) }
           // A returned rental the lender confirmed, or a disputed one whose dispute was settled,
           // while the screen is open: asked once, as a closed rental never changes again.
           if (live.status == RentalStatus.CLOSED && !closedByAsked) {
@@ -432,33 +383,6 @@ class RentalDetailViewModel(
             readServerToday()
           }
         }
-  }
-
-  private companion object {
-    /**
-     * Whether [status] shows something that goes by the server's day: Start Pickup and the cancel
-     * window (Accepted), Start Return (Active), or the late day, "Day n of 3" (Overdue), read from
-     * the server because the phone's date can be changed. Start Return on an overdue rental does
-     * not use it: the rental is past its last day by definition, so it never waits for a day. A
-     * request has no deadline, so it needs no day, and nothing on a cancelled or a declined rental
-     * goes by a day: it has no button and no cancel row. Nor on a returned one: "Check the item"
-     * opens at any time, and there is no cancel row. Nor on a closed one: nothing is left to do.
-     * Nor on a lost one: it has no button, and its late-day bar is full whatever the day is. A
-     * rental that turns Returned, Closed or Lost while the screen is open keeps the day it had,
-     * which nothing reads any more. A request never reads the day, so one declined while the screen
-     * is open reads none either.
-     */
-    fun needsServerToday(status: RentalStatus?): Boolean =
-        status == RentalStatus.ACCEPTED ||
-            status == RentalStatus.ACTIVE ||
-            status == RentalStatus.OVERDUE
-
-    /**
-     * Whether the user is asked to rate the other person of a rental in [status]: once it is
-     * closed, however it closed, or lost, the two statuses `submitReview` accepts.
-     */
-    fun isReviewable(status: RentalStatus?): Boolean =
-        status == RentalStatus.CLOSED || status == RentalStatus.LOST
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
