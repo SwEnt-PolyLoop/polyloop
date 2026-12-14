@@ -2,11 +2,15 @@
 
 package com.swent.polyloop.ui.components
 
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -59,13 +63,26 @@ class PickupMapTest {
     assertPlaceholderShownWithTheAreaName()
   }
 
+  /**
+   * Checks that the map's view is described as [description] and that no view is described as
+   * [other]. Through Espresso: maps-compose sets the description on the underlying MapView, an
+   * Android View, not in the Compose semantics, so the Compose finders cannot see it.
+   */
+  private fun assertMapDescribedAs(description: String, other: String) {
+    composeTestRule.waitForIdle()
+    onView(withContentDescription(description)).check(matches(isDisplayed()))
+    onView(withContentDescription(other)).check(doesNotExist())
+  }
+
   @Test
   fun theMapIsDescribedAsThePickupAreaByDefault() {
     setContent(point = pointNearEpfl, showMap = true)
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.pickup_map)
-        .assertContentDescriptionEquals(context.getString(R.string.pickup_map_description))
+    composeTestRule.onNodeWithTag(C.Tag.pickup_map).assertIsDisplayed()
+    assertMapDescribedAs(
+        description = context.getString(R.string.pickup_map_description),
+        other = RETURN_POINT_DESCRIPTION,
+    )
   }
 
   @Test
@@ -75,13 +92,15 @@ class PickupMapTest {
           area = "Renens",
           point = pointNearEpfl,
           showMap = true,
-          description = "Map of the return point's area",
+          description = RETURN_POINT_DESCRIPTION,
       )
     }
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.pickup_map)
-        .assertContentDescriptionEquals("Map of the return point's area")
+    composeTestRule.onNodeWithTag(C.Tag.pickup_map).assertIsDisplayed()
+    assertMapDescribedAs(
+        description = RETURN_POINT_DESCRIPTION,
+        other = context.getString(R.string.pickup_map_description),
+    )
   }
 
   @Test
@@ -90,5 +109,9 @@ class PickupMapTest {
 
     composeTestRule.onNodeWithTag(C.Tag.pickup_map_placeholder).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.pickup_map_area_name).assertDoesNotExist()
+  }
+
+  private companion object {
+    const val RETURN_POINT_DESCRIPTION = "Map of the return point's area"
   }
 }

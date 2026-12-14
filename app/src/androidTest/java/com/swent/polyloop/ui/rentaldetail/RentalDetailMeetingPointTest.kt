@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -17,6 +16,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -114,7 +118,8 @@ class RentalDetailMeetingPointTest {
   private fun setContent(state: RentalDetailUiState) = setContent { state }
 
   /**
-   * Checks that the meeting point's box shows the map, read as [description], not the placeholder.
+   * Checks that the meeting point's box shows the map, not the placeholder, and that the map is
+   * described as [description] and as no other map description.
    */
   private fun assertMapShown(description: String) {
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_map, useUnmergedTree = true).performScrollTo()
@@ -124,10 +129,16 @@ class RentalDetailMeetingPointTest {
             useUnmergedTree = true,
         )
         .assertIsDisplayed()
-        .assertContentDescriptionEquals(description)
     composeTestRule
         .onNodeWithTag(C.Tag.pickup_map_placeholder, useUnmergedTree = true)
         .assertDoesNotExist()
+    // Through Espresso: maps-compose sets the description on the underlying MapView, an Android
+    // View, not in the Compose semantics, so the Compose finders cannot see it.
+    composeTestRule.waitForIdle()
+    onView(withContentDescription(description)).check(matches(isDisplayed()))
+    for (other in allMapDescriptions - description) {
+      onView(withContentDescription(other)).check(doesNotExist())
+    }
   }
 
   /**
@@ -162,6 +173,15 @@ class RentalDetailMeetingPointTest {
 
   private val returnMapDescription
     get() = context.getString(R.string.rental_detail_return_map_description)
+
+  /** Every description a map can have: the two meeting points', and PickupMap's default. */
+  private val allMapDescriptions
+    get() =
+        listOf(
+            pickupMapDescription,
+            returnMapDescription,
+            context.getString(R.string.pickup_map_description),
+        )
 
   @Test
   fun acceptedOnlineShowsThePickupPointsMapAboveTheAddress() {
