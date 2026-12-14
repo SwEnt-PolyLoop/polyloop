@@ -132,10 +132,19 @@ class DisputeRepositoryFirestoreEmulatorTest {
 
   /**
    * Seeds a dispute with the lender's 70 % that is not due to escalate, so a Function answers it,
-   * settled at [agreedAt] if given.
+   * settled at [agreedAt] if given. A settled dispute's rental is CLOSED, as the Functions leave
+   * it, so the refusal must come from the dispute's state, whatever order the Function checks them
+   * in.
    */
-  private fun seedLiveDispute(agreedAt: Instant? = null) =
-      seedDispute(70, escalatesAt = Instant.now().plus(Duration.ofDays(1)), agreedAt = agreedAt)
+  private fun seedLiveDispute(agreedAt: Instant? = null) {
+    seedDispute(70, escalatesAt = Instant.now().plus(Duration.ofDays(1)), agreedAt = agreedAt)
+    if (agreedAt != null) {
+      FirebaseEmulator.updateDocumentAsAdmin(
+          "rentals/$rentalId",
+          mapOf(RentalFields.STATUS to RentalStatus.CLOSED.name),
+      )
+    }
+  }
 
   @Test
   fun proposeSplitStoresTheCallersSplit() {
