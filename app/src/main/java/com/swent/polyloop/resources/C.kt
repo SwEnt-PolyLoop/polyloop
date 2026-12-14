@@ -519,6 +519,8 @@ object C {
     const val dispute_screen = "dispute_screen"
     const val dispute_loading = "dispute_loading"
     const val dispute_error = "dispute_error"
+    const val dispute_offline = "dispute_offline"
+    const val dispute_unreachable = "dispute_unreachable"
     const val dispute_retry_button = "dispute_retry_button"
     const val dispute_role_pill = "dispute_role_pill"
     const val dispute_settled_pill = "dispute_settled_pill"
