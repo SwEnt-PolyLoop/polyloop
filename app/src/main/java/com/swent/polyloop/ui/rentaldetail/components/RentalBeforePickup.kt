@@ -90,7 +90,8 @@ internal fun RequestedRental(
 
 /**
  * An accepted rental (Figma frame 13.01): the pickup day, the deposit held, and the exact pickup
- * point with the drop-off address under it. "Start Pickup" opens on the pickup day by the server's
+ * point with the drop-off address under it, below a map of the listing's public pickup area (its
+ * placeholder offline or without a point). "Start Pickup" opens on the pickup day by the server's
  * date (see [ServerDayButton]). It can be cancelled until the day before pickup, by the server's
  * date too: the cancel row goes from the pickup day on, and shows with its button disabled while
  * that date is unknown or being read.
@@ -122,6 +123,10 @@ internal fun AcceptedRental(
         PickupPoint(
             label = stringResource(R.string.rental_detail_pickup_point_label),
             labelTag = C.Tag.rental_detail_pickup_point_label,
+            area = uiState.pickupArea,
+            point = uiState.pickupPoint,
+            showMap = !uiState.isOffline,
+            mapDescription = stringResource(R.string.rental_detail_pickup_map_description),
             address = uiState.pickupAddress,
             addressTag = C.Tag.rental_detail_pickup_address,
             navigateTag = C.Tag.rental_detail_pickup_navigate,
@@ -238,16 +243,22 @@ private fun offerBody(offer: DepositOffer, isMine: Boolean, zone: ZoneId, locale
 }
 
 /**
- * An exact meeting point: the [label] (tagged [labelTag]), a map box, and the [address] with its
- * "Navigate" button ([NavigableAddress], tagged [addressTag], [navigateTag] and [errorTag]). Once
- * accepted it is the pickup point (Figma frame 13.01), with [dropOffAddress] on a "Drop-off" line
- * under it; once active or overdue, the return point alone (Figma frames 13.02-active and
+ * An exact meeting point: the [label] (tagged [labelTag]), a small map of the listing's public
+ * [area] centered on [point] (see [PickupMap] for when [showMap] and a missing [point] replace it
+ * with its placeholder; screen readers read the map as [mapDescription]), and the [address] with
+ * its "Navigate" button ([NavigableAddress], tagged [addressTag], [navigateTag] and [errorTag]).
+ * Once accepted it is the pickup point (Figma frame 13.01), with [dropOffAddress] on a "Drop-off"
+ * line under it; once active or overdue, the return point alone (Figma frames 13.02-active and
  * 13.03-overdue), with no [dropOffAddress]. A missing address reads as "not known yet".
  */
 @Composable
 internal fun PickupPoint(
     label: String,
     labelTag: String,
+    area: String,
+    point: MapPoint?,
+    showMap: Boolean,
+    mapDescription: String,
     address: String,
     addressTag: String,
     navigateTag: String,
@@ -261,9 +272,9 @@ internal fun PickupPoint(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag(labelTag),
     )
-    // A grey placeholder until the meeting point gets its own map (the pickup area's map shows only
-    // the public area). The return point keeps it too, like the pickup point, as both are exact
-    // addresses that the public map cannot show.
+    // The listing's rounded public point, not the exact address: a rental stores no point of its
+    // own, and geocoding the offer's addresses would change the data model. The exact address is
+    // the text under the map, with "Navigate".
     Box(
         modifier =
             Modifier.fillMaxWidth()
@@ -271,7 +282,9 @@ internal fun PickupPoint(
                 .clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .testTag(C.Tag.rental_detail_map)
-    )
+    ) {
+      PickupMap(area = area, point = point, showMap = showMap, description = mapDescription)
+    }
     NavigableAddress(
         address = address,
         addressTag = addressTag,

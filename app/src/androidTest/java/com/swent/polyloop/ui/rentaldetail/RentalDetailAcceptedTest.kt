@@ -170,8 +170,6 @@ class RentalDetailAcceptedTest {
         .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_pickup_area).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_pickup_note).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.pickup_map).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.pickup_map_placeholder).assertDoesNotExist()
   }
 
   @Test

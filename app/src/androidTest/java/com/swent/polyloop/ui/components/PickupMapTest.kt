@@ -2,11 +2,14 @@
 
 package com.swent.polyloop.ui.components
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.swent.polyloop.R
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.resources.C
 import org.junit.Rule
@@ -18,6 +21,8 @@ import org.junit.runner.RunWith
 class PickupMapTest {
 
   @get:Rule val composeTestRule = createComposeRule()
+
+  private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
   private val pointNearEpfl = MapPoint(latitude = 46.52, longitude = 6.57)
 
@@ -52,6 +57,31 @@ class PickupMapTest {
     setContent(point = pointNearEpfl, showMap = false)
 
     assertPlaceholderShownWithTheAreaName()
+  }
+
+  @Test
+  fun theMapIsDescribedAsThePickupAreaByDefault() {
+    setContent(point = pointNearEpfl, showMap = true)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.pickup_map)
+        .assertContentDescriptionEquals(context.getString(R.string.pickup_map_description))
+  }
+
+  @Test
+  fun aGivenDescriptionIsTheMapsContentDescription() {
+    composeTestRule.setContent {
+      PickupMap(
+          area = "Renens",
+          point = pointNearEpfl,
+          showMap = true,
+          description = "Map of the return point's area",
+      )
+    }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.pickup_map)
+        .assertContentDescriptionEquals("Map of the return point's area")
   }
 
   @Test

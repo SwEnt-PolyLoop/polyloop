@@ -55,23 +55,32 @@ private const val PICKUP_CIRCLE_RADIUS_METERS = 700.0
 private const val PICKUP_MAP_ZOOM = 13f
 
 /**
- * Fills its parent with the pickup area, for Listing detail and Rental detail: a small map centered
- * on [point] if [showMap] is true. Without a [point] (the address is not geocoded yet, or its
- * geocoding failed) or when [showMap] is false (offline, since the map tiles need a connection), it
- * shows a placeholder with the [area] name instead.
+ * Fills its parent with a listing's public area: the pickup area on Listing detail and on a
+ * request's Rental detail, and the meeting point's area (pickup or return) once a rental is
+ * accepted. It is a small map centered on [point] if [showMap] is true, which screen readers read
+ * as [description] ("Map of the pickup area" by default). Without a [point] (the address is not
+ * geocoded yet, or its geocoding failed) or when [showMap] is false (offline, since the map tiles
+ * need a connection), it shows a placeholder with the [area] name instead.
  */
 @Composable
-fun PickupMap(area: String, point: MapPoint?, showMap: Boolean) {
-  if (point != null && showMap) PickupGoogleMap(point = point) else PickupPlaceholder(area = area)
+fun PickupMap(
+    area: String,
+    point: MapPoint?,
+    showMap: Boolean,
+    description: String = stringResource(R.string.pickup_map_description),
+) {
+  if (point != null && showMap) PickupGoogleMap(point = point, description = description)
+  else PickupPlaceholder(area = area)
 }
 
 /**
- * A map centered on [point], with a circle over the pickup area. It is a lite-mode map: a still
- * picture that cannot be scrolled or zoomed, so it never takes over the screen's scrolling, and
- * tapping it does nothing instead of opening Google Maps. It shows no exact address.
+ * A map centered on [point], with a circle over the area, read by screen readers as
+ * [description]. It is a lite-mode map: a still picture that cannot be scrolled or zoomed, so it
+ * never takes over the screen's scrolling, and tapping it does nothing instead of opening Google
+ * Maps. It shows no exact address.
  */
 @Composable
-private fun PickupGoogleMap(point: MapPoint) {
+private fun PickupGoogleMap(point: MapPoint, description: String) {
   val center = LatLng(point.latitude, point.longitude)
   val circleColor = MaterialTheme.colorScheme.primary
   val strokeWidth = with(LocalDensity.current) { PICKUP_CIRCLE_STROKE_WIDTH.toPx() }
@@ -83,7 +92,7 @@ private fun PickupGoogleMap(point: MapPoint) {
             rememberCameraPositionState {
               position = CameraPosition.fromLatLngZoom(center, PICKUP_MAP_ZOOM)
             },
-        contentDescription = stringResource(R.string.pickup_map_description),
+        contentDescription = description,
         googleMapOptionsFactory = { GoogleMapOptions().liteMode(true) },
         uiSettings = MapUiSettings(mapToolbarEnabled = false, zoomControlsEnabled = false),
         onMapClick = {},
