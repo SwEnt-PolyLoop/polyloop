@@ -29,6 +29,7 @@ class ListingDocumentTest {
           ListingFields.PICKUP_AREA to "Ecublens",
           ListingFields.DROP_OFF_AREA to "Ecublens",
           ListingFields.PICKUP_POINT to GeoPoint(46.52, 6.57),
+          ListingFields.DROP_OFF_POINT to GeoPoint(46.54, 6.59),
       )
 
   private val expected =
@@ -47,6 +48,7 @@ class ListingDocumentTest {
           pickupArea = "Ecublens",
           dropOffArea = "Ecublens",
           pickupPoint = MapPoint(latitude = 46.52, longitude = 6.57),
+          dropOffPoint = MapPoint(latitude = 46.54, longitude = 6.59),
       )
 
   private fun fromDocument(data: Map<String, Any?>) = listingFromDocument("listing1", data)
@@ -55,7 +57,7 @@ class ListingDocumentTest {
 
   @Test
   fun listingToDocumentIsReadBackUnchanged() {
-    val notGeocoded = expected.copy(pickupPoint = null)
+    val notGeocoded = expected.copy(pickupPoint = null, dropOffPoint = null)
 
     assertEquals(notGeocoded, fromDocument(listingToDocument(notGeocoded)))
   }
@@ -63,6 +65,18 @@ class ListingDocumentTest {
   @Test
   fun listingToDocumentLeavesOutThePickupPoint() =
       assertFalse(ListingFields.PICKUP_POINT in listingToDocument(expected))
+
+  @Test
+  fun listingToDocumentLeavesOutTheDropOffPoint() =
+      assertFalse(ListingFields.DROP_OFF_POINT in listingToDocument(expected))
+
+  @Test
+  fun editableFieldsLeaveOutBothPoints() {
+    val fields = editableFields(expected)
+
+    assertFalse(ListingFields.PICKUP_POINT in fields)
+    assertFalse(ListingFields.DROP_OFF_POINT in fields)
+  }
 
   @Test
   fun listingToDocumentLeavesOutTheBookedRanges() =
@@ -139,6 +153,37 @@ class ListingDocumentTest {
           "Point stored as $value",
           expected.copy(pickupPoint = null),
           fromDocument(validData + (ListingFields.PICKUP_POINT to value)),
+      )
+    }
+  }
+
+  @Test
+  fun dropOffPointIsRead() =
+      assertEquals(
+          MapPoint(latitude = 46.54, longitude = 6.59),
+          fromDocument(validData)?.dropOffPoint,
+      )
+
+  @Test
+  fun missingDropOffPointReadsAsNullAndKeepsTheListing() =
+      assertEquals(
+          expected.copy(dropOffPoint = null),
+          fromDocument(validData - ListingFields.DROP_OFF_POINT),
+      )
+
+  @Test
+  fun dropOffPointOfWrongTypeReadsAsNullAndKeepsTheListing() {
+    val wrongTypes =
+        listOf(
+            mapOf("latitude" to 46.54, "longitude" to 6.59),
+            "46.54, 6.59",
+            listOf(46.54, 6.59),
+        )
+    for (value in wrongTypes) {
+      assertEquals(
+          "Point stored as $value",
+          expected.copy(dropOffPoint = null),
+          fromDocument(validData + (ListingFields.DROP_OFF_POINT to value)),
       )
     }
   }
