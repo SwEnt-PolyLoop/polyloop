@@ -91,12 +91,13 @@ fun DisputeScreen(viewModel: DisputeViewModel) {
 /**
  * Stateless Dispute content: the offline banner, then, while no dispute is shown, the offline
  * state, the unreachable state with a Retry button, a loading indicator or an error with a Retry
- * button, in that order of precedence; otherwise the header and the current stage. The settle stage shows the evidence, the proposal
- * and the history. The LLM proposal stage shows the proposal, who accepted it and what rejecting
- * does, with its answers pinned at the bottom until the dispute is settled. The admin review stage
- * shows that an admin will decide the split, then the admin's decision once settled. Both later
- * stages then tell how the dispute got there when the user did not move it on. A failed refresh is
- * told under the header. [today] decides which dates show their year.
+ * button, in that order of precedence; otherwise the header and the current stage. The settle stage
+ * shows the evidence, the proposal and the history. The LLM proposal stage shows the proposal, who
+ * accepted it and what rejecting does, with its answers pinned at the bottom until the dispute is
+ * settled. The admin review stage shows that an admin will decide the split, then the admin's
+ * decision once settled. Both later stages then tell how the dispute got there when the user did
+ * not move it on. A failed refresh is told under the header. [today] decides which dates show their
+ * year.
  */
 @Composable
 fun DisputeContent(

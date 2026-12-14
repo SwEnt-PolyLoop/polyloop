@@ -153,12 +153,11 @@ enum class EscalationNotice {
  * [UNREACHABLE_AFTER_MS], with no error: the server is not answering although the phone reports a
  * connection (captive Wi-Fi, a router without internet). A dispute that arrives later replaces it,
  * and it is never set once a dispute is shown. The wait restarts on retry and each time the phone
- * comes back online. [actionError] is what the last
- * proposal, acceptance or escalation could not do; the next action, opening the split editor, a new
- * stage or an agreement clears it, since the action it names then no longer applies.
- * [draftLenderPercent] is the split the user is editing, as the lender's percentage, or null when
- * the editor is closed. [isConfirmingEscalation] is true while the user is asked to confirm moving
- * the dispute on to the LLM proposal.
+ * comes back online. [actionError] is what the last proposal, acceptance or escalation could not
+ * do; the next action, opening the split editor, a new stage or an agreement clears it, since the
+ * action it names then no longer applies. [draftLenderPercent] is the split the user is editing, as
+ * the lender's percentage, or null when the editor is closed. [isConfirmingEscalation] is true
+ * while the user is asked to confirm moving the dispute on to the LLM proposal.
  *
  * [deposit] is what is left of the rental's deposit after its late fees, never below 0: the amount
  * a split shares out, as the server settles it. It is null while it is not known: before the rental

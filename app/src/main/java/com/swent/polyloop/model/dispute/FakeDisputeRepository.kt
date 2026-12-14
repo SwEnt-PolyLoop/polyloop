@@ -34,10 +34,10 @@ import kotlinx.coroutines.flow.map
  * the number of proposals, and it opens a dispute without checking that the user is the lender or
  * that the rental is Returned, since it does not read rentals. When [failure] is set, every call
  * fails with it; an observer throws it when it subscribes or at the next change. While
- * [disputeFromServer] is false, an observer is not given a missing dispute.
- * [adminReviewsFailure] fails only [getAdminReviews], and wins over [failure] there. When [gate] is
- * set, the suspending calls wait for it to complete, so tests can see a request in progress.
- * [clock] gives the current time, and the time of new proposals, agreements and escalations.
+ * [disputeFromServer] is false, an observer is not given a missing dispute. [adminReviewsFailure]
+ * fails only [getAdminReviews], and wins over [failure] there. When [gate] is set, the suspending
+ * calls wait for it to complete, so tests can see a request in progress. [clock] gives the current
+ * time, and the time of new proposals, agreements and escalations.
  */
 class FakeDisputeRepository(
     disputes: List<Dispute> = emptyList(),
