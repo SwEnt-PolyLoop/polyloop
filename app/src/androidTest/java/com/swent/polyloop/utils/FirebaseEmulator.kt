@@ -35,8 +35,9 @@ object FirebaseEmulator {
   internal const val FUNCTIONS_PORT = 5001
 
   /**
-   * The emulators every emulator test needs. The Functions emulator is left out: only the
-   * end-to-end tests call Functions, so only they need `functions/` built (see [connect]).
+   * The emulators every emulator test needs. The Functions emulator is left out: only the tests
+   * that call Cloud Functions or wait for a trigger need it, and they pass `withFunctions = true`
+   * to [connect].
    */
   internal val PORTS = listOf(AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT)
   private const val TIMEOUT_MS = 2000
