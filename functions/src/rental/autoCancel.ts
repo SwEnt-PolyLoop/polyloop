@@ -115,7 +115,7 @@ export async function autoCancelRental(
 }
 
 /** True if a rental of [listingId] other than [rentalId] still has the item. */
-async function isItemOut(
+export async function isItemOut(
   tx: Transaction,
   db: Firestore,
   listingId: string,

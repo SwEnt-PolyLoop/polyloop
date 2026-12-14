@@ -5,6 +5,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { DocumentReference, Firestore, Timestamp, getFirestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import * as autoCancel from "../../src/rental/autoCancel";
+import * as missedPickup from "../../src/rental/missedPickup";
 import {
   AUTO_CANCEL_TEXT,
   autoCancelBlockedRentals,
@@ -182,6 +183,7 @@ async function expectAutoCancelled(rental: Accepted, before: number) {
   const { who, ref } = rental;
   const data = (await ref.get()).data();
   expect(data?.status).toBe(CANCELLED);
+  expect(data?.missedPickup).toBeUndefined();
   expect(data?.cancelledAt).toBeInstanceOf(Timestamp);
   const cancelledAt = (data?.cancelledAt as Timestamp).toMillis();
   expect(cancelledAt).toBeGreaterThanOrEqual(before - CLOCK_SLACK_MS);
@@ -449,11 +451,16 @@ describe("deployment", () => {
     const sweep = jest
       .spyOn(autoCancel, "autoCancelBlockedRentals")
       .mockResolvedValueOnce({ done: 2, failed: 0 });
+    // The missed-pickup sweep runs in the same job; see missedPickup.test.ts.
+    const missed = jest
+      .spyOn(missedPickup, "cancelMissedPickups")
+      .mockResolvedValueOnce({ done: 0, failed: 0 });
     try {
       await autoCancelRentals.run({} as never);
       expect(sweep).toHaveBeenCalledWith(db, expect.any(Date));
     } finally {
       sweep.mockRestore();
+      missed.mockRestore();
     }
 
     expect(logger.info).toHaveBeenCalledWith("Auto-cancelled 2 rentals.");
@@ -463,10 +470,14 @@ describe("deployment", () => {
     const sweep = jest
       .spyOn(autoCancel, "autoCancelBlockedRentals")
       .mockResolvedValueOnce({ done: 1, failed: 2 });
+    const missed = jest
+      .spyOn(missedPickup, "cancelMissedPickups")
+      .mockResolvedValueOnce({ done: 0, failed: 0 });
     try {
       await autoCancelRentals.run({} as never);
     } finally {
       sweep.mockRestore();
+      missed.mockRestore();
     }
 
     expect(logger.warn).toHaveBeenCalledWith(

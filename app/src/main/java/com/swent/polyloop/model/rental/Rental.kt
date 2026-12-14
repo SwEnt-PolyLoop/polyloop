@@ -17,7 +17,8 @@ import java.time.temporal.ChronoUnit
  *
  * Only Cloud Functions write [cancelledAt], [returnedAt] and [closedAt]. A rental cancelled,
  * returned or closed before its field existed has none, so it is null then, and Rental detail shows
- * "Cancelled", "Returned" or "Closed" with no date.
+ * "Cancelled", "Returned" or "Closed" with no date. Only the missed-pickup job sets [missedPickup],
+ * when it cancels an accepted rental nobody picked up and pays the lender its price.
  */
 data class Rental(
     val id: String,
@@ -42,6 +43,8 @@ data class Rental(
     val lateFees: Int = 0, // in PP: taken from the deposit for a late return, 0 if never late
     val offer: DepositOffer? = null, // the offer waiting for an answer, if any
     val cancelledAt: Instant? = null, // when it was cancelled; null if unknown, see below
+    // Cancelled because nobody picked the item up: the price went to the lender, see below.
+    val missedPickup: Boolean = false,
     val returnedAt: Instant? = null, // when the item was given back; null if unknown, see below
     val closedAt: Instant? = null, // when the rental closed; null if unknown, see below
     val createdAt: Instant,

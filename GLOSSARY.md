@@ -15,6 +15,10 @@ _Avoid_: Settlement (that is the first stage of a dispute)
 A deposit amount waiting for an answer during the deposit negotiation: the lender's offer, which comes with the pickup and drop-off addresses, or the borrower's counteroffer.
 _Avoid_: Proposal (that is a split in a dispute), bid
 
+**Missed pickup**:
+An accepted rental that nobody picked up: no pickup scan reached the server by the end of the day after the pickup day. It is cancelled, the lender is paid the rental price and the borrower gets the deposit back.
+_Avoid_: No-show (it does not say who did not come), expired rental
+
 ### Connectivity
 
 **Unreachable**:

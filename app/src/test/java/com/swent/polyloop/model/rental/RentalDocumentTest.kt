@@ -105,6 +105,22 @@ class RentalDocumentTest {
   }
 
   @Test
+  fun readsTheMissedPickupFlag() {
+    val rental = rentalFromDocument("rental-1", validData + (RentalFields.MISSED_PICKUP to true))
+
+    assertEquals(expectedRental.copy(missedPickup = true), rental)
+  }
+
+  @Test
+  fun aMissingOrMalformedMissedPickupFlagReadsAsFalse() {
+    for (value in listOf(null, false, "true", 1)) {
+      val data = if (value == null) validData else validData + (RentalFields.MISSED_PICKUP to value)
+
+      assertEquals(false, rentalFromDocument("rental-1", data)?.missedPickup)
+    }
+  }
+
+  @Test
   fun readsTheReturnDate() {
     val returnedAt = Instant.parse("2026-10-08T16:40:00Z")
 
