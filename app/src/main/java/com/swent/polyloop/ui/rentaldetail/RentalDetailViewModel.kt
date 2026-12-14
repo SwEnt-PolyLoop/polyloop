@@ -73,13 +73,19 @@ data class ReviewPrompt(
  * [suggestedDeposit] is the listing's item value in PolyPoints, or null when the listing is missing
  * or could not be read. [pickupArea] is the name copied on the rental, or the listing's if the
  * request was sent before the listing was geocoded. [pickupPoint] is the listing's public point, or
- * null when the listing is missing, could not be read or is not geocoded yet. [otherPerson] is the
- * borrower for the lender and the owner for the borrower. [isOffline] is true while the phone has
- * no connection; the screen then shows the offline banner, and the pickup area of a request as
- * text. [offer] is the deposit offer waiting for an answer, if any, [isOfferMine] is true when the
- * signed-in user wrote it, and [isOfferExpired] once it has expired by the phone's clock, even
- * before the hourly `expireOffers` job removes it. [deposit] is the accepted amount in PolyPoints,
- * and [pickupAddress] and [returnAddress] are the exact addresses, set once the rental is accepted.
+ * null when the listing is missing, could not be read or is not geocoded yet. [dropOffArea] is the
+ * drop-off area's name copied on the rental, or the listing's when the copy is blank.
+ * [dropOffPoint] is the listing's public drop-off point, or null when the listing is missing, could
+ * not be read or is not geocoded yet. The maps of a request's pickup area and of the meeting point
+ * (pickup or return) are centred on these public points, never on the exact address: a rental
+ * stores no point of its own, and geocoding the offer's addresses would change the data model.
+ * [otherPerson] is the borrower for the lender and the owner for the borrower. [isOffline] is true
+ * while the phone has no connection; the screen then shows the offline banner, and the maps as
+ * their placeholder. [offer] is the deposit offer waiting for an answer, if any, [isOfferMine] is
+ * true when the signed-in user wrote it, and [isOfferExpired] once it has expired by the phone's
+ * clock, even before the hourly `expireOffers` job removes it. [deposit] is the accepted amount in
+ * PolyPoints, and [pickupAddress] and [returnAddress] are the exact addresses, set once the rental
+ * is accepted, which the screen shows as text under the map.
  * [lateFees] is the total taken from the deposit for a late return, in PolyPoints, and 0 when the
  * return was never late. [cancelledAt] is when the rental was cancelled, null when unknown (not
  * cancelled, or cancelled before the field existed). [returnedAt] is when the item was given back,
@@ -116,6 +122,8 @@ data class RentalDetailUiState(
     val suggestedDeposit: Int? = null,
     val pickupArea: String = "",
     val pickupPoint: MapPoint? = null,
+    val dropOffArea: String = "",
+    val dropOffPoint: MapPoint? = null,
     val otherPerson: OtherPerson? = null,
     val isOffline: Boolean = false,
     val offer: DepositOffer? = null,
@@ -313,7 +321,9 @@ class RentalDetailViewModel(
         if (reconnected && needsServerToday(state.status) && state.serverToday == null) {
           readServerToday()
         }
-        if (reconnected && state.status == RentalStatus.REQUESTED) readListingAgain()
+        // Not only a request: the meeting point's map of an accepted, active or overdue rental
+        // needs the listing's points too, which a failed read left out.
+        if (reconnected && state.status in MAP_STATUSES) readListingAgain()
         // Without it, a review that failed to be read would show no prompt until Rental detail
         // is opened again.
         if (reconnected && hasReviewReadFailed) state.otherPerson?.uid?.let { readReview(it) }
@@ -436,12 +446,13 @@ class RentalDetailViewModel(
 
   /**
    * Reads the listing again after a failed read, unless a re-read is already running or the last
-   * read succeeded. On success it fills the same fields as [load] (the suggested deposit and the
-   * map point, and the pickup area only when it is still blank, so the area copied on the rental is
-   * never overwritten). A missing listing (a successful read with no listing) counts as read and is
-   * not tried again; it clears the suggested deposit and the map point. A failure changes nothing
-   * and is retried at the next reconnection. [load] and [retry] cancel a running re-read, so an old
-   * result cannot land after a reload.
+   * read succeeded. On success it fills the same fields as [load] (the suggested deposit, the
+   * pickup and drop-off points, and each area only when it is still blank, so the areas copied on
+   * the rental are never overwritten). A missing listing (a successful read with no listing) counts
+   * as read and is not tried again; it clears the suggested deposit and both points. A failure
+   * changes nothing and is retried at the next reconnection. [load] and [retry] cancel a running
+   * re-read, so an old result cannot land after a reload. It runs on reconnection for every status
+   * that shows a map ([MAP_STATUSES]).
    */
   private fun readListingAgain() {
     val listingId = failedListingId ?: return
@@ -457,8 +468,10 @@ class RentalDetailViewModel(
         it.copy(
             suggestedDeposit = listing?.itemValue,
             pickupPoint = listing?.pickupPoint,
-            // Never overwrites the area copied on the rental.
+            dropOffPoint = listing?.dropOffPoint,
+            // Never overwrites the areas copied on the rental.
             pickupArea = it.pickupArea.ifBlank { listing?.pickupArea.orEmpty() },
+            dropOffArea = it.dropOffArea.ifBlank { listing?.dropOffArea.orEmpty() },
         )
       }
     }
@@ -580,6 +593,10 @@ class RentalDetailViewModel(
             // A request sent before the listing was geocoded has a blank copy of the area.
             pickupArea = rental.pickupArea.ifBlank { listing?.pickupArea.orEmpty() },
             pickupPoint = listing?.pickupPoint,
+            // The return point's map: the item goes back to the drop-off address, so it uses the
+            // listing's drop-off area and point, not the pickup ones.
+            dropOffArea = rental.dropOffArea.ifBlank { listing?.dropOffArea.orEmpty() },
+            dropOffPoint = listing?.dropOffPoint,
             otherPerson = otherPerson,
             isOffline = it.isOffline,
             offer = rental.offer,
@@ -703,6 +720,15 @@ class RentalDetailViewModel(
   }
 
   private companion object {
+    /** The statuses whose screen shows a map: a request's pickup area, or the meeting point. */
+    val MAP_STATUSES =
+        setOf(
+            RentalStatus.REQUESTED,
+            RentalStatus.ACCEPTED,
+            RentalStatus.ACTIVE,
+            RentalStatus.OVERDUE,
+        )
+
     /**
      * Whether [status] shows something that goes by the server's day: Start Pickup and the cancel
      * window (Accepted), Start Return (Active), or the late day, "Day n of 3" (Overdue), read from

@@ -602,16 +602,6 @@ class RentalDetailViewModelTest {
   }
 
   @Test
-  fun acceptedRentalDoesNotRereadTheListing() {
-    viewModelWithFailedListingRead(rentalToOpen = rental.copy(status = RentalStatus.ACCEPTED))
-    listingRepository.failure = null
-
-    connectivityRepository.setOnline(true)
-
-    assertEquals(1, listingRepository.getListingCalls)
-  }
-
-  @Test
   fun retryResetsTheFailureMarkerAndDoesNotLetARereadRunTwice() {
     val vm = viewModelWithFailedListingRead()
     listingRepository.failure = null
