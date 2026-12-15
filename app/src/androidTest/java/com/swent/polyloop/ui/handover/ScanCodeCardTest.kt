@@ -187,6 +187,20 @@ class ScanCodeCardTest {
   }
 
   @Test
+  fun aPickupOutsideItsDayNamesThePickupDay() {
+    setContent(ready.copy(scanError = ScanError.NOT_PICKUP_DAY))
+    assertMessage("The pickup can only be confirmed on 6 Oct.")
+  }
+
+  @Test
+  fun aPickupThePriceCannotPaySaysToRecharge() {
+    setContent(ready.copy(scanError = ScanError.NO_FUNDS))
+    assertMessage(
+        "You don't have enough PolyPoints to pay this rental. Recharge in Wallet, then scan again."
+    )
+  }
+
+  @Test
   fun aScannerThatCannotOpenSaysSo() {
     setContent(ready.copy(scanError = ScanError.SCANNER_UNAVAILABLE))
     assertMessage("The scanner couldn't open. Try again in a moment.")

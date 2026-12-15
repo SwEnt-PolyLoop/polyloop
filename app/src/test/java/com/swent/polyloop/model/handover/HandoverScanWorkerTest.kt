@@ -12,6 +12,7 @@ import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +72,18 @@ class HandoverScanWorkerTest {
     assertEquals(refused("RENTAL_CHANGED"), runWorker())
     repository.scanFailure = ScanRefusedException()
     assertEquals(refused("REFUSED"), runWorker())
+  }
+
+  @Test
+  fun aPickupRefusedForItsDayOrItsPriceKeepsItsReason() {
+    repository.scanFailure = NotPickupDayException()
+    assertEquals(refused("NOT_PICKUP_DAY"), runWorker())
+    repository.scanFailure = PickupFundsException()
+    assertEquals(refused("NO_FUNDS"), runWorker())
+
+    // Read back as the same refusal, for Handover to show its message.
+    assertTrue(HandoverScanWorker.refusalError("NOT_PICKUP_DAY") is NotPickupDayException)
+    assertTrue(HandoverScanWorker.refusalError("NO_FUNDS") is PickupFundsException)
   }
 
   @Test

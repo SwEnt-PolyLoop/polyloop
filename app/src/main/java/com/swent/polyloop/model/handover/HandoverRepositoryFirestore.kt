@@ -14,6 +14,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
+import com.swent.polyloop.model.firestore.INSUFFICIENT_FUNDS
 import com.swent.polyloop.model.firestore.RENTAL_CHANGED
 import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
@@ -249,6 +250,8 @@ class HandoverRepositoryFirestore(
       when (refusalReason(error)) {
         WRONG_CODE -> WrongCodeException()
         RENTAL_CHANGED -> RentalChangedException()
+        NOT_PICKUP_DAY -> NotPickupDayException()
+        INSUFFICIENT_FUNDS -> PickupFundsException()
         else ->
             ScanRefusedException().takeIf {
               (error as? FirebaseFunctionsException)?.code in REFUSAL_CODES
@@ -284,6 +287,9 @@ class HandoverRepositoryFirestore(
 
     // The reason of a refusal by `confirmHandover` for a wrong code (see `refusalReason`).
     const val WRONG_CODE = "WRONG_CODE"
+
+    // The reason of a refusal by `confirmHandover` for a pickup scan outside the pickup day.
+    const val NOT_PICKUP_DAY = "NOT_PICKUP_DAY"
 
     /** The codes of a refusal by `confirmHandover`'s checks, which sending again would not fix. */
     val REFUSAL_CODES =

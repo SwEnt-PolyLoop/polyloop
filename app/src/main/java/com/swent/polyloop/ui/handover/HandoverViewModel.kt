@@ -13,7 +13,9 @@ import com.swent.polyloop.model.handover.HandoverCode
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.handover.HandoverRepository
+import com.swent.polyloop.model.handover.NotPickupDayException
 import com.swent.polyloop.model.handover.PhotoSync
+import com.swent.polyloop.model.handover.PickupFundsException
 import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.handover.ScanRefusedException
 import com.swent.polyloop.model.handover.WrongCodeException
@@ -40,10 +42,13 @@ enum class ScanError {
   WRONG_CODE,
   /** The scan could not be sent (e.g. the connection dropped); scanning again sends it again. */
   NOT_SENT,
+  /** The server refused the pickup scan: today is not the pickup day by its clock. */
+  NOT_PICKUP_DAY,
+  /** The server refused the pickup scan: the borrower cannot pay the rental price. */
+  NO_FUNDS,
   /**
-   * The server refused the scan for a reason it does not name (e.g. not the pickup day, or before
-   * the return day, by its clock, or the price cannot be paid at pickup); scanning again only helps
-   * once that is fixed.
+   * The server refused the scan for a reason it does not name (e.g. before the return day, by its
+   * clock); scanning again only helps once that is fixed.
    */
   REFUSED,
   /** The rental can no longer take the scan, e.g. it was cancelled meanwhile. */
@@ -524,6 +529,8 @@ class HandoverViewModel(
       when (failure) {
         is WrongCodeException -> ScanError.WRONG_CODE
         is RentalChangedException -> ScanError.RENTAL_CHANGED
+        is NotPickupDayException -> ScanError.NOT_PICKUP_DAY
+        is PickupFundsException -> ScanError.NO_FUNDS
         is ScanRefusedException -> ScanError.REFUSED
         else -> ScanError.NOT_SENT
       }

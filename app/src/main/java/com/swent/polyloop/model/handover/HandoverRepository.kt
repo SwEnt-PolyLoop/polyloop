@@ -118,9 +118,16 @@ class WrongCodeException : IllegalArgumentException("This is not the code of thi
  */
 class RentalChangedException : IllegalStateException("The rental changed")
 
+/** Thrown when the server refuses a pickup scan because it is not the rental's first day. */
+class NotPickupDayException : IllegalStateException("Today is not the pickup day")
+
 /**
- * Thrown when the server refuses the scan for a reason it does not name, e.g. it is not the pickup
- * day by the server's clock or the borrower cannot pay the rental price: sending it again as it is
- * would be refused again.
+ * Thrown when the server refuses a pickup scan because the borrower cannot pay the rental price.
+ */
+class PickupFundsException : IllegalStateException("Not enough PolyPoints to pay the rental")
+
+/**
+ * Thrown when the server refuses the scan for a reason it does not name, e.g. before the return day
+ * by the server's clock: sending it again as it is would be refused again.
  */
 class ScanRefusedException : IllegalStateException("The server refused the scan")

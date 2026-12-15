@@ -52,6 +52,8 @@ class HandoverScanWorker(context: Context, params: WorkerParameters) :
 
     private const val WRONG_CODE = "WRONG_CODE"
     private const val RENTAL_CHANGED = "RENTAL_CHANGED"
+    private const val NOT_PICKUP_DAY = "NOT_PICKUP_DAY"
+    private const val NO_FUNDS = "NO_FUNDS"
     private const val REFUSED = "REFUSED"
 
     /** The name kept for a refusal [error] of `confirmScan`, or null if sending again may work. */
@@ -59,6 +61,8 @@ class HandoverScanWorker(context: Context, params: WorkerParameters) :
         when (error) {
           is WrongCodeException -> WRONG_CODE
           is RentalChangedException -> RENTAL_CHANGED
+          is NotPickupDayException -> NOT_PICKUP_DAY
+          is PickupFundsException -> NO_FUNDS
           is ScanRefusedException -> REFUSED
           else -> null
         }
@@ -68,6 +72,8 @@ class HandoverScanWorker(context: Context, params: WorkerParameters) :
         when (name) {
           WRONG_CODE -> WrongCodeException()
           RENTAL_CHANGED -> RentalChangedException()
+          NOT_PICKUP_DAY -> NotPickupDayException()
+          NO_FUNDS -> PickupFundsException()
           REFUSED -> ScanRefusedException()
           else -> null
         }

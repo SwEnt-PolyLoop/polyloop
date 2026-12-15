@@ -103,6 +103,12 @@ internal suspend fun callCloudFunction(
 internal const val RENTAL_CHANGED = "RENTAL_CHANGED"
 
 /**
+ * The `details.reason` of a Cloud Function's refusal when the borrower's available balance cannot
+ * cover what it holds or pays (see `INSUFFICIENT_FUNDS` in `wallet.ts`, functions/src).
+ */
+internal const val INSUFFICIENT_FUNDS = "INSUFFICIENT_FUNDS"
+
+/**
  * The `details.reason` of a Cloud Function's `failed-precondition` refusal, e.g. `WRONG_CODE`, or
  * null for any other error. The app reads the reason, never the message.
  */

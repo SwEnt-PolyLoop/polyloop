@@ -16,7 +16,9 @@ import com.swent.polyloop.model.handover.HandoverCode
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.handover.HandoverRepository
+import com.swent.polyloop.model.handover.NotPickupDayException
 import com.swent.polyloop.model.handover.PhotoSync
+import com.swent.polyloop.model.handover.PickupFundsException
 import com.swent.polyloop.model.handover.QueuedScan
 import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.handover.ScanRefusedException
@@ -2052,6 +2054,21 @@ class HandoverViewModelTest {
     vm.onCodeScanned("secret-code")
 
     assertEquals(ScanError.NOT_SENT, vm.uiState.value.scanError)
+    assertTrue(vm.uiState.value.canScan)
+  }
+
+  @Test
+  fun aPickupRefusedForItsDayOrItsPriceSaysWhich() {
+    val vm = readyToScan()
+
+    handoverRepository.scanFailure = NotPickupDayException()
+    vm.onCodeScanned("secret-code")
+    assertEquals(ScanError.NOT_PICKUP_DAY, vm.uiState.value.scanError)
+
+    handoverRepository.scanFailure = PickupFundsException()
+    vm.onCodeScanned("secret-code")
+    assertEquals(ScanError.NO_FUNDS, vm.uiState.value.scanError)
+    // Once the balance is recharged, the same code can be scanned again.
     assertTrue(vm.uiState.value.canScan)
   }
 
