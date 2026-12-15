@@ -43,7 +43,7 @@ class DisputeRepositoryFirestoreEmulatorTest {
 
   @Before
   fun setUp() {
-    FirebaseEmulator.connect()
+    FirebaseEmulator.connect(withFunctions = true)
     runBlocking {
       uid = FirebaseEmulator.signUpVerified("dispute-${UUID.randomUUID()}@epfl.ch", PASSWORD)
     }
@@ -135,8 +135,9 @@ class DisputeRepositoryFirestoreEmulatorTest {
   /**
    * Seeds a dispute with the lender's 70 % that is not due to escalate, so a Function answers it,
    * at [stage], settled at [agreedAt] if given. A settled dispute's rental is CLOSED, as the
-   * Functions leave it, so the refusal must come from the dispute's state, whatever order the
-   * Function checks them in.
+   * Functions leave it, so these tests also check that the Function reads the dispute's state
+   * before the rental's: in the other order, the app would get a generic error instead of
+   * [StageChangedException].
    */
   private fun seedLiveDispute(
       agreedAt: Instant? = null,
