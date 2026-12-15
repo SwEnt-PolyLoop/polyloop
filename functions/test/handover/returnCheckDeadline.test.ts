@@ -198,6 +198,71 @@ describe("closeUncheckedReturns", () => {
   });
 });
 
+describe("Flag damage around the deadline", () => {
+  async function disputeExists(ref: DocumentReference): Promise<boolean> {
+    return (await db.doc(`disputes/${ref.id}`).get()).exists;
+  }
+
+  it("still opens the dispute a second before", async () => {
+    const { who, ref } = await returned();
+    created.push(db.doc(`disputes/${ref.id}`));
+
+    await openDispute(db, who.lender, ref.id, ONE_SECOND_BEFORE);
+
+    expect((await ref.get()).get("status")).toBe("DISPUTED");
+    expect(await disputeExists(ref)).toBe(true);
+  });
+
+  it("closes the rental as the job would and refuses, when the job has not run yet", async () => {
+    const { who, ref } = await returned();
+
+    await expect(openDispute(db, who.lender, ref.id, DUE)).rejects.toMatchObject({
+      code: "failed-precondition",
+      details: { reason: "RENTAL_CHANGED" },
+    });
+
+    const data = (await ref.get()).data();
+    expect(data).toMatchObject({ status: "CLOSED", lastMessage: RELEASED });
+    expect(data?.closedAt).toBeInstanceOf(Timestamp);
+    expect(hasSeenLastMessage(data, who.lender)).toBe(false);
+    expect(await messages(ref)).toEqual([RELEASED]);
+    expect(await disputeExists(ref)).toBe(false);
+    expect(await wallet(who.borrower)).toMatchObject({ available: 50, heldAsDeposits: 0 });
+    // The job finds nothing left to close.
+    expect(await closeUncheckedReturns(db, LATER)).toEqual({ done: 0, failed: 0 });
+  });
+
+  it("only lets the lender close it that way", async () => {
+    const rental = await returned();
+
+    await expect(
+      openDispute(db, rental.who.borrower, rental.ref.id, DUE),
+    ).rejects.toMatchObject({ code: "permission-denied" });
+
+    await expectStillReturned(rental);
+  });
+
+  it("succeeds without a change when the dispute was opened in time", async () => {
+    const { who, ref } = await returned();
+    created.push(db.doc(`disputes/${ref.id}`));
+    await openDispute(db, who.lender, ref.id, ONE_SECOND_BEFORE);
+
+    await openDispute(db, who.lender, ref.id, LATER);
+
+    expect((await ref.get()).get("status")).toBe("DISPUTED");
+    expect(await wallet(who.borrower)).toMatchObject({ heldAsDeposits: 40 });
+  });
+
+  it("still opens the dispute when the return time is unknown", async () => {
+    const { who, ref } = await returned({ returnedAt: null });
+    created.push(db.doc(`disputes/${ref.id}`));
+
+    await openDispute(db, who.lender, ref.id, LATER);
+
+    expect((await ref.get()).get("status")).toBe("DISPUTED");
+  });
+});
+
 describe("closeUncheckedReturns job", () => {
   it("runs every hour, Zurich time, in the app's region", () => {
     expect(job.__endpoint.region).toEqual(["europe-west1"]);

@@ -163,8 +163,9 @@ class HandoverViewModel(
    * Sends the armed answer: "Item is fine" releases the deposit, "Flag damage" opens a dispute.
    * Ignored when none is armed; an armed answer can always be sent, as it is disarmed as soon as it
    * cannot. An answer that could not be sent is armed again, so the lender only slides again. One
-   * refused because the rental moved on is not: only the other answer can have moved it on from
-   * Returned, so that one counts as sent, and the screen shows what it did to the deposit.
+   * refused because the rental moved on is not: the other answer, or the end of the lender's time,
+   * which closes the rental as fine, moved it on from Returned (see [ReturnCheck.other]), so the
+   * other one counts as sent, and the screen shows what it did to the deposit.
    */
   fun sendCheck() {
     val answer = _uiState.value.armedCheck ?: return

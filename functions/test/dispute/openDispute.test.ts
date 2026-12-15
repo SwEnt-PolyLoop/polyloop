@@ -11,6 +11,9 @@ import {
 } from "../../src/dispute/dispute";
 import { hasSeenLastMessage } from "../fixtures/readTimes";
 
+// Firebase loads this ES module to verify tokens, which Jest cannot load; dispute.ts needs it.
+jest.mock("jose", () => ({}));
+
 // The transaction is tested on the emulator; disputeCallables.test.ts checks the callable.
 let db: Firestore;
 

@@ -17,6 +17,8 @@ import {
   STAGE_CHANGED,
   SplitInput,
 } from "./disputeRules";
+import { closeReturned } from "../handover/handover";
+import { RETURN_CHECK_TIMEOUT_LABEL, isReturnCheckDueAt } from "../handover/returnCheckDeadline";
 import { writeWithSystemMessage } from "../negotiation/negotiation";
 import { RENTAL_CHANGED, RequestError, requireParties } from "../shared/rentalRules";
 import { SweepCounts, runSweep } from "../shared/sweep";
@@ -178,15 +180,20 @@ export async function escalateDispute(
  * message. The deposit stays held: no wallet is written. The checks run in this order: the rental
  * exists, the caller is its lender, then, if the dispute already exists, the call succeeds and
  * changes nothing (whatever the rental's status by now, so an answer lost on the way is harmless);
- * otherwise the rental must be RETURNED.
+ * otherwise the rental must be RETURNED. If its return check is over at [now]
+ * ([isReturnCheckDueAt]) but the hourly `closeUncheckedReturns` has not run yet, the rental closes
+ * as fine, as the job would close it, no dispute opens, and the caller gets `RENTAL_CHANGED` once
+ * the close is written: throwing inside the transaction would undo it.
  *
  * @param db the Firestore database.
  * @param callerId the participant flagging damage, who must be the rental's lender.
  * @param rentalId the rental whose item came back damaged.
- * @param now the current time, from which `escalatesAt` is counted; passed so tests can set it.
+ * @param now the current time, compared with the end of the return check and from which
+ *   `escalatesAt` is counted; passed so tests can set it.
  * @throws RequestError `not-found`; `permission-denied` (not the lender); `failed-precondition`
- *   with the reason `RENTAL_CHANGED` (no longer RETURNED, e.g. the lender's "Item is fine" won).
- *   Nothing is written then.
+ *   with the reason `RENTAL_CHANGED` (no longer RETURNED, e.g. the lender's "Item is fine" won, or
+ *   the return check is over); `internal` when the return check is over and the borrower's held
+ *   deposits do not cover the deposit. Except for the close above, nothing is written then.
  */
 export async function openDispute(
   db: Firestore,
@@ -196,7 +203,7 @@ export async function openDispute(
 ): Promise<void> {
   const disputeRef = db.collection(DISPUTES).doc(rentalId);
   const rentalRef = db.collection(RENTALS).doc(rentalId);
-  await db.runTransaction(async (tx) => {
+  const isTooLate = await db.runTransaction(async (tx) => {
     const [disputeSnap, rentalSnap] = await Promise.all([tx.get(disputeRef), tx.get(rentalRef)]);
     const rental = rentalSnap.data();
     if (!rental) {
@@ -205,11 +212,11 @@ export async function openDispute(
     if (callerId !== rental.ownerId) {
       throw new RequestError("permission-denied", "Only the lender flags damage.");
     }
-    if (disputeSnap.exists) return;
-    if (rental.status !== RETURNED) {
-      throw new RequestError("failed-precondition", "This rental is no longer returned.", {
-        reason: RENTAL_CHANGED,
-      });
+    if (disputeSnap.exists) return false;
+    if (rental.status !== RETURNED) throw noLongerReturned();
+    if (isReturnCheckDueAt(rental.returnedAt, now)) {
+      await closeReturned(tx, db, rentalRef, rental, RETURN_CHECK_TIMEOUT_LABEL, null);
+      return true;
     }
     tx.create(disputeRef, {
       stage: SETTLE,
@@ -225,6 +232,15 @@ export async function openDispute(
       { status: DISPUTED },
       callerId,
     );
+    return false;
+  });
+  if (isTooLate) throw noLongerReturned();
+}
+
+/** The refusal of a rental whose return check is already answered or over. */
+function noLongerReturned(): RequestError {
+  return new RequestError("failed-precondition", "This rental is no longer returned.", {
+    reason: RENTAL_CHANGED,
   });
 }
 

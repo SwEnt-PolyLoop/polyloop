@@ -34,10 +34,12 @@ enum class ReturnCheck {
   DAMAGE_FLAGGED;
 
   /**
-   * The other answer, the only one that can have moved a Returned rental on when this one is
-   * refused. This holds while only `confirmReturnOk` and `openDispute` move a Returned rental on: a
-   * Function that would do it by itself (e.g. a deadline for the lender's check, not decided yet)
-   * must change how [CheckError.RENTAL_CHANGED] is shown.
+   * The other answer, whose effect a Returned rental shows when this one is refused: either the
+   * other answer was sent first, or the lender's time was up (`RETURN_CHECK_HOURS`) and the server
+   * closed the rental as fine. The second only refuses [DAMAGE_FLAGGED], as "Item is fine" succeeds
+   * on a rental already closed as fine, so the other answer is right in both cases. A Function that
+   * would move a Returned rental on in any other way must change how [CheckError.RENTAL_CHANGED] is
+   * shown.
    */
   val other: ReturnCheck
     get() = if (this == ITEM_FINE) DAMAGE_FLAGGED else ITEM_FINE
@@ -52,7 +54,8 @@ enum class CheckError {
   NOT_SENT,
   /**
    * The rental moved on: the other answer was applied first (e.g. its reply was lost, or it was
-   * sent from another phone), so it counts as sent and no answer can be sent any more.
+   * sent from another phone), or the lender's time was up and the rental closed as fine. The other
+   * answer then counts as sent and no answer can be sent any more.
    */
   RENTAL_CHANGED,
 }

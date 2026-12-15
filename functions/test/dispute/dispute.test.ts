@@ -8,6 +8,9 @@ import { hasSeenLastMessage } from "../fixtures/readTimes";
 import { expectServerTimeSince } from "../fixtures/serverTime";
 import { People, fund, people, rows, wallet } from "../fixtures/walletFixtures";
 
+// Firebase loads this ES module to verify tokens, which Jest cannot load; dispute.ts needs it.
+jest.mock("jose", () => ({}));
+
 // The transactions are tested on the emulator; the pure rules are in disputeRules.test.ts.
 let db: Firestore;
 
