@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,7 +27,6 @@ import com.google.maps.android.compose.Circle
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
-import com.swent.polyloop.R
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.resources.C
 
@@ -58,16 +56,16 @@ private const val PICKUP_MAP_ZOOM = 13f
  * Fills its parent with a listing's public area: the pickup area on Listing detail and on a
  * request's Rental detail, and the meeting point's area (pickup or return) once a rental is
  * accepted. It is a small map centered on [point] if [showMap] is true, which screen readers read
- * as [description] ("Map of the pickup area" by default). Without a [point] (the address is not
- * geocoded yet, or its geocoding failed) or when [showMap] is false (offline, since the map tiles
- * need a connection), it shows a placeholder with the [area] name instead.
+ * as [description] (each screen passes its own, e.g. "Map of the pickup area"). Without a [point]
+ * (the address is not geocoded yet, or its geocoding failed) or when [showMap] is false (offline,
+ * since the map tiles need a connection), it shows a placeholder with the [area] name instead.
  */
 @Composable
 fun PickupMap(
     area: String,
     point: MapPoint?,
     showMap: Boolean,
-    description: String = stringResource(R.string.pickup_map_description),
+    description: String,
 ) {
   if (point != null && showMap) PickupGoogleMap(point = point, description = description)
   else PickupPlaceholder(area = area)

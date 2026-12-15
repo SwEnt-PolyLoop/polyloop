@@ -346,7 +346,12 @@ private fun PickupArea(area: String, point: MapPoint?, showMap: Boolean) {
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .testTag(C.Tag.rental_detail_map)
     ) {
-      PickupMap(area = area, point = point, showMap = showMap)
+      PickupMap(
+          area = area,
+          point = point,
+          showMap = showMap,
+          description = stringResource(R.string.pickup_map_description),
+      )
     }
     PinnedText(
         text = area.ifBlank { stringResource(R.string.rental_detail_area_placeholder) },

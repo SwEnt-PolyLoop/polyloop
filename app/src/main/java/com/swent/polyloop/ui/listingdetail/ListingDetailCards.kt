@@ -155,7 +155,12 @@ internal fun PickupArea(area: String, point: MapPoint?, showMap: Boolean) {
               .background(MaterialTheme.colorScheme.surfaceVariant)
               .testTag(C.Tag.listing_detail_pickup_area)
   ) {
-    PickupMap(area = area, point = point, showMap = showMap)
+    PickupMap(
+        area = area,
+        point = point,
+        showMap = showMap,
+        description = stringResource(R.string.pickup_map_description),
+    )
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,

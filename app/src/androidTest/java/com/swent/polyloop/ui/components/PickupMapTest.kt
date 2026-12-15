@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.listingdetail.PickupArea
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +32,14 @@ class PickupMapTest {
   private val pointNearEpfl = MapPoint(latitude = 46.52, longitude = 6.57)
 
   private fun setContent(point: MapPoint?, showMap: Boolean, area: String = "Ecublens") {
-    composeTestRule.setContent { PickupMap(area = area, point = point, showMap = showMap) }
+    composeTestRule.setContent {
+      PickupMap(
+          area = area,
+          point = point,
+          showMap = showMap,
+          description = PICKUP_AREA_DESCRIPTION,
+      )
+    }
   }
 
   /** Checks that the placeholder shows, with the name Ecublens, and that the map does not. */
@@ -75,8 +83,10 @@ class PickupMapTest {
   }
 
   @Test
-  fun theMapIsDescribedAsThePickupAreaByDefault() {
-    setContent(point = pointNearEpfl, showMap = true)
+  fun listingDetailsMapIsDescribedAsThePickupArea() {
+    composeTestRule.setContent {
+      PickupArea(area = "Ecublens", point = pointNearEpfl, showMap = true)
+    }
 
     composeTestRule.onNodeWithTag(C.Tag.pickup_map).assertIsDisplayed()
     assertMapDescribedAs(
@@ -113,5 +123,6 @@ class PickupMapTest {
 
   private companion object {
     const val RETURN_POINT_DESCRIPTION = "Map of the return point's area"
+    const val PICKUP_AREA_DESCRIPTION = "Map of the pickup area"
   }
 }

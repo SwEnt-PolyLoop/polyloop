@@ -378,7 +378,6 @@ private fun RentalDetailContentPreview(
                   suggestedDeposit = 180,
                   deposit = 60,
                   pickupArea = "Ecublens",
-                  dropOffArea = "Renens",
                   otherPerson =
                       OtherPerson(uid = "lea", name = "Léa", averageRating = 4.6, reviewCount = 5),
               ),

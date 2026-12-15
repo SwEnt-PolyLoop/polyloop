@@ -217,6 +217,30 @@ class RentalDetailViewModelMeetingPointTest {
   }
 
   @Test
+  fun rereadThatFindsTheListingMissingClearsThePointsAndIsNotRepeated() {
+    val vm = viewModelWithFailedListingRead(rental.copy(pickupArea = "", dropOffArea = ""))
+
+    // The re-read succeeds, but the listing no longer exists.
+    listingRepository.failure = null
+    listingRepository.listings = emptyList()
+    connectivityRepository.setOnline(true)
+
+    val state = vm.uiState.value
+    assertNull(state.pickupPoint)
+    assertNull(state.dropOffPoint)
+    assertNull(state.suggestedDeposit)
+    assertEquals("", state.pickupArea)
+    assertEquals("", state.dropOffArea)
+    assertEquals(2, listingRepository.getListingCalls)
+
+    // A missing listing counts as read, so the next reconnection reads nothing.
+    connectivityRepository.setOnline(false)
+    connectivityRepository.setOnline(true)
+
+    assertEquals(2, listingRepository.getListingCalls)
+  }
+
+  @Test
   fun failedListingReadOfAnActiveRentalIsRepeatedWhenBackOnline() {
     val vm = viewModelWithFailedListingRead(rental.copy(status = RentalStatus.ACTIVE))
 
