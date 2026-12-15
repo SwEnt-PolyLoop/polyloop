@@ -208,7 +208,9 @@ class RentalDetailViewModel(
    * as read and is not tried again; it clears the suggested deposit and both points. A failure
    * changes nothing and is retried at the next reconnection. [load] and [retry] cancel a running
    * re-read, so an old result cannot land after a reload. It runs on reconnection for every status
-   * that shows a map ([MAP_STATUSES]).
+   * that shows a map ([MAP_STATUSES]). A listing read successfully is not read again, so a point
+   * that is still null (not geocoded yet) or an address edited since stays as it was until the
+   * screen is opened again, for a request as for the meeting point.
    */
   private fun readListingAgain() {
     val listingId = failedListingId ?: return
