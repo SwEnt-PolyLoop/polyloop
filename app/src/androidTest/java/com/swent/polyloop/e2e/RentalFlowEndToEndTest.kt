@@ -124,8 +124,8 @@ class RentalFlowEndToEndTest : EndToEndTestBase() {
     inNode(card, C.Tag.my_rentals_open_chat_button).performClick()
     waitForText(C.Tag.chat_offer_amount, offerAmount)
     pressPinned(C.Tag.chat_offer_accept)
-    // The offer card goes away once the rental is accepted.
-    waitForNone(hasTestTag(C.Tag.chat_offer_card))
+    // The offer card goes away once the rental is accepted, which calls a Cloud Function.
+    waitForNone(hasTestTag(C.Tag.chat_offer_card), FUNCTION_TIMEOUT_MS)
   }
 
   /**
