@@ -3,8 +3,10 @@
 import { randomUUID } from "node:crypto";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
+import { logger } from "firebase-functions/v2";
 import { deleteListingInTransaction } from "../../src/listing/deleteListing";
 import { deleteListing } from "../../src/index";
+import { PhotoFiles, deleteUnusedPhotos } from "../../src/listing/listingPhotos";
 import { makeOffer } from "../../src/negotiation/negotiation";
 import {
   People,
@@ -163,9 +165,10 @@ describe("deleteListing", () => {
   it("succeeds and changes nothing when sent again after the listing is gone", async () => {
     const who = people();
     const id = await listing(who.lender);
-    await remove(who.lender, id);
+    await expect(remove(who.lender, id)).resolves.toEqual([]);
 
-    await expect(remove(who.lender, id)).resolves.toBeUndefined();
+    // null: this call deleted nothing, so it must not delete any photo either.
+    await expect(remove(who.lender, id)).resolves.toBeNull();
   });
 
   it("refuses an unverified caller and a missing listingId", async () => {
@@ -179,5 +182,69 @@ describe("deleteListing", () => {
       code: "invalid-argument",
     });
     expect(await exists(`listings/${id}`)).toBe(true);
+  });
+});
+
+/** Storage files kept in memory; deleting one of [refused] fails. */
+function fakeFiles(paths: string[], refused: string[] = []) {
+  const stored = new Set(paths);
+  const files: PhotoFiles = {
+    list: async (prefix) => [...stored].filter((path) => path.startsWith(prefix)),
+    delete: async (path) => {
+      if (refused.includes(path)) throw new Error("refused");
+      stored.delete(path);
+    },
+  };
+  return { files, stored };
+}
+
+/** The download URL the emulator gives the file at [path]. */
+const downloadUrl = (path: string) =>
+  `http://10.0.2.2:9199/v0/b/demo/o/${encodeURIComponent(path)}?alt=media&token=t`;
+
+describe("the deleted listing's photos", () => {
+  it("are deleted, except the covers its rentals show, and other listings' are left", async () => {
+    const who = people();
+    const id = await listing(who.lender);
+    // 0.jpg from the creation, a UUID one from an edit that made it the cover, 1.jpg unused.
+    const edited = `listings/${id}/${randomUUID()}.jpg`;
+    const other = `listings/${await listing(who.lender)}/0.jpg`;
+    const first = `listings/${id}/0.jpg`;
+    const { files, stored } = fakeFiles([first, `listings/${id}/1.jpg`, edited, other]);
+    await rental(who, "CLOSED", { listingId: id, listingPhotoUrl: downloadUrl(first) });
+    await rental(who, "LOST", { listingId: id, listingPhotoUrl: downloadUrl(edited) });
+    // A listing without photos when it was requested.
+    await rental(who, "DECLINED", { listingId: id, listingPhotoUrl: "" });
+
+    await deleteUnusedPhotos(files, id, (await remove(who.lender, id)) ?? []);
+
+    expect([...stored].sort()).toEqual([first, edited, other].sort());
+  });
+
+  it("a listing without photos or rentals still deletes", async () => {
+    const who = people();
+    const id = await listing(who.lender);
+    const { files, stored } = fakeFiles([]);
+
+    await deleteUnusedPhotos(files, id, (await remove(who.lender, id)) ?? []);
+
+    expect(stored.size).toBe(0);
+    expect(await exists(`listings/${id}`)).toBe(false);
+  });
+
+  it("leaves a file it cannot delete, or a folder it cannot list, and never throws", async () => {
+    const errors = jest.spyOn(logger, "error").mockImplementation(() => undefined);
+    const refused = "listings/x/0.jpg";
+    const { files, stored } = fakeFiles([refused, "listings/x/1.jpg"], [refused]);
+
+    await deleteUnusedPhotos(files, "x", []);
+    expect([...stored]).toEqual([refused]);
+
+    files.list = async () => {
+      throw new Error("Storage is down");
+    };
+    await expect(deleteUnusedPhotos(files, "x", [])).resolves.toBeUndefined();
+    expect(errors).toHaveBeenCalledTimes(2);
+    errors.mockRestore();
   });
 });
