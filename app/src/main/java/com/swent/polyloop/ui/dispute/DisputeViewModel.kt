@@ -146,13 +146,18 @@ enum class EscalationNotice {
  * direct settlement or once settled, where it never moves on by itself; null in direct settlement
  * when the dispute has no [Dispute.escalatesAt], so it never moves on by itself. [loadFailed] is
  * true when the dispute cannot be loaded (or nobody is signed in, or the user does not take part in
- * the rental) and nothing was shown yet; [refreshFailed] is true when it could not be loaded again
- * after it was shown, which keeps the last state on screen. [actionError] is what the last
- * proposal, acceptance or escalation could not do; the next action, opening the split editor, a new
- * stage or an agreement clears it, since the action it names then no longer applies.
- * [draftLenderPercent] is the split the user is editing, as the lender's percentage, or null when
- * the editor is closed. [isConfirmingEscalation] is true while the user is asked to confirm moving
- * the dispute on to the LLM proposal.
+ * the rental) and nothing was shown yet, and offline the screen shows the offline state instead, as
+ * the dispute loads again by itself once the phone is back online; [refreshFailed] is true when it
+ * could not be loaded again after it was shown, which keeps the last state on screen.
+ * [isUnreachable] is true when no dispute is known yet after the phone has been online for
+ * [UNREACHABLE_AFTER_MS], with no error: the server is not answering although the phone reports a
+ * connection (captive Wi-Fi, a router without internet). A dispute that arrives later replaces it,
+ * and it is never set once a dispute is shown. The wait restarts on retry and each time the phone
+ * comes back online. [actionError] is what the last proposal, acceptance or escalation could not
+ * do; the next action, opening the split editor, a new stage or an agreement clears it, since the
+ * action it names then no longer applies. [draftLenderPercent] is the split the user is editing, as
+ * the lender's percentage, or null when the editor is closed. [isConfirmingEscalation] is true
+ * while the user is asked to confirm moving the dispute on to the LLM proposal.
  *
  * [deposit] is what is left of the rental's deposit after its late fees, never below 0: the amount
  * a split shares out, as the server settles it. It is null while it is not known: before the rental
@@ -202,6 +207,7 @@ data class DisputeUiState(
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
     val refreshFailed: Boolean = false,
+    val isUnreachable: Boolean = false,
 ) {
   /** The proposal on the table, or null when nobody has proposed yet. */
   val latestProposal: ProposalRow?
@@ -371,13 +377,20 @@ class DisputeViewModel(
   init {
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
+        val backOnline = online && !_uiState.value.isOnline
         _uiState.update { it.copy(isOnline = online) }
+        // A failed load, usually a rental the phone never read while offline, is tried again by
+        // itself once the phone is back online; any other failure just fails again.
+        if (backOnline && shown == null && _uiState.value.loadFailed) observe()
       }
     }
     observe()
   }
 
-  /** Loads the dispute again, e.g. after an error. Leaves the evidence photos as they are. */
+  /**
+   * Loads the dispute again, e.g. after an error, and starts the wait for the server again. Leaves
+   * the evidence photos as they are.
+   */
   fun retry() = observe()
 
   /**
@@ -569,13 +582,25 @@ class DisputeViewModel(
   private fun observe() {
     observing?.cancel()
     // Once a dispute is shown, loading it again keeps it on screen.
-    if (shown == null) _uiState.update { it.copy(isLoading = true, loadFailed = false) }
+    if (shown == null) {
+      _uiState.update { it.copy(isLoading = true, loadFailed = false, isUnreachable = false) }
+    }
     val uid = authRepository.getCurrentUser()?.uid
     if (uid == null) {
       fail()
       return
     }
     observing = viewModelScope.launch {
+      // A child of this job, so a retry cancels it and starts a new wait. It starts before the
+      // rental is read, so a read that never ends counts too.
+      launch {
+        // Counts only while online, and starts again each time the phone comes back online.
+        connectivityRepository.onlineFor(UNREACHABLE_AFTER_MS).collect { unreachable ->
+          _uiState.update {
+            it.copy(isUnreachable = unreachable && shown == null && !it.loadFailed)
+          }
+        }
+      }
       // A rental that cannot be read fails like a missing one.
       val rental = rentalRepository.getRental(rentalId).getOrNull()
       if (rental == null || uid !in rental.participants) {
@@ -709,6 +734,7 @@ class DisputeViewModel(
           isLoading = false,
           loadFailed = false,
           refreshFailed = false,
+          isUnreachable = false,
       )
     }
     restartCountdown(dispute, stillSettling)
@@ -797,11 +823,11 @@ class DisputeViewModel(
   }
 
   /**
-   * A failed load: the whole screen shows the error if no dispute was shown yet; otherwise the last
-   * one stays, with a note.
+   * A failed load: the whole screen shows the error, not the unreachable state, if no dispute was
+   * shown yet; otherwise the last one stays, with a note.
    */
   private fun fail() = _uiState.update {
-    if (shown == null) it.copy(isLoading = false, loadFailed = true)
+    if (shown == null) it.copy(isLoading = false, loadFailed = true, isUnreachable = false)
     else it.copy(refreshFailed = true)
   }
 

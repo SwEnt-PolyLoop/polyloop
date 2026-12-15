@@ -389,6 +389,152 @@ class DisputeViewModelTest {
     assertEquals(70, state.latestProposal?.lenderPercent)
   }
 
+  // ---------- unreachable ----------
+
+  @Test
+  fun offlineWithNoDisputeYetStaysLoadingWithoutUnreachable() {
+    disputes = fakeDisputes()
+    disputes.disputeFromServer = false
+    connectivity.setOnline(false)
+    val vm = viewModel()
+
+    var state = vm.uiState.value
+    assertTrue(state.isLoading)
+    assertFalse(state.isOnline)
+    assertFalse(state.isUnreachable)
+
+    waitFor(UNREACHABLE_AFTER_MS * 2)
+
+    state = vm.uiState.value
+    assertTrue(state.isLoading)
+    assertFalse(state.isUnreachable)
+  }
+
+  @Test
+  fun theDisputeShowsOnceItArrivesBackOnline() {
+    disputes = fakeDisputes()
+    disputes.disputeFromServer = false
+    connectivity.setOnline(false)
+    val vm = viewModel()
+
+    connectivity.setOnline(true)
+    assertTrue(vm.uiState.value.isLoading)
+    disputes.put(open)
+
+    val state = vm.uiState.value
+    assertFalse(state.isLoading)
+    assertEquals("Bike pump", state.itemTitle)
+    assertEquals(70, state.latestProposal?.lenderPercent)
+  }
+
+  @Test
+  fun aRentalReadThatFailedOfflineLoadsAgainOnceBackOnline() {
+    rentals.failure = IOException("offline")
+    connectivity.setOnline(false)
+    val vm = viewModel()
+    assertTrue(vm.uiState.value.loadFailed)
+
+    rentals.failure = null
+    connectivity.setOnline(true)
+
+    val state = vm.uiState.value
+    assertFalse(state.loadFailed)
+    assertFalse(state.isLoading)
+    assertEquals(70, state.latestProposal?.lenderPercent)
+  }
+
+  @Test
+  fun noDisputeAfterTenSecondsOnlineIsUnreachable() {
+    disputes = fakeDisputes()
+    disputes.disputeFromServer = false
+    val vm = viewModel()
+
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    assertFalse(vm.uiState.value.isUnreachable)
+    waitFor(1)
+
+    val state = vm.uiState.value
+    assertTrue(state.isUnreachable)
+    assertTrue(state.isLoading)
+    assertFalse(state.loadFailed)
+  }
+
+  @Test
+  fun aDisputeArrivingAfterUnreachableReplacesIt() {
+    disputes = fakeDisputes()
+    disputes.disputeFromServer = false
+    val vm = viewModel()
+    waitFor(UNREACHABLE_AFTER_MS)
+    assertTrue(vm.uiState.value.isUnreachable)
+
+    disputes.put(open)
+
+    val state = vm.uiState.value
+    assertFalse(state.isUnreachable)
+    assertFalse(state.isLoading)
+    assertEquals(70, state.latestProposal?.lenderPercent)
+  }
+
+  @Test
+  fun retryStartsTheTenSecondsAgain() {
+    disputes = fakeDisputes()
+    disputes.disputeFromServer = false
+    val vm = viewModel()
+    waitFor(UNREACHABLE_AFTER_MS)
+    assertTrue(vm.uiState.value.isUnreachable)
+
+    vm.retry()
+
+    assertFalse(vm.uiState.value.isUnreachable)
+    assertTrue(vm.uiState.value.isLoading)
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    assertFalse(vm.uiState.value.isUnreachable)
+    waitFor(1)
+    assertTrue(vm.uiState.value.isUnreachable)
+  }
+
+  @Test
+  fun goingOfflineAndBackRestartsTheTenSeconds() {
+    disputes = fakeDisputes()
+    disputes.disputeFromServer = false
+    val vm = viewModel()
+
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    connectivity.setOnline(false)
+    connectivity.setOnline(true)
+    waitFor(UNREACHABLE_AFTER_MS - 1)
+    assertFalse(vm.uiState.value.isUnreachable)
+    waitFor(1)
+    assertTrue(vm.uiState.value.isUnreachable)
+  }
+
+  @Test
+  fun aShownDisputeIsNeverUnreachable() {
+    val vm = viewModel()
+
+    waitFor(UNREACHABLE_AFTER_MS * 2)
+    connectivity.setOnline(false)
+    connectivity.setOnline(true)
+    waitFor(UNREACHABLE_AFTER_MS * 2)
+
+    val state = vm.uiState.value
+    assertFalse(state.isUnreachable)
+    assertFalse(state.isLoading)
+    assertEquals(70, state.latestProposal?.lenderPercent)
+  }
+
+  @Test
+  fun aConfirmedMissingDisputeShowsTheErrorNotUnreachable() {
+    disputes = fakeDisputes()
+    val vm = viewModel()
+    assertTrue(vm.uiState.value.loadFailed)
+
+    waitFor(UNREACHABLE_AFTER_MS)
+
+    assertTrue(vm.uiState.value.loadFailed)
+    assertFalse(vm.uiState.value.isUnreachable)
+  }
+
   // ---------- actions ----------
 
   /** Asks [vm] to escalate and confirms it, as the user does on the screen. */

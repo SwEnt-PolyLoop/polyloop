@@ -483,6 +483,57 @@ class DisputeScreenTest {
   }
 
   @Test
+  fun offlineWithNoDisputeShowsTheOfflineStateWithoutRetry() {
+    setContent(DisputeUiState(isOnline = false))
+
+    node(C.Tag.offline_banner).assertIsDisplayed()
+    node(C.Tag.dispute_offline)
+        .assertIsDisplayed()
+        .assertTextEquals(string(R.string.dispute_unavailable_offline))
+    node(C.Tag.dispute_loading).assertDoesNotExist()
+    node(C.Tag.dispute_retry_button).assertDoesNotExist()
+    node(C.Tag.dispute_unreachable).assertDoesNotExist()
+  }
+
+  @Test
+  fun offlineWinsOverAFailedLoad() {
+    setContent(DisputeUiState(isOnline = false, isLoading = false, loadFailed = true))
+
+    node(C.Tag.dispute_offline).assertIsDisplayed()
+    node(C.Tag.dispute_error).assertDoesNotExist()
+  }
+
+  @Test
+  fun unreachableShowsTheTextAndRetryWithoutTheOfflineBanner() {
+    setContent(DisputeUiState(isUnreachable = true))
+
+    node(C.Tag.dispute_unreachable)
+        .assertIsDisplayed()
+        .assertTextEquals(string(R.string.dispute_unavailable_unreachable))
+    node(C.Tag.dispute_loading).assertDoesNotExist()
+    node(C.Tag.offline_banner).assertDoesNotExist()
+    node(C.Tag.dispute_retry_button).performClick()
+    assertEquals(listOf("retry"), calls)
+  }
+
+  @Test
+  fun offlineAndUnreachableUsesTheOfflineState() {
+    setContent(DisputeUiState(isOnline = false, isUnreachable = true))
+
+    node(C.Tag.dispute_offline).assertIsDisplayed()
+    node(C.Tag.dispute_unreachable).assertDoesNotExist()
+    node(C.Tag.dispute_retry_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun aLoadedDisputeIgnoresUnreachable() {
+    setContent(open.copy(isUnreachable = true))
+
+    node(C.Tag.dispute_proposal_card).assertIsDisplayed()
+    node(C.Tag.dispute_unreachable).assertDoesNotExist()
+  }
+
+  @Test
   fun failedRefreshKeepsTheDisputeWithANoteAndRetry() {
     setContent(open.copy(refreshFailed = true))
 

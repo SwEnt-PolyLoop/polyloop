@@ -89,13 +89,15 @@ fun DisputeScreen(viewModel: DisputeViewModel) {
 }
 
 /**
- * Stateless Dispute content: the offline banner, then a loading indicator, an error with a Retry
- * button, or the header and the current stage. The settle stage shows the evidence, the proposal
- * and the history. The LLM proposal stage shows the proposal, who accepted it and what rejecting
- * does, with its answers pinned at the bottom until the dispute is settled. The admin review stage
- * shows that an admin will decide the split, then the admin's decision once settled. Both later
- * stages then tell how the dispute got there when the user did not move it on. A failed refresh is
- * told under the header. [today] decides which dates show their year.
+ * Stateless Dispute content: the offline banner, then, while no dispute is shown, the offline
+ * state, the unreachable state with a Retry button, a loading indicator or an error with a Retry
+ * button, in that order of precedence; otherwise the header and the current stage. The settle stage
+ * shows the evidence, the proposal and the history. The LLM proposal stage shows the proposal, who
+ * accepted it and what rejecting does, with its answers pinned at the bottom until the dispute is
+ * settled. The admin review stage shows that an admin will decide the split, then the admin's
+ * decision once settled. Both later stages then tell how the dispute got there when the user did
+ * not move it on. A failed refresh is told under the header. [today] decides which dates show their
+ * year.
  */
 @Composable
 fun DisputeContent(
@@ -111,12 +113,30 @@ fun DisputeContent(
   ) {
     if (!uiState.isOnline) OfflineBanner()
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+      val noDisputeYet = uiState.isLoading || uiState.loadFailed
       when {
+        noDisputeYet && !uiState.isOnline ->
+            DisputeUnavailable(
+                text = stringResource(R.string.dispute_unavailable_offline),
+                tag = C.Tag.dispute_offline,
+                onRetry = null,
+            )
+        noDisputeYet && uiState.isUnreachable ->
+            DisputeUnavailable(
+                text = stringResource(R.string.dispute_unavailable_unreachable),
+                tag = C.Tag.dispute_unreachable,
+                onRetry = actions.onRetry,
+            )
         uiState.isLoading ->
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center).testTag(C.Tag.dispute_loading)
             )
-        uiState.loadFailed -> DisputeError(onRetry = actions.onRetry)
+        uiState.loadFailed ->
+            DisputeUnavailable(
+                text = stringResource(R.string.dispute_error_fallback),
+                tag = C.Tag.dispute_error,
+                onRetry = actions.onRetry,
+            )
         else -> DisputeBody(uiState, actions, today)
       }
     }
@@ -361,27 +381,33 @@ private fun EscalationFooter(uiState: DisputeUiState, onAskEscalate: () -> Unit)
   }
 }
 
-/** The load error and a Retry button. */
+/**
+ * Why no dispute can be shown yet, as [text] tagged [tag], filling the screen: offline, unreachable
+ * or a load error. A Retry button follows when [onRetry] is given; offline has none, as the dispute
+ * loads by itself once the phone is back online.
+ */
 @Composable
-private fun DisputeError(onRetry: () -> Unit) {
+private fun DisputeUnavailable(text: String, tag: String, onRetry: (() -> Unit)?) {
   Column(
       modifier = Modifier.fillMaxSize().padding(dimensionResource(R.dimen.dispute_screen_padding)),
       verticalArrangement = Arrangement.Center,
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Text(
-        text = stringResource(R.string.dispute_error_fallback),
+        text = text,
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,
-        modifier = Modifier.testTag(C.Tag.dispute_error),
+        modifier = Modifier.testTag(tag),
     )
-    Button(
-        onClick = onRetry,
-        modifier =
-            Modifier.padding(top = dimensionResource(R.dimen.dispute_section_spacing))
-                .testTag(C.Tag.dispute_retry_button),
-    ) {
-      Text(stringResource(R.string.dispute_retry))
+    if (onRetry != null) {
+      Button(
+          onClick = onRetry,
+          modifier =
+              Modifier.padding(top = dimensionResource(R.dimen.dispute_section_spacing))
+                  .testTag(C.Tag.dispute_retry_button),
+      ) {
+        Text(stringResource(R.string.dispute_retry))
+      }
     }
   }
 }
