@@ -102,7 +102,7 @@ export async function autoCancelRental(
     if (rental?.status !== ACCEPTED || !isAutoCancelDueAt(rental.startDate, now)) return false;
     // requirePerson checks any id that must be a non-empty string, not only a person's.
     const listingId = requirePerson(rental.listingId, "listing");
-    if (!(await isItemOut(tx, db, listingId, rentalRef.id))) return false;
+    if (!(await isItemOut(tx, db, listingId, rentalRef.id, rental.startDate))) return false;
     const dates = readRange({ start: rental.startDate, end: rental.endDate });
     if (!dates) {
       throw new RequestError("internal", "The rental has no valid dates.");
@@ -114,17 +114,25 @@ export async function autoCancelRental(
   });
 }
 
-/** True if a rental of [listingId] other than [rentalId] still has the item. */
-async function isItemOut(
+/**
+ * True if an earlier rental of [listingId], other than [rentalId], still has the item: one that is
+ * ACTIVE, OVERDUE or LOST and does not start on or after [startDate], this rental's first day. A
+ * later rental picked up meanwhile (a one-day rental's successor can start two days after it) does
+ * not count; one with no valid start date does, as before dates were checked.
+ */
+export async function isItemOut(
   tx: Transaction,
   db: Firestore,
   listingId: string,
   rentalId: string,
+  startDate: string,
 ): Promise<boolean> {
-  // An equality filter on `listingId` alone, so no composite index is needed; the status is
-  // checked here.
+  // An equality filter on `listingId` alone, so no composite index is needed; the status and the
+  // day are checked here.
   const rentals = await tx.get(db.collection("rentals").where("listingId", "==", listingId));
-  return rentals.docs.some(
-    (doc) => doc.id !== rentalId && BLOCKING_STATUSES.includes(doc.get("status")),
-  );
+  return rentals.docs.some((doc) => {
+    const otherStart = doc.get("startDate");
+    const startsLater = isDateString(otherStart) && otherStart >= startDate;
+    return doc.id !== rentalId && BLOCKING_STATUSES.includes(doc.get("status")) && !startsLater;
+  });
 }

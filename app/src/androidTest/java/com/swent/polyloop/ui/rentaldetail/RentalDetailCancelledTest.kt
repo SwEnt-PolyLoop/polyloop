@@ -160,6 +160,18 @@ class RentalDetailCancelledTest {
   }
 
   @Test
+  fun aMissedPickupSaysThePriceWentToTheLenderAndTheDepositIsGivenBack() {
+    setContent(cancelled.copy(missedPickup = true))
+
+    assertShown(
+        C.Tag.rental_detail_status_body,
+        context.getString(R.string.rental_detail_missed_pickup_body),
+    )
+    assertShown(C.Tag.rental_detail_price, "120 PP · paid to the lender")
+    assertShown(C.Tag.rental_detail_accepted_deposit, "60 PP · released")
+  }
+
+  @Test
   fun withoutADepositThereIsNoDepositRow() {
     setContent(cancelled.copy(deposit = 0))
 

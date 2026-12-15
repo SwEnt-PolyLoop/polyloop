@@ -225,6 +225,7 @@ export async function readCancel(
  * @param reads what [readCancel] read.
  * @param text the SYSTEM message.
  * @param actorId the participant who has seen the message, or null for nobody (a scheduled job).
+ * @param extraFields more fields set on the rental with the status (the missed pickup's flag).
  * @throws RequestError `internal` when the borrower's `heldAsDeposits` does not cover the deposit
  *   (`writeDepositSettlement`): the transaction then writes nothing.
  */
@@ -236,6 +237,7 @@ export function writeCancel(
   reads: CancelReads,
   text: string,
   actorId: string | null,
+  extraFields: { missedPickup?: true } = {},
 ): void {
   const { accepted, priceBack } = reads;
   tx.delete(rentalRef.collection("private").doc("addresses"));
@@ -244,6 +246,8 @@ export function writeCancel(
     rentalRef,
     text,
     {
+      // First, so it can never replace the status or the cancel's own fields.
+      ...extraFields,
       status: CANCELLED,
       // The server's time, never the `now` of the checks, which only lets tests set the day.
       cancelledAt: FieldValue.serverTimestamp(),

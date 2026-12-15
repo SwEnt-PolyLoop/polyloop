@@ -991,6 +991,8 @@ class FirestoreRulesTest {
             .update(mapOf("lastMessage" to "Hi", "lastMessageAt" to FieldValue.serverTimestamp()))
             .await()
         assertDenied { rental.update("status", "ACCEPTED").await() }
+        // Only the missed-pickup job marks a rental whose price went to the lender.
+        assertDenied { rental.update("missedPickup", true).await() }
         assertDenied { rental.update("lastMessageAt", Timestamp(5_000, 0)).await() }
         assertDenied { rental.delete().await() }
         // An empty preview would read as "no message yet" and hide the other person's red dot.

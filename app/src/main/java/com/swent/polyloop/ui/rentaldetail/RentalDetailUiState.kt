@@ -58,25 +58,26 @@ data class ReviewPrompt(
  * and [pickupAddress] and [returnAddress] are the exact addresses, set once the rental is accepted.
  * [lateFees] is the total taken from the deposit for a late return, in PolyPoints, and 0 when the
  * return was never late. [cancelledAt] is when the rental was cancelled, null when unknown (not
- * cancelled, or cancelled before the field existed). [returnedAt] is when the item was given back,
- * null when unknown (not returned, or returned before the field existed). [closedAt] is when the
- * rental closed, null when unknown (not closed, or closed before the field existed). [closedBy] is
- * how a closed rental closed, from its dispute; null for any other status and while it is unknown
- * (the dispute not read yet, or its read failed). [serverToday] is today by the server's clock,
- * which Start Pickup, Start Return, the cancel window of an accepted rental and the late day of an
- * overdue one go by: read only for an accepted, active or overdue rental (never for a returned,
- * cancelled, declined or closed one), again each time the screen comes back (so a screen left open
- * across days does not keep an old day), and null until it is read or when it is unknown (the
- * server was not reached since the phone booted). [isReadingServerToday] is true while it is being
- * read with no day known yet, so the screen can tell a read still running from an unknown date; a
- * re-read of a known day leaves it false. [isCancelling] is true while a cancel is being sent, and
- * [cancelError] is non-null when the last one failed (blank when the failure carried no message,
- * like [errorMsg]). [liveUpdatesStopped] is true once following the rental failed, until the next
- * load: the offer is then hidden because it may be out of date, so a missing offer no longer means
- * there is none. [reviewPrompt] is the prompt to rate the other person, set only for a closed or
- * lost rental whose review the server confirmed the user has not sent yet; null otherwise, while it
- * is first read, when it cannot be read (offline, an error), and once the review is sent. A reload
- * keeps it, with its stars and whether "Later" closed it.
+ * cancelled, or cancelled before the field existed). [missedPickup] is true for a rental cancelled
+ * because nobody picked the item up, whose price went to the lender. [returnedAt] is when the item
+ * was given back, null when unknown (not returned, or returned before the field existed).
+ * [closedAt] is when the rental closed, null when unknown (not closed, or closed before the field
+ * existed). [closedBy] is how a closed rental closed, from its dispute; null for any other status
+ * and while it is unknown (the dispute not read yet, or its read failed). [serverToday] is today by
+ * the server's clock, which Start Pickup, Start Return, the cancel window of an accepted rental and
+ * the late day of an overdue one go by: read only for an accepted, active or overdue rental (never
+ * for a returned, cancelled, declined or closed one), again each time the screen comes back (so a
+ * screen left open across days does not keep an old day), and null until it is read or when it is
+ * unknown (the server was not reached since the phone booted). [isReadingServerToday] is true while
+ * it is being read with no day known yet, so the screen can tell a read still running from an
+ * unknown date; a re-read of a known day leaves it false. [isCancelling] is true while a cancel is
+ * being sent, and [cancelError] is non-null when the last one failed (blank when the failure
+ * carried no message, like [errorMsg]). [liveUpdatesStopped] is true once following the rental
+ * failed, until the next load: the offer is then hidden because it may be out of date, so a missing
+ * offer no longer means there is none. [reviewPrompt] is the prompt to rate the other person, set
+ * only for a closed or lost rental whose review the server confirmed the user has not sent yet;
+ * null otherwise, while it is first read, when it cannot be read (offline, an error), and once the
+ * review is sent. A reload keeps it, with its stars and whether "Later" closed it.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
@@ -102,6 +103,7 @@ data class RentalDetailUiState(
     val returnAddress: String = "",
     val lateFees: Int = 0,
     val cancelledAt: Instant? = null,
+    val missedPickup: Boolean = false,
     val returnedAt: Instant? = null,
     val closedAt: Instant? = null,
     val closedBy: ClosedBy? = null,
@@ -279,6 +281,7 @@ internal fun loadedUiState(
         returnAddress = rental.returnAddress,
         lateFees = rental.lateFees,
         cancelledAt = rental.cancelledAt,
+        missedPickup = rental.missedPickup,
         returnedAt = rental.returnedAt,
         closedAt = rental.closedAt,
         // closedBy is not kept from before a retry: this load reads the dispute again.
@@ -306,6 +309,7 @@ internal fun RentalDetailUiState.withLive(live: Rental, uid: String): RentalDeta
         returnAddress = live.returnAddress,
         lateFees = live.lateFees,
         cancelledAt = live.cancelledAt,
+        missedPickup = live.missedPickup,
         returnedAt = live.returnedAt,
         closedAt = live.closedAt,
     )

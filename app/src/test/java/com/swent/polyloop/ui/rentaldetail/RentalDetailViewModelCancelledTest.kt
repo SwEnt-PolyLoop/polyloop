@@ -168,6 +168,12 @@ class RentalDetailViewModelCancelledTest {
   }
 
   @Test
+  fun aMissedPickupIsShownAsOne() {
+    assertTrue(viewModel(cancelled.copy(missedPickup = true)).uiState.value.missedPickup)
+    assertFalse(viewModel(cancelled).uiState.value.missedPickup)
+  }
+
+  @Test
   fun aCancelledRentalWithoutACancelDateShowsNoDate() {
     val state = viewModel(cancelled.copy(cancelledAt = null)).uiState.value
 

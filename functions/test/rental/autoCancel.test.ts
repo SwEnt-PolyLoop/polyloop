@@ -5,6 +5,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { DocumentReference, Firestore, Timestamp, getFirestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import * as autoCancel from "../../src/rental/autoCancel";
+import * as missedPickup from "../../src/rental/missedPickup";
 import {
   AUTO_CANCEL_TEXT,
   autoCancelBlockedRentals,
@@ -137,8 +138,9 @@ async function previous(listingId: string, status: string): Promise<DocumentRefe
     borrowerId: who.borrower,
     status,
     listingId,
-    startDate: "2001-12-01",
-    endDate: "2001-12-08",
+    // Before both pickup days, winter and summer: only an earlier rental blocks the item.
+    startDate: "2001-07-01",
+    endDate: "2001-07-08",
     deposit: 30,
   });
 }
@@ -182,6 +184,7 @@ async function expectAutoCancelled(rental: Accepted, before: number) {
   const { who, ref } = rental;
   const data = (await ref.get()).data();
   expect(data?.status).toBe(CANCELLED);
+  expect(data?.missedPickup).toBeUndefined();
   expect(data?.cancelledAt).toBeInstanceOf(Timestamp);
   const cancelledAt = (data?.cancelledAt as Timestamp).toMillis();
   expect(cancelledAt).toBeGreaterThanOrEqual(before - CLOCK_SLACK_MS);
@@ -272,6 +275,37 @@ describe("autoCancelBlockedRentals", () => {
     expect(await autoCancelBlockedRentals(db, NOON)).toEqual({ done: 0, failed: 0 });
 
     await expectUntouched(rental);
+  });
+
+  it("leaves the rental alone when only a later rental of the listing has its item out", async () => {
+    const rental = await accepted();
+    const next = people();
+    await writeRental({
+      ownerId: next.lender,
+      borrowerId: next.borrower,
+      status: "ACTIVE",
+      listingId: rental.listingId,
+      startDate: END,
+      endDate: "2001-12-14",
+      deposit: 30,
+    });
+
+    expect(await autoCancelBlockedRentals(db, DAY_AFTER)).toEqual({ done: 0, failed: 0 });
+
+    await expectUntouched(rental);
+  });
+
+  it("cancels the rental when a previous rental with no valid start date has its item out", async () => {
+    const rental = await accepted();
+    const before = people();
+    await writeRental({
+      ownerId: before.lender,
+      borrowerId: before.borrower,
+      status: "ACTIVE",
+      listingId: rental.listingId,
+    });
+
+    expect(await autoCancelBlockedRentals(db, NOON)).toEqual({ done: 1, failed: 0 });
   });
 
   it("leaves the rental alone when only rentals of another listing have their item out", async () => {
@@ -449,11 +483,16 @@ describe("deployment", () => {
     const sweep = jest
       .spyOn(autoCancel, "autoCancelBlockedRentals")
       .mockResolvedValueOnce({ done: 2, failed: 0 });
+    // The missed-pickup sweep runs in the same job; see missedPickup.test.ts.
+    const missed = jest
+      .spyOn(missedPickup, "cancelMissedPickups")
+      .mockResolvedValueOnce({ done: 0, failed: 0 });
     try {
       await autoCancelRentals.run({} as never);
       expect(sweep).toHaveBeenCalledWith(db, expect.any(Date));
     } finally {
       sweep.mockRestore();
+      missed.mockRestore();
     }
 
     expect(logger.info).toHaveBeenCalledWith("Auto-cancelled 2 rentals.");
@@ -463,10 +502,14 @@ describe("deployment", () => {
     const sweep = jest
       .spyOn(autoCancel, "autoCancelBlockedRentals")
       .mockResolvedValueOnce({ done: 1, failed: 2 });
+    const missed = jest
+      .spyOn(missedPickup, "cancelMissedPickups")
+      .mockResolvedValueOnce({ done: 0, failed: 0 });
     try {
       await autoCancelRentals.run({} as never);
     } finally {
       sweep.mockRestore();
+      missed.mockRestore();
     }
 
     expect(logger.warn).toHaveBeenCalledWith(
