@@ -67,18 +67,20 @@ class DisputeRepositoryFirestoreEmulatorTest {
   }
 
   /**
-   * Seeds the dispute in direct settlement, with one proposal by the lender per [lenderPercents]. A
-   * Function called past [escalatesAt] escalates the dispute instead of answering.
+   * Seeds the dispute at [stage], direct settlement by default, with one proposal by the lender per
+   * [lenderPercents]. A Function called past [escalatesAt] escalates the dispute instead of
+   * answering.
    */
   private fun seedDispute(
       vararg lenderPercents: Int,
       escalatesAt: Instant = at.plusSeconds(86_400),
       agreedAt: Instant? = null,
+      stage: DisputeStage = DisputeStage.SETTLE,
   ) =
       FirebaseEmulator.createDocumentAsAdmin(
           "disputes/$rentalId",
           mapOf(
-              "stage" to "SETTLE",
+              "stage" to stage.name,
               "proposals" to
                   lenderPercents.map {
                     mapOf(
@@ -132,12 +134,20 @@ class DisputeRepositoryFirestoreEmulatorTest {
 
   /**
    * Seeds a dispute with the lender's 70 % that is not due to escalate, so a Function answers it,
-   * settled at [agreedAt] if given. A settled dispute's rental is CLOSED, as the Functions leave
-   * it, so the refusal must come from the dispute's state, whatever order the Function checks them
-   * in.
+   * at [stage], settled at [agreedAt] if given. A settled dispute's rental is CLOSED, as the
+   * Functions leave it, so the refusal must come from the dispute's state, whatever order the
+   * Function checks them in.
    */
-  private fun seedLiveDispute(agreedAt: Instant? = null) {
-    seedDispute(70, escalatesAt = Instant.now().plus(Duration.ofDays(1)), agreedAt = agreedAt)
+  private fun seedLiveDispute(
+      agreedAt: Instant? = null,
+      stage: DisputeStage = DisputeStage.SETTLE,
+  ) {
+    seedDispute(
+        70,
+        escalatesAt = Instant.now().plus(Duration.ofDays(1)),
+        agreedAt = agreedAt,
+        stage = stage,
+    )
     if (agreedAt != null) {
       FirebaseEmulator.updateDocumentAsAdmin(
           "rentals/$rentalId",
@@ -180,6 +190,14 @@ class DisputeRepositoryFirestoreEmulatorTest {
   @Test
   fun proposeSplitOnASettledDisputeFailsWithStageChanged() {
     seedLiveDispute(agreedAt = Instant.now())
+
+    assertEquals(StageChangedException::class, failureOf { repository.propose(rentalId, 50) })
+  }
+
+  @Test
+  fun proposeSplitOnAnEscalatedDisputeFailsWithStageChanged() {
+    // The other party escalated to the LLM proposal while the caller still saw direct settlement.
+    seedLiveDispute(stage = DisputeStage.LLM_PROPOSAL)
 
     assertEquals(StageChangedException::class, failureOf { repository.propose(rentalId, 50) })
   }
