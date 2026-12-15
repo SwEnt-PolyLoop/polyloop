@@ -55,8 +55,8 @@ import java.time.ZoneId
 
 /**
  * The Handover screen of one rental, backed by [viewModel]. An empty tile asks for the camera
- * permission, then opens the in-app camera for one photo, which [viewModel] uploads. "Scan QR code"
- * opens Google's scanner and gives the code read to [viewModel].
+ * permission, then opens the in-app camera, whose photos [viewModel] uploads. "Scan QR code" opens
+ * Google's scanner and gives the code read to [viewModel].
  */
 @Composable
 fun HandoverScreen(viewModel: HandoverViewModel) {
@@ -80,7 +80,6 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
       onRetryUpload = viewModel::retryUpload,
       onRetryServerToday = viewModel::retryServerToday,
       cameraPermissionGranted = cameraPermissionGranted,
-      // The camera closes by itself once the photo's flash is over.
       onPhotoTaken = viewModel::addPhoto,
       onCloseCamera = viewModel::closeCamera,
       onCaptureFailed = viewModel::onCaptureFailed,
@@ -97,7 +96,7 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
  * returned item, or the borrower waiting for it. [onAddPhoto] is called when an empty photo tile is
  * tapped, [onRetryUpload] with a photo that failed to be added when it is, and [onRetryServerToday]
  * when "Retry" is tapped under the note asking to connect; photo times are shown in [zone]. While
- * [HandoverUiState.isCameraOpen], the in-app camera fills the screen for one photo, given to
+ * [HandoverUiState.isCameraOpen], the in-app camera fills the screen, each photo given to
  * [onPhotoTaken], or to [onCaptureFailed] if the shot fails, and [onCloseCamera] closes it;
  * [cameraPermissionGranted] false shows how to allow the camera. [onScan] is called when "Scan QR
  * code" is pressed. On the lender's check, tapping an answer gives it to [onArmCheck], sliding the
@@ -238,11 +237,11 @@ fun HandoverContent(
             DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
       PolyLoopCamera(
-          photoCount = 0,
+          photoCount = uiState.photoCount,
           onPhotoTaken = onPhotoTaken,
           onClose = onCloseCamera,
           onCaptureFailed = onCaptureFailed,
-          maxPhotos = 1,
+          maxPhotos = HandoverPhoto.MAX_PHOTOS,
           // The photos not in the queue yet are still needed, however old.
           keepPhotos = (uiState.addingPhotos + uiState.failedPhotos).map { it.uri },
       )
