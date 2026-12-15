@@ -250,12 +250,12 @@ private fun offerBody(offer: DepositOffer, isMine: Boolean, zone: ZoneId, locale
  * An exact meeting point: the [label] (tagged [labelTag]), a small map of the listing's public
  * [area] centered on [point] (see [PickupMap] for when [showMap] and a missing [point] replace it
  * with its placeholder; screen readers read the map as [mapDescription]), a caption under the map
- * saying it shows the listing's area and to meet at the address below (only with the map itself:
- * the placeholder already names the area), and the [address] with its "Navigate" button
- * ([NavigableAddress], tagged [addressTag], [navigateTag] and [errorTag]). Once accepted it is the
- * pickup point (Figma frame 13.01), with [dropOffAddress] on a "Drop-off" line under it; once
- * active or overdue, the return point alone (Figma frames 13.02-active and 13.03-overdue), with no
- * [dropOffAddress]. A missing address reads as "not known yet".
+ * saying it shows the listing's area and to meet at the address below (only with the map itself, as
+ * the placeholder already names the area, and a known [address]), and the [address] with its
+ * "Navigate" button ([NavigableAddress], tagged [addressTag], [navigateTag] and [errorTag]). Once
+ * accepted it is the pickup point (Figma frame 13.01), with [dropOffAddress] on a "Drop-off" line
+ * under it; once active or overdue, the return point alone (Figma frames 13.02-active and
+ * 13.03-overdue), with no [dropOffAddress]. A missing address reads as "not known yet".
  */
 @Composable
 internal fun PickupPoint(
@@ -292,12 +292,13 @@ internal fun PickupPoint(
       PickupMap(area = area, point = point, showMap = showMap, description = mapDescription)
     }
     // Without it, the circle right under the label reads as the meeting place, even when the
-    // lender's address is in another town.
-    if (point != null && showMap) {
+    // lender's address is in another town. It names no area: [area] is the copy saved on the
+    // rental at request time, while [point] is the listing's now, so after the lender moves the
+    // listing the name would not match the map. Hidden without an address, as there is then no
+    // address below to meet at.
+    if (point != null && showMap && address.isNotBlank()) {
       Text(
-          text =
-              if (area.isBlank()) stringResource(R.string.rental_detail_map_caption_no_area)
-              else stringResource(R.string.rental_detail_map_caption, area),
+          text = stringResource(R.string.rental_detail_map_caption_no_area),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.testTag(C.Tag.rental_detail_map_caption),

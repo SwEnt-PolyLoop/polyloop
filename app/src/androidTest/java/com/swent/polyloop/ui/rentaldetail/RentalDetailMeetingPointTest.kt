@@ -308,24 +308,41 @@ class RentalDetailMeetingPointTest {
   }
 
   @Test
-  fun acceptedOnlineCaptionsTheMapWithThePickupArea() {
+  fun acceptedOnlineCaptionsTheMapAsTheListingsArea() {
     setContent(accepted)
 
-    assertCaption("Map of the Ecublens area. Meet at the address below.")
+    // Never the area copied on the rental, which may no longer match the listing's point.
+    assertCaption(CAPTION)
   }
 
   @Test
-  fun activeOnlineCaptionsTheMapWithTheDropOffArea() {
+  fun activeOnlineCaptionsTheMapAsTheListingsArea() {
     setContent(active)
 
-    assertCaption("Map of the Renens area. Meet at the address below.")
+    assertCaption(CAPTION)
   }
 
   @Test
   fun aBlankAreaWithAPointCaptionsTheMapAsTheListingsArea() {
     setContent(accepted.copy(pickupArea = ""))
 
-    assertCaption("Map of the listing's area. Meet at the address below.")
+    assertCaption(CAPTION)
+  }
+
+  @Test
+  fun acceptedWithoutAPickupAddressHasNoCaption() {
+    setContent(accepted.copy(pickupAddress = ""))
+
+    assertMapShown(pickupMapDescription)
+    assertNoCaption()
+  }
+
+  @Test
+  fun activeWithoutAReturnAddressHasNoCaption() {
+    setContent(active.copy(returnAddress = ""))
+
+    assertMapShown(returnMapDescription)
+    assertNoCaption()
   }
 
   @Test
@@ -353,5 +370,9 @@ class RentalDetailMeetingPointTest {
         .performScrollTo()
         .assertIsDisplayed()
     assertNoCaption()
+  }
+
+  private companion object {
+    const val CAPTION = "Map of the listing's area. Meet at the address below."
   }
 }
