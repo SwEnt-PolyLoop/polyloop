@@ -7,6 +7,10 @@ The language of PolyLoop, a peer-to-peer rental app for EPFL students. `docs/ARC
 
 ### Rentals
 
+**Return check**:
+The lender's answer after the return scan: "Item is fine" gives the deposit back, "Flag damage" opens a dispute. The lender has 48 hours; without an answer, the rental closes as if the item were fine.
+_Avoid_: Inspection, review (that is the stars once a rental closes)
+
 **Deposit negotiation**:
 How the lender and the borrower agree on a rental's deposit before the request is accepted: the lender makes an offer, the borrower accepts it, declines it or makes one counteroffer, and the lender accepts or declines that. Only the deposit is negotiated; the rental price is fixed.
 _Avoid_: Settlement (that is the first stage of a dispute)
