@@ -411,14 +411,15 @@ class DisputeViewModelTest {
   }
 
   @Test
-  fun theDisputeLoadsByItselfOnceBackOnline() {
+  fun theDisputeShowsOnceItArrivesBackOnline() {
     disputes = fakeDisputes()
     disputes.disputeFromServer = false
     connectivity.setOnline(false)
     val vm = viewModel()
 
-    disputes.put(open)
     connectivity.setOnline(true)
+    assertTrue(vm.uiState.value.isLoading)
+    disputes.put(open)
 
     val state = vm.uiState.value
     assertFalse(state.isLoading)

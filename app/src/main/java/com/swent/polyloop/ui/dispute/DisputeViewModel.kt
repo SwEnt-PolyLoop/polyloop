@@ -379,7 +379,8 @@ class DisputeViewModel(
       connectivityRepository.isOnline.collect { online ->
         val backOnline = online && !_uiState.value.isOnline
         _uiState.update { it.copy(isOnline = online) }
-        // A load that failed offline, usually as nothing was cached, is tried again by itself.
+        // A failed load, usually a rental the phone never read while offline, is tried again by
+        // itself once the phone is back online; any other failure just fails again.
         if (backOnline && shown == null && _uiState.value.loadFailed) observe()
       }
     }
