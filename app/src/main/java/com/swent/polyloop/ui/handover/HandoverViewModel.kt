@@ -9,22 +9,16 @@ import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
 import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.dispute.DisputeRepository
-import com.swent.polyloop.model.handover.HandoverCode
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverRepository
 import com.swent.polyloop.model.handover.PhotoSync
 import com.swent.polyloop.model.handover.RentalChangedException
-import com.swent.polyloop.model.handover.ScanRefusedException
-import com.swent.polyloop.model.handover.WrongCodeException
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
 import com.swent.polyloop.ui.createlisting.deletePhotoFile
-import java.time.Duration
-import java.time.Instant
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,21 +55,19 @@ class HandoverViewModel(
   private val _uiState = MutableStateFlow(HandoverUiState())
   val uiState: StateFlow<HandoverUiState> = _uiState.asStateFlow()
 
+  private val day =
+      HandoverDay(viewModelScope, _uiState, serverClock, elapsedRealtime, ::dropStaleFailedPhoto)
+  private val scan =
+      HandoverScan(rentalId, viewModelScope, _uiState, handoverRepository, serverClock)
+
   private var rentalJob: Job? = null
   private var photosJob: Job? = null
-  private var codeJob: Job? = null
-  private var queuedScanJob: Job? = null
-  private var serverTodayRead: Job? = null
-  private var midnightRead: Job? = null
 
   // The phase whose photos are followed; null when none.
   private var shownPhase: HandoverPhase? = null
 
   // True while the photos of the lender's check are followed.
   private var showsCheck = false
-
-  // When the server's day shown ends, in [elapsedRealtime] time; null while the day is unknown.
-  private var dayEndsAt: Long? = null
 
   // True once the pickup was shown, kept by a reload so a pickup done stays on screen after it.
   private var showedPickup = false
@@ -89,103 +81,23 @@ class HandoverViewModel(
         // which the note asks to connect for.
         if (online && wasOnline == false) {
           if (_uiState.value.loadFailed) load()
-          retryServerToday()
+          day.retry()
         }
         wasOnline = online
         // Back online: a code that could not be read (e.g. no copy on the phone) is read again,
         // so nobody has to press Retry.
         val state = _uiState.value
-        if (online && state.codeFailed) state.phase?.let { loadCode(it, state.showsCode) }
+        if (online && state.codeFailed) state.phase?.let { scan.loadCode(it, state.showsCode) }
       }
     }
     load()
   }
 
   /**
-   * Reads today from [serverClock] for the handover, unless a read is already running. A known day
-   * stays shown while it is read again, so its note does not blink.
+   * Reads the server's day again if it is unknown or over (see [HandoverDay.retry]). Called when
+   * the screen comes back to the front, and from "Retry" on the note.
    */
-  private fun readServerToday() {
-    if (serverTodayRead?.isActive == true) return
-    if (_uiState.value.serverToday == null) _uiState.update { it.copy(isReadingServerToday = true) }
-    serverTodayRead = viewModelScope.launch {
-      val now = serverClock.now()
-      val today = now?.let { ServerClock.dayOf(it) }
-      _uiState.update {
-        it.copy(serverToday = today, isReadingServerToday = false, isDayOver = false)
-      }
-      dropStaleFailedPhoto()
-      if (now != null) readAgainAtMidnight(now) else forgetDayEnd()
-    }
-  }
-
-  /**
-   * Reads the day again at the next midnight in Zurich after the server's time [now], so a phone
-   * whose clock is wrong still reads it once. The wait is counted on [elapsedRealtime], which the
-   * user cannot change (see [waitForDayEnd]).
-   */
-  private fun readAgainAtMidnight(now: Instant) {
-    val midnight = ServerClock.dayOf(now).plusDays(1).atStartOfDay(ServerClock.ZURICH).toInstant()
-    dayEndsAt = elapsedRealtime() + Duration.between(now, midnight).toMillis()
-    waitForDayEnd()
-  }
-
-  /**
-   * Waits until [dayEndsAt], then reads the day again; a rental that no longer takes photos needs
-   * no day, so it is forgotten instead, and read again if photos are taken again. A pickup done
-   * keeps its day, so the screen still shows it as done, not as a pickup on another day. [delay]
-   * stops while the phone sleeps, so a sleep shifts the wait: [retryServerToday] starts it again
-   * with the time really left when the screen comes back.
-   */
-  private fun waitForDayEnd() {
-    val endsAt = dayEndsAt ?: return
-    midnightRead?.cancel()
-    midnightRead = viewModelScope.launch {
-      delay(endsAt - elapsedRealtime())
-      if (_uiState.value.isPickedUp) return@launch
-      if (_uiState.value.phase != null) {
-        endDay()
-        readServerToday()
-      } else {
-        dayEndsAt = null
-        _uiState.update { it.copy(serverToday = null) }
-      }
-    }
-  }
-
-  /**
-   * Marks the day as over. A scan message from that day goes with it, so a message shown afterwards
-   * can only be the answer to a scan still being sent at midnight, which the screen keeps showing.
-   */
-  private fun endDay() = _uiState.update { it.copy(isDayOver = true, scanError = null) }
-
-  private fun forgetDayEnd() {
-    midnightRead?.cancel()
-    dayEndsAt = null
-  }
-
-  /**
-   * Reads the server's day again when the rental takes photos and the day is unknown, e.g. after
-   * the server failed to answer while the phone was online, or over: its midnight passed while the
-   * phone slept, which stops the wait for it. A day not over yet is waited for again with the time
-   * really left, which a sleep shifted. Called when the screen comes back to the front, and from
-   * "Retry" on the note. An unknown day is not read offline, where coming back online reads it; a
-   * day that is over is, as [serverClock] works it out from its last answer. A pickup done keeps
-   * its day (see [waitForDayEnd]).
-   */
-  fun retryServerToday() {
-    val state = _uiState.value
-    if (state.phase == null || state.isPickedUp) return
-    val isDayOver = dayEndsAt?.let { elapsedRealtime() >= it } == true
-    when {
-      isDayOver -> {
-        endDay()
-        readServerToday()
-      }
-      state.serverToday == null -> if (!state.isOffline) readServerToday()
-      else -> waitForDayEnd()
-    }
-  }
+  fun retryServerToday() = day.retry()
 
   /**
    * Follows the rental again after it failed to load; otherwise follows the photos again and reads
@@ -196,7 +108,7 @@ class HandoverViewModel(
     if (state.loadFailed) return load()
     if (state.photosFailed) followPhotos(shownPhase, showsCheck)
     val phase = state.phase ?: return
-    if (state.codeFailed) loadCode(phase, state.showsCode)
+    if (state.codeFailed) scan.loadCode(phase, state.showsCode)
   }
 
   /** Opens the in-app camera for one photo; the screen calls it once the permission is granted. */
@@ -220,76 +132,8 @@ class HandoverViewModel(
     if (_uiState.value.canUpload) upload(uri)
   }
 
-  /**
-   * Checks the [code] the user scanned against its fingerprint, then sends it to the server, or,
-   * offline, puts it in the upload queue with the time it was scanned by [serverClock]. A wrong
-   * code is refused on the phone and not sent. Ignored when Scan cannot be pressed (see
-   * [HandoverUiState.canScan]).
-   */
-  fun onCodeScanned(code: String) {
-    val state = _uiState.value
-    val phase = state.phase ?: return
-    val fingerprint = state.codeFingerprint ?: return
-    if (!state.canScan) return
-    if (!HandoverCode.matches(code, fingerprint)) {
-      _uiState.update { it.copy(scanError = ScanError.WRONG_CODE) }
-      return
-    }
-    _uiState.update { it.copy(isSendingScan = true, scanError = null) }
-    viewModelScope.launch {
-      if (state.isOffline) {
-        // The queue sends it later; followQueuedScan shows it as queued, then its outcome. Its
-        // time comes from the saved pair, like a photo's, so it never waits for the server.
-        val scannedAt = serverClock.savedNow()
-        val queued =
-            scannedAt != null &&
-                handoverRepository.queueScan(rentalId, phase, code, scannedAt).isSuccess
-        val error = ScanError.NOT_SENT.takeUnless { queued }
-        _uiState.update { it.copy(isSendingScan = false, scanError = error) }
-        return@launch
-      }
-      val failure = handoverRepository.confirmScan(rentalId, phase, code).exceptionOrNull()
-      _uiState.update {
-        it.copy(
-            isSendingScan = false,
-            scanConfirmed = failure == null,
-            scanError = failure?.let(::scanErrorOf),
-        )
-      }
-    }
-  }
-
-  /** The message for a scan [failure] of [HandoverRepository.confirmScan]. */
-  private fun scanErrorOf(failure: Throwable): ScanError =
-      when (failure) {
-        is WrongCodeException -> ScanError.WRONG_CODE
-        is RentalChangedException -> ScanError.RENTAL_CHANGED
-        is ScanRefusedException -> ScanError.REFUSED
-        else -> ScanError.NOT_SENT
-      }
-
-  /**
-   * Follows the scan of [phase] waiting in the upload queue, if any: [HandoverUiState.scanQueued]
-   * while it waits, then nothing once it is sent (the rental then moves on), or its refusal as the
-   * scan's error, which also shows a refusal that came while the screen was closed. Follows none
-   * when [phase] is null.
-   */
-  private fun followQueuedScan(phase: HandoverPhase?) {
-    queuedScanJob?.cancel()
-    _uiState.update { it.copy(scanQueued = false) }
-    if (phase == null) return
-    queuedScanJob = viewModelScope.launch {
-      handoverRepository.observeQueuedScan(rentalId, phase).collect { queued ->
-        val refusal = queued?.refusal
-        _uiState.update {
-          it.copy(
-              scanQueued = queued != null && refusal == null,
-              scanError = refusal?.let(::scanErrorOf) ?: it.scanError,
-          )
-        }
-      }
-    }
-  }
+  /** Checks and sends the [code] the user scanned (see [HandoverScan.onCodeScanned]). */
+  fun onCodeScanned(code: String) = scan.onCodeScanned(code)
 
   /**
    * Reports that Google's scanner could not open, so "Scan QR code" does not look broken. Ignored
@@ -396,9 +240,9 @@ class HandoverViewModel(
 
   private fun load() {
     rentalJob?.cancel()
-    codeJob?.cancel()
+    scan.cancelCode()
     followPhotos(null)
-    followQueuedScan(null)
+    scan.followQueued(null)
     show(HandoverUiState())
     val uid = authRepository.getCurrentUser()?.uid
     if (uid == null) {
@@ -466,14 +310,14 @@ class HandoverViewModel(
     if (phaseChanged) {
       // A code still being read for the phase shown before must not land in this one; loadCode
       // cancels it too, so this matters when no phase is shown any more.
-      codeJob?.cancel()
-      phase?.let { loadCode(it, _uiState.value.showsCode) }
-      followQueuedScan(phase)
+      scan.cancelCode()
+      phase?.let { scan.loadCode(it, _uiState.value.showsCode) }
+      scan.followQueued(phase)
       // Read after the rental is shown, not awaited with it: the Function can take seconds on a
       // cold start. Only a rental that takes photos needs the day, read when its phase is first
       // shown and kept on later changes; an unknown day is read again by retryServerToday, not on
       // each change (a chat message changes the rental too).
-      if (phase != null && _uiState.value.serverToday == null) readServerToday()
+      if (phase != null && _uiState.value.serverToday == null) day.read()
     }
     val check = _uiState.value.isReturnCheck
     if (phase != shownPhase || check != showsCheck) followPhotos(phase, check)
@@ -545,30 +389,6 @@ class HandoverViewModel(
                   withPhotos.copy(isLoadingPhotos = read.size < phases.size)
                 }
               }
-        }
-      }
-    }
-  }
-
-  /**
-   * Reads the code to show if the user [shows] it, otherwise the fingerprint of the one to scan.
-   */
-  private fun loadCode(phase: HandoverPhase, shows: Boolean) {
-    codeJob?.cancel()
-    _uiState.update { it.copy(codeFailed = false) }
-    codeJob = viewModelScope.launch {
-      val result =
-          if (shows) handoverRepository.getCodeToShow(rentalId, phase)
-          else handoverRepository.getCodeFingerprint(rentalId, phase)
-      // A code not made yet cannot be used either, so it is reported the same way, with Retry.
-      // The server makes the code when the offer is accepted, so only a pickup rental accepted
-      // before #435, or a rental already active before #489, has none.
-      val value = result.getOrNull()
-      _uiState.update {
-        when {
-          value == null -> it.copy(codeFailed = true)
-          shows -> it.copy(code = value)
-          else -> it.copy(codeFingerprint = value)
         }
       }
     }
