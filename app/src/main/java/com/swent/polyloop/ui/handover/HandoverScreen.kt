@@ -95,8 +95,8 @@ fun HandoverScreen(viewModel: HandoverViewModel) {
  * The Handover screen drawn from [uiState]: a spinner while loading, an error with Retry, a missing
  * rental, a rental that takes no photos, the pickup or the return, the lender's check of the
  * returned item, or the borrower waiting for it. [onAddPhoto] is called when an empty photo tile is
- * tapped, [onRetryUpload] when the photo that failed to upload is, and [onRetryServerToday] when
- * "Retry" is tapped under the note asking to connect; photo times are shown in [zone]. While
+ * tapped, [onRetryUpload] with a photo that failed to be added when it is, and [onRetryServerToday]
+ * when "Retry" is tapped under the note asking to connect; photo times are shown in [zone]. While
  * [HandoverUiState.isCameraOpen], the in-app camera fills the screen for one photo, given to
  * [onPhotoTaken], or to [onCaptureFailed] if the shot fails, and [onCloseCamera] closes it;
  * [cameraPermissionGranted] false shows how to allow the camera. [onScan] is called when "Scan QR
@@ -108,7 +108,7 @@ fun HandoverContent(
     uiState: HandoverUiState,
     onRetry: () -> Unit,
     onAddPhoto: () -> Unit,
-    onRetryUpload: () -> Unit,
+    onRetryUpload: (uri: String) -> Unit,
     modifier: Modifier = Modifier,
     onRetryServerToday: () -> Unit = {},
     cameraPermissionGranted: Boolean? = null,
@@ -243,8 +243,8 @@ fun HandoverContent(
           onClose = onCloseCamera,
           onCaptureFailed = onCaptureFailed,
           maxPhotos = 1,
-          // The photo waiting for a retry is still needed, however old.
-          keepPhotos = listOfNotNull(uiState.failedPhotoUri),
+          // The photos not in the queue yet are still needed, however old.
+          keepPhotos = (uiState.addingPhotos + uiState.failedPhotos).map { it.uri },
       )
     }
   }

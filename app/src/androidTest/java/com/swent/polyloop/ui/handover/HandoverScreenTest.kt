@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -60,7 +61,7 @@ class HandoverScreenTest {
 
   private var retries = 0
   private var cameraOpenings = 0
-  private var uploadRetries = 0
+  private val uploadRetries = mutableListOf<String>()
   private var serverTodayRetries = 0
 
   // The state shown; a test can change it after setContent and the screen follows.
@@ -73,7 +74,7 @@ class HandoverScreenTest {
           uiState = uiState,
           onRetry = { retries++ },
           onAddPhoto = { cameraOpenings++ },
-          onRetryUpload = { uploadRetries++ },
+          onRetryUpload = { uploadRetries += it },
           onRetryServerToday = { serverTodayRetries++ },
           zone = ZoneOffset.UTC,
       )
@@ -81,6 +82,9 @@ class HandoverScreenTest {
   }
 
   /** [count] pickup photos taken one minute apart from 14:02 UTC. */
+  /** A pickup photo file named [name], not in the upload queue yet. */
+  private fun file(name: String) = PhotoFile("file:///$name.jpg", HandoverPhase.PICKUP)
+
   private fun photos(count: Int) =
       List(count) {
         HandoverPhoto(
@@ -325,23 +329,23 @@ class HandoverScreenTest {
   }
 
   @Test
-  fun thePhotoBeingUploadedTakesATileWithASpinner() {
-    setContent(pickup.copy(photos = photos(1), isUploading = true))
+  fun eachPhotoBeingAddedTakesATileWithASpinner() {
+    setContent(pickup.copy(photos = photos(1), addingPhotos = listOf(file("a"), file("b"))))
 
-    assertShown(C.Tag.handover_uploading)
+    composeTestRule.onAllNodesWithTag(C.Tag.handover_uploading).assertCountEquals(2)
     assertTiles(photos = 1, empty = 1)
   }
 
   @Test
-  fun aPhotoThatFailedToUploadIsRetriedWhenTappedAndNoNewOneCanBeTaken() {
-    setContent(pickup.copy(failedPhoto = FailedPhoto("file:///photo.jpg", HandoverPhase.PICKUP)))
+  fun eachFailedPhotoIsRetriedOnItsOwnAndNewOnesCanStillBeTaken() {
+    setContent(pickup.copy(failedPhotos = listOf(file("a"), file("b"))))
 
     composeTestRule
-        .onNodeWithContentDescription("Photo not uploaded. Tap to try again.")
-        .assertIsDisplayed()
-    assertTiles(photos = 0, empty = 0)
-    composeTestRule.onNodeWithTag(C.Tag.handover_failed_photo).performClick()
-    assertEquals(1, uploadRetries)
+        .onAllNodesWithContentDescription("Photo not uploaded. Tap to try again.")
+        .assertCountEquals(2)
+    assertTiles(photos = 0, empty = 1)
+    composeTestRule.onAllNodesWithTag(C.Tag.handover_failed_photo)[1].performClick()
+    assertEquals(listOf("file:///b.jpg"), uploadRetries)
   }
 
   @Test
@@ -397,7 +401,7 @@ class HandoverScreenTest {
   fun backIsBlockedWhileAPhotoUploads() {
     var backs = 0
     lateinit var backDispatcher: OnBackPressedDispatcher
-    uiState = pickup.copy(isUploading = true)
+    uiState = pickup.copy(addingPhotos = listOf(file("a")))
     composeTestRule.setContent {
       backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
       BackHandler { backs++ } // stands for the navigation, which would leave the screen
@@ -437,7 +441,7 @@ class HandoverScreenTest {
 
   @Test
   fun aCameraTileOpensTheCameraOnlyWhenAPhotoCanBeAdded() {
-    setContent(pickup.copy(isUploading = true))
+    setContent(pickup.copy(isDayOver = true))
     assertAbsent(C.Tag.offline_banner)
     composeTestRule.onAllNodesWithTag(C.Tag.handover_add_photo)[0].performClick()
     assertEquals(0, cameraOpenings)

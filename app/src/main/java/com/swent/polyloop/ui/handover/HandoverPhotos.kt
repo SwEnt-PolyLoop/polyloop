@@ -55,7 +55,7 @@ private const val TILES_PER_ROW = 4
 internal val PHOTO_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
- * How many dashed camera tiles follow the [shownCount] photos (uploaded, uploading or failed):
+ * How many dashed camera tiles follow the [shownCount] photos (uploaded, being added or failed):
  * enough to reach the 3 needed, and at least one while another photo fits. None outside the
  * handover day, when no photo can be added.
  */
@@ -64,15 +64,16 @@ internal fun emptyTileCount(shownCount: Int, isHandoverDay: Boolean): Int =
     else maxOf(HandoverPhoto.MIN_PHOTOS - shownCount, 1)
 
 /**
- * The "Condition photos" card: the user's photos, oldest first, the one uploading or whose upload
- * failed, then the dashed camera tiles, and whether enough photos were taken.
+ * The "Condition photos" card: the user's photos, oldest first, a spinner for each photo being
+ * added to the upload queue, the ones whose adding failed, which [onRetryUpload] tries again, then
+ * the dashed camera tiles, and whether enough photos were taken.
  */
 @Composable
 internal fun PhotosCard(
     uiState: HandoverUiState,
     zone: ZoneId,
     onAddPhoto: () -> Unit,
-    onRetryUpload: () -> Unit,
+    onRetryUpload: (uri: String) -> Unit,
     onPhotoClick: (id: String) -> Unit,
     onRetryPhotos: () -> Unit,
 ) {
@@ -81,13 +82,10 @@ internal fun PhotosCard(
         { PhotoTile(photo, zone, onClick = { onPhotoClick(photo.id) }) }
       }
   val pendingTiles: List<@Composable () -> Unit> = buildList {
-    if (uiState.isUploading) add { UploadingTile() }
-    uiState.failedPhotoUri?.let { add { FailedTile(it, onRetryUpload) } }
+    uiState.addingPhotos.forEach { _ -> add { UploadingTile() } }
+    uiState.failedPhotos.forEach { add { FailedTile(it.uri, onRetry = { onRetryUpload(it.uri) }) } }
   }
-  val shownCount = photoTiles.size + pendingTiles.size
-  // No camera tile while a photo has failed: it must be uploaded again before the next one.
-  val cameraTileCount =
-      if (uiState.failedPhotoUri != null) 0 else emptyTileCount(shownCount, uiState.isHandoverDay)
+  val cameraTileCount = emptyTileCount(uiState.photoCount, uiState.isHandoverDay)
   val emptyTiles: List<@Composable () -> Unit> =
       List(cameraTileCount) { { EmptyTile(enabled = uiState.canAddPhoto, onClick = onAddPhoto) } }
   HandoverCard(

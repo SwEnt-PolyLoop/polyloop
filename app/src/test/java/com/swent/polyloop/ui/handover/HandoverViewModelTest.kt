@@ -112,6 +112,10 @@ class HandoverViewModelTest {
     connectivity = FakeConnectivityRepository()
   }
 
+  /** The files of the photos whose adding failed, oldest first. */
+  private val HandoverViewModel.failedUris: List<String>
+    get() = uiState.value.failedPhotos.map { it.uri }
+
   @After
   fun tearDown() {
     Dispatchers.resetMain()
@@ -708,11 +712,11 @@ class HandoverViewModelTest {
     val vm = viewModel()
     handoverRepository.failure = RuntimeException("offline")
     vm.addPhoto("file1")
-    assertEquals("file1", vm.uiState.value.failedPhotoUri)
+    assertEquals(listOf("file1"), vm.failedUris)
 
     rentalRepository.setStatus(rental.id, RentalStatus.ACTIVE)
 
-    assertNull(vm.uiState.value.failedPhotoUri) // no retry tile left that would do nothing
+    assertEquals(emptyList<String>(), vm.failedUris) // no retry tile left that would do nothing
     assertEquals(listOf("file1"), deleted)
   }
 
@@ -729,7 +733,7 @@ class HandoverViewModelTest {
     gate.complete(Unit)
 
     assertFalse(vm.uiState.value.isUploading)
-    assertNull(vm.uiState.value.failedPhotoUri)
+    assertEquals(emptyList<String>(), vm.failedUris)
     assertEquals(listOf("file1"), deleted)
   }
 
@@ -812,19 +816,27 @@ class HandoverViewModelTest {
   // ---------- adding photos ----------
 
   @Test
-  fun aPhotoIsUploadedThenItsFileDeleted() {
+  fun photosTakenInARowWaitTheirTurnThenAreAllAddedInOrder() {
     val gate = CompletableDeferred<Unit>()
     handoverRepository.gate = gate
     val vm = viewModel()
 
     vm.addPhoto("file1")
-    assertTrue(vm.uiState.value.isUploading)
-    assertFalse(vm.uiState.value.canAddPhoto)
+    vm.addPhoto("file2")
+    vm.addPhoto("file3")
+    // One at a time: the first is being added, the others wait, and the camera can go on.
+    assertEquals(1, handoverRepository.addPhotoCalls)
+    assertEquals(listOf("file1", "file2", "file3"), vm.uiState.value.addingPhotos.map { it.uri })
+    assertEquals(3, vm.uiState.value.photoCount)
+    assertTrue(vm.uiState.value.canAddPhoto)
 
     gate.complete(Unit)
     assertFalse(vm.uiState.value.isUploading)
-    assertEquals(1, vm.uiState.value.photos.size)
-    assertEquals(listOf("file1"), deleted)
+    assertEquals(
+        listOf("borrower_PICKUP_0", "borrower_PICKUP_1", "borrower_PICKUP_2"),
+        vm.uiState.value.photos.map { it.id },
+    )
+    assertEquals(listOf("file1", "file2", "file3"), deleted)
   }
 
   @Test
@@ -846,7 +858,7 @@ class HandoverViewModelTest {
 
     vm.addPhoto("file1")
 
-    assertEquals("file1", vm.uiState.value.failedPhotoUri)
+    assertEquals(listOf("file1"), vm.failedUris)
     assertEquals(0, handoverRepository.addPhotoCalls)
   }
 
@@ -862,34 +874,17 @@ class HandoverViewModelTest {
   }
 
   @Test
-  fun leavingTheScreenDeletesThePhotoWaitingForARetry() {
-    val store = ViewModelStore()
-    val factory =
-        object : ViewModelProvider.Factory {
-          @Suppress("UNCHECKED_CAST")
-          override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel() as T
-        }
-    val vm = ViewModelProvider(store, factory)[HandoverViewModel::class.java]
-    handoverRepository.failure = RuntimeException("offline")
-    vm.addPhoto("file1")
-    assertEquals(emptyList<String>(), deleted)
-
-    store.clear()
-    assertEquals(listOf("file1"), deleted)
-  }
-
-  @Test
   fun aFailedUploadKeepsItsFileToTryAgain() {
     val vm = viewModel()
     handoverRepository.failure = RuntimeException("offline")
 
     vm.addPhoto("file1")
-    assertEquals("file1", vm.uiState.value.failedPhotoUri)
+    assertEquals(listOf("file1"), vm.failedUris)
     assertEquals(emptyList<String>(), deleted)
 
     handoverRepository.failure = null
-    vm.retryUpload()
-    assertNull(vm.uiState.value.failedPhotoUri)
+    vm.retryUpload("file1")
+    assertEquals(emptyList<String>(), vm.failedUris)
     assertEquals(listOf("file1"), deleted)
     assertEquals(2, handoverRepository.addPhotoCalls)
   }
@@ -902,7 +897,7 @@ class HandoverViewModelTest {
 
     rentalRepository.serverNow = noonOn(pickupDay.plusDays(1))
     testDispatcher.scheduler.advanceTimeBy(HALF_A_DAY_MS + 1)
-    assertNull(vm.uiState.value.failedPhotoUri)
+    assertEquals(emptyList<String>(), vm.failedUris)
     assertEquals(listOf("file1"), deleted)
   }
 
@@ -915,13 +910,13 @@ class HandoverViewModelTest {
 
     live.error.value = RuntimeException("listener broke")
     assertTrue(vm.uiState.value.loadFailed)
-    assertEquals("file1", vm.uiState.value.failedPhotoUri)
+    assertEquals(listOf("file1"), vm.failedUris)
 
     live.error.value = null
     handoverRepository.failure = null
     vm.retry()
-    vm.retryUpload()
-    assertNull(vm.uiState.value.failedPhotoUri)
+    vm.retryUpload("file1")
+    assertEquals(emptyList<String>(), vm.failedUris)
     assertEquals(HandoverPhase.PICKUP, handoverRepository.photos.single().photo.phase)
     assertEquals(listOf("file1"), deleted) // deleted once uploaded, never before
   }
@@ -935,11 +930,11 @@ class HandoverViewModelTest {
 
     live.live.value = null
     assertTrue(vm.uiState.value.notFound)
-    assertEquals("file1", vm.uiState.value.failedPhotoUri)
+    assertEquals(listOf("file1"), vm.failedUris)
 
     live.live.value = rental
     handoverRepository.failure = null
-    vm.retryUpload()
+    vm.retryUpload("file1")
     assertEquals(HandoverPhase.PICKUP, handoverRepository.photos.single().photo.phase)
     assertEquals(listOf("file1"), deleted)
   }
@@ -956,7 +951,7 @@ class HandoverViewModelTest {
     handoverRepository.failure = RuntimeException("down")
     gate.complete(Unit)
 
-    assertEquals("file1", vm.uiState.value.failedPhotoUri)
+    assertEquals(listOf("file1"), vm.failedUris)
     assertEquals(emptyList<String>(), deleted)
   }
 
@@ -972,7 +967,6 @@ class HandoverViewModelTest {
     live.error.value = null
     vm.retry()
     assertTrue(vm.uiState.value.isUploading)
-    assertFalse(vm.uiState.value.canAddPhoto)
 
     gate.complete(Unit)
     assertFalse(vm.uiState.value.isUploading)
@@ -989,17 +983,69 @@ class HandoverViewModelTest {
   }
 
   @Test
-  fun noNewPhotoIsTakenWhileOneWaitsForARetry() {
-    val vm = viewModel()
-    handoverRepository.failure = RuntimeException("down")
-    vm.addPhoto("file1")
-    assertFalse(vm.uiState.value.canAddPhoto)
+  fun aPhotoThatFailsInTheMiddleDoesNotStopTheNextOnes() {
+    val gate = CompletableDeferred<Unit>()
+    handoverRepository.gate = gate
+    val failsOnFile2 =
+        object : HandoverRepository by handoverRepository {
+          override suspend fun addPhoto(
+              rentalId: String,
+              phase: HandoverPhase,
+              photoUri: String,
+              takenAt: Instant,
+          ): Result<Unit> =
+              if (photoUri == "file2") Result.failure(IOException("disk full"))
+              else handoverRepository.addPhoto(rentalId, phase, photoUri, takenAt)
+        }
+    val vm = viewModel(handover = failsOnFile2)
+    listOf("file1", "file2", "file3").forEach(vm::addPhoto)
 
-    handoverRepository.failure = null
-    vm.addPhoto("file2") // refused: the failed photo is kept, the new one deleted
-    assertEquals("file1", vm.uiState.value.failedPhotoUri)
-    assertEquals(listOf("file2"), deleted)
-    assertEquals(1, handoverRepository.addPhotoCalls)
+    gate.complete(Unit)
+    assertEquals(listOf("file2"), vm.failedUris)
+    assertEquals(2, vm.uiState.value.photos.size)
+    assertEquals(3, vm.uiState.value.photoCount) // the failed one keeps its place in the count
+    assertTrue(vm.uiState.value.canAddPhoto)
+    assertEquals(listOf("file1", "file3"), deleted)
+
+    // Each failed photo is tried again on its own, after any photo still waiting.
+    vm.retryUpload("file2")
+    assertEquals(listOf("file2"), vm.failedUris)
+    assertEquals(listOf("file1", "file3"), deleted)
+  }
+
+  @Test
+  fun aWaitingPhotoIsDeletedWithoutBeingAddedOnceThePickupIsConfirmed() {
+    val gate = CompletableDeferred<Unit>()
+    handoverRepository.gate = gate
+    val vm = viewModel()
+    vm.addPhoto("file1")
+    vm.addPhoto("file2")
+
+    rentalRepository.setStatus(rental.id, RentalStatus.ACTIVE)
+    gate.complete(Unit)
+
+    assertEquals(1, handoverRepository.addPhotoCalls) // only the one already being added
+    assertFalse(vm.uiState.value.isUploading)
+    assertEquals(listOf("file1", "file2"), deleted)
+  }
+
+  @Test
+  fun leavingTheScreenDeletesThePhotosNotAddedYet() {
+    val store = ViewModelStore()
+    val factory =
+        object : ViewModelProvider.Factory {
+          @Suppress("UNCHECKED_CAST")
+          override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel() as T
+        }
+    val vm = ViewModelProvider(store, factory)[HandoverViewModel::class.java]
+    handoverRepository.failure = RuntimeException("offline")
+    vm.addPhoto("failed")
+    handoverRepository.gate = CompletableDeferred()
+    vm.addPhoto("adding")
+    vm.addPhoto("waiting")
+
+    store.clear()
+    assertEquals(listOf("adding", "waiting", "failed"), deleted)
   }
 
   @Test
@@ -1011,10 +1057,10 @@ class HandoverViewModelTest {
     handoverRepository.failure = RuntimeException("disk full")
     vm.addPhoto("file1")
     handoverRepository.failure = null
-    vm.retryUpload()
+    vm.retryUpload("file1")
     vm.addPhoto("file2")
 
-    assertNull(vm.uiState.value.failedPhotoUri)
+    assertEquals(emptyList<String>(), vm.failedUris)
     assertEquals(3, handoverRepository.addPhotoCalls)
     assertEquals(2, vm.uiState.value.photos.size)
   }
@@ -1049,25 +1095,23 @@ class HandoverViewModelTest {
   }
 
   @Test
-  fun photosAreRefusedAndDeletedOffTheHandoverDayAtTwentyOrWhileUploading() {
+  fun photosAreRefusedAndDeletedOffTheHandoverDayOrPastTwentyCountingTheOnesBeingAdded() {
     rentalRepository.serverNow = noonOn(pickupDay.plusDays(1))
     viewModel().addPhoto("late")
 
     rentalRepository.serverNow = noonOn(pickupDay)
-    handoverRepository.photos = photos(HandoverPhoto.MAX_PHOTOS)
-    viewModel().addPhoto("full")
-
-    handoverRepository.photos = emptyList()
+    handoverRepository.photos = photos(HandoverPhoto.MAX_PHOTOS - 1)
     handoverRepository.gate = CompletableDeferred()
     val vm = viewModel()
-    vm.addPhoto("first")
-    vm.addPhoto("second")
-    vm.retryUpload() // nothing failed: ignored
+    vm.addPhoto("20th") // being added: the 20 are reached
+    assertFalse(vm.uiState.value.canAddPhoto)
+    vm.addPhoto("21st")
+    vm.retryUpload("20th") // nothing failed: ignored
 
     useStatus(RentalStatus.ACTIVE)
     viewModel().addPhoto("early") // before the return day
 
-    assertEquals(listOf("late", "full", "second", "early"), deleted)
+    assertEquals(listOf("late", "21st", "early"), deleted)
     assertEquals(1, handoverRepository.addPhotoCalls)
   }
 

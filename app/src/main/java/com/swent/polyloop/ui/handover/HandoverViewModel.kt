@@ -56,11 +56,12 @@ class HandoverViewModel(
   val uiState: StateFlow<HandoverUiState> = _uiState.asStateFlow()
 
   private val day =
-      HandoverDay(viewModelScope, _uiState, serverClock, elapsedRealtime, ::dropStaleFailedPhoto)
+      HandoverDay(viewModelScope, _uiState, serverClock, elapsedRealtime, ::dropStaleFailedPhotos)
   private val scan =
       HandoverScan(rentalId, viewModelScope, _uiState, handoverRepository, serverClock)
 
   private var rentalJob: Job? = null
+  private var addingJob: Job? = null
   private var photosJob: Job? = null
 
   // The phase whose photos are followed; null when none.
@@ -112,25 +113,30 @@ class HandoverViewModel(
     if (state.codeFailed) scan.loadCode(phase, state.showsCode)
   }
 
-  /** Opens the in-app camera for one photo; the screen calls it once the permission is granted. */
+  /** Opens the in-app camera; the screen calls it once the permission is granted. */
   fun openCamera() = _uiState.update { it.copy(isCameraOpen = true) }
 
-  /** Closes the in-app camera: with Back, its close button, or by itself after a photo's flash. */
+  /** Closes the in-app camera: with Back, its close button, or by itself at 20 photos. */
   fun closeCamera() = _uiState.update { it.copy(isCameraOpen = false) }
 
   /**
-   * Uploads the photo just taken at [photoUri]. A photo that cannot be added (see
-   * [HandoverUiState.canAddPhoto]) is deleted. The camera stays open: it closes itself once the
-   * photo's flash is over, through [closeCamera].
+   * Adds the photo just taken at [photoUri] to the upload queue, after the ones taken before it. A
+   * photo that cannot be added (see [HandoverUiState.canAddPhoto]) is deleted. The camera stays
+   * open for the next one.
    */
   fun addPhoto(photoUri: String) {
-    if (_uiState.value.canAddPhoto) upload(photoUri) else deletePhoto(photoUri)
+    val state = _uiState.value
+    val phase = state.phase
+    if (state.canAddPhoto && phase != null) queue(PhotoFile(photoUri, phase))
+    else deletePhoto(photoUri)
   }
 
-  /** Uploads again the photo whose upload failed. */
-  fun retryUpload() {
-    val uri = _uiState.value.failedPhotoUri ?: return
-    if (_uiState.value.canUpload) upload(uri)
+  /** Adds again the photo at [photoUri] whose adding failed, after the ones waiting. */
+  fun retryUpload(photoUri: String) {
+    val failed = _uiState.value.failedPhotos.find { it.uri == photoUri } ?: return
+    if (!_uiState.value.canUpload) return
+    _uiState.update { it.copy(failedPhotos = it.failedPhotos - failed) }
+    queue(failed)
   }
 
   /** Checks and sends the [code] the user scanned (see [HandoverScan.onCodeScanned]). */
@@ -201,42 +207,51 @@ class HandoverViewModel(
         ReturnCheck.DAMAGE_FLAGGED -> disputeRepository.openDispute(rentalId)
       }
 
-  private fun upload(photoUri: String) {
-    val phase = _uiState.value.phase ?: return
-    _uiState.update { it.copy(isUploading = true, failedPhoto = null) }
-    viewModelScope.launch {
-      // Taken now by the server's clock, from the pair saved when Handover read the day, so it
-      // needs no network; the queue sends it with this time, even much later.
-      val takenAt = serverClock.savedNow()
-      val uploaded =
-          takenAt != null &&
-              handoverRepository.addPhoto(rentalId, phase, photoUri, takenAt).isSuccess
-      if (uploaded) deletePhoto(photoUri) // the queue keeps its own copy
-      _uiState.update {
-        it.copy(
-            isUploading = false,
-            failedPhoto = FailedPhoto(photoUri, phase).takeUnless { uploaded },
-        )
-      }
-      // A scan may have moved the rental on, or midnight the day, while it uploaded.
-      dropStaleFailedPhoto()
-    }
+  /** Puts [photo] after the photos waiting to be added, and starts adding them if none is. */
+  private fun queue(photo: PhotoFile) {
+    _uiState.update { it.copy(addingPhotos = it.addingPhotos + photo) }
+    if (addingJob?.isActive != true) addingJob = viewModelScope.launch { addWaitingPhotos() }
   }
 
   /**
-   * Deletes the photo whose upload failed once it can no longer be sent: the phase shown is not the
-   * one it was taken in, the pickup was confirmed (the rules refuse it), or the server's day is
-   * known and photos of that phase are not taken on it. It is kept while no rental is shown
-   * (loading, failed or missing) or the day is unknown, as neither tells.
+   * Adds the photos waiting, oldest first, one after another, so the camera never waits for them
+   * and each takes its own slot. One that can no longer be sent (see [HandoverUiState.isStale]) is
+   * deleted instead; one whose adding fails is kept to try again, and the next ones still go.
    */
-  private fun dropStaleFailedPhoto() {
-    val state = _uiState.value
-    val failed = state.failedPhoto ?: return
-    if (state.isLoading || state.loadFailed || state.notFound) return
-    val isOffDay = state.serverToday != null && !state.isHandoverDay
-    if (failed.phase == state.phase && !state.isPickedUp && !isOffDay) return
-    deletePhoto(failed.uri)
-    _uiState.update { it.copy(failedPhoto = null) }
+  private suspend fun addWaitingPhotos() {
+    while (true) {
+      val photo = _uiState.value.addingPhotos.firstOrNull() ?: return
+      val stale = _uiState.value.isStale(photo)
+      val added = !stale && add(photo)
+      // The queue keeps its own copy of an added photo; a stale one is never sent.
+      val done = added || stale
+      if (done) deletePhoto(photo.uri)
+      _uiState.update {
+        val failed = if (done) it.failedPhotos else it.failedPhotos + photo
+        it.copy(addingPhotos = it.addingPhotos - photo, failedPhotos = failed)
+      }
+      // A scan may have moved the rental on, or midnight the day, while it was added.
+      dropStaleFailedPhotos()
+    }
+  }
+
+  /** Adds [photo] to the upload queue; true when it was. */
+  private suspend fun add(photo: PhotoFile): Boolean {
+    // Taken now by the server's clock, from the pair saved when Handover read the day, so it
+    // needs no network; the queue sends it with this time, even much later.
+    val takenAt = serverClock.savedNow() ?: return false
+    return handoverRepository.addPhoto(rentalId, photo.phase, photo.uri, takenAt).isSuccess
+  }
+
+  /**
+   * Deletes the photos whose adding failed once they can no longer be sent (see
+   * [HandoverUiState.isStale]).
+   */
+  private fun dropStaleFailedPhotos() {
+    val stale = _uiState.value.failedPhotos.filter { _uiState.value.isStale(it) }
+    if (stale.isEmpty()) return
+    stale.forEach { deletePhoto(it.uri) }
+    _uiState.update { it.copy(failedPhotos = it.failedPhotos - stale.toSet()) }
   }
 
   private fun load() {
@@ -307,7 +322,7 @@ class HandoverViewModel(
       // The code and the scan belong to one phase.
       (if (phaseChanged) updated.withoutScan() else updated).disarmedIfCannotSend()
     }
-    dropStaleFailedPhoto()
+    dropStaleFailedPhotos()
     if (phaseChanged) {
       // A code still being read for the phase shown before must not land in this one; loadCode
       // cancels it too, so this matters when no phase is shown any more.
@@ -326,9 +341,9 @@ class HandoverViewModel(
 
   /**
    * Shows [state] (loading, an error or a missing rental), keeping what is read or followed apart:
-   * whether the phone is online, the server's day, the upload running or the photo waiting for a
-   * retry, a scan being sent, and the lender's answer being sent, failed or already applied, so the
-   * answer is never sent twice. No answer stays armed, since none can be sent without a rental.
+   * whether the phone is online, the server's day, the photos being added or waiting for a retry, a
+   * scan being sent, and the lender's answer being sent, failed or already applied, so the answer
+   * is never sent twice. No answer stays armed, since none can be sent without a rental.
    */
   private fun show(state: HandoverUiState) = _uiState.update {
     state.copy(
@@ -336,8 +351,8 @@ class HandoverViewModel(
         serverToday = it.serverToday,
         isReadingServerToday = it.isReadingServerToday,
         isDayOver = it.isDayOver,
-        isUploading = it.isUploading,
-        failedPhoto = it.failedPhoto,
+        addingPhotos = it.addingPhotos,
+        failedPhotos = it.failedPhotos,
         isCameraOpen = it.isCameraOpen,
         isSendingScan = it.isSendingScan,
         sendingCheck = it.sendingCheck,
@@ -346,9 +361,13 @@ class HandoverViewModel(
     )
   }
 
-  /** Deletes the file of the photo waiting for a retry: once the screen is left, it is not sent. */
+  /**
+   * Deletes the files of the photos not added to the queue yet, waiting or failed: once the screen
+   * is left, they are not sent.
+   */
   override fun onCleared() {
-    _uiState.value.failedPhotoUri?.let(deletePhoto)
+    val state = _uiState.value
+    (state.addingPhotos + state.failedPhotos).forEach { deletePhoto(it.uri) }
   }
 
   /**
