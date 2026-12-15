@@ -179,6 +179,9 @@ jobs:
 
       # Cache the Emulator, if the cache does not hit, create the emulator.
       # API 34 matches targetSdk. compileSdk 37 is only the compile platform.
+      # The system image is cached too: it lives in the SDK folder, not in ~/.android, and a
+      # download that arrived corrupted ("Error reading Zip content") failed the job before any
+      # test ran. sdkmanager skips an image already installed, so it is downloaded only on a miss.
       - name: AVD cache
         uses: actions/cache@v6
         id: avd-cache
@@ -186,7 +189,8 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34
+            /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: avd-34-system-image
 
       - name: create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
