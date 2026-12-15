@@ -48,6 +48,7 @@ import com.swent.polyloop.ui.components.conditionPhotoLabel
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.createlisting.CameraPermissionMessage
 import com.swent.polyloop.ui.createlisting.PolyLoopCamera
+import com.swent.polyloop.ui.navigation.GuardLeaving
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -122,11 +123,12 @@ fun HandoverContent(
 ) {
   // The photo shown full screen after a tap, by id; null when none is.
   var enlargedId by rememberSaveable { mutableStateOf<String?>(null) }
-  // Leaving would cancel the upload, the scan or the lender's answer being sent and lose its result
-  // (the server may still apply it), so Back waits for it to end.
-  BackHandler(
-      enabled = uiState.isUploading || uiState.isSendingScan || uiState.sendingCheck != null
-  ) {}
+  // Leaving would cancel the photos being added, the scan or the lender's answer being sent and
+  // lose its result (the server may still apply it), so Back, the drawer's items and the top bar's
+  // profile button wait for it to end.
+  val waits = uiState.isUploading || uiState.isSendingScan || uiState.sendingCheck != null
+  BackHandler(enabled = waits) {}
+  GuardLeaving(enabled = waits) {}
   // Back first disarms the lender's armed answer, so it is never a trap.
   BackHandler(enabled = uiState.armedCheck != null, onBack = onDisarmCheck)
   Column(

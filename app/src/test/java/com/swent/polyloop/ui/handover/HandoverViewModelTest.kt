@@ -33,10 +33,12 @@ import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -1045,7 +1047,29 @@ class HandoverViewModelTest {
     vm.addPhoto("waiting")
 
     store.clear()
-    assertEquals(listOf("adding", "waiting", "failed"), deleted)
+    // The photo being added may be copied by the queue right now: its file is left.
+    assertEquals(listOf("waiting", "failed"), deleted)
+  }
+
+  @Test
+  fun anAddedPhotoStaysCountedUntilTheQueuesListShowsIt() {
+    val lag = 500L
+    handoverRepository.photos = photos(HandoverPhoto.MAX_PHOTOS - 1)
+    val lagging =
+        object : HandoverRepository by handoverRepository {
+          override fun observeMyPhotos(rentalId: String, phase: HandoverPhase) =
+              handoverRepository.observeMyPhotos(rentalId, phase).onEach { delay(lag) }
+        }
+    val vm = viewModel(handover = lagging)
+    testDispatcher.scheduler.advanceTimeBy(lag + 1)
+
+    vm.addPhoto("20th") // in the queue at once, in its list only later
+    assertEquals(HandoverPhoto.MAX_PHOTOS, vm.uiState.value.photoCount)
+    assertFalse(vm.uiState.value.canAddPhoto)
+
+    testDispatcher.scheduler.advanceTimeBy(lag + 1)
+    assertEquals(HandoverPhoto.MAX_PHOTOS, vm.uiState.value.photos.size)
+    assertFalse(vm.uiState.value.isUploading)
   }
 
   @Test

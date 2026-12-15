@@ -23,8 +23,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Shows the handover of the rental [rentalId], followed live: a screen showing the pickup sees it
@@ -62,6 +64,8 @@ class HandoverViewModel(
 
   private var rentalJob: Job? = null
   private var addingJob: Job? = null
+  // The photo the queue is adding right now, kept when leaving cancels it in the middle.
+  private var addingNow: PhotoFile? = null
   private var photosJob: Job? = null
 
   // The phase whose photos are followed; null when none.
@@ -222,10 +226,18 @@ class HandoverViewModel(
     while (true) {
       val photo = _uiState.value.addingPhotos.firstOrNull() ?: return
       val stale = _uiState.value.isStale(photo)
+      val shown = _uiState.value.photos.size
+      addingNow = photo
       val added = !stale && add(photo)
+      addingNow = null
       // The queue keeps its own copy of an added photo; a stale one is never sent.
       val done = added || stale
       if (done) deletePhoto(photo.uri)
+      // An added photo stays counted as being added until the queue's list shows it, so the
+      // count behind the cap of 20 never drops by 1 in between (a photo taken then would find
+      // every slot taken). A list that is late, or shows another change, stops the wait.
+      if (added)
+          withTimeoutOrNull(SHOW_ADDED_TIMEOUT_MS) { _uiState.first { it.photos.size > shown } }
       _uiState.update {
         val failed = if (done) it.failedPhotos else it.failedPhotos + photo
         it.copy(addingPhotos = it.addingPhotos - photo, failedPhotos = failed)
@@ -363,11 +375,16 @@ class HandoverViewModel(
 
   /**
    * Deletes the files of the photos not added to the queue yet, waiting or failed: once the screen
-   * is left, they are not sent.
+   * is left, they are not sent. Leaving waits while photos are being added (see [HandoverScreen]),
+   * so this happens only when the app closes the screen itself.
    */
   override fun onCleared() {
     val state = _uiState.value
-    (state.addingPhotos + state.failedPhotos).forEach { deletePhoto(it.uri) }
+    // The photo being added may be copied by the queue right now: its file is left, and the
+    // camera deletes it with the other leftovers a day later if the copy did not finish.
+    (state.addingPhotos - setOfNotNull(addingNow) + state.failedPhotos).forEach {
+      deletePhoto(it.uri)
+    }
   }
 
   /**
@@ -425,6 +442,9 @@ class HandoverViewModel(
       )
 
   private companion object {
+    /** How long an added photo waits for the queue's list to show it, in milliseconds. */
+    const val SHOW_ADDED_TIMEOUT_MS = 2_000L
+
     /** The statuses of a rental whose item has been picked up. */
     val PICKED_UP =
         setOf(

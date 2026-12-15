@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.handover
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +28,8 @@ import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.handover.PhotoSync
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.components.formatDay
+import com.swent.polyloop.ui.navigation.LeaveGuard
+import com.swent.polyloop.ui.navigation.LocalLeaveGuard
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -398,24 +401,36 @@ class HandoverScreenTest {
   }
 
   @Test
-  fun backIsBlockedWhileAPhotoUploads() {
+  fun backAndTheDrawerAreBlockedWhileAPhotoIsAdded() {
     var backs = 0
+    var drawerLeaves = 0
+    val guard = LeaveGuard()
     lateinit var backDispatcher: OnBackPressedDispatcher
     uiState = pickup.copy(addingPhotos = listOf(file("a")))
     composeTestRule.setContent {
       backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
       BackHandler { backs++ } // stands for the navigation, which would leave the screen
-      HandoverContent(uiState = uiState, onRetry = {}, onAddPhoto = {}, onRetryUpload = {})
+      CompositionLocalProvider(LocalLeaveGuard provides guard) {
+        HandoverContent(uiState = uiState, onRetry = {}, onAddPhoto = {}, onRetryUpload = {})
+      }
     }
 
     // Through the dispatcher, as in EditProfileScreenTest: Espresso.pressBack() waits for focus.
     composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
-    composeTestRule.runOnIdle { assertEquals(0, backs) }
+    composeTestRule.runOnUiThread { guard.leave { drawerLeaves++ } } // a drawer item
+    composeTestRule.runOnIdle {
+      assertEquals(0, backs)
+      assertEquals(0, drawerLeaves)
+    }
 
     uiState = pickup
     composeTestRule.waitForIdle()
     composeTestRule.runOnUiThread { backDispatcher.onBackPressed() }
-    composeTestRule.runOnIdle { assertEquals(1, backs) }
+    composeTestRule.runOnUiThread { guard.leave { drawerLeaves++ } }
+    composeTestRule.runOnIdle {
+      assertEquals(1, backs)
+      assertEquals(1, drawerLeaves)
+    }
   }
 
   @Test
