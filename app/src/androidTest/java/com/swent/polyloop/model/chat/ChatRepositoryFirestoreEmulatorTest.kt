@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.swent.polyloop.utils.FirebaseEmulator
 import java.time.Instant
@@ -177,5 +178,28 @@ class ChatRepositoryFirestoreEmulatorTest {
     } finally {
       Firebase.firestore.enableNetwork().await()
     }
+  }
+
+  @Test
+  fun aMessageSentOfflineReachesTheServerOnceBackOnline() = runBlocking {
+    val rentalId = createRental(owner = uid, borrower = "someone", lastMessageAt = 1_000)
+    val rental = Firebase.firestore.collection("rentals").document(rentalId)
+    Firebase.firestore.disableNetwork().await()
+    try {
+      // Queued on the phone: nothing reaches the server while offline.
+      assertTrue(repository.sendMessage(rentalId, "Hi").isSuccess)
+    } finally {
+      Firebase.firestore.enableNetwork().await()
+    }
+    withTimeout(TIMEOUT_MS) { Firebase.firestore.waitForPendingWrites().await() }
+
+    // Read from the server, not the cache, which already held the queued write.
+    val messages = rental.collection(ChatFields.MESSAGES).get(Source.SERVER).await()
+    assertEquals(listOf("Hi"), messages.documents.map { it.getString(ChatFields.TEXT) })
+    assertEquals(uid, messages.documents.single().getString(ChatFields.SENDER_ID))
+    val saved = rental.get(Source.SERVER).await()
+    assertEquals("Hi", saved.getString(ChatFields.LAST_MESSAGE))
+    // The server set its own time, later than the rental's first one.
+    assertTrue(saved.getTimestamp(ChatFields.LAST_MESSAGE_AT)!! > Timestamp(1_000, 0))
   }
 }

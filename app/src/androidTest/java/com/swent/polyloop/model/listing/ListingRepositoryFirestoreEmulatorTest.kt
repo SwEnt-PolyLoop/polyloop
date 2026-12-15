@@ -78,7 +78,9 @@ class ListingRepositoryFirestoreEmulatorTest {
 
   @Before
   fun setUp() {
-    FirebaseEmulator.connect()
+    // settleGeocoding waits for the geocodeListingAddresses trigger, which runs only in the
+    // Functions emulator.
+    FirebaseEmulator.connect(withFunctions = true)
     // The rules only accept writes from a verified @epfl.ch user.
     ownerId = runBlocking { FirebaseEmulator.signUpVerified() }
     // A new listing raises the count on its owner's profile, so the owner needs one.
