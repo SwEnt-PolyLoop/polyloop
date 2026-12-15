@@ -106,6 +106,28 @@ class RentalDetailReturnedTest {
 
     assertShown(C.Tag.rental_detail_status, context.getString(R.string.rental_status_returned))
     assertShown(C.Tag.rental_detail_status_headline, "Returned on 8 Oct")
+    // Returned at 16:40 in Zurich: the lender's 48 hours end on 10 Oct at 16:40.
+    assertShown(
+        C.Tag.rental_detail_status_body,
+        "The item is being checked against the pickup photos. Unless damage is flagged, your " +
+            "deposit is released on 10 Oct, 16:40.",
+    )
+  }
+
+  @Test
+  fun theStatusCardAsksTheLenderToCheckTheItemBeforeTheDeadline() {
+    setContent(returned.copy(isLender = true))
+
+    assertShown(
+        C.Tag.rental_detail_status_body,
+        "Check the item against your pickup photos by 10 Oct, 16:40. If you don't flag damage " +
+            "by then, the deposit goes back to the borrower.",
+    )
+  }
+
+  @Test
+  fun anUnknownReturnTimeLeavesTheDeadlineOut() {
+    setContent(returned.copy(returnedAt = null))
     assertShown(
         C.Tag.rental_detail_status_body,
         "The item is being checked against the pickup photos. The deposit is released once " +
@@ -114,12 +136,22 @@ class RentalDetailReturnedTest {
   }
 
   @Test
-  fun theStatusCardAsksTheLenderToCheckTheItem() {
-    setContent(returned.copy(isLender = true))
-
+  fun anUnknownReturnTimeLeavesTheDeadlineOutForTheLender() {
+    setContent(returned.copy(returnedAt = null, isLender = true))
     assertShown(
         C.Tag.rental_detail_status_body,
         "Check the item against your pickup photos. The deposit stays held until a decision.",
+    )
+  }
+
+  @Test
+  fun theDeadlineCrossesIntoTheNextYearAndShowsItsYear() {
+    // Today is in 2026; 30 Dec 2026, 10:00 UTC plus 48 hours is 1 Jan 2027, 11:00 in Zurich.
+    setContent(returned.copy(returnedAt = Instant.parse("2026-12-30T10:00:00Z"), isLender = true))
+    assertShown(
+        C.Tag.rental_detail_status_body,
+        "Check the item against your pickup photos by 1 Jan 2027, 11:00. If you don't flag " +
+            "damage by then, the deposit goes back to the borrower.",
     )
   }
 

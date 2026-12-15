@@ -129,3 +129,9 @@ enum class RentalStatus {
   LOST,
   DISPUTED,
 }
+
+/**
+ * How long the lender has, from the return scan, to answer the return check. After it the server
+ * (`closeUncheckedReturns`) closes the rental as if the item were fine.
+ */
+const val RETURN_CHECK_HOURS = 48L
