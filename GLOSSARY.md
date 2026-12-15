@@ -16,7 +16,7 @@ A deposit amount waiting for an answer during the deposit negotiation: the lende
 _Avoid_: Proposal (that is a split in a dispute), bid
 
 **Missed pickup**:
-An accepted rental that nobody picked up: no pickup scan reached the server by the end of the day after the pickup day. It is cancelled, the lender is paid the rental price and the borrower gets the deposit back.
+An accepted rental that nobody picked up: no pickup scan reached the server by the end of the day after the pickup day. It is cancelled, the lender is paid the rental price and the borrower gets the deposit back (everything goes back for a pickup day before the rule existed).
 _Avoid_: No-show (it does not say who did not come), expired rental
 
 ### Connectivity

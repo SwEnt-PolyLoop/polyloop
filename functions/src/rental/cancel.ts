@@ -237,7 +237,7 @@ export function writeCancel(
   reads: CancelReads,
   text: string,
   actorId: string | null,
-  extraFields: DocumentData = {},
+  extraFields: { missedPickup?: true } = {},
 ): void {
   const { accepted, priceBack } = reads;
   tx.delete(rentalRef.collection("private").doc("addresses"));
@@ -246,11 +246,12 @@ export function writeCancel(
     rentalRef,
     text,
     {
+      // First, so it can never replace the status or the cancel's own fields.
+      ...extraFields,
       status: CANCELLED,
       // The server's time, never the `now` of the checks, which only lets tests set the day.
       cancelledAt: FieldValue.serverTimestamp(),
       offer: FieldValue.delete(),
-      ...extraFields,
       ...(accepted
         ? {
             [CODE_HASH_FIELDS.PICKUP]: FieldValue.delete(),

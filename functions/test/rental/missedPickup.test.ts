@@ -7,6 +7,7 @@ import * as logger from "firebase-functions/logger";
 import * as autoCancel from "../../src/rental/autoCancel";
 import * as missedPickup from "../../src/rental/missedPickup";
 import {
+  MISSED_PICKUP_REFUND_TEXT,
   MISSED_PICKUP_TEXT,
   cancelMissedPickup,
   cancelMissedPickups,
@@ -51,6 +52,10 @@ const SUMMER_PICKUP = "1999-07-10";
 const SUMMER_SYNC_DAY_LAST_SECOND = new Date("1999-07-11T21:59:59Z");
 const SUMMER_MISSED = new Date("1999-07-11T22:00:00Z");
 
+// These rentals start long before the real cutoff, so the tests charge from a day before them;
+// "the cutoff" tests use the real one.
+const CHARGED_FROM = "1999-01-01";
+
 const OTHER_RANGE = { start: "2000-01-05", end: "2000-01-07" };
 const READ_BEFORE = Timestamp.fromDate(new Date("1999-12-01T10:00:00Z"));
 const BORROWER_WALLET = { available: 10, heldAsDeposits: 40, heldForRentals: 15 };
@@ -62,6 +67,9 @@ afterEach(async () => {
   await Promise.all(created.splice(0).map((ref) => ref.delete()));
   jest.clearAllMocks();
 });
+
+/** The missed-pickup sweep at [now], charging the rentals of this file. */
+const sweep = (now: Date) => cancelMissedPickups(db, now, CHARGED_FROM);
 
 /** Writes a rental with its own id, deleted after the test; returns its reference. */
 async function writeRental(fields: object): Promise<DocumentReference> {
@@ -81,19 +89,25 @@ interface Accepted {
  * An ACCEPTED rental from [startDate] to [END] at 15 PP with its 40 PP deposit held: both wallets,
  * the `deposit_held_<id>` and `rental_price_held_<id>` rows, both handover codes and their hashes,
  * the offer's addresses, and a listing that books its days and another range. Both participants
- * read the chat before. Overridden by [fields]; [borrowerWallet] replaces the borrower's balances.
+ * read the chat before. Overridden by [fields]; [borrowerWallet] replaces the borrower's balances;
+ * [priceHeld], [depositHeld] and [withListing] false leave out the price row, the deposit row and
+ * the listing.
  */
 async function accepted({
   startDate = PICKUP,
   fields = {},
   borrowerWallet = BORROWER_WALLET,
   priceHeld = true,
+  depositHeld = true,
+  withListing = true,
 } = {}): Promise<Accepted> {
   const who = people();
   const listingId = randomUUID();
   const listing = db.doc(`listings/${listingId}`);
   created.push(listing);
-  await listing.set({ bookedRanges: [{ start: startDate, end: END }, OTHER_RANGE] });
+  if (withListing) {
+    await listing.set({ bookedRanges: [{ start: startDate, end: END }, OTHER_RANGE] });
+  }
   await fund(who.borrower, borrowerWallet);
   await fund(who.lender, LENDER_WALLET);
   const ref = await writeRental({
@@ -116,9 +130,11 @@ async function accepted({
   await ref.collection("handoverCodes").doc("RETURN").set({ code: "return-secret" });
   await ref.collection("private").doc("addresses").set({ pickup: "Rolex", dropOff: "BC" });
   const transactions = db.collection(`wallets/${who.borrower}/transactions`);
-  await transactions
-    .doc(`deposit_held_${ref.id}`)
-    .set({ type: "DEPOSIT_HELD", amount: -40, itemTitle: "Camping tent" });
+  if (depositHeld) {
+    await transactions
+      .doc(`deposit_held_${ref.id}`)
+      .set({ type: "DEPOSIT_HELD", amount: -40, itemTitle: "Camping tent" });
+  }
   if (priceHeld) {
     await transactions
       .doc(`rental_price_held_${ref.id}`)
@@ -179,6 +195,22 @@ async function expectMissedPickupCancelled({ who, ref, listingId }: Accepted) {
   ]);
 }
 
+/**
+ * Checks that [rental] was cancelled with the price and deposit given back ([borrower] are the
+ * borrower's balances then), the lender unpaid and no missed-pickup flag.
+ */
+async function expectRefunded({ who, ref }: Accepted, borrower: object) {
+  const data = (await ref.get()).data();
+  expect(data?.status).toBe(CANCELLED);
+  expect(data?.missedPickup).toBeUndefined();
+  expect(await messages(ref)).toEqual([
+    expect.objectContaining({ text: MISSED_PICKUP_REFUND_TEXT, type: "SYSTEM" }),
+  ]);
+  expect(await wallet(who.borrower)).toEqual(borrower);
+  expect(await wallet(who.lender)).toEqual(LENDER_WALLET);
+  expect(await rows(who.lender)).toEqual([]);
+}
+
 /** Checks that [rental] is still as [accepted] wrote it. */
 async function expectUntouched({ who, ref, listingId }: Accepted) {
   const data = (await ref.get()).data();
@@ -213,7 +245,7 @@ describe("cancelMissedPickups", () => {
   it("cancels a missed pickup, pays the lender the price and gives the deposit back", async () => {
     const rental = await accepted();
 
-    expect(await cancelMissedPickups(db, MISSED)).toEqual({ done: 1, failed: 0 });
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
 
     await expectMissedPickupCancelled(rental);
   });
@@ -221,7 +253,7 @@ describe("cancelMissedPickups", () => {
   it("leaves the rental alone while a pickup scanned offline can still sync", async () => {
     const rental = await accepted();
 
-    expect(await cancelMissedPickups(db, SYNC_DAY_LAST_SECOND)).toEqual({ done: 0, failed: 0 });
+    expect(await sweep(SYNC_DAY_LAST_SECOND)).toEqual({ done: 0, failed: 0 });
 
     await expectUntouched(rental);
   });
@@ -240,7 +272,7 @@ describe("cancelMissedPickups", () => {
         deposit: 30,
       });
 
-      expect(await cancelMissedPickups(db, MISSED)).toEqual({ done: 0, failed: 0 });
+      expect(await sweep(MISSED)).toEqual({ done: 0, failed: 0 });
 
       await expectUntouched(rental);
     });
@@ -256,7 +288,7 @@ describe("cancelMissedPickups", () => {
       endDate: END,
     });
 
-    expect(await cancelMissedPickups(db, MISSED)).toEqual({ done: 0, failed: 0 });
+    expect(await sweep(MISSED)).toEqual({ done: 0, failed: 0 });
 
     expect((await ref.get()).get("status")).toBe("ACTIVE");
   });
@@ -264,9 +296,9 @@ describe("cancelMissedPickups", () => {
   it("cancels and pays once when it runs again", async () => {
     const rental = await accepted();
 
-    expect(await cancelMissedPickups(db, MISSED)).toEqual({ done: 1, failed: 0 });
-    expect(await cancelMissedPickups(db, LATER)).toEqual({ done: 0, failed: 0 });
-    expect(await cancelMissedPickup(rental.ref, LATER)).toBe(false);
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
+    expect(await sweep(LATER)).toEqual({ done: 0, failed: 0 });
+    expect(await cancelMissedPickup(rental.ref, LATER, CHARGED_FROM)).toBe(false);
 
     await expectMissedPickupCancelled(rental);
   });
@@ -277,7 +309,7 @@ describe("cancelMissedPickups", () => {
       borrowerWallet: { available: 25, heldAsDeposits: 40, heldForRentals: 0 },
     });
 
-    expect(await cancelMissedPickups(db, MISSED)).toEqual({ done: 1, failed: 0 });
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
 
     expect(await wallet(rental.who.borrower)).toEqual({
       available: 50,
@@ -297,7 +329,7 @@ describe("cancelMissedPickups", () => {
       borrowerWallet: { available: 10, heldAsDeposits: 40, heldForRentals: 5 },
     });
 
-    expect(await cancelMissedPickups(db, MISSED)).toEqual({ done: 0, failed: 1 });
+    expect(await sweep(MISSED)).toEqual({ done: 0, failed: 1 });
 
     expect((await rental.ref.get()).get("status")).toBe("ACCEPTED");
     expect(await wallet(rental.who.lender)).toEqual(LENDER_WALLET);
@@ -307,13 +339,113 @@ describe("cancelMissedPickups", () => {
     );
   });
 
+  it("cancels without paying the lender a price never held that the borrower cannot pay", async () => {
+    const rental = await accepted({
+      priceHeld: false,
+      borrowerWallet: { available: 5, heldAsDeposits: 40, heldForRentals: 0 },
+    });
+
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
+
+    await expectRefunded(rental, { available: 45, heldAsDeposits: 0, heldForRentals: 0 });
+    expect(logger.warn).toHaveBeenCalledWith("Missed pickup cancelled without paying the lender", {
+      rentalId: rental.ref.id,
+    });
+  });
+
+  it("pays the lender once when their row already exists", async () => {
+    const rental = await accepted({
+      borrowerWallet: { available: 10, heldAsDeposits: 40, heldForRentals: 0 },
+    });
+    await fund(rental.who.lender, { ...LENDER_WALLET, available: 22 });
+    await db
+      .doc(`wallets/${rental.who.lender}/transactions/rental_payment_${rental.ref.id}`)
+      .set({ type: "RENTAL_PAYMENT", amount: 15, itemTitle: "Camping tent" });
+
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
+
+    await expectMissedPickupCancelled(rental);
+  });
+
+  it("pays the lender and moves no deposit when none was held", async () => {
+    const rental = await accepted({
+      depositHeld: false,
+      borrowerWallet: { available: 10, heldAsDeposits: 0, heldForRentals: 15 },
+    });
+
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
+
+    expect((await rental.ref.get()).get("missedPickup")).toBe(true);
+    expect(await wallet(rental.who.borrower)).toEqual({
+      available: 10,
+      heldAsDeposits: 0,
+      heldForRentals: 0,
+    });
+    expect(await wallet(rental.who.lender)).toEqual({ ...LENDER_WALLET, available: 22 });
+  });
+
+  it("still cancels and pays when the listing was deleted", async () => {
+    const rental = await accepted({ withListing: false });
+
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
+
+    expect((await rental.ref.get()).get("missedPickup")).toBe(true);
+    expect(await exists(db.doc(`listings/${rental.listingId}`))).toBe(false);
+    expect(await wallet(rental.who.lender)).toEqual({ ...LENDER_WALLET, available: 22 });
+  });
+
+  it("charges the rental when only a later rental of the listing has the item", async () => {
+    const rental = await accepted();
+    const next = people();
+    // A one-day rental's successor may start two days later and be picked up before this run.
+    await writeRental({
+      ownerId: next.lender,
+      borrowerId: next.borrower,
+      status: "ACTIVE",
+      listingId: rental.listingId,
+      startDate: "1999-12-12",
+      endDate: "1999-12-13",
+      deposit: 30,
+    });
+
+    expect(await sweep(MISSED)).toEqual({ done: 1, failed: 0 });
+
+    await expectMissedPickupCancelled(rental);
+  });
+
+  it("gives everything back for a pickup day before the cutoff", async () => {
+    const rental = await accepted();
+
+    // The real cutoff, long after this rental's pickup day.
+    expect(await cancelMissedPickup(rental.ref, MISSED)).toBe(true);
+
+    await expectRefunded(rental, { available: 65, heldAsDeposits: 0, heldForRentals: 0 });
+  });
+
+  it("charges from the cutoff day on, and gives back before it", async () => {
+    const before = await accepted({ startDate: "1999-12-09" });
+    const onTheDay = await accepted();
+
+    expect(await cancelMissedPickups(db, MISSED, PICKUP)).toEqual({ done: 2, failed: 0 });
+
+    await expectRefunded(before, { available: 65, heldAsDeposits: 0, heldForRentals: 0 });
+    await expectMissedPickupCancelled(onTheDay);
+  });
+
   it("hands each due rental to the given cancel", async () => {
     const rental = await accepted();
     const cancel = jest.fn().mockResolvedValue(true);
 
-    expect(await cancelMissedPickups(db, MISSED, cancel)).toEqual({ done: 1, failed: 0 });
+    expect(await cancelMissedPickups(db, MISSED, CHARGED_FROM, cancel)).toEqual({
+      done: 1,
+      failed: 0,
+    });
 
-    expect(cancel).toHaveBeenCalledWith(expect.objectContaining({ id: rental.ref.id }), MISSED);
+    expect(cancel).toHaveBeenCalledWith(
+      expect.objectContaining({ id: rental.ref.id }),
+      MISSED,
+      CHARGED_FROM,
+    );
   });
 });
 
@@ -325,7 +457,9 @@ describe("autoCancelRentals, missed pickups", () => {
     const sweep = jest.spyOn(missedPickup, "cancelMissedPickups").mockResolvedValueOnce(missed);
     try {
       await autoCancelRentals.run({} as never);
-      expect(sweep).toHaveBeenCalledWith(db, expect.any(Date));
+      // The item-not-back cancel first, at the same time: a rental it refunds is never charged.
+      expect(blocked.mock.invocationCallOrder[0]).toBeLessThan(sweep.mock.invocationCallOrder[0]);
+      expect(sweep).toHaveBeenCalledWith(db, blocked.mock.calls[0][1]);
     } finally {
       blocked.mockRestore();
       sweep.mockRestore();

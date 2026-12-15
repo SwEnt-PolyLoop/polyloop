@@ -138,8 +138,9 @@ async function previous(listingId: string, status: string): Promise<DocumentRefe
     borrowerId: who.borrower,
     status,
     listingId,
-    startDate: "2001-12-01",
-    endDate: "2001-12-08",
+    // Before both pickup days, winter and summer: only an earlier rental blocks the item.
+    startDate: "2001-07-01",
+    endDate: "2001-07-08",
     deposit: 30,
   });
 }
@@ -274,6 +275,37 @@ describe("autoCancelBlockedRentals", () => {
     expect(await autoCancelBlockedRentals(db, NOON)).toEqual({ done: 0, failed: 0 });
 
     await expectUntouched(rental);
+  });
+
+  it("leaves the rental alone when only a later rental of the listing has its item out", async () => {
+    const rental = await accepted();
+    const next = people();
+    await writeRental({
+      ownerId: next.lender,
+      borrowerId: next.borrower,
+      status: "ACTIVE",
+      listingId: rental.listingId,
+      startDate: END,
+      endDate: "2001-12-14",
+      deposit: 30,
+    });
+
+    expect(await autoCancelBlockedRentals(db, DAY_AFTER)).toEqual({ done: 0, failed: 0 });
+
+    await expectUntouched(rental);
+  });
+
+  it("cancels the rental when a previous rental with no valid start date has its item out", async () => {
+    const rental = await accepted();
+    const before = people();
+    await writeRental({
+      ownerId: before.lender,
+      borrowerId: before.borrower,
+      status: "ACTIVE",
+      listingId: rental.listingId,
+    });
+
+    expect(await autoCancelBlockedRentals(db, NOON)).toEqual({ done: 1, failed: 0 });
   });
 
   it("leaves the rental alone when only rentals of another listing have their item out", async () => {
