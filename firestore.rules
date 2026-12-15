@@ -251,7 +251,8 @@ service cloud.firestore {
 
       // Only the requestRental Cloud Function creates a rental. The participants may only update the
       // chat preview (#101) and the time they last opened the chat (#181), which the app saves by
-      // itself.
+      // itself. Everything else, the status, money and the missed-pickup flag included, is
+      // written by Cloud Functions only.
       allow update: if isVerifiedEpfl()
           && request.auth.uid in resource.data.participants
           && changedKeys().size() > 0

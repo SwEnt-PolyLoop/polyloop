@@ -160,7 +160,8 @@ internal fun AcceptedRental(
  * bottom button. Once cancelled, the status card gives the cancel day and says that the rental
  * price, and the deposit if there was one, are given back; once declined, it says only that the
  * request was declined, with no date. The details show the price as returned and the deposit as
- * released, with no deposit row when it is 0.
+ * released, with no deposit row when it is 0. A missed pickup (cancelled because nobody picked the
+ * item up) says instead that the price went to the lender, and shows it as paid to the lender.
  */
 @Composable
 internal fun EndedRental(
@@ -190,13 +191,16 @@ internal fun EndedRental(
           stringResource(
               when {
                 !isCancelled -> R.string.rental_detail_declined_body
+                uiState.missedPickup -> R.string.rental_detail_missed_pickup_body
                 // A rental cancelled while requested had no deposit yet; one cancelled once
                 // accepted with a deposit of 0 (unknown) has none to show either.
                 uiState.deposit > 0 -> R.string.rental_detail_cancelled_body
                 else -> R.string.rental_detail_cancelled_body_no_deposit
               }
           ),
-      priceText = R.string.rental_detail_price_returned,
+      priceText =
+          if (isCancelled && uiState.missedPickup) R.string.rental_detail_price_paid_to_lender
+          else R.string.rental_detail_price_returned,
       depositRows = {
         // No row for a deposit of 0: none was held, or it is unknown. A declined rental never had
         // its deposit held, so today it never shows the row.
