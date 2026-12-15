@@ -4,6 +4,7 @@ package com.swent.polyloop.ui.rentaldetail
 
 import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.profile.REVIEW_STARS
+import com.swent.polyloop.model.profile.Review
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,7 +98,7 @@ internal class ReviewPromptController(
     reviewRead?.cancel()
     if (isReviewSent) return
     reviewRead = scope.launch {
-      val review =
+      val review: Review? =
           profileRepository.getReview(otherUid, rentalId).getOrElse {
             hasReviewReadFailed = true
             return@launch
