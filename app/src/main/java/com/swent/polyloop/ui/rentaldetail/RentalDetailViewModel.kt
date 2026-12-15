@@ -46,12 +46,12 @@ import kotlinx.coroutines.launch
  * ([onScreenResumed]), and an unknown date when the phone comes back online. A requested, accepted,
  * active or overdue rental whose listing could not be read (e.g. opened offline, listing not
  * cached) reads it again when the phone comes back online, to fill the suggested deposit and the
- * map points. The offer shows as
- * expired once it expires by [clock], checked again each time the screen comes back. For a closed
- * or lost rental, it also reads from [profileRepository] whether the user already rated the other
- * person (again when the phone comes back online, if the read failed), and if not, prompts them to
- * ([submitReview]); "Later" ([closeReviewPrompt]) closes the prompt for as long as this ViewModel
- * lives, that is until Rental detail is opened again from another screen.
+ * map points. The offer shows as expired once it expires by [clock], checked again each time the
+ * screen comes back. For a closed or lost rental, it also reads from [profileRepository] whether
+ * the user already rated the other person (again when the phone comes back online, if the read
+ * failed), and if not, prompts them to ([submitReview]); "Later" ([closeReviewPrompt]) closes the
+ * prompt for as long as this ViewModel lives, that is until Rental detail is opened again from
+ * another screen.
  */
 class RentalDetailViewModel(
     private val rentalId: String,
