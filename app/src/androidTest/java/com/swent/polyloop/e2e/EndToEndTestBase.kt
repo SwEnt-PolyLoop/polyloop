@@ -148,7 +148,8 @@ abstract class EndToEndTestBase {
 
   @Before
   fun setUpEndToEnd() {
-    FirebaseEmulator.connect()
+    // End-to-end tests call Cloud Functions, so they need the Functions emulator too.
+    FirebaseEmulator.connect(withFunctions = true)
     // A session kept by an earlier test would skip the Sign-up / login screen.
     Firebase.auth.signOut()
     RepositoryProvider.reset()
@@ -476,10 +477,11 @@ abstract class EndToEndTestBase {
 
   /**
    * Waits until no node matches [matcher] on a screen that is shown: while the activity is paused
-   * there is no screen at all, which would otherwise pass for no such node (#196).
+   * there is no screen at all, which would otherwise pass for no such node (#196). After a Cloud
+   * Function call, pass [FUNCTION_TIMEOUT_MS] as [timeoutMillis].
    */
-  protected fun waitForNone(matcher: SemanticsMatcher) {
-    composeTestRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
+  protected fun waitForNone(matcher: SemanticsMatcher, timeoutMillis: Long = TIMEOUT_MS) {
+    composeTestRule.waitUntil(timeoutMillis = timeoutMillis) {
       composeTestRule.hasScreen() &&
           composeTestRule
               .onAllNodes(matcher, useUnmergedTree = true)

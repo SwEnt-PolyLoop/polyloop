@@ -8,9 +8,11 @@ import com.swent.polyloop.utils.FirebaseEmulator.FIRESTORE_PORT
 import com.swent.polyloop.utils.FirebaseEmulator.FUNCTIONS_PORT
 import com.swent.polyloop.utils.FirebaseEmulator.NOT_RUNNING
 import com.swent.polyloop.utils.FirebaseEmulator.PAUSE_MS
+import com.swent.polyloop.utils.FirebaseEmulator.PORTS
 import com.swent.polyloop.utils.FirebaseEmulator.STORAGE_PORT
 import com.swent.polyloop.utils.FirebaseEmulator.TRIES
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,11 +40,26 @@ class FirebaseEmulatorTest {
         },
         pause = { pauses += it },
     )
-    assertEquals(
-        listOf(AUTH_PORT, AUTH_PORT, AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT, FUNCTIONS_PORT),
-        tries,
-    )
+    assertEquals(listOf(AUTH_PORT, AUTH_PORT, AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT), tries)
     assertEquals(List(2) { PAUSE_MS }, pauses)
+  }
+
+  @Test
+  fun theFunctionsEmulatorIsCheckedOnlyWhenAsked() {
+    val up: (Int) -> Boolean = { port ->
+      tries += port
+      true
+    }
+    // By default, as for the rules and repository tests: no Functions emulator needed.
+    FirebaseEmulator.requireRunning(isUp = up, pause = { pauses += it })
+    assertEquals(PORTS, tries)
+    assertFalse(FUNCTIONS_PORT in tries)
+
+    // As for the end-to-end tests, which call Functions.
+    tries.clear()
+    FirebaseEmulator.requireRunning(ports = PORTS + FUNCTIONS_PORT, isUp = up)
+    assertEquals(listOf(AUTH_PORT, FIRESTORE_PORT, STORAGE_PORT, FUNCTIONS_PORT), tries)
+    assertEquals(emptyList<Long>(), pauses)
   }
 
   @Test
