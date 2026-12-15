@@ -5,6 +5,7 @@ import { Firestore, getFirestore } from "firebase-admin/firestore";
 import { codeFingerprint } from "../../src/handover/handoverCode";
 import {
   ALREADY_RETURNED_STATUSES,
+  NOT_PICKUP_DAY,
   WRONG_CODE,
   confirmPickup,
   confirmReturn,
@@ -12,6 +13,7 @@ import {
   isReturnDay,
 } from "../../src/handover/handover";
 import { RENTAL_CHANGED } from "../../src/shared/rentalRules";
+import { INSUFFICIENT_FUNDS } from "../../src/wallet/wallet";
 import { hasSeenLastMessage } from "../fixtures/readTimes";
 import {
   People,
@@ -233,15 +235,15 @@ describe("paying the lender at pickup", () => {
 });
 
 describe("refusing a pickup", () => {
-  it("refuses a pickup whose price neither the held price nor available covers", async () => {
+  it("refuses a pickup whose price nothing covers with INSUFFICIENT_FUNDS", async () => {
     const who = people();
     const id = await accepted(who, {}, false);
     await fund(who.borrower, { available: 14, heldForRentals: 0 });
 
-    const error = await confirmPickup(db, who.borrower, scan(id), NOW).catch((e) => e);
-
-    expect(error).toMatchObject({ code: "failed-precondition" });
-    expect(error.details).toBeUndefined();
+    await expect(confirmPickup(db, who.borrower, scan(id), NOW)).rejects.toMatchObject({
+      code: "failed-precondition",
+      details: { reason: INSUFFICIENT_FUNDS },
+    });
     await expectUnchanged(id);
     expect(await wallet(who.borrower)).toEqual({ available: 14, heldForRentals: 0 });
     expect(await wallet(who.lender)).toBeUndefined();
@@ -285,14 +287,15 @@ describe("refusing a pickup", () => {
     }
   });
 
-  it("refuses a scan outside the pickup day, with no reason", async () => {
+  it("refuses a scan outside the pickup day with NOT_PICKUP_DAY", async () => {
     const who = people();
     const id = await accepted(who);
 
     for (const day of ["2026-11-30T12:00:00Z", "2026-12-02T12:00:00Z"]) {
-      const error = await confirmPickup(db, who.borrower, scan(id), new Date(day)).catch((e) => e);
-      expect(error).toMatchObject({ code: "failed-precondition" });
-      expect(error.details).toBeUndefined();
+      await expect(confirmPickup(db, who.borrower, scan(id), new Date(day))).rejects.toMatchObject({
+        code: "failed-precondition",
+        details: { reason: NOT_PICKUP_DAY },
+      });
     }
     await expectUnchanged(id);
   });

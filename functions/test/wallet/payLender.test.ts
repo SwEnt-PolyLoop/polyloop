@@ -15,6 +15,7 @@ import {
   wallet,
 } from "../fixtures/walletFixtures";
 import { PAID_STATUSES } from "../../src/wallet/payLender";
+import { INSUFFICIENT_FUNDS } from "../../src/wallet/wallet";
 
 // Firebase loads this ES module to verify tokens, which Jest cannot load; `run` skips that step.
 jest.mock("jose", () => ({}));
@@ -279,7 +280,7 @@ describe("when it refuses", () => {
 
     await expect(payLender.run(asUser(who.borrower, { rentalId: id }))).rejects.toMatchObject({
       code: "failed-precondition",
-      message: expect.stringContaining("Insufficient funds"),
+      details: { reason: INSUFFICIENT_FUNDS },
     });
 
     expect(await wallet(who.borrower)).toEqual({ available: 14, heldForRentals: 14 });

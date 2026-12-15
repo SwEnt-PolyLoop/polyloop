@@ -34,6 +34,12 @@ import { readDepositSettlement, writeDepositSettlement } from "../wallet/wallet"
 export const WRONG_CODE = "WRONG_CODE";
 
 /**
+ * The reason (`details.reason`) of a refused pickup scan that is not on the rental's first day in
+ * Zurich, read by the app. A price the borrower cannot pay is `INSUFFICIENT_FUNDS` (wallet.ts).
+ */
+export const NOT_PICKUP_DAY = "NOT_PICKUP_DAY";
+
+/**
  * The statuses a rental reaches only once its item is back: a return scan on one of them was
  * already confirmed, so it succeeds and changes nothing.
  */
@@ -128,8 +134,9 @@ export function isReturnDay(today: string, endDate: unknown): boolean {
  * same transaction, so it can still be given back.
  *
  * @throws RequestError `not-found`; `permission-denied` (not the borrower); `failed-precondition`
- *   with the reason `RENTAL_CHANGED` (no longer ACCEPTED, e.g. cancelled) or `WRONG_CODE`, or with
- *   no reason outside the pickup day or when the rental price is not held; `internal` for a rental
+ *   with the reason `RENTAL_CHANGED` (no longer ACCEPTED, e.g. cancelled), [NOT_PICKUP_DAY]
+ *   (outside the pickup day), `WRONG_CODE`, or `INSUFFICIENT_FUNDS` (the rental price is not held
+ *   and `available` does not cover it); `internal` for a rental
  *   with no valid borrower, lender or price. Nothing is written then.
  */
 export async function confirmPickup(
@@ -155,7 +162,9 @@ export async function confirmPickup(
       });
     }
     if (!isPickupOnTime(rental.startDate, now, scan.scannedAt)) {
-      throw new RequestError("failed-precondition", "The pickup is on the rental's first day.");
+      throw new RequestError("failed-precondition", "The pickup is on the rental's first day.", {
+        reason: NOT_PICKUP_DAY,
+      });
     }
     const code = (await tx.get(codeRef)).get("code");
     if (!isSameCode(scan.code, code)) {
