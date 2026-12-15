@@ -181,6 +181,8 @@ private fun ColumnScope.ScanMessage(uiState: HandoverUiState, onRetry: () -> Uni
         Message(wrongCodeMessage(uiState.otherPersonName), red)
     uiState.scanError == ScanError.NOT_SENT ->
         Message(stringResource(R.string.handover_scan_not_sent), red)
+    uiState.scanError == ScanError.NOT_PICKUP_DAY ->
+        Message(stringResource(R.string.handover_scan_pickup_day_over), red)
     uiState.scanError == ScanError.REFUSED ->
         Message(
             phaseString(

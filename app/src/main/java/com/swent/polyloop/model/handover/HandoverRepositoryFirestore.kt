@@ -249,6 +249,7 @@ class HandoverRepositoryFirestore(
       when (refusalReason(error)) {
         WRONG_CODE -> WrongCodeException()
         RENTAL_CHANGED -> RentalChangedException()
+        NOT_PICKUP_DAY -> NotPickupDayException()
         else ->
             ScanRefusedException().takeIf {
               (error as? FirebaseFunctionsException)?.code in REFUSAL_CODES
@@ -284,6 +285,9 @@ class HandoverRepositoryFirestore(
 
     // The reason of a refusal by `confirmHandover` for a wrong code (see `refusalReason`).
     const val WRONG_CODE = "WRONG_CODE"
+
+    // The reason of a refusal by `confirmHandover` for a pickup scan outside the pickup day.
+    const val NOT_PICKUP_DAY = "NOT_PICKUP_DAY"
 
     /** The codes of a refusal by `confirmHandover`'s checks, which sending again would not fix. */
     val REFUSAL_CODES =

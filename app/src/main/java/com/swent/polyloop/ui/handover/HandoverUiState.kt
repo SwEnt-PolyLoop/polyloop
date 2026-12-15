@@ -14,9 +14,15 @@ enum class ScanError {
   /** The scan could not be sent (e.g. the connection dropped); scanning again sends it again. */
   NOT_SENT,
   /**
-   * The server refused the scan for a reason it does not name (e.g. not the pickup day, or before
-   * the return day, by its clock, or the price cannot be paid at pickup); scanning again only helps
-   * once that is fixed.
+   * The server refused the pickup scan: it is not the pickup day by its clock. Scan is only
+   * possible on that day, so the day ended before the server got the scan (sent across midnight, or
+   * queued too long), and the pickup can no longer be confirmed.
+   */
+  NOT_PICKUP_DAY,
+  /**
+   * The server refused the scan for a reason it does not name (e.g. before the return day, by its
+   * clock, or, at pickup, a price that cannot be paid for a rental sent before requests held their
+   * price); scanning again only helps once that is fixed.
    */
   REFUSED,
   /** The rental can no longer take the scan, e.g. it was cancelled meanwhile. */

@@ -17,6 +17,7 @@ import {
   hasTransaction,
   readWallet,
   rentalHeldRowId,
+  requireFunds,
   writeWallet,
 } from "./wallet";
 
@@ -53,10 +54,10 @@ export const PAID_STATUSES = [
  * @param callerId the caller, who must be the rental's borrower or its lender.
  * @param rentalId the rental to pay.
  * @throws RequestError `not-found`, `permission-denied` (not the borrower or the lender),
- *   `failed-precondition` (no row yet and the rental is not picked up, or neither the borrower's
- *   `heldForRentals` nor their `available` covers the price) or `internal` (the rental has no
- *   valid borrower or lender, the same one for both, or, with no row yet, no valid price). Nothing
- *   is written then.
+ *   `failed-precondition` (no row yet and the rental is not picked up, or, with the reason
+ *   `INSUFFICIENT_FUNDS`, neither the borrower's `heldForRentals` nor their `available` covers the
+ *   price) or `internal` (the rental has no valid borrower or lender, the same one for both, or,
+ *   with no row yet, no valid price). Nothing is written then.
  */
 export async function payRentalLender(
   db: Firestore,
@@ -121,8 +122,8 @@ export function isLenderPaid(
  * @param rentalId the rental's id, which names the row of its held price.
  * @returns what the payment moves, for [writeLenderPayment].
  * @throws RequestError `internal` for a missing or invalid price, or a held price that
- *   `heldForRentals` no longer covers (the stored data is broken); `failed-precondition` when an
- *   unheld price is above `available`.
+ *   `heldForRentals` no longer covers (the stored data is broken); `failed-precondition` with the
+ *   reason `INSUFFICIENT_FUNDS` when an unheld price is above `available`.
  */
 export async function readLenderPayment(
   tx: Transaction,
@@ -138,9 +139,7 @@ export async function readLenderPayment(
     // Paying anyway would make heldForRentals negative, or create PolyPoints.
     throw new RequestError("internal", "The held rental price does not cover the payment.");
   }
-  if (!fromHeld && borrower.available < price) {
-    throw new RequestError("failed-precondition", "Insufficient funds to pay the rental price.");
-  }
+  if (!fromHeld) requireFunds(borrower, price, "Insufficient funds to pay the rental price.");
   const lender = await readWallet(tx, db, parties.lenderId);
   const itemTitle = listingTitleOf(rental);
   return { ...parties, price, itemTitle, borrower, lender, fromHeld };

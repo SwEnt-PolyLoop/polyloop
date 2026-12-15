@@ -119,8 +119,14 @@ class WrongCodeException : IllegalArgumentException("This is not the code of thi
 class RentalChangedException : IllegalStateException("The rental changed")
 
 /**
- * Thrown when the server refuses the scan for a reason it does not name, e.g. it is not the pickup
- * day by the server's clock or the borrower cannot pay the rental price: sending it again as it is
- * would be refused again.
+ * Thrown when the server refuses a pickup scan because it is not the rental's first day. Scan is
+ * only possible on that day, so the day ended before the server got the scan.
+ */
+class NotPickupDayException : IllegalStateException("Today is not the pickup day")
+
+/**
+ * Thrown when the server refuses the scan for a reason it does not name, e.g. before the return day
+ * by the server's clock, or, at pickup, a price the borrower cannot pay (only for a rental sent
+ * before requests held their price): sending it again as it is would be refused again.
  */
 class ScanRefusedException : IllegalStateException("The server refused the scan")

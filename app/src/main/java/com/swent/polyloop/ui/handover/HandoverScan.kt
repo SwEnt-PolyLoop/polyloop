@@ -5,6 +5,7 @@ package com.swent.polyloop.ui.handover
 import com.swent.polyloop.model.handover.HandoverCode
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverRepository
+import com.swent.polyloop.model.handover.NotPickupDayException
 import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.handover.ScanRefusedException
 import com.swent.polyloop.model.handover.WrongCodeException
@@ -128,6 +129,7 @@ internal class HandoverScan(
       when (failure) {
         is WrongCodeException -> ScanError.WRONG_CODE
         is RentalChangedException -> ScanError.RENTAL_CHANGED
+        is NotPickupDayException -> ScanError.NOT_PICKUP_DAY
         is ScanRefusedException -> ScanError.REFUSED
         else -> ScanError.NOT_SENT
       }

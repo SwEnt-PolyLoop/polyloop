@@ -92,6 +92,11 @@ describe("confirmHandover", () => {
       confirmHandover.run(asUser(who.borrower, { rentalId: id, phase: "PICKUP", code: "nope" })),
     ).rejects.toMatchObject({ code: "failed-precondition", details: { reason: "WRONG_CODE" } });
 
+    await db.doc(`rentals/${id}`).update({ startDate: "2020-01-01" });
+    await expect(
+      confirmHandover.run(asUser(who.borrower, { rentalId: id, phase: "PICKUP", code: CODE })),
+    ).rejects.toMatchObject({ code: "failed-precondition", details: { reason: "NOT_PICKUP_DAY" } });
+
     await db.doc(`rentals/${id}`).update({ status: "CANCELLED" });
     await expect(
       confirmHandover.run(asUser(who.borrower, { rentalId: id, phase: "PICKUP", code: CODE })),

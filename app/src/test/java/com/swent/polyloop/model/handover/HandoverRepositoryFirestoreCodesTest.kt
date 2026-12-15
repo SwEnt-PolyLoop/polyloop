@@ -173,15 +173,20 @@ class HandoverRepositoryFirestoreCodesTest {
 
     refusedWith(mapOf("reason" to "RENTAL_CHANGED"))
     assertTrue(scanError() is RentalChangedException)
+
+    refusedWith(mapOf("reason" to "NOT_PICKUP_DAY"))
+    assertTrue(scanError() is NotPickupDayException)
   }
 
   @Test
   fun otherRefusalsAreRefusedScans() = runTest {
-    // E.g. not the pickup day or the price cannot be paid (no reason), or not the borrower.
+    // E.g. before the return day (no reason), a price that a rental sent before requests held
+    // their price cannot pay, or not the borrower.
     for (refusal in
         listOf(
             refusedWith(details = null),
             refusedWith(mapOf("reason" to "SOMETHING_ELSE")),
+            refusedWith(mapOf("reason" to "INSUFFICIENT_FUNDS")),
             refusedWith(details = "WRONG_CODE"),
             refusedWith(
                 mapOf("reason" to "WRONG_CODE"),
