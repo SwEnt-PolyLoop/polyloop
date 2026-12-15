@@ -25,10 +25,11 @@ export function bucketFiles(): PhotoFiles {
 /**
  * The Storage path in a download URL, such as `listings/abc/0.jpg` in
  * `https://firebasestorage.googleapis.com/v0/b/<bucket>/o/listings%2Fabc%2F0.jpg?alt=media&token=…`
- * (the emulator's URLs have the same `/o/` part), or null for any other text, `""` included.
+ * (the emulator's URLs have the same `/v0/b/<bucket>/o/` part), or null for any other text, `""`
+ * included.
  */
 export function storagePath(url: string): string | null {
-  const encoded = /\/o\/([^?#]+)/.exec(url)?.[1];
+  const encoded = /\/v0\/b\/[^/]+\/o\/([^?#]+)/.exec(url)?.[1];
   if (encoded === undefined) return null;
   try {
     return decodeURIComponent(encoded);
@@ -39,18 +40,21 @@ export function storagePath(url: string): string | null {
 
 /**
  * Deletes the files of the deleted listing [listingId], under `listings/{listingId}/`, except the
- * ones [keptUrls] point to: the covers its rentals still show. It never throws, as the listing is
- * already deleted: a folder that cannot be listed, or a file that cannot be deleted, is logged and
- * left in Storage, and the other files are still deleted.
+ * ones [keptUrls] point to: the covers its rentals still show. Photos stored before that folder
+ * existed, in `listing_images/`, are left. It never throws, as the listing is already deleted:
+ * Storage that cannot be reached ([openFiles] fails), a folder that cannot be listed, or a file
+ * that cannot be deleted, is logged and left, and the other files are still deleted.
  */
 export async function deleteUnusedPhotos(
-  files: PhotoFiles,
+  openFiles: () => PhotoFiles,
   listingId: string,
   keptUrls: string[],
 ): Promise<void> {
   const kept = new Set(keptUrls.map(storagePath));
+  let files: PhotoFiles;
   let paths: string[];
   try {
+    files = openFiles();
     paths = await files.list(`listings/${listingId}/`);
   } catch (error) {
     logger.error(`Could not list the photos of the deleted listing ${listingId}.`, error);

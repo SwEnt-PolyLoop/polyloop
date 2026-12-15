@@ -6,7 +6,8 @@ import { Firestore, getFirestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions/v2";
 import { deleteListingInTransaction } from "../../src/listing/deleteListing";
 import { deleteListing } from "../../src/index";
-import { PhotoFiles, deleteUnusedPhotos } from "../../src/listing/listingPhotos";
+import * as listingPhotos from "../../src/listing/listingPhotos";
+import { PhotoFiles, deleteUnusedPhotos, storagePath } from "../../src/listing/listingPhotos";
 import { makeOffer } from "../../src/negotiation/negotiation";
 import {
   People,
@@ -216,20 +217,25 @@ describe("the deleted listing's photos", () => {
     // A listing without photos when it was requested.
     await rental(who, "DECLINED", { listingId: id, listingPhotoUrl: "" });
 
-    await deleteUnusedPhotos(files, id, (await remove(who.lender, id)) ?? []);
+    await deleteUnusedPhotos(() => files, id, (await remove(who.lender, id)) ?? []);
 
     expect([...stored].sort()).toEqual([first, edited, other].sort());
   });
 
-  it("a listing without photos or rentals still deletes", async () => {
+  it("are deleted by the call that deleted the listing, and not by a call sent again", async () => {
     const who = people();
     const id = await listing(who.lender);
-    const { files, stored } = fakeFiles([]);
+    const photo = `listings/${id}/0.jpg`;
+    const { files, stored } = fakeFiles([photo]);
+    const bucket = jest.spyOn(listingPhotos, "bucketFiles").mockReturnValue(files);
 
-    await deleteUnusedPhotos(files, id, (await remove(who.lender, id)) ?? []);
-
+    await deleteListing.run(asUser(who.lender, { listingId: id }));
     expect(stored.size).toBe(0);
-    expect(await exists(`listings/${id}`)).toBe(false);
+
+    stored.add(photo); // a new listing's upload, before its document exists
+    await deleteListing.run(asUser(who.lender, { listingId: id }));
+    expect([...stored]).toEqual([photo]);
+    bucket.mockRestore();
   });
 
   it("leaves a file it cannot delete, or a folder it cannot list, and never throws", async () => {
@@ -237,14 +243,33 @@ describe("the deleted listing's photos", () => {
     const refused = "listings/x/0.jpg";
     const { files, stored } = fakeFiles([refused, "listings/x/1.jpg"], [refused]);
 
-    await deleteUnusedPhotos(files, "x", []);
+    await deleteUnusedPhotos(() => files, "x", []);
     expect([...stored]).toEqual([refused]);
 
     files.list = async () => {
       throw new Error("Storage is down");
     };
-    await expect(deleteUnusedPhotos(files, "x", [])).resolves.toBeUndefined();
-    expect(errors).toHaveBeenCalledTimes(2);
+    await expect(deleteUnusedPhotos(() => files, "x", [])).resolves.toBeUndefined();
+    const noBucket = () => {
+      throw new Error("No bucket configured");
+    };
+    await expect(deleteUnusedPhotos(noBucket, "x", [])).resolves.toBeUndefined();
+    expect(errors).toHaveBeenCalledTimes(3);
     errors.mockRestore();
+  });
+});
+
+describe("storagePath", () => {
+  it.each([
+    [
+      "https://firebasestorage.googleapis.com/v0/b/p.appspot.com/o/listings%2Fa%2F0.jpg?alt=media",
+      "listings/a/0.jpg",
+    ],
+    ["http://10.0.2.2:9199/v0/b/demo/o/listings%2Fa%2F0.jpg?alt=media&token=t", "listings/a/0.jpg"],
+    ["", null],
+    ["https://example.com/o/listings%2Fa%2F0.jpg", null],
+    ["http://10.0.2.2:9199/v0/b/demo/o/listings%E0", null],
+  ])("reads %j as %j", (url, path) => {
+    expect(storagePath(url)).toBe(path);
   });
 });

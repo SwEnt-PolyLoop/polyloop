@@ -77,7 +77,7 @@ export const deleteListing = onCall(async (request) => {
     const uid = requireVerifiedEpfl(request.auth);
     const listingId = parseText(asFields(request.data).listingId, "listingId");
     const covers = await deleteListingInTransaction(getFirestore(), uid, listingId);
-    if (covers) await deleteUnusedPhotos(bucketFiles(), listingId, covers);
+    if (covers) await deleteUnusedPhotos(bucketFiles, listingId, covers);
     return {};
   } catch (error) {
     throw toCallableError(error);
