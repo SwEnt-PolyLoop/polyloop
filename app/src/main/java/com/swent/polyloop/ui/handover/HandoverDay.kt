@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
  * reads it again at midnight in Zurich, by the server's time, so a screen left open does not keep
  * yesterday. [elapsedRealtime] (the time since boot, sleep included) tells [retry] whether that
  * midnight passed while the phone slept, which stops the wait. It writes the day into [state], runs
- * in [scope], and calls [onDayRead] after each read.
+ * in [scope], and calls [onDayRead] after each read. Ending the day also clears the scan's message
+ * of that day ([HandoverUiState.scanError]), so a change to the scan's messages must keep this.
  */
 internal class HandoverDay(
     private val scope: CoroutineScope,

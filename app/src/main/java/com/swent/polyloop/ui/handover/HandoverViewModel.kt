@@ -94,8 +94,9 @@ class HandoverViewModel(
   }
 
   /**
-   * Reads the server's day again if it is unknown or over (see [HandoverDay.retry]). Called when
-   * the screen comes back to the front, and from "Retry" on the note.
+   * Reads the server's day again if it is unknown or over, or waits again for its end with the time
+   * really left (see [HandoverDay.retry]). Called when the screen comes back to the front, and from
+   * "Retry" on the note.
    */
   fun retryServerToday() = day.retry()
 
