@@ -292,4 +292,66 @@ class RentalDetailMeetingPointTest {
 
     assertPlaceholderShown("Renens")
   }
+
+  private fun assertCaption(text: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.rental_detail_map_caption, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+        .assertTextEquals(text)
+  }
+
+  private fun assertNoCaption() {
+    composeTestRule
+        .onNodeWithTag(C.Tag.rental_detail_map_caption, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
+  fun acceptedOnlineCaptionsTheMapWithThePickupArea() {
+    setContent(accepted)
+
+    assertCaption("Map of the Ecublens area. Meet at the address below.")
+  }
+
+  @Test
+  fun activeOnlineCaptionsTheMapWithTheDropOffArea() {
+    setContent(active)
+
+    assertCaption("Map of the Renens area. Meet at the address below.")
+  }
+
+  @Test
+  fun aBlankAreaWithAPointCaptionsTheMapAsTheListingsArea() {
+    setContent(accepted.copy(pickupArea = ""))
+
+    assertCaption("Map of the listing's area. Meet at the address below.")
+  }
+
+  @Test
+  fun theMapHasNoCaptionOffline() {
+    setContent(accepted.copy(isOffline = true))
+
+    assertPlaceholderShown("Ecublens")
+    assertNoCaption()
+  }
+
+  @Test
+  fun theMapHasNoCaptionWithoutAPoint() {
+    setContent(active.copy(dropOffPoint = null))
+
+    assertPlaceholderShown("Renens")
+    assertNoCaption()
+  }
+
+  @Test
+  fun aRequestsMapHasNoCaption() {
+    setContent(accepted.copy(status = RentalStatus.REQUESTED))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.rental_detail_pickup_area, useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsDisplayed()
+    assertNoCaption()
+  }
 }

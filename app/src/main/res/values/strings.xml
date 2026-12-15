@@ -514,6 +514,9 @@
     <string name="rental_detail_accepted_deposit_label">Deposit</string>
     <string name="rental_detail_pickup_point_label">PICKUP POINT</string>
     <string name="rental_detail_pickup_map_description">Map of the pickup point\'s area</string>
+    <!-- Under the meeting point's map, e.g. "Map of the Ecublens area. Meet at the address below." -->
+    <string name="rental_detail_map_caption">Map of the %1$s area. Meet at the address below.</string>
+    <string name="rental_detail_map_caption_no_area">Map of the listing\'s area. Meet at the address below.</string>
     <string name="rental_detail_return_address">Drop-off: %1$s</string>
     <string name="rental_detail_address_placeholder">Address not known yet</string>
     <string name="rental_detail_navigate">Navigate</string>
