@@ -242,7 +242,8 @@ internal fun isReviewable(status: RentalStatus?): Boolean =
  * and whether it is being read, and a cancel still running.
  *
  * @param rental the rental just read.
- * @param uid the signed-in user, to tell whether they lend and whether the offer is theirs.
+ * @param uid the signed-in user, to tell whether the offer is theirs.
+ * @param isLender whether the signed-in user owns the item, worked out once in `load()`.
  * @param listing the rental's listing, or null when it is missing or could not be read.
  * @param otherPerson the other participant, for the person card.
  * @param previous the state before this load.
@@ -250,12 +251,13 @@ internal fun isReviewable(status: RentalStatus?): Boolean =
 internal fun loadedUiState(
     rental: Rental,
     uid: String,
+    isLender: Boolean,
     listing: Listing?,
     otherPerson: OtherPerson,
     previous: RentalDetailUiState,
 ): RentalDetailUiState =
     RentalDetailUiState(
-        isLender = uid == rental.ownerId,
+        isLender = isLender,
         itemTitle = rental.listingTitle,
         status = rental.status,
         sentAt = rental.createdAt,

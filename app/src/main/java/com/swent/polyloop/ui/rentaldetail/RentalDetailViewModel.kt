@@ -299,7 +299,7 @@ class RentalDetailViewModel(
               averageRating = profile?.averageRating,
               reviewCount = profile?.reviewCount,
           )
-      _uiState.update { loadedUiState(rental, uid, listing, otherPerson, it) }
+      _uiState.update { loadedUiState(rental, uid, isLender, listing, otherPerson, it) }
       followRental(
           uid,
           otherUid,
