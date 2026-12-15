@@ -8,33 +8,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,21 +28,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -65,23 +41,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swent.polyloop.R
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverPhoto
-import com.swent.polyloop.model.handover.PhotoSync
 import com.swent.polyloop.resources.C
-import com.swent.polyloop.ui.components.ListingPhoto
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PhotoViewer
-import com.swent.polyloop.ui.components.PhotosLoadError
 import com.swent.polyloop.ui.components.conditionPhotoLabel
-import com.swent.polyloop.ui.components.dashedOutline
 import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.createlisting.CameraPermissionMessage
 import com.swent.polyloop.ui.createlisting.PolyLoopCamera
 import com.swent.polyloop.ui.theme.PolyLoopTheme
-import com.swent.polyloop.ui.theme.PositiveGreen
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * The Handover screen of one rental, backed by [viewModel]. An empty tile asks for the camera
@@ -290,256 +260,6 @@ private fun CenteredMessage(@StringRes text: Int, tag: String, modifier: Modifie
   )
 }
 
-/** "Pickup" or "Return" with the role pill on the same row, then the item and the other person. */
-@Composable
-internal fun HandoverHeader(uiState: HandoverUiState) {
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Text(
-          text =
-              stringResource(
-                  if (uiState.phase == HandoverPhase.PICKUP) R.string.handover_pickup_title
-                  else R.string.handover_return_title
-              ),
-          style = MaterialTheme.typography.headlineSmall,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.testTag(C.Tag.handover_title),
-      )
-      RolePill(isLender = uiState.isLender)
-    }
-    Text(
-        text = uiState.itemTitle,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.testTag(C.Tag.handover_item),
-    )
-    Text(
-        text =
-            otherPersonLine(
-                isLender = uiState.isLender,
-                isPickup = uiState.phase == HandoverPhase.PICKUP,
-                name = uiState.otherPersonName,
-            ),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag(C.Tag.handover_other_person),
-    )
-  }
-}
-
-/** "You lend" or "You borrow", in red on a light red pill. */
-@Composable
-private fun RolePill(isLender: Boolean) {
-  val red = MaterialTheme.colorScheme.primary
-  Surface(
-      shape = CircleShape,
-      color = red.copy(alpha = 0.12f),
-      contentColor = red,
-  ) {
-    Text(
-        text =
-            stringResource(
-                if (isLender) R.string.handover_you_lend else R.string.handover_you_borrow
-            ),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        modifier =
-            Modifier.padding(horizontal = 8.dp, vertical = 2.dp).testTag(C.Tag.handover_role_pill),
-    )
-  }
-}
-
-/**
- * Who the item goes to or comes from: at pickup "with <borrower>" for the lender and "from
- * <lender>" for the borrower, at return "from <borrower>" for the lender and "to <lender>" for the
- * borrower, or the other person's role for a blank name.
- */
-@Composable
-private fun otherPersonLine(isLender: Boolean, isPickup: Boolean, name: String): String {
-  val known = name.isNotBlank()
-  return when {
-    isPickup && isLender && known -> stringResource(R.string.handover_with, name)
-    isPickup && isLender -> stringResource(R.string.handover_with_the_borrower)
-    !isPickup && !isLender && known -> stringResource(R.string.handover_to, name)
-    !isPickup && !isLender -> stringResource(R.string.handover_to_the_lender)
-    known -> stringResource(R.string.handover_from, name)
-    isLender -> stringResource(R.string.handover_from_the_borrower)
-    else -> stringResource(R.string.handover_from_the_lender)
-  }
-}
-
-private val TILE_CORNER = 12.dp
-private const val TILES_PER_ROW = 4
-private val PHOTO_TIME = DateTimeFormatter.ofPattern("HH:mm")
-
-/**
- * How many dashed camera tiles follow the [shownCount] photos (uploaded, uploading or failed):
- * enough to reach the 3 needed, and at least one while another photo fits. None outside the
- * handover day, when no photo can be added.
- */
-internal fun emptyTileCount(shownCount: Int, isHandoverDay: Boolean): Int =
-    if (!isHandoverDay || shownCount >= HandoverPhoto.MAX_PHOTOS) 0
-    else maxOf(HandoverPhoto.MIN_PHOTOS - shownCount, 1)
-
-/**
- * The "Condition photos" card: the user's photos, oldest first, the one uploading or whose upload
- * failed, then the dashed camera tiles, and whether enough photos were taken.
- */
-@Composable
-private fun PhotosCard(
-    uiState: HandoverUiState,
-    zone: ZoneId,
-    onAddPhoto: () -> Unit,
-    onRetryUpload: () -> Unit,
-    onPhotoClick: (id: String) -> Unit,
-    onRetryPhotos: () -> Unit,
-) {
-  val photoTiles: List<@Composable () -> Unit> =
-      uiState.photos.map { photo ->
-        { PhotoTile(photo, zone, onClick = { onPhotoClick(photo.id) }) }
-      }
-  val pendingTiles: List<@Composable () -> Unit> = buildList {
-    if (uiState.isUploading) add { UploadingTile() }
-    uiState.failedPhotoUri?.let { add { FailedTile(it, onRetryUpload) } }
-  }
-  val shownCount = photoTiles.size + pendingTiles.size
-  // No camera tile while a photo has failed: it must be uploaded again before the next one.
-  val cameraTileCount =
-      if (uiState.failedPhotoUri != null) 0 else emptyTileCount(shownCount, uiState.isHandoverDay)
-  val emptyTiles: List<@Composable () -> Unit> =
-      List(cameraTileCount) { { EmptyTile(enabled = uiState.canAddPhoto, onClick = onAddPhoto) } }
-  HandoverCard(
-      modifier = Modifier.testTag(C.Tag.handover_photos_card),
-      spacing = dimensionResource(R.dimen.handover_photos_card_spacing),
-  ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-          text = stringResource(R.string.handover_photos_title),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.testTag(C.Tag.handover_photos_title),
-      )
-      Text(
-          text =
-              stringResource(
-                  R.string.handover_photos_range,
-                  HandoverPhoto.MIN_PHOTOS,
-                  HandoverPhoto.MAX_PHOTOS,
-              ),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.handover_photos_range),
-      )
-    }
-    if (uiState.photosFailed) {
-      PhotosLoadError(stringResource(R.string.handover_photos_error), onRetryPhotos)
-    } else {
-      TileGrid(photoTiles + pendingTiles + emptyTiles)
-      if (uiState.isHandoverDay) {
-        val waitsOffline = uiState.isOffline && uiState.photos.any { it.sync == PhotoSync.WAITING }
-        PhotosStatus(uiState.photosNeeded, uiState.phase, waitsOffline)
-      }
-      if (uiState.refusedPhotos > 0) RefusedPhotos(uiState.refusedPhotos)
-    }
-  }
-}
-
-/**
- * A white card with rounded corners holding [content] in a column, its rows [spacing] apart: the
- * photos card here, and the cards of the return check.
- */
-@Composable
-internal fun HandoverCard(
-    modifier: Modifier = Modifier,
-    spacing: Dp = dimensionResource(R.dimen.handover_card_spacing),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-  Surface(
-      shape = RoundedCornerShape(dimensionResource(R.dimen.handover_card_corner)),
-      color = MaterialTheme.colorScheme.surface,
-      modifier = modifier.fillMaxWidth(),
-  ) {
-    Column(
-        modifier = Modifier.padding(dimensionResource(R.dimen.handover_card_padding)),
-        verticalArrangement = Arrangement.spacedBy(spacing),
-    ) {
-      content()
-    }
-  }
-}
-
-/** The text [forReturn] at return, otherwise [pickup]. */
-@Composable
-internal fun phaseString(
-    phase: HandoverPhase?,
-    @StringRes pickup: Int,
-    @StringRes forReturn: Int,
-): String = stringResource(if (phase == HandoverPhase.RETURN) forReturn else pickup)
-
-/**
- * A green check with "Pickup photos done" or "Return photos done" ([phase]), saying they upload
- * once back online when some still wait offline ([waitsOffline]), or a red warning with how many
- * photos are missing.
- */
-@Composable
-private fun PhotosStatus(photosNeeded: Int, phase: HandoverPhase?, waitsOffline: Boolean) {
-  val done = photosNeeded == 0
-  val isPickup = phase == HandoverPhase.PICKUP
-  val doneText =
-      when {
-        waitsOffline && isPickup -> R.string.handover_photos_done_offline
-        waitsOffline -> R.string.handover_return_photos_done_offline
-        isPickup -> R.string.handover_photos_done
-        else -> R.string.handover_return_photos_done
-      }
-  StatusLine(
-      text =
-          if (done) stringResource(doneText)
-          else pluralStringResource(R.plurals.handover_photos_missing, photosNeeded, photosNeeded),
-      icon = if (done) Icons.Default.CheckCircle else Icons.Default.Warning,
-      color = if (done) PositiveGreen else MaterialTheme.colorScheme.error,
-      tag = C.Tag.handover_photos_status,
-  )
-}
-
-/** "1 photo couldn't be saved." in red: [count] photos the server refused, gone from the grid. */
-@Composable
-private fun RefusedPhotos(count: Int) =
-    StatusLine(
-        text = pluralStringResource(R.plurals.handover_photos_refused, count, count),
-        icon = Icons.Default.Info,
-        color = MaterialTheme.colorScheme.error,
-        tag = C.Tag.handover_photos_refused,
-    )
-
-/** One line of the photos card: [icon] then [text], both in [color]; [tag] is the text's tag. */
-@Composable
-private fun StatusLine(text: String, icon: ImageVector, color: Color, tag: String) {
-  Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = color,
-        modifier = Modifier.size(18.dp),
-    )
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = color,
-        modifier = Modifier.testTag(tag),
-    )
-  }
-}
-
 /**
  * "Pickup is on 15 Oct", or "Return is on 18 Oct" before the return day: photos can only be taken
  * on the pickup day, and from the return day on, by the server's clock. When the server's day is
@@ -603,176 +323,6 @@ private val RETURN_DAY_NOTE =
         C.Tag.handover_return_needs_connection,
         C.Tag.handover_return_day_retry,
     )
-
-/** The tile of the photo being uploaded: a spinner in a dashed tile. */
-@Composable
-private fun UploadingTile() {
-  Box(
-      modifier =
-          Modifier.fillMaxSize()
-              .dashedOutline(MaterialTheme.colorScheme.outline, TILE_CORNER)
-              .testTag(C.Tag.handover_uploading),
-      contentAlignment = Alignment.Center,
-  ) {
-    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-  }
-}
-
-/** The photo at [uri] whose upload failed, dimmed with a retry icon; tapping it calls [onRetry]. */
-@Composable
-private fun FailedTile(uri: String, onRetry: () -> Unit) {
-  Box(
-      modifier =
-          Modifier.fillMaxSize()
-              .clip(RoundedCornerShape(TILE_CORNER))
-              .clickable(onClick = onRetry)
-              .testTag(C.Tag.handover_failed_photo),
-      contentAlignment = Alignment.Center,
-  ) {
-    ListingPhoto(url = uri, contentDescription = null, modifier = Modifier.fillMaxSize())
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-    Icon(
-        imageVector = Icons.Default.Refresh,
-        contentDescription = stringResource(R.string.handover_upload_failed),
-        tint = Color.White,
-    )
-  }
-}
-
-/** [tiles] as square tiles, [TILES_PER_ROW] per row; a short last row keeps the same tile size. */
-@Composable
-internal fun TileGrid(tiles: List<@Composable () -> Unit>) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    tiles.chunked(TILES_PER_ROW).forEach { row ->
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        row.forEach { tile -> Box(modifier = Modifier.weight(1f).aspectRatio(1f)) { tile() } }
-        repeat(TILES_PER_ROW - row.size) { Spacer(modifier = Modifier.weight(1f)) }
-      }
-    }
-  }
-}
-
-/**
- * A photo, cropped to fill its tile, with the time it was taken; tapping it calls [onClick]. [tag]
- * is its test tag.
- */
-@Composable
-internal fun PhotoTile(
-    photo: HandoverPhoto,
-    zone: ZoneId,
-    onClick: () -> Unit,
-    tag: String = C.Tag.handover_photo,
-) {
-  val time = PHOTO_TIME.format(photo.takenAt.atZone(zone))
-  Box(
-      modifier =
-          Modifier.fillMaxSize()
-              .clip(RoundedCornerShape(TILE_CORNER))
-              .clickable(onClick = onClick)
-              .testTag(tag)
-  ) {
-    ListingPhoto(
-        url = photo.url,
-        contentDescription =
-            stringResource(
-                if (photo.phase == HandoverPhase.PICKUP) R.string.handover_photo_description
-                else R.string.handover_return_photo_description,
-                time,
-            ),
-        modifier = Modifier.fillMaxSize(),
-    )
-    Text(
-        text = time,
-        style = MaterialTheme.typography.labelSmall,
-        color = Color.White,
-        modifier =
-            Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
-    // In the offline banner's colours, as the photo waits for the connection.
-    if (photo.sync == PhotoSync.WAITING) {
-      Text(
-          text = stringResource(R.string.handover_photo_not_synced),
-          // Smaller than the time below it, so it stays on one line on a 4-per-row tile.
-          style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-          color = MaterialTheme.colorScheme.onTertiaryContainer,
-          maxLines = 1,
-          modifier =
-              Modifier.align(Alignment.TopStart)
-                  .padding(4.dp)
-                  .background(
-                      MaterialTheme.colorScheme.tertiaryContainer,
-                      RoundedCornerShape(4.dp),
-                  )
-                  .padding(horizontal = 4.dp, vertical = 1.dp)
-                  .testTag(C.Tag.handover_photo_not_synced),
-      )
-    }
-  }
-}
-
-/** A dashed tile with a camera icon, which opens the in-app camera when [enabled]. */
-@Composable
-private fun EmptyTile(enabled: Boolean, onClick: () -> Unit) {
-  Box(
-      modifier =
-          Modifier.fillMaxSize()
-              .clip(RoundedCornerShape(TILE_CORNER))
-              .dashedOutline(MaterialTheme.colorScheme.outline, TILE_CORNER)
-              .clickable(enabled = enabled, onClick = onClick)
-              .testTag(C.Tag.handover_add_photo),
-      contentAlignment = Alignment.Center,
-  ) {
-    Icon(
-        painter = painterResource(R.drawable.ic_camera),
-        contentDescription = stringResource(R.string.handover_take_photo),
-        tint = MaterialTheme.colorScheme.primary,
-    )
-  }
-}
-
-/**
- * The deposit held since acceptance, pinned under the scrolling content, then its amount (Figma
- * frames 14 to 17). [isLender] picks the label: true for the lender ("Deposit held"), false for the
- * borrower ("Your deposit, held"), unless [released]: the lender's "Item is fine" was applied,
- * which released it to the borrower ("Deposit released"). The amount is [held], what is left once
- * late fees are taken from [deposit], which is also what goes back. A [deposit] of 0 shows "—": an
- * accepted deposit is at least 1, so 0 means it is not known.
- */
-@Composable
-internal fun DepositFooter(deposit: Int, held: Int, isLender: Boolean, released: Boolean = false) {
-  Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-    Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-          text =
-              stringResource(
-                  when {
-                    released -> R.string.handover_deposit_released
-                    isLender -> R.string.handover_deposit_held_lender
-                    else -> R.string.handover_deposit_held_borrower
-                  }
-              ),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.weight(1f).testTag(C.Tag.handover_deposit_label),
-      )
-      Text(
-          text =
-              if (deposit > 0) stringResource(R.string.handover_deposit_amount, held)
-              else stringResource(R.string.handover_deposit_unknown),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.testTag(C.Tag.handover_deposit),
-      )
-    }
-  }
-}
 
 @Preview(showBackground = true)
 @Composable
