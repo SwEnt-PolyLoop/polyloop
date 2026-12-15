@@ -14,7 +14,6 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
-import com.swent.polyloop.model.firestore.INSUFFICIENT_FUNDS
 import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.refusalReason
@@ -217,5 +216,7 @@ class RentalRepositoryFirestore(
 
     /** A refusal's `details.reason` for days that cannot be requested (`rentalRequest.ts`). */
     private const val DATES_UNAVAILABLE = "DATES_UNAVAILABLE"
+    /** A refusal's `details.reason` for a balance below the price (`wallet.ts`). */
+    private const val INSUFFICIENT_FUNDS = "INSUFFICIENT_FUNDS"
   }
 }

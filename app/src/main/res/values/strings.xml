@@ -845,9 +845,7 @@
     <string name="handover_scan_wrong_code">This isn\'t the right code. Scan %1$s\'s code on their Handover screen.</string>
     <string name="handover_scan_wrong_code_no_name">This isn\'t the right code. Scan the code on their Handover screen.</string>
     <string name="handover_scan_not_sent">The scan couldn\'t be sent. Try again in a moment.</string>
-    <!-- e.g. "The pickup can only be confirmed on 15 Oct." -->
-    <string name="handover_scan_not_pickup_day">The pickup can only be confirmed on %1$s.</string>
-    <string name="handover_scan_no_funds">You don\'t have enough PolyPoints to pay this rental. Recharge in Wallet, then scan again.</string>
+    <string name="handover_scan_pickup_day_over">The pickup day is over, so this pickup can no longer be confirmed.</string>
     <string name="handover_scan_refused">The pickup couldn\'t be confirmed. Check that you have enough PolyPoints for this rental and that today is the pickup day.</string>
     <string name="handover_scan_refused_return">The return couldn\'t be confirmed. Check that today is the return day or later.</string>
     <string name="handover_scan_unavailable">The scanner couldn\'t open. Try again in a moment.</string>

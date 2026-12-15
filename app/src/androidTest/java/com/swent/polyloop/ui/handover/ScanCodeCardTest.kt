@@ -187,17 +187,9 @@ class ScanCodeCardTest {
   }
 
   @Test
-  fun aPickupOutsideItsDayNamesThePickupDay() {
+  fun aPickupRefusedOnceItsDayIsOverSaysItCanNoLongerBeConfirmed() {
     setContent(ready.copy(scanError = ScanError.NOT_PICKUP_DAY))
-    assertMessage("The pickup can only be confirmed on 6 Oct.")
-  }
-
-  @Test
-  fun aPickupThePriceCannotPaySaysToRecharge() {
-    setContent(ready.copy(scanError = ScanError.NO_FUNDS))
-    assertMessage(
-        "You don't have enough PolyPoints to pay this rental. Recharge in Wallet, then scan again."
-    )
+    assertMessage("The pickup day is over, so this pickup can no longer be confirmed.")
   }
 
   @Test

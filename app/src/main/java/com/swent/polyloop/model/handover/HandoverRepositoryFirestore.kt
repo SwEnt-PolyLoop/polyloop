@@ -14,7 +14,6 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
-import com.swent.polyloop.model.firestore.INSUFFICIENT_FUNDS
 import com.swent.polyloop.model.firestore.RENTAL_CHANGED
 import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
@@ -251,7 +250,6 @@ class HandoverRepositoryFirestore(
         WRONG_CODE -> WrongCodeException()
         RENTAL_CHANGED -> RentalChangedException()
         NOT_PICKUP_DAY -> NotPickupDayException()
-        INSUFFICIENT_FUNDS -> PickupFundsException()
         else ->
             ScanRefusedException().takeIf {
               (error as? FirebaseFunctionsException)?.code in REFUSAL_CODES

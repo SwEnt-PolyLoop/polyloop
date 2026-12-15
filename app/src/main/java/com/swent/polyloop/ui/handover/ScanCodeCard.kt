@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.resources.C
-import com.swent.polyloop.ui.components.formatDay
 import com.swent.polyloop.ui.theme.PositiveGreen
 
 /**
@@ -183,14 +182,7 @@ private fun ColumnScope.ScanMessage(uiState: HandoverUiState, onRetry: () -> Uni
     uiState.scanError == ScanError.NOT_SENT ->
         Message(stringResource(R.string.handover_scan_not_sent), red)
     uiState.scanError == ScanError.NOT_PICKUP_DAY ->
-        Message(
-            uiState.pickupDate?.let {
-              stringResource(R.string.handover_scan_not_pickup_day, formatDay(it))
-            } ?: stringResource(R.string.handover_scan_refused),
-            red,
-        )
-    uiState.scanError == ScanError.NO_FUNDS ->
-        Message(stringResource(R.string.handover_scan_no_funds), red)
+        Message(stringResource(R.string.handover_scan_pickup_day_over), red)
     uiState.scanError == ScanError.REFUSED ->
         Message(
             phaseString(
