@@ -14,7 +14,7 @@ import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.refusalReason
 import com.swent.polyloop.model.firestore.serverConfirmedSnapshotsAsFlow
 import com.swent.polyloop.model.firestore.withFirebaseErrors
-import com.swent.polyloop.model.handover.RentalChangedException
+import com.swent.polyloop.model.rental.RentalChangedException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf

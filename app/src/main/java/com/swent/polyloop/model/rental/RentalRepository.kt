@@ -149,3 +149,9 @@ class ListingUnavailableException : IllegalStateException("This listing is no lo
 
 /** Thrown when the borrower's available balance cannot cover the price of the request. */
 class InsufficientFundsException : IllegalStateException("Not enough PolyPoints for this request")
+
+/**
+ * Thrown when the rental's status changed meanwhile and no longer allows the action, e.g. it was
+ * cancelled before the scan, or the lender's other answer to the return check was sent first.
+ */
+class RentalChangedException : IllegalStateException("The rental changed")
