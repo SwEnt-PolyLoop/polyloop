@@ -78,4 +78,10 @@
     <dimen name="create_listing_limit_icon_circle">56dp</dimen>
     <dimen name="create_listing_limit_icon_size">28dp</dimen>
     <dimen name="create_listing_limit_button_height">48dp</dimen>
+    <!-- Address suggestions under an address field (Figma 09f): a row's padding, the space
+         between its two lines, and the list's shadow -->
+    <dimen name="address_suggestion_padding_horizontal">16dp</dimen>
+    <dimen name="address_suggestion_padding_vertical">9dp</dimen>
+    <dimen name="address_suggestion_line_spacing">2dp</dimen>
+    <dimen name="address_suggestions_shadow">6dp</dimen>
 </resources>
