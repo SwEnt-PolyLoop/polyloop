@@ -126,6 +126,26 @@ export function withBooking(stored: unknown, range: DateRange): DateRange[] {
 }
 
 /**
+ * A listing's `bookedRanges` once the range of one rental ends on [end], stored as by
+ * [sortedRanges]. That range is the one starting on [start] and ending on [originalEnd] or later (it
+ * may be extended already); accepted ranges never share a first day. Returns null if there is
+ * nothing to write: the range is gone, or already ends on [end].
+ */
+export function withRangeEnd(
+  stored: unknown,
+  start: string,
+  originalEnd: string,
+  end: string,
+): DateRange[] | null {
+  const ranges = bookedRanges(stored);
+  const own = ranges.find(
+    (range) => range.start === start && dayNumber(range.end) >= dayNumber(originalEnd),
+  );
+  if (!own || own.end === end) return null;
+  return sortedRanges(ranges.map((range) => (range === own ? { start, end } : range)));
+}
+
+/**
  * Reads a stored date range (`{start, end}`, as in `bookedRanges`), or returns null if it is not
  * one. A range whose end is before its start is refused too.
  */

@@ -241,6 +241,37 @@ describe("respondToOffer: accepting", () => {
     expect(listingData?.bookedRanges).toEqual([{ start: "2026-12-01", end: "2026-12-03" }, later]);
   });
 
+  it("keeps a late rental's extended range last when accepting another booking", async () => {
+    // Extended past the next booking, it is stored after it.
+    const next = { start: "2027-01-01", end: "2027-01-03" };
+    const extended = { start: "2026-12-20", end: "2027-01-05" };
+    const listingId = await listing([next, extended]);
+    const id = await offered(listingId);
+
+    await respondToOffer(db, await borrowerOf(id), { rentalId: id, action: "ACCEPT" }, NOW);
+
+    const listingData = (await db.collection("listings").doc(listingId).get()).data();
+    expect(listingData?.bookedRanges).toEqual([
+      { start: "2026-12-01", end: "2026-12-03" },
+      next,
+      extended,
+    ]);
+  });
+
+  it("refuses to accept days a late rental's extended range now covers", async () => {
+    const listingId = await listing();
+    const id = await offered(listingId);
+    await db.doc(`listings/${listingId}`).update({
+      bookedRanges: [{ start: "2026-11-20", end: "2026-12-01" }],
+    });
+
+    await expect(
+      respondToOffer(db, await borrowerOf(id), { rentalId: id, action: "ACCEPT" }, NOW),
+    ).rejects.toMatchObject({ code: "failed-precondition" });
+
+    expect(await rental(id)).toMatchObject({ status: "REQUESTED" });
+  });
+
   it("holds the deposit in the borrower's wallet, with one history row", async () => {
     const id = await offered(await listing());
     const borrower = await borrowerOf(id);

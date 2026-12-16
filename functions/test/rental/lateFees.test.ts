@@ -7,8 +7,12 @@ import * as lateFees from "../../src/rental/lateFees";
 import { OVERDUE_MESSAGE, chargeOverdueRentals, feeOf, lateDaysAt } from "../../src/rental/lateFees";
 import { chargeLateFees } from "../../src/index";
 import {
+  BOOKED,
   END_DATE,
   HELD,
+  START_DATE,
+  bookedLateRental,
+  bookedRangesOf,
   charge,
   feeMessage,
   feeRows,
@@ -343,5 +347,74 @@ describe("late fees then a clean return", () => {
     });
     expect(await wallet(who.borrower)).toEqual({ ...HELD, available: 36, heldAsDeposits: 0 });
     expect(await wallet(who.lender)).toMatchObject({ available: 14 });
+  });
+});
+
+describe("the booked range of a late rental", () => {
+  const until = (end: string) => ({ start: START_DATE, end });
+
+  it("is left alone on endDate itself", async () => {
+    const { id, listingId } = await bookedLateRental(people());
+
+    await charge(id, onLateDay(0));
+
+    expect(await bookedRangesOf(listingId)).toEqual([BOOKED]);
+  });
+
+  it("is extended to today on each late day, once", async () => {
+    const { id, listingId } = await bookedLateRental(people());
+
+    await charge(id, onLateDay(1));
+    expect(await bookedRangesOf(listingId)).toEqual([until("2001-06-11")]);
+
+    // The second run of the night changes nothing.
+    expect(await charge(id, onLateDay(1))).toBe(false);
+
+    await charge(id, onLateDay(2));
+    expect(await bookedRangesOf(listingId)).toEqual([until("2001-06-12")]);
+  });
+
+  it("is extended when no fee is taken, as no deposit was held", async () => {
+    const { id, listingId } = await bookedLateRental(people(), [BOOKED], {}, false);
+
+    await charge(id, onLateDay(1));
+
+    expect(await bookedRangesOf(listingId)).toEqual([until("2001-06-11")]);
+  });
+
+  it("is extended on an OVERDUE rental whose deposit is used up", async () => {
+    const fields = { status: "OVERDUE", lateFees: 40 };
+    const { id, listingId } = await bookedLateRental(people(), [BOOKED], fields);
+
+    expect(await charge(id, onLateDay(2))).toBe(true);
+
+    expect(await bookedRangesOf(listingId)).toEqual([until("2001-06-12")]);
+  });
+
+  it("moves after the next booking once it runs past it, which stays as it was", async () => {
+    const next = { start: "2001-06-12", end: "2001-06-12" };
+    const { id, listingId } = await bookedLateRental(people(), [BOOKED, next]);
+
+    await charge(id, onLateDay(3));
+
+    expect(await bookedRangesOf(listingId)).toEqual([next, until("2001-06-13")]);
+  });
+
+  it("is not added back to a listing that no longer holds it", async () => {
+    const other = { start: "2001-06-20", end: "2001-06-22" };
+    const { id, listingId } = await bookedLateRental(people(), [other]);
+
+    expect(await charge(id, onLateDay(1))).toBe(true);
+
+    expect(await bookedRangesOf(listingId)).toEqual([other]);
+  });
+
+  it("does not stop the fee when the listing is gone", async () => {
+    const who = people();
+    const id = await lateRental(who, { listingId: "no-such-listing", startDate: START_DATE });
+
+    expect(await charge(id, onLateDay(1))).toBe(true);
+
+    expect(await rentalData(id)).toMatchObject({ status: "OVERDUE", lateFees: 7 });
   });
 });

@@ -3,6 +3,7 @@
 import { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { RETURNABLE_STATUSES } from "../handover/handover";
+import { LateBooking, readLateBooking, writeBookingEnd } from "./lateBooking";
 import { forfeitRowId, isLostAt, writeLost } from "./lostItem";
 import { writeWithSystemMessage } from "../negotiation/negotiation";
 import { SweepCounts, runSweep } from "../shared/sweep";
@@ -14,7 +15,7 @@ import {
   listingTitleOf,
   requireParties,
 } from "../shared/rentalRules";
-import { zurichDaysAfter } from "../shared/serverToday";
+import { zurichDay, zurichDaysAfter } from "../shared/serverToday";
 import {
   LATE_FEE,
   Wallet,
@@ -29,8 +30,9 @@ import {
 /**
  * Late returns (see "Late returns" in docs/ARCHITECTURE.md): once a rental's `endDate` has passed,
  * the nightly job `chargeLateFees` marks it OVERDUE and takes one fee per late day from the held
- * deposit, paid to the lender. From late day 4 on, the same transaction then marks the item lost
- * and pays the rest of the deposit to the lender (lostItem.ts).
+ * deposit, paid to the lender, and extends the rental's booked range to today, so the listing stays
+ * locked (lateBooking.ts). From late day 4 on, the same transaction then marks the item lost and
+ * pays the rest of the deposit to the lender (lostItem.ts).
  */
 
 /** The PolyPoints added to the price per day for each late day. */
@@ -91,11 +93,13 @@ interface LateFeeState {
   held: boolean;
   /** For each late day from 1 to [MAX_LATE_DAYS], whether its fee row exists: it is paid. */
   paid: boolean[];
+  /** The rental's range in its listing, or null if there is none to lock. */
+  booking: LateBooking | null;
 }
 
 /**
  * Read step of the late fees, inside the caller's transaction before its writes: the rental, both
- * wallets, whether the deposit was held and which late days are paid.
+ * wallets, whether the deposit was held, which late days are paid and the listing's booked ranges.
  *
  * @param tx the transaction to read in.
  * @param db the Firestore database.
@@ -121,13 +125,14 @@ async function readLateFees(
   }
   const parties = requireParties(rental);
   const days = Array.from({ length: MAX_LATE_DAYS }, (_, index) => index + 1);
-  const [borrower, lender, held, paid] = await Promise.all([
+  const [borrower, lender, held, paid, booking] = await Promise.all([
     readWallet(tx, db, parties.borrowerId),
     readWallet(tx, db, parties.lenderId),
     hasTransaction(tx, db, parties.borrowerId, depositRowId(rentalRef.id)),
     Promise.all(
       days.map((day) => hasTransaction(tx, db, parties.lenderId, lateFeeRowId(rentalRef.id, day))),
     ),
+    readLateBooking(tx, db, rental),
   ]);
   return {
     status: rental.status,
@@ -141,6 +146,7 @@ async function readLateFees(
     lender,
     held,
     paid,
+    booking,
   };
 }
 
@@ -262,9 +268,10 @@ function writeFees(
 }
 
 /**
- * Charges the late fees of one rental at [now], in one transaction for all the days due, then,
- * from late day 4 on, marks its item lost and pays the rest of the deposit to the lender
- * (`writeLost`) in the same transaction, so a catch-up of missed days is all or nothing.
+ * Charges the late fees of one rental at [now], in one transaction for all the days due, and
+ * extends its booked range to today while it is late. From late day 4 on, it instead marks its
+ * item lost and pays the rest of the deposit to the lender (`writeLost`) in the same transaction, so
+ * a catch-up of missed days is all or nothing.
  *
  * @param rentalRef the rental to check.
  * @param now the current time.
@@ -284,7 +291,13 @@ export async function chargeRentalLateFees(
     const forfeited =
       lost && (await hasTransaction(tx, db, state.parties.lenderId, forfeitRowId(rentalRef.id)));
     const result = writeLateFees(tx, db, rentalRef, state, now);
-    if (!lost) return result.changed;
+    if (!lost) {
+      const extended =
+        lateDaysAt(state.endDate, now) > 0 &&
+        state.booking !== null &&
+        writeBookingEnd(tx, state.booking, zurichDay(now));
+      return result.changed || extended;
+    }
     writeLost(tx, db, rentalRef, {
       parties: state.parties,
       itemTitle: state.itemTitle,

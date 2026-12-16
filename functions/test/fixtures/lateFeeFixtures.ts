@@ -1,5 +1,6 @@
 // Made with Claude.
 
+import { randomUUID } from "node:crypto";
 import { getFirestore } from "firebase-admin/firestore";
 import { chargeRentalLateFees } from "../../src/rental/lateFees";
 import { People, fund, rental, rows } from "./walletFixtures";
@@ -40,6 +41,33 @@ export async function lateRental(who: People, fields: object = {}, held = true):
       .set({ type: "DEPOSIT_HELD", amount: -40, itemTitle: "Camping tent" });
   }
   return id;
+}
+
+/** The first day of a [bookedLateRental]; it ends on [END_DATE]. */
+export const START_DATE = "2001-06-08";
+
+/** The range a [bookedLateRental] books in its listing, before any extension. */
+export const BOOKED = { start: START_DATE, end: END_DATE };
+
+/**
+ * A [lateRental] from [START_DATE] on a fresh listing whose `bookedRanges` are [ranges], its own
+ * [BOOKED] one by default, with [fields] on the rental. Returns both ids.
+ */
+export async function bookedLateRental(
+  who: People,
+  ranges: object[] = [BOOKED],
+  fields: object = {},
+  held = true,
+): Promise<{ id: string; listingId: string }> {
+  const listingId = randomUUID();
+  await getFirestore().collection("listings").doc(listingId).set({ bookedRanges: ranges });
+  const id = await lateRental(who, { listingId, startDate: START_DATE, ...fields }, held);
+  return { id, listingId };
+}
+
+/** The listing's `bookedRanges` as stored. */
+export async function bookedRangesOf(listingId: string): Promise<unknown> {
+  return (await getFirestore().collection("listings").doc(listingId).get()).get("bookedRanges");
 }
 
 /** Runs the late-fee job on the rental [id] at [now]. */
