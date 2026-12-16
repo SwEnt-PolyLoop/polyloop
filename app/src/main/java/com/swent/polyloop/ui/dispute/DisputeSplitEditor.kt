@@ -181,9 +181,8 @@ internal fun SplitPercentFields(
           label = stringResource(R.string.dispute_lender),
           description = stringResource(R.string.dispute_lender_share_description),
           text = percentText(lenderPercent, state.lenderEmptied),
-          // InlinePercent only passes on a valid percentage or an emptied field.
           onText = { typed ->
-            parsePercent(typed)?.let(::move) ?: run { state.lenderEmptied = true }
+            if (typed.isEmpty()) state.lenderEmptied = true else parsePercent(typed)?.let(::move)
           },
           onBlur = { state.lenderEmptied = false },
           modifier = Modifier.testTag(C.Tag.dispute_split_lender_field),
@@ -193,7 +192,8 @@ internal fun SplitPercentFields(
           description = stringResource(R.string.dispute_borrower_share_description),
           text = percentText(lenderPercent?.let { 100 - it }, state.borrowerEmptied),
           onText = { typed ->
-            parsePercent(typed)?.let { move(100 - it) } ?: run { state.borrowerEmptied = true }
+            if (typed.isEmpty()) state.borrowerEmptied = true
+            else parsePercent(typed)?.let { move(100 - it) }
           },
           onBlur = { state.borrowerEmptied = false },
           modifier = Modifier.testTag(C.Tag.dispute_split_borrower_field),

@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -237,7 +238,9 @@ private fun Detail(review: AdminReview, uiState: AdminReviewUiState, actions: Ad
 @Composable
 private fun SplitEditor(uiState: AdminReviewUiState, actions: AdminReviewActions) {
   val fields = rememberSplitFieldsState(uiState.selected?.rentalId)
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  Column(
+      verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.dispute_split_spacing))
+  ) {
     Text(
         text = stringResource(R.string.admin_review_split),
         style = MaterialTheme.typography.titleMedium,

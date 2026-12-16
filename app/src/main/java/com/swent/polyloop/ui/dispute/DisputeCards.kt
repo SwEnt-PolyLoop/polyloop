@@ -218,8 +218,9 @@ internal fun ProposalCard(
 }
 
 /**
- * The editor of the [draft] split. Only the typed text is kept here, so that a field can stay empty
- * while the user types; the split itself is [draft], moved through [onDraft].
+ * The editor of the [draft] split: [SplitPercentFields], what the user would get back, then
+ * "Cancel" and "Send", which waits while a field is emptied. The split itself is [draft], moved
+ * through [onDraft].
  */
 @Composable
 private fun SplitEditor(
