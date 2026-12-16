@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -90,13 +91,25 @@ class AddressFieldTest {
   }
 
   @Test
-  fun suggestionsShowUnderTheFieldWithTheirTwoLines() {
+  fun suggestionsShowWithTheirTwoLines() {
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.address_suggestion_ + 0).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.address_suggestion_ + 1).assertIsDisplayed()
     composeTestRule.onNodeWithText("Rolex Learning Center").assertIsDisplayed()
     composeTestRule.onNodeWithText("Ecublens, Switzerland").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chemin Bonjour 1").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Lausanne, Switzerland").assertIsDisplayed()
+  }
+
+  @Test
+  fun theListEndsWithTheGoogleMapsAttribution() {
+    setContent()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.address_suggestions_attribution)
+        .assertIsDisplayed()
+        .assertTextEquals("Google Maps")
   }
 
   @Test
@@ -125,6 +138,8 @@ class AddressFieldTest {
     // E.g. the drawer's menu button, which takes no focus: the list stayed over the drawer.
     setContent()
 
+    // The keyboard covers the bottom of the screen and would take the tap.
+    Espresso.closeSoftKeyboard()
     Espresso.onView(ViewMatchers.isRoot()).perform(tapNearTheBottom())
 
     composeTestRule.waitForIdle()

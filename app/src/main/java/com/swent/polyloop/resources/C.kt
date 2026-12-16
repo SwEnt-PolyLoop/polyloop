@@ -152,6 +152,7 @@ object C {
     // Prefix: each address suggestion under an address field is tagged address_suggestion_ + its
     // index, from 0 (Create listing, Review request)
     const val address_suggestion_ = "address_suggestion_"
+    const val address_suggestions_attribution = "address_suggestions_attribution"
 
     const val date_picker_sheet = "date_picker_sheet"
     const val date_picker_month_title = "date_picker_month_title"

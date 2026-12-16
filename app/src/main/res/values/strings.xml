@@ -331,6 +331,8 @@
     <string name="create_listing_drop_off_label">Drop-off address</string>
     <string name="create_listing_drop_off_required">Please enter a drop-off address.</string>
     <string name="create_listing_address_placeholder">Street, number, town</string>
+    <!-- Under the address suggestions: a brand name the Places policies forbid translating -->
+    <string name="address_suggestions_attribution" translatable="false">Google Maps</string>
     <string name="create_listing_address_helper">Only the area is public. The exact address is shared after acceptance.</string>
 
     <!-- Date range picker -->

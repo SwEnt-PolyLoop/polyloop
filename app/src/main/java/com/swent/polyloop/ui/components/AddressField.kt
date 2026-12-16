@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -24,6 +25,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -41,10 +43,11 @@ data class AddressActions(
 
 /**
  * The [kind] address field of a form, with its [suggestions] in a list floating under it (Figma
- * 09f), shown while the field is [enabled] and focused. A picked [value] puts the cursor at its
- * end. Losing the focus dismisses the list, and a tap outside it takes the focus away, so the list
- * never stays over a drawer or a dialog; closing the keyboard keeps it. The first composition
- * dismisses it too, so a list kept by the ViewModel does not reopen after a rotation.
+ * 09f) that ends with the Google Maps attribution, shown while the field is [enabled] and focused.
+ * A picked [value] puts the cursor at its end. Losing the focus dismisses the list, and a tap
+ * outside it takes the focus away, so the list never stays over a drawer or a dialog; closing the
+ * keyboard keeps it. The first composition dismisses it too, so a list kept by the ViewModel does
+ * not reopen after a rotation.
  *
  * @param tag the field's test tag; the rows are tagged [C.Tag.address_suggestion_] + their index.
  * @param label read by screen readers as the field's description.
@@ -117,6 +120,19 @@ fun AddressField(
             modifier = Modifier.testTag(C.Tag.address_suggestion_ + index),
         )
       }
+      // Required by the Places policies when their results show without a Google map.
+      Text(
+          text = stringResource(R.string.address_suggestions_attribution),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          modifier =
+              Modifier.padding(
+                      horizontal = dimensionResource(R.dimen.address_suggestion_padding_horizontal),
+                      vertical = dimensionResource(R.dimen.address_suggestion_padding_vertical),
+                  )
+                  .testTag(C.Tag.address_suggestions_attribution),
+      )
     }
   }
 }
