@@ -73,6 +73,20 @@ describe("sortBookedRanges", () => {
     expect(await stored(missing)).toBeUndefined();
   });
 
+  it("keeps overlapping ranges in the order of their last day, then their first", async () => {
+    const pastDecember = { start: "2026-11-20", end: "2026-12-05" };
+    const withDecember = { start: "2026-11-25", end: "2026-12-03" };
+    const ordered = await listing({ bookedRanges: [withDecember, DECEMBER, pastDecember] });
+    const before = await updateTime(ordered);
+
+    expect(await sortBookedRanges(db)).toBe(0);
+    expect(await updateTime(ordered)).toBe(before);
+
+    const unordered = await listing({ bookedRanges: [pastDecember, DECEMBER, withDecember] });
+    expect(await sortBookedRanges(db)).toBe(1);
+    expect(await stored(unordered)).toEqual([withDecember, DECEMBER, pastDecember]);
+  });
+
   it("rewrites nothing the second time it runs", async () => {
     await listing({ bookedRanges: [DECEMBER, NOVEMBER] });
     await listing({ bookedRanges: [JANUARY, DECEMBER] });

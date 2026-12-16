@@ -84,7 +84,7 @@ class StorageRulesTest {
 
   /**
    * Books the listing on [ranges] (first and last day), oldest first, as accepting rentals stores
-   * them (Cloud Functions keep `bookedRanges` sorted).
+   * them (Cloud Functions keep `bookedRanges` sorted by last day).
    */
   private fun bookListing(vararg ranges: Pair<LocalDate, LocalDate>) {
     FirebaseEmulator.updateDocumentAsAdmin(

@@ -230,7 +230,7 @@ describe("respondToOffer: accepting", () => {
     expect(listingData?.bookedRanges).toEqual([{ start: "2026-12-01", end: "2026-12-03" }]);
   });
 
-  it("keeps the booked ranges sorted by first day when an earlier one is accepted", async () => {
+  it("keeps the booked ranges sorted by last day when an earlier one is accepted", async () => {
     const later = { start: "2027-01-10", end: "2027-01-12" };
     const listingId = await listing([later]);
     const id = await offered(listingId);

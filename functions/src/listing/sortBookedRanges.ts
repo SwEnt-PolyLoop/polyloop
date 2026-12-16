@@ -2,11 +2,11 @@
 
 import { initializeApp } from "firebase-admin/app";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
-import { bookedRanges, dayNumber, sortedRanges } from "../shared/rentalRules";
+import { bookedRanges, compareRanges, sortedRanges } from "../shared/rentalRules";
 
 /**
  * One-off backfill for the listing lock (#341): stores the `bookedRanges` of every listing as Cloud
- * Functions now keep them, its valid ranges sorted by first day (`sortedRanges`). Until then,
+ * Functions now keep them, its valid ranges sorted by last day (`sortedRanges`). Until then,
  * `respondToOffer` appended each accepted range, so a listing that accepted a booking earlier than
  * one it already had stored them out of order, and the Security Rules, which read only the last
  * range, would leave it unlocked. Lists already stored that way are not written, and each listing
@@ -36,14 +36,14 @@ export async function sortBookedRanges(db: Firestore): Promise<number> {
 
 /**
  * True if [stored] needs no rewrite: not a list (a listing without bookings), or a list of valid
- * ranges sorted by first day.
+ * ranges sorted as by `sortedRanges`.
  */
 function isStoredInOrder(stored: unknown): boolean {
   if (!Array.isArray(stored)) return true;
   const ranges = bookedRanges(stored);
   return (
     ranges.length === stored.length &&
-    ranges.every((range, i) => i === 0 || dayNumber(ranges[i - 1].start) <= dayNumber(range.start))
+    ranges.every((range, i) => i === 0 || compareRanges(ranges[i - 1], range) <= 0)
   );
 }
 

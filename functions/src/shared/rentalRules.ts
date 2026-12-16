@@ -105,13 +105,19 @@ export function bookedRanges(value: unknown): DateRange[] {
 }
 
 /**
- * A listing's `bookedRanges` as Cloud Functions store them: its valid ranges, sorted by first day.
- * Booked ranges never overlap, so the last one also ends last; the Security Rules, which cannot loop
- * over a list, read only that one to lock the listing (docs/ARCHITECTURE.md, "Security rules").
+ * A listing's `bookedRanges` as Cloud Functions store them: its valid ranges, sorted by last day,
+ * then by first day, so the last one ends last; the Security Rules, which cannot loop over a list,
+ * read only that one to lock the listing (docs/ARCHITECTURE.md, "Security rules"). Accepted ranges
+ * never overlap, but the range of a late rental is extended and can run past the next booking.
  * Malformed entries, ignored everywhere, are left out.
  */
 export function sortedRanges(stored: unknown): DateRange[] {
-  return bookedRanges(stored).sort((a, b) => dayNumber(a.start) - dayNumber(b.start));
+  return bookedRanges(stored).sort(compareRanges);
+}
+
+/** The stored order of `bookedRanges`: by last day, then by first day (see [sortedRanges]). */
+export function compareRanges(a: DateRange, b: DateRange): number {
+  return dayNumber(a.end) - dayNumber(b.end) || dayNumber(a.start) - dayNumber(b.start);
 }
 
 /** A listing's `bookedRanges` once [range] is booked too, stored as by [sortedRanges]. */

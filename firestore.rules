@@ -165,7 +165,7 @@ service cloud.firestore {
       // requests and gives their held prices back in the same transaction.
       allow delete: if false;
 
-      // bookedRanges is sorted by first day and never overlaps, so its last range ends last.
+      // bookedRanges is sorted by last day, then first day, so its last range ends last.
       function windowCoversLastBooking(listing) {
         let ranges = listing.get('bookedRanges', []);
         return ranges.size() == 0 || listing.availableTo >= ranges[ranges.size() - 1].end;

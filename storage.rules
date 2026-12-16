@@ -55,7 +55,7 @@ service firebase.storage {
       }
 
       // The same lock as in firestore.rules (#341): an accepted rental of the listing ends today or
-      // later. Cloud Functions keep bookedRanges sorted by first day, so the last one ends last.
+      // later. Cloud Functions keep bookedRanges sorted by last day, so the last one ends last.
       function isLocked(listing) {
         let ranges = listing.get('bookedRanges', []);
         return ranges.size() > 0 && ranges[ranges.size() - 1].end >= today();
