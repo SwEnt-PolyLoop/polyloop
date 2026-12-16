@@ -22,12 +22,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  * the last known location if it is at most 30 minutes old. It never throws: a missing permission,
  * provider or fix gives null.
  *
+ * Address suggestions come from [addressSuggestions] (the Places SDK).
+ *
  * The last-known fallback is covered by `LocationRepositoryAndroidTest` (Robolectric); only the
  * fresh-fix path, which needs the real location services, is left untested.
  */
 class LocationRepositoryAndroid(
     private val context: Context,
     private val timeoutMillis: Long = FIX_TIMEOUT_MILLIS,
+    private val addressSuggestions: PlacesAddressSuggestions =
+        PlacesAddressSuggestions({ PlacesAddressSuggestions.createClient(context) }),
 ) : LocationRepository {
 
   // Lazy, so that creating the repository does not touch the system service. Null on a phone
@@ -45,6 +49,9 @@ class LocationRepositoryAndroid(
       null
     }
   }
+
+  override suspend fun suggestAddresses(query: String): Result<List<AddressSuggestion>> =
+      addressSuggestions.suggest(query)
 
   private fun hasCoarsePermission(): Boolean = hasCoarseLocationPermission(context)
 

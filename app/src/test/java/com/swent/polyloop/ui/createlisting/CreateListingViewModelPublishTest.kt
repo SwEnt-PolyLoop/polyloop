@@ -10,6 +10,7 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import com.swent.polyloop.ui.navigation.LeaveMode
 import java.io.IOException
@@ -103,7 +104,8 @@ class CreateListingViewModelPublishTest {
           listingRepository,
           authRepository,
           connectivityRepository,
-          fileScope,
+          FakeLocationRepository(),
+          fileScope = fileScope,
       ) {
         deleted += it
       }
@@ -526,7 +528,12 @@ class CreateListingViewModelPublishTest {
   @Test
   fun factoryBuildsTheViewModelAndRejectsOtherClasses() {
     val factory =
-        CreateListingViewModel.Factory(listingRepository, authRepository, connectivityRepository)
+        CreateListingViewModel.Factory(
+            listingRepository,
+            authRepository,
+            connectivityRepository,
+            FakeLocationRepository(),
+        )
 
     assertNotNull(factory.create(CreateListingViewModel::class.java))
     val rejected = runCatching { factory.create(OtherViewModel::class.java) }

@@ -7,6 +7,7 @@ import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -21,6 +22,7 @@ class CreateListingViewModelTest {
           FakeListingRepository(),
           FakeAuthRepository(),
           FakeConnectivityRepository(),
+          FakeLocationRepository(),
       )
 
   private val state: CreateListingUiState
@@ -43,6 +45,7 @@ class CreateListingViewModelTest {
             FakeListingRepository(),
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeLocationRepository(),
         )
     vm.change()
     assertEquals(expected, vm.uiState.value)
@@ -190,6 +193,7 @@ class CreateListingViewModelTest {
           FakeListingRepository(),
           FakeAuthRepository(),
           FakeConnectivityRepository(),
+          FakeLocationRepository(),
       ) {
         deleted += it
       }

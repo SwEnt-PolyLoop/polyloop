@@ -135,7 +135,7 @@
 <text x="1415.2" y="698" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">Firestore, Functions</text>
 <rect x="60.0" y="744" width="351.0" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
 <text x="235.5" y="763" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">LocationRepository</text>
-<text x="235.5" y="782" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">the phone's position (coarse location)</text>
+<text x="235.5" y="782" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">the phone's position (coarse) and address suggestions</text>
 <rect x="423.0" y="744" width="351.0" height="54" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
 <text x="598.5" y="763" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0C447C">ConnectivityRepository</text>
 <text x="598.5" y="782" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#185FA5">the phone's network status</text>
@@ -199,7 +199,7 @@
 <text x="60" y="1224" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#444441">External services</text>
 <rect x="60.0" y="1242" width="714.0" height="54" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
 <text x="417.0" y="1260" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#633806">Google Maps Platform</text>
-<text x="417.0" y="1279" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">Maps SDK in the app; Geocoding API via geocodeListingAddresses</text>
+<text x="417.0" y="1279" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">Maps SDK and Places SDK in the app; Geocoding API via geocodeListingAddresses</text>
 <rect x="786.0" y="1242" width="714.0" height="54" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
 <text x="1143.0" y="1260" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#633806">Gemini on Vertex AI</text>
 <text x="1143.0" y="1279" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#854F0B">gemini-3.8-flash, no API key (ADR 0001): LLM proposal for disputes, called by draftLlmProposal</text>

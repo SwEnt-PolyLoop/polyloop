@@ -8,9 +8,15 @@ import androidx.lifecycle.viewModelScope
 import com.swent.polyloop.model.auth.AuthRepository
 import com.swent.polyloop.model.connectivity.ConnectivityRepository
 import com.swent.polyloop.model.listing.ListingRepository
+import com.swent.polyloop.model.location.AddressSuggestion
+import com.swent.polyloop.model.location.LocationRepository
 import com.swent.polyloop.model.profile.ProfileRepository
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
+import com.swent.polyloop.ui.components.AddressFormState
+import com.swent.polyloop.ui.components.AddressKind
+import com.swent.polyloop.ui.components.AddressSuggester
+import com.swent.polyloop.ui.components.AddressSuggestions
 import com.swent.polyloop.ui.createlisting.isWholeNumberAboveZero
 import com.swent.polyloop.ui.rentaldetail.OtherPerson
 import java.time.LocalDate
@@ -58,6 +64,7 @@ enum class ReviewOutcome {
  * @property actionError non-null when an answer failed; blank when the failure carried no message.
  *   The form keeps its content.
  * @property outcome set once the answer has succeeded.
+ * @property addressSuggestions the addresses suggested under each address field while it is typed.
  */
 data class ReviewRequestUiState(
     val isLoading: Boolean = false,
@@ -74,11 +81,21 @@ data class ReviewRequestUiState(
     val deposit: String = "",
     val pickupAddress: String = "",
     val returnAddress: String = "",
-    val isOffline: Boolean = false,
+    override val isOffline: Boolean = false,
     val isSubmitting: Boolean = false,
     val actionError: String? = null,
     val outcome: ReviewOutcome? = null,
-) {
+    override val addressSuggestions: AddressSuggestions = AddressSuggestions(),
+) : AddressFormState<ReviewRequestUiState> {
+  override fun withAddress(kind: AddressKind, address: String) =
+      when (kind) {
+        AddressKind.PICKUP -> copy(pickupAddress = address)
+        AddressKind.DROP_OFF -> copy(returnAddress = address)
+      }
+
+  override fun withSuggestions(suggestions: AddressSuggestions) =
+      copy(addressSuggestions = suggestions)
+
   /** True when "Decline" can be pressed. */
   val canDecline: Boolean
     get() = canAnswer && !isOffline && !isSubmitting && outcome == null
@@ -108,6 +125,7 @@ data class ReviewRequestUiState(
  * @param profileRepository gives the borrower's name and rating.
  * @param authRepository tells who the signed-in user is.
  * @param connectivityRepository tells whether the phone is online.
+ * @param locationRepository looks up the addresses suggested while typing.
  */
 class ReviewRequestViewModel(
     private val rentalId: String,
@@ -116,10 +134,13 @@ class ReviewRequestViewModel(
     private val profileRepository: ProfileRepository,
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
+    private val locationRepository: LocationRepository,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(ReviewRequestUiState())
   val uiState: StateFlow<ReviewRequestUiState> = _uiState.asStateFlow()
+
+  private val addressFields = AddressSuggester(viewModelScope, locationRepository, _uiState)
 
   private var loading: Job? = null
 
@@ -128,6 +149,7 @@ class ReviewRequestViewModel(
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOffline = !online) }
+        if (!online) addressFields.closeAll()
       }
     }
     load()
@@ -138,9 +160,14 @@ class ReviewRequestViewModel(
 
   fun onDepositChange(deposit: String) = _uiState.update { it.copy(deposit = deposit) }
 
-  fun onPickupAddressChange(address: String) = _uiState.update { it.copy(pickupAddress = address) }
+  fun onPickupAddressChange(address: String) = addressFields.type(AddressKind.PICKUP, address)
 
-  fun onReturnAddressChange(address: String) = _uiState.update { it.copy(returnAddress = address) }
+  fun onReturnAddressChange(address: String) = addressFields.type(AddressKind.DROP_OFF, address)
+
+  fun onSuggestionPicked(kind: AddressKind, suggestion: AddressSuggestion) =
+      addressFields.pick(kind, suggestion)
+
+  fun dismissSuggestions(kind: AddressKind) = addressFields.close(kind)
 
   /** Sends the offer; does nothing unless [ReviewRequestUiState.canSendOffer] is true. */
   fun sendOffer() {
@@ -163,6 +190,7 @@ class ReviewRequestViewModel(
   }
 
   private fun submit(outcome: ReviewOutcome, call: suspend () -> Result<Unit>) {
+    addressFields.closeAll()
     _uiState.update { it.copy(isSubmitting = true, actionError = null) }
     viewModelScope.launch {
       call()
@@ -177,6 +205,7 @@ class ReviewRequestViewModel(
     // A retry while an earlier load is still running would otherwise let the older, slower result
     // overwrite the newer one.
     loading?.cancel()
+    addressFields.closeAll()
     // Starts from a fresh state, so nothing from an earlier load stays: a request that got an offer
     // meanwhile must not keep the old form. What the user typed is lost too.
     _uiState.update { ReviewRequestUiState(isLoading = true, isOffline = it.isOffline) }
@@ -243,6 +272,7 @@ class ReviewRequestViewModel(
       private val profileRepository: ProfileRepository,
       private val authRepository: AuthRepository,
       private val connectivityRepository: ConnectivityRepository,
+      private val locationRepository: LocationRepository,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
       require(modelClass.isAssignableFrom(ReviewRequestViewModel::class.java)) {
@@ -256,6 +286,7 @@ class ReviewRequestViewModel(
           profileRepository,
           authRepository,
           connectivityRepository,
+          locationRepository,
       )
           as T
     }

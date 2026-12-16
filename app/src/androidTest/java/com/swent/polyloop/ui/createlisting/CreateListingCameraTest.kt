@@ -35,6 +35,7 @@ import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.resources.C
 import java.io.File
 import kotlin.coroutines.CoroutineContext
@@ -65,6 +66,7 @@ class CreateListingCameraTest {
           UnusedListingRepository(),
           FakeAuthRepository(),
           FakeConnectivityRepository(),
+          FakeLocationRepository(),
       )
 
   private fun setContent() {
@@ -441,6 +443,7 @@ class CreateListingCameraTest {
             UnusedListingRepository(),
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeLocationRepository(),
         )
     val file = takePhotoInto(vm)
 
@@ -459,6 +462,7 @@ class CreateListingCameraTest {
             UnusedListingRepository(),
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeLocationRepository(),
         )
     val file = takePhotoInto(vm)
 

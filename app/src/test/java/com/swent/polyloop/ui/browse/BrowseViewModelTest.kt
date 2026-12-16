@@ -16,6 +16,7 @@ import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingFilter
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.model.location.AddressSuggestion
 import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.model.location.LocationRepository
 import com.swent.polyloop.model.location.MapPoint
@@ -889,6 +890,9 @@ class BrowseViewModelTest {
 
     override suspend fun currentPosition(): MapPoint? =
         CompletableDeferred<MapPoint?>().also { reads += it }.await()
+
+    override suspend fun suggestAddresses(query: String): Result<List<AddressSuggestion>> =
+        Result.success(emptyList())
   }
 
   @Test

@@ -50,7 +50,7 @@ The app's epics, as on the [Scrum board](https://github.com/orgs/SwEnt-PolyLoop/
 
 **Sensors.** Every photo is taken with the in-app camera (CameraX), never picked from the gallery: listing photos, condition photos and the profile photo. QR codes are scanned with the ML Kit code scanner. The phone's coarse location gives the distances on Browse.
 
-**Cloud services.** Firebase Auth, Firestore, Cloud Storage and Cloud Functions; Google Maps Platform (the Maps SDK in the app, the Geocoding API from the Functions); Gemini on Vertex AI, from the Functions.
+**Cloud services.** Firebase Auth, Firestore, Cloud Storage and Cloud Functions; Google Maps Platform (the Maps SDK and the Places SDK in the app, the Geocoding API from the Functions); Gemini on Vertex AI, from the Functions.
 
 **Not built yet:** push notifications and deadline reminders, condition photos taken mid-rental, and the return scan offline.
 
@@ -81,7 +81,7 @@ PolyLoop follows MVVM, with no domain layer. Paths under `ui/` and `model/` are 
 | UI | 15 Compose screens and the navigation drawer, in a single activity with Navigation Compose | `ui/<screen>/`; `ui/components/` for the composables several screens share, `ui/navigation/`, `ui/theme/` |
 | ViewModels | One per screen, plus `DrawerViewModel` for the drawer. Each exposes its screen's state as one `uiState: StateFlow` and calls the repositories it needs through their interfaces | `ui/<screen>/` |
 | Data | 10 repositories, one per type of data, plus `ServerClock` (today's date by the server's clock) and the local upload queue (WorkManager, which sends photos and QR scans taken offline) | `model/<feature>/` |
-| Backend | Firebase Auth, Firestore, Cloud Storage and Cloud Functions. The app uses the Maps SDK; the Functions call the Geocoding API and Gemini on Vertex AI | `functions/`, `firestore.rules`, `storage.rules` |
+| Backend | Firebase Auth, Firestore, Cloud Storage and Cloud Functions. The app uses the Maps SDK and the Places SDK; the Functions call the Geocoding API and Gemini on Vertex AI | `functions/`, `firestore.rules`, `storage.rules` |
 
 Three rules shape the code:
 
@@ -186,9 +186,9 @@ The app you run from Android Studio talks to the real Firebase project. Only the
 
 ### Google Maps key
 
-The maps use the Maps SDK for Android, which needs an API key. The key stays out of git: put it in `local.properties` (already ignored), as `MAPS_API_KEY=<your key>`. Without it the app still builds and the tests pass, but the maps show no tiles. This is how CI builds the app.
+The maps use the Maps SDK for Android, and the address suggestions of Create listing and Review request use the Places SDK for Android, with the same API key. The key stays out of git: put it in `local.properties` (already ignored), as `MAPS_API_KEY=<your key>`. Without it the app still builds and the tests pass, but the maps show no tiles and no address is suggested. This is how CI builds the app.
 
-To get a key, once, in the project's Google Cloud console (the same project as Firebase): enable the **Maps SDK for Android**, then create an API key restricted to Android apps, with the package `com.swent.polyloop` and the SHA-1 of your debug certificate (shown by `./gradlew signingReport`). Each teammate adds their own SHA-1 to the key.
+To get a key, once, in the project's Google Cloud console (the same project as Firebase): enable the **Maps SDK for Android** and **Places API (New)**, then create an API key restricted to Android apps (if the key also lists the APIs it may call, add Places API (New) to them), with the package `com.swent.polyloop` and the SHA-1 of your debug certificate (shown by `./gradlew signingReport`). Each teammate adds their own SHA-1 to the key.
 
 The **Build APK** workflow (`.github/workflows/apk.yml`) reads two repository secrets, so its APK shows the maps: `MAPS_API_KEY`, the key, and `DEBUG_KEYSTORE`, a debug keystore encoded in base64, so that every run signs with the same certificate. Its SHA-1 must be on the key too. Without these secrets, manual runs still build an APK with a warning (whose maps show no tiles), while `v*` tag builds fail so no broken release is published.
 
