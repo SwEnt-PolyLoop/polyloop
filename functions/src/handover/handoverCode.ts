@@ -2,9 +2,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
-
-/** The subcollection of a rental holding its handover codes, one document per phase. */
-export const HANDOVER_CODES = "handoverCodes";
+import { HANDOVER_CODES } from "../shared/firestoreNames";
 
 /** The two handovers, each with its own code: the pickup and the return. */
 export type HandoverPhase = "PICKUP" | "RETURN";

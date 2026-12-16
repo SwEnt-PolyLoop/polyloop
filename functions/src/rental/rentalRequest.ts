@@ -13,11 +13,9 @@ import {
 } from "../shared/rentalRules";
 import { zurichDay } from "../shared/serverToday";
 import { readWallet, requireFunds, writeRentalHold } from "../wallet/wallet";
+import { LISTINGS, RENTALS, REQUESTED, USERS } from "../shared/firestoreNames";
 
-/** Firestore names, as in "Firestore schema" in docs/ARCHITECTURE.md. */
-const RENTALS = "rentals";
-const LISTINGS = "listings";
-const USERS = "users";
+/** The status of a listing that can be requested. */
 const PUBLISHED = "PUBLISHED";
 
 /** What the borrower sends: the listing and the days, both included. */
@@ -109,7 +107,7 @@ export async function createRentalRequest(
         .collection(RENTALS)
         .where("listingId", "==", listingRef.id)
         .where("borrowerId", "==", borrowerId)
-        .where("status", "==", "REQUESTED"),
+        .where("status", "==", REQUESTED),
     );
     // The same request sent again (e.g. a retry after a lost answer): answer with the first one.
     const sameRequest = ownRequests.docs.find(
@@ -158,7 +156,7 @@ export async function createRentalRequest(
       participants: [ownerId, borrowerId],
       startDate: dates.start,
       endDate: dates.end,
-      status: "REQUESTED",
+      status: REQUESTED,
       pricePerDay,
       totalPrice,
       pickupArea: textOf(listing.pickupArea),

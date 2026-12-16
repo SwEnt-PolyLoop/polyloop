@@ -6,6 +6,7 @@ import { defineSecret } from "firebase-functions/params";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { googleGeocoder } from "./geocoder";
 import { updateListingAreas } from "./listingAreas";
+import { ADDRESSES_DOC, LISTINGS, PRIVATE } from "../shared/firestoreNames";
 
 /** The Geocoding API key, kept in Secret Manager (see "Cloud Functions" in README.md). */
 const geocodingApiKey = defineSecret("GEOCODING_API_KEY");
@@ -23,7 +24,11 @@ const RETRY_FOR_MS = 24 * 60 * 60 * 1000;
  * Geocoding API is down) is retried with backoff, until the event is a day old.
  */
 export const geocodeListingAddresses = onDocumentWritten(
-  { document: "listings/{listingId}/private/addresses", secrets: [geocodingApiKey], retry: true },
+  {
+    document: `${LISTINGS}/{listingId}/${PRIVATE}/${ADDRESSES_DOC}` as const,
+    secrets: [geocodingApiKey],
+    retry: true,
+  },
   async (event) => {
     if (Date.now() - Date.parse(event.time) > RETRY_FOR_MS) {
       logger.error(`Gave up geocoding the addresses of listing ${event.params.listingId}`);

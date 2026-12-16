@@ -20,6 +20,15 @@ import {
   requireFunds,
   writeWallet,
 } from "./wallet";
+import {
+  ACTIVE,
+  CLOSED,
+  DISPUTED,
+  LOST,
+  OVERDUE,
+  RENTALS,
+  RETURNED,
+} from "../shared/firestoreNames";
 
 /**
  * The statuses from which the lender can be paid: the item has been picked up. A payment missed
@@ -27,12 +36,12 @@ import {
  * after the rental has moved on.
  */
 export const PAID_STATUSES = [
-  "ACTIVE",
-  "RETURNED",
-  "OVERDUE",
-  "DISPUTED",
-  "LOST",
-  "CLOSED",
+  ACTIVE,
+  RETURNED,
+  OVERDUE,
+  DISPUTED,
+  LOST,
+  CLOSED,
 ];
 
 /**
@@ -64,7 +73,7 @@ export async function payRentalLender(
   callerId: string,
   rentalId: string,
 ): Promise<void> {
-  const rentalRef = db.collection("rentals").doc(rentalId);
+  const rentalRef = db.collection(RENTALS).doc(rentalId);
   await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(rentalRef);
     const rental = snapshot.data();

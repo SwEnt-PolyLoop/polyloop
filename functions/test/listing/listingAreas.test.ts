@@ -5,7 +5,8 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { DocumentData, Firestore, GeoPoint, getFirestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { GeocodedAddress, Geocoder } from "../../src/listing/geocoder";
-import { LISTINGS, updateListingAreas } from "../../src/listing/listingAreas";
+import { updateListingAreas } from "../../src/listing/listingAreas";
+import { LISTINGS } from "../../src/shared/firestoreNames";
 
 // Records what the function logs instead of printing it.
 jest.mock("firebase-functions/logger");

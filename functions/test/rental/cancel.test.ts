@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { Firestore, Timestamp, getFirestore } from "firebase-admin/firestore";
-import { CANCELLED, TOO_LATE, cancelInTransaction } from "../../src/rental/cancel";
+import { TOO_LATE, cancelInTransaction } from "../../src/rental/cancel";
+import { CANCELLED } from "../../src/shared/firestoreNames";
 import { RENTAL_CHANGED } from "../../src/shared/rentalRules";
 import { hasSeenLastMessage } from "../fixtures/readTimes";
 import {

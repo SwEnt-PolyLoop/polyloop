@@ -10,6 +10,7 @@ import {
 import * as logger from "firebase-functions/logger";
 import { splitDeposit } from "../dispute/disputeRules";
 import { Parties, RequestError, listingTitleOf } from "../shared/rentalRules";
+import { TRANSACTIONS, WALLETS } from "../shared/firestoreNames";
 
 /**
  * Reading and writing a user's wallet inside a transaction, shared by the functions that move
@@ -518,11 +519,11 @@ function splitRowId(rentalId: string): string {
 }
 
 function walletRef(db: Firestore, uid: string): DocumentReference {
-  return db.collection("wallets").doc(uid);
+  return db.collection(WALLETS).doc(uid);
 }
 
 function transactionRef(db: Firestore, uid: string, id: string): DocumentReference {
-  return walletRef(db, uid).collection("transactions").doc(id);
+  return walletRef(db, uid).collection(TRANSACTIONS).doc(id);
 }
 
 /** [value] if it is a whole number from 0 up, otherwise 0. */

@@ -4,11 +4,7 @@ import { DocumentData, FieldValue, Firestore, GeoPoint } from "firebase-admin/fi
 import * as logger from "firebase-functions/logger";
 import { blurPoint } from "./blur";
 import { GeocodedAddress, Geocoder } from "./geocoder";
-
-/** Firestore names, as in "Firestore schema" in docs/ARCHITECTURE.md. */
-export const LISTINGS = "listings";
-const PRIVATE = "private";
-const ADDRESSES_DOC = "addresses";
+import { ADDRESSES_DOC, LISTINGS, PRIVATE } from "../shared/firestoreNames";
 
 /**
  * The exact addresses in listings/{listingId}/private/addresses, and the public listing fields

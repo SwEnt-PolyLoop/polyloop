@@ -5,12 +5,13 @@ import { readAcceptedCancel, readCancel, writeCancel } from "./cancel";
 import { RequestError, isDateString, readRange, requirePerson } from "../shared/rentalRules";
 import { zurichDay } from "../shared/serverToday";
 import { SweepCounts, runSweep } from "../shared/sweep";
+import { ACCEPTED, ACTIVE, LOST, OVERDUE, RENTALS } from "../shared/firestoreNames";
 
 /** The SYSTEM message of a rental cancelled because the item is not back. */
 export const AUTO_CANCEL_TEXT = "Cancelled · the item isn't back from the previous rental";
 
 /** The statuses of another rental of the listing that mean the item is not back yet. */
-export const BLOCKING_STATUSES = ["ACTIVE", "OVERDUE", "LOST"];
+export const BLOCKING_STATUSES = [ACTIVE, OVERDUE, LOST];
 
 /**
  * The hour in Zurich from which the job cancels on the pickup day. It waits until noon, as decided
@@ -18,8 +19,6 @@ export const BLOCKING_STATUSES = ["ACTIVE", "OVERDUE", "LOST"];
  * rental.
  */
 export const AUTO_CANCEL_HOUR = 12;
-
-const ACCEPTED = "ACCEPTED";
 
 // The hour in Zurich, not in UTC: noon in Zurich is 11:00 UTC in winter and 10:00 UTC in summer.
 const zurichHour = new Intl.DateTimeFormat("en-US", {
@@ -65,7 +64,7 @@ export async function autoCancelBlockedRentals(
   // `startDate <= today` would be a range, which with `status ==` needs a composite index we don't
   // have; ACCEPTED rentals are few and only two fields are read.
   const rentals = await db
-    .collection("rentals")
+    .collection(RENTALS)
     .where("status", "==", ACCEPTED)
     .select("startDate", "listingId")
     .get();
@@ -129,7 +128,7 @@ export async function isItemOut(
 ): Promise<boolean> {
   // An equality filter on `listingId` alone, so no composite index is needed; the status and the
   // day are checked here.
-  const rentals = await tx.get(db.collection("rentals").where("listingId", "==", listingId));
+  const rentals = await tx.get(db.collection(RENTALS).where("listingId", "==", listingId));
   return rentals.docs.some((doc) => {
     const otherStart = doc.get("startDate");
     const startsLater = isDateString(otherStart) && otherStart >= startDate;
