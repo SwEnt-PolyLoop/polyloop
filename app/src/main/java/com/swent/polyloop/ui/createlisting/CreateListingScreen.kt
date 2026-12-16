@@ -373,30 +373,7 @@ fun CreateListingContent(
           dropOffTag = C.Tag.create_listing_drop_off_field,
           enabled = !uiState.isPublishing,
       ) { kind, label, field ->
-        val isPickup = kind == AddressKind.PICKUP
-        LabelledField(
-            label = label,
-            errorRes =
-                if (isPickup) {
-                  requiredError(
-                      uiState.isPickupAddressBlank,
-                      attempted,
-                      R.string.create_listing_pickup_required,
-                  )
-                } else {
-                  requiredError(
-                      uiState.isDropOffAddressBlank,
-                      attempted,
-                      R.string.create_listing_drop_off_required,
-                  )
-                },
-            errorTag =
-                if (isPickup) C.Tag.create_listing_pickup_error
-                else C.Tag.create_listing_drop_off_error,
-            helperText =
-                if (isPickup) null else stringResource(R.string.create_listing_address_helper),
-            field = field,
-        )
+        CreateListingAddressField(kind, label, uiState, field)
       }
     }
     if (uiState.publishFailed || uiState.saveMayApplyLater) {
@@ -530,6 +507,38 @@ private fun PublishError(text: String, tag: String) {
       color = MaterialTheme.colorScheme.error,
       style = MaterialTheme.typography.bodyMedium,
       modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
+  )
+}
+
+/** Labels the [kind] address [field], with its "required" error once a publish was attempted. */
+@Composable
+private fun CreateListingAddressField(
+    kind: AddressKind,
+    label: String,
+    uiState: CreateListingUiState,
+    field: @Composable (isError: Boolean) -> Unit,
+) {
+  val isPickup = kind == AddressKind.PICKUP
+  LabelledField(
+      label = label,
+      errorRes =
+          if (isPickup) {
+            requiredError(
+                uiState.isPickupAddressBlank,
+                uiState.hasAttemptedPublish,
+                R.string.create_listing_pickup_required,
+            )
+          } else {
+            requiredError(
+                uiState.isDropOffAddressBlank,
+                uiState.hasAttemptedPublish,
+                R.string.create_listing_drop_off_required,
+            )
+          },
+      errorTag =
+          if (isPickup) C.Tag.create_listing_pickup_error else C.Tag.create_listing_drop_off_error,
+      helperText = if (isPickup) null else stringResource(R.string.create_listing_address_helper),
+      field = field,
   )
 }
 
