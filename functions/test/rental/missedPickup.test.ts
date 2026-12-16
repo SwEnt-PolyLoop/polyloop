@@ -13,7 +13,7 @@ import {
   cancelMissedPickups,
   isMissedPickupDueAt,
 } from "../../src/rental/missedPickup";
-import { CANCELLED } from "../../src/rental/cancel";
+import { CANCELLED } from "../../src/shared/firestoreNames";
 import { autoCancelRentals } from "../../src/index";
 import { hasSeenLastMessage } from "../fixtures/readTimes";
 import { People, fund, people, rows, wallet } from "../fixtures/walletFixtures";

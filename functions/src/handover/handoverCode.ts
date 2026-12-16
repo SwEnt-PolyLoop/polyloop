@@ -2,12 +2,21 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
-
-/** The subcollection of a rental holding its handover codes, one document per phase. */
-export const HANDOVER_CODES = "handoverCodes";
+import { HANDOVER_CODES } from "../shared/firestoreNames";
 
 /** The two handovers, each with its own code: the pickup and the return. */
 export type HandoverPhase = "PICKUP" | "RETURN";
+
+/**
+ * Where the code of [phase] is stored, under the rental [rentalRef]. Always go through it: a phase
+ * misspelt in a plain path would read or delete a document that does not exist, without an error.
+ */
+export function handoverCodeRef(
+  rentalRef: DocumentReference,
+  phase: HandoverPhase,
+): DocumentReference {
+  return rentalRef.collection(HANDOVER_CODES).doc(phase);
+}
 
 /** The field of the rental holding the fingerprint of each phase's code. */
 export const CODE_HASH_FIELDS = { PICKUP: "pickupCodeHash", RETURN: "returnCodeHash" } as const;
@@ -25,7 +34,7 @@ export function writeNewHandoverCode(
   phase: HandoverPhase,
 ): Record<string, string> {
   const code = newHandoverCode();
-  tx.set(rentalRef.collection(HANDOVER_CODES).doc(phase), { code });
+  tx.set(handoverCodeRef(rentalRef, phase), { code });
   return { [CODE_HASH_FIELDS[phase]]: codeFingerprint(code) };
 }
 

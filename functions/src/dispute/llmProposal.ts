@@ -16,13 +16,7 @@ import { writeWithSystemMessage } from "../negotiation/negotiation";
 import { listingTitleOf } from "../shared/rentalRules";
 import { AdvisorRequest, PermanentAdvisorError, SplitAdvisor } from "./splitAdvisor";
 import { depositToSettle } from "../wallet/wallet";
-
-/** Firestore names, as in "Firestore schema" in docs/ARCHITECTURE.md. */
-const DISPUTES = "disputes";
-const RENTALS = "rentals";
-const LISTINGS = "listings";
-const PHOTOS = "photos";
-const DISPUTED = "DISPUTED";
+import { DISPUTED, DISPUTES, LISTINGS, PHOTOS, RENTALS } from "../shared/firestoreNames";
 
 /** What the chat says when the LLM proposal fails. */
 export const FAILED_MESSAGE = "The LLM proposal failed · try again or reject";

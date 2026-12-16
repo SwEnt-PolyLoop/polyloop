@@ -3,6 +3,7 @@
 import { Firestore, getFirestore } from "firebase-admin/firestore";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { Wallet, writeWallet } from "./wallet";
+import { USERS, WALLETS } from "../shared/firestoreNames";
 
 /** The PolyPoints every new user starts with (see "Money" in docs/ARCHITECTURE.md). */
 export const STARTING_BALANCE = 120;
@@ -22,7 +23,7 @@ export const STARTING_BALANCE_ROW_ID = "starting_balance";
  */
 export async function createStartingWallet(db: Firestore, uid: string): Promise<boolean> {
   return db.runTransaction(async (tx) => {
-    if ((await tx.get(db.collection("wallets").doc(uid))).exists) return false;
+    if ((await tx.get(db.collection(WALLETS).doc(uid))).exists) return false;
     const wallet: Wallet = { available: STARTING_BALANCE, heldAsDeposits: 0, heldForRentals: 0 };
     writeWallet(tx, db, uid, wallet, {
       id: STARTING_BALANCE_ROW_ID,
@@ -40,7 +41,7 @@ export async function createStartingWallet(db: Firestore, uid: string): Promise<
  * so no wallet. A run that fails is retried; running twice is harmless.
  */
 export const createWalletOnProfile = onDocumentCreated(
-  { document: "users/{uid}", retry: true },
+  { document: `${USERS}/{uid}` as const, retry: true },
   async (event) => {
     await createStartingWallet(getFirestore(), event.params.uid);
   },

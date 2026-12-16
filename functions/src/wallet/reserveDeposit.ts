@@ -18,8 +18,7 @@ import {
   requireFunds,
   writeDepositHold,
 } from "./wallet";
-
-const ACCEPTED = "ACCEPTED";
+import { ACCEPTED, RENTALS } from "../shared/firestoreNames";
 
 /**
  * Holds the deposit of the accepted rental [rentalId] in the borrower's wallet, in one transaction:
@@ -43,7 +42,7 @@ export async function reserveRentalDeposit(
   callerId: string,
   rentalId: string,
 ): Promise<void> {
-  const rentalRef = db.collection("rentals").doc(rentalId);
+  const rentalRef = db.collection(RENTALS).doc(rentalId);
   await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(rentalRef);
     const rental = snapshot.data();

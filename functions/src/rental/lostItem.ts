@@ -2,11 +2,12 @@
 
 import { DocumentReference, FieldValue, Firestore, Transaction } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
-import { CODE_HASH_FIELDS, HANDOVER_CODES } from "../handover/handoverCode";
+import { CODE_HASH_FIELDS, handoverCodeRef } from "../handover/handoverCode";
 import { writeWithSystemMessage } from "../negotiation/negotiation";
 import { MAX_LATE_DAYS, Parties, RequestError } from "../shared/rentalRules";
 import { zurichDaysAfter } from "../shared/serverToday";
 import { DEPOSIT_FORFEITED, Wallet, writeWallet } from "../wallet/wallet";
+import { LOST } from "../shared/firestoreNames";
 
 /**
  * Lost items (see "Late returns" in docs/ARCHITECTURE.md): a rental still not returned on its
@@ -104,8 +105,8 @@ export function writeLost(
       rentalId: rentalRef.id,
     });
   }
-  tx.delete(rentalRef.collection(HANDOVER_CODES).doc("RETURN"));
-  const fields = { status: "LOST", [CODE_HASH_FIELDS.RETURN]: FieldValue.delete() };
+  tx.delete(handoverCodeRef(rentalRef, "RETURN"));
+  const fields = { status: LOST, [CODE_HASH_FIELDS.RETURN]: FieldValue.delete() };
   writeWithSystemMessage(tx, rentalRef, LOST_MESSAGE, fields, null, "late_4_lost");
   if (forfeit <= 0) return;
   const { borrower, lender } = input;

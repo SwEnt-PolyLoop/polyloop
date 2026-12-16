@@ -6,9 +6,23 @@ import { toCallableError } from "../shared/callable";
 import { bucketFiles, deleteUnusedPhotos } from "./listingPhotos";
 import { declineAll, readDeclineReleases } from "../negotiation/negotiation";
 import { RequestError, asFields, parseText, requireVerifiedEpfl } from "../shared/rentalRules";
+import {
+  ACCEPTED,
+  ACTIVE,
+  ADDRESSES_DOC,
+  DISPUTED,
+  LISTINGS,
+  OVERDUE,
+  PRIVATE,
+  RENTALS,
+  REQUESTED,
+  RETURNED,
+  RentalStatus,
+  USERS,
+} from "../shared/firestoreNames";
 
 /** A rental in these statuses has its item promised, out or not settled yet: no delete then. */
-const IN_PROGRESS = ["ACCEPTED", "ACTIVE", "OVERDUE", "RETURNED", "DISPUTED"];
+const IN_PROGRESS: RentalStatus[] = [ACCEPTED, ACTIVE, OVERDUE, RETURNED, DISPUTED];
 
 /**
  * Deletes the owner's listing in one transaction, after declining every request still waiting on
@@ -32,7 +46,7 @@ export async function deleteListingInTransaction(
   ownerId: string,
   listingId: string,
 ): Promise<string[] | null> {
-  const listingRef = db.collection("listings").doc(listingId);
+  const listingRef = db.collection(LISTINGS).doc(listingId);
   return db.runTransaction(async (tx) => {
     const listing = (await tx.get(listingRef)).data();
     if (!listing) return null;
@@ -41,7 +55,7 @@ export async function deleteListingInTransaction(
     }
     // One equality filter, so no index is needed; the statuses are checked here.
     const rentals = (
-      await tx.get(db.collection("rentals").where("listingId", "==", listingId))
+      await tx.get(db.collection(RENTALS).where("listingId", "==", listingId))
     ).docs;
     if (rentals.some((rental) => IN_PROGRESS.includes(rental.data().status))) {
       throw new RequestError(
@@ -50,13 +64,13 @@ export async function deleteListingInTransaction(
         { reason: "RENTAL_IN_PROGRESS" },
       );
     }
-    const pending = rentals.filter((rental) => rental.data().status === "REQUESTED");
+    const pending = rentals.filter((rental) => rental.data().status === REQUESTED);
     const releases = await readDeclineReleases(tx, pending, new Map());
-    const profileRef = db.collection("users").doc(ownerId);
+    const profileRef = db.collection(USERS).doc(ownerId);
     const count = (await tx.get(profileRef)).get("listingCount");
 
     declineAll(tx, pending, releases, "Listing deleted · request declined", ownerId);
-    tx.delete(listingRef.collection("private").doc("addresses"));
+    tx.delete(listingRef.collection(PRIVATE).doc(ADDRESSES_DOC));
     tx.delete(listingRef);
     // Only a count the app could have raised. A listing from before the count existed (#675) may
     // find it at 0, and a malformed one (only the console could write it) is left as it is.

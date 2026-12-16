@@ -3,6 +3,7 @@
 import { DocumentReference, Firestore, Timestamp } from "firebase-admin/firestore";
 import { closeReturned } from "./handover";
 import { SweepCounts, runSweep } from "../shared/sweep";
+import { RENTALS, RETURNED } from "../shared/firestoreNames";
 
 /** How long the lender has, from the return scan, to answer the return check. */
 export const RETURN_CHECK_HOURS = 48;
@@ -10,7 +11,6 @@ export const RETURN_CHECK_HOURS = 48;
 /** The label of the SYSTEM message when the return check closes by itself. */
 export const RETURN_CHECK_TIMEOUT_LABEL = `No damage flagged in ${RETURN_CHECK_HOURS} hours`;
 
-const RETURNED = "RETURNED";
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
@@ -36,7 +36,7 @@ export async function closeUncheckedReturns(
   close: (ref: DocumentReference, now: Date) => Promise<boolean> = closeUncheckedReturn,
 ): Promise<SweepCounts> {
   const returned = await db
-    .collection("rentals")
+    .collection(RENTALS)
     .where("status", "==", RETURNED)
     .select("returnedAt")
     .get();

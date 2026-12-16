@@ -23,13 +23,7 @@ import { writeWithSystemMessage } from "../negotiation/negotiation";
 import { RENTAL_CHANGED, RequestError, requireParties } from "../shared/rentalRules";
 import { SweepCounts, runSweep } from "../shared/sweep";
 import { depositToSettle, readDepositSettlement, writeDepositSettlement } from "../wallet/wallet";
-
-/** Firestore names, as in "Firestore schema" in docs/ARCHITECTURE.md. */
-const DISPUTES = "disputes";
-const RENTALS = "rentals";
-const CLOSED = "CLOSED";
-const DISPUTED = "DISPUTED";
-const RETURNED = "RETURNED";
+import { CLOSED, DISPUTED, DISPUTES, RENTALS, RETURNED } from "../shared/firestoreNames";
 
 /** One day, in milliseconds. */
 const DAY_MILLIS = 24 * 60 * 60 * 1000;

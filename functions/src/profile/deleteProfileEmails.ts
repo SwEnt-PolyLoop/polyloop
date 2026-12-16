@@ -2,6 +2,7 @@
 
 import { initializeApp } from "firebase-admin/app";
 import { FieldValue, Firestore, getFirestore } from "firebase-admin/firestore";
+import { USERS } from "../shared/firestoreNames";
 
 /**
  * One-off cleanup for #623: deletes the `email` field from every profile (`users/{uid}`). Every
@@ -15,7 +16,7 @@ import { FieldValue, Firestore, getFirestore } from "firebase-admin/firestore";
  * GOOGLE_APPLICATION_CREDENTIALS to a service account key of the project (never committed).
  */
 export async function deleteProfileEmails(db: Firestore): Promise<number> {
-  const profiles = await db.collection("users").get();
+  const profiles = await db.collection(USERS).get();
   const withEmail = profiles.docs.filter((profile) => profile.get("email") !== undefined);
   await Promise.all(withEmail.map((profile) => profile.ref.update({ email: FieldValue.delete() })));
   return withEmail.length;

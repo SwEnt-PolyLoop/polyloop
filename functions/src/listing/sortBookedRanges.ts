@@ -3,6 +3,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
 import { bookedRanges, compareRanges, sortedRanges } from "../shared/rentalRules";
+import { LISTINGS } from "../shared/firestoreNames";
 
 /**
  * One-off backfill for the listing lock (#341): stores the `bookedRanges` of every listing as Cloud
@@ -19,7 +20,7 @@ import { bookedRanges, compareRanges, sortedRanges } from "../shared/rentalRules
  * account key of the project (never committed).
  */
 export async function sortBookedRanges(db: Firestore): Promise<number> {
-  const listings = await db.collection("listings").get();
+  const listings = await db.collection(LISTINGS).get();
   let rewritten = 0;
   for (const listing of listings.docs) {
     if (isStoredInOrder(listing.get("bookedRanges"))) continue;

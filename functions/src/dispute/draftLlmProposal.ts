@@ -7,6 +7,7 @@ import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { createGeminiAdvisor } from "./gemini";
 import { draftLlmProposal as draft } from "./llmProposal";
 import { SplitAdvisor } from "./splitAdvisor";
+import { DISPUTES } from "../shared/firestoreNames";
 
 /**
  * How long a failed event keeps being retried, as for `geocodeListingAddresses`: about as long as
@@ -37,7 +38,7 @@ function geminiAdvisor(): SplitAdvisor {
  * event is a day old; the proposal then fails.
  */
 export const draftLlmProposal = onDocumentUpdated(
-  { document: "disputes/{rentalId}", retry: true, timeoutSeconds: TIMEOUT_SECONDS },
+  { document: `${DISPUTES}/{rentalId}` as const, retry: true, timeoutSeconds: TIMEOUT_SECONDS },
   async (event) => {
     await draft(
       getFirestore(),

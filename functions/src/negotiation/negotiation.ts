@@ -38,12 +38,16 @@ import {
   writeDepositHold,
   writePriceRelease,
 } from "../wallet/wallet";
-
-/** Firestore names, as in "Firestore schema" in docs/ARCHITECTURE.md. */
-const RENTALS = "rentals";
-const LISTINGS = "listings";
-const REQUESTED = "REQUESTED";
-const DECLINED = "DECLINED";
+import {
+  ACCEPTED,
+  ADDRESSES_DOC,
+  DECLINED,
+  LISTINGS,
+  MESSAGES,
+  PRIVATE,
+  RENTALS,
+  REQUESTED,
+} from "../shared/firestoreNames";
 
 /** The offer stored on a rental, once read back. */
 interface StoredOffer {
@@ -427,7 +431,7 @@ async function accept(
     rentalRef,
     `Accepted · ${offer.amount} PP deposit`,
     {
-      status: "ACCEPTED",
+      status: ACCEPTED,
       deposit: offer.amount,
       pickupAddress: addresses.pickup,
       returnAddress: addresses.dropOff,
@@ -553,7 +557,7 @@ export function writeWithSystemMessage(
     lastMessageAt: FieldValue.serverTimestamp(),
     ...(actorId ? { [`lastReadAt.${actorId}`]: FieldValue.serverTimestamp() } : {}),
   });
-  const messages = rentalRef.collection("messages");
+  const messages = rentalRef.collection(MESSAGES);
   tx.set(messageId ? messages.doc(messageId) : messages.doc(), {
     senderId: "",
     text,
@@ -563,7 +567,7 @@ export function writeWithSystemMessage(
 }
 
 function addressesRef(rentalRef: DocumentReference): DocumentReference {
-  return rentalRef.collection("private").doc("addresses");
+  return rentalRef.collection(PRIVATE).doc(ADDRESSES_DOC);
 }
 
 /** The data of a REQUESTED rental, or a refusal. */
