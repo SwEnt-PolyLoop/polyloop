@@ -26,6 +26,9 @@ internal object ListingFields {
   const val PICKUP_AREA = "pickupArea"
   const val DROP_OFF_AREA = "dropOffArea"
   const val PICKUP_POINT = "pickupPoint"
+  // Read only: like the pickup point, it is written by geocodeListingAddresses alone, and the
+  // security rules refuse a client that writes it.
+  const val DROP_OFF_POINT = "dropOffPoint"
   const val BOOKED_RANGES = "bookedRanges"
   const val RANGE_START = "start"
   const val RANGE_END = "end"
@@ -96,9 +99,9 @@ internal fun addressesFromDocument(data: Map<String, Any?>): ListingAddresses? {
 
 /**
  * Builds a [Listing] from a Firestore document, or returns null if a required field is missing or
- * has the wrong type. The areas default to empty and the pickup point to null because a Cloud
- * Function fills them in later (a point that is not a GeoPoint also reads as null), and the booked
- * ranges default to empty because listings saved before them do not have the field.
+ * has the wrong type. The areas default to empty and the pickup and drop-off points to null because
+ * a Cloud Function fills them in later (a point that is not a GeoPoint also reads as null), and the
+ * booked ranges default to empty because listings saved before them do not have the field.
  */
 internal fun listingFromDocument(id: String, data: Map<String, Any?>): Listing? {
   return Listing(
@@ -116,6 +119,7 @@ internal fun listingFromDocument(id: String, data: Map<String, Any?>): Listing? 
       pickupArea = data[ListingFields.PICKUP_AREA] as? String ?: "",
       dropOffArea = data[ListingFields.DROP_OFF_AREA] as? String ?: "",
       pickupPoint = mapPointOrNull(data[ListingFields.PICKUP_POINT]),
+      dropOffPoint = mapPointOrNull(data[ListingFields.DROP_OFF_POINT]),
       bookedRanges = bookedRangesOrEmpty(data[ListingFields.BOOKED_RANGES]),
   )
 }

@@ -327,6 +327,7 @@ object C {
     const val rental_detail_person_rating = "rental_detail_person_rating"
     const val rental_detail_chat_button = "rental_detail_chat_button"
     const val rental_detail_map = "rental_detail_map"
+    const val rental_detail_map_caption = "rental_detail_map_caption"
     const val rental_detail_pickup_area = "rental_detail_pickup_area"
     const val rental_detail_pickup_note = "rental_detail_pickup_note"
     const val rental_detail_cancel_until = "rental_detail_cancel_until"

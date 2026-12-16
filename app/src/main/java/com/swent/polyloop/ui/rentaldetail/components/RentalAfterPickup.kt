@@ -32,7 +32,8 @@ import com.swent.polyloop.ui.rentaldetail.RentalDetailUiState
  * same for both roles. Active, the status card gives the return day; overdue, how many days late it
  * is (from the server's day, hidden while it is unknown), the day it was due and what each late day
  * costs, then the late-day bar ([LateDayProgress]). Both show the "Return by" day, the price as
- * paid, the deposit as held and the return point; overdue adds the late fees so far. "Start Return"
+ * paid, the deposit as held and the return point, under a map of the listing's public drop-off area
+ * (its placeholder offline or without a point); overdue adds the late fees so far. "Start Return"
  * opens on the return day by the server's date while active; overdue, the rental is past its last
  * day by definition, so it is always enabled. Neither can be cancelled.
  */
@@ -93,6 +94,12 @@ internal fun InUseRental(
         PickupPoint(
             label = stringResource(R.string.rental_detail_return_point_label),
             labelTag = C.Tag.rental_detail_return_point_label,
+            // The item goes back to the listing's drop-off address, so the map shows the drop-off
+            // area and point, not the pickup ones.
+            area = uiState.dropOffArea,
+            point = uiState.dropOffPoint,
+            showMap = !uiState.isOffline,
+            mapDescription = stringResource(R.string.rental_detail_return_map_description),
             address = uiState.returnAddress,
             addressTag = C.Tag.rental_detail_return_address,
             navigateTag = C.Tag.rental_detail_return_navigate,

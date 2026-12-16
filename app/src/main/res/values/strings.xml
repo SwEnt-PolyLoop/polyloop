@@ -513,6 +513,9 @@
     <string name="rental_detail_accepted_body">Meet at the pickup point.</string>
     <string name="rental_detail_accepted_deposit_label">Deposit</string>
     <string name="rental_detail_pickup_point_label">PICKUP POINT</string>
+    <string name="rental_detail_pickup_map_description">Map of the pickup point\'s area</string>
+    <!-- Under the meeting point's map, when the exact address is known -->
+    <string name="rental_detail_map_caption_no_area">Map of the listing\'s area. Meet at the address below.</string>
     <string name="rental_detail_return_address">Drop-off: %1$s</string>
     <string name="rental_detail_address_placeholder">Address not known yet</string>
     <string name="rental_detail_navigate">Navigate</string>
@@ -561,6 +564,7 @@
     <string name="rental_detail_active_body">Meet at the return point.</string>
     <string name="rental_detail_return_by_label">Return by</string>
     <string name="rental_detail_return_point_label">RETURN POINT</string>
+    <string name="rental_detail_return_map_description">Map of the return point\'s area</string>
     <string name="rental_detail_start_return">Start Return</string>
     <!-- Under the disabled Start Return button, e.g. "Return will be available on 8 Oct" -->
     <string name="rental_detail_return_available_on">Return will be available on %1$s</string>

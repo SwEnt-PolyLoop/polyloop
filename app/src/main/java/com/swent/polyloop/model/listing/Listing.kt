@@ -24,6 +24,9 @@ data class Listing(
     // "in progress". Right after an address edit, it is still the old address's point until the
     // Cloud Function has run.
     val pickupPoint: MapPoint? = null,
+    // The drop-off address's point, public and rounded to about 1 km by the same Cloud Function.
+    // Null until the address is geocoded, with the same caveats as pickupPoint.
+    val dropOffPoint: MapPoint? = null,
     // Accepted rentals, written only by Cloud Functions; the buffer days are not included
     val bookedRanges: List<BookedRange> = emptyList(),
 ) {

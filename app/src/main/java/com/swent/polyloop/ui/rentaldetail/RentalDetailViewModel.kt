@@ -43,14 +43,15 @@ import kotlinx.coroutines.launch
  * [disputeRepository], once per load, to tell whether it closed through "Item is fine" or a settled
  * dispute; the screen shows without waiting for that either. [cancel] asks the server to cancel a
  * requested or accepted rental. The date is read again each time the screen comes back
- * ([onScreenResumed]), and an unknown date when the phone comes back online. A requested rental
- * whose listing could not be read (e.g. opened offline, listing not cached) reads it again when the
- * phone comes back online, to fill the suggested deposit and the map point. The offer shows as
- * expired once it expires by [clock], checked again each time the screen comes back. For a closed
- * or lost rental, it also reads from [profileRepository] whether the user already rated the other
- * person (again when the phone comes back online, if the read failed), and if not, prompts them to
- * ([submitReview]); "Later" ([closeReviewPrompt]) closes the prompt for as long as this ViewModel
- * lives, that is until Rental detail is opened again from another screen.
+ * ([onScreenResumed]), and an unknown date when the phone comes back online. A requested, accepted,
+ * active or overdue rental whose listing could not be read (e.g. opened offline, listing not
+ * cached) reads it again when the phone comes back online, to fill the suggested deposit and the
+ * map points. The offer shows as expired once it expires by [clock], checked again each time the
+ * screen comes back. For a closed or lost rental, it also reads from [profileRepository] whether
+ * the user already rated the other person (again when the phone comes back online, if the read
+ * failed), and if not, prompts them to ([submitReview]); "Later" ([closeReviewPrompt]) closes the
+ * prompt for as long as this ViewModel lives, that is until Rental detail is opened again from
+ * another screen.
  */
 class RentalDetailViewModel(
     private val rentalId: String,
@@ -103,7 +104,9 @@ class RentalDetailViewModel(
         if (reconnected && needsServerToday(state.status) && state.serverToday == null) {
           readServerToday()
         }
-        if (reconnected && state.status == RentalStatus.REQUESTED) readListingAgain()
+        // Not only a request: the meeting point's map of an accepted, active or overdue rental
+        // needs the listing's points too, which a failed read left out.
+        if (reconnected && state.status in MAP_STATUSES) readListingAgain()
         // Without it, a review that failed to be read would show no prompt until Rental detail
         // is opened again.
         if (reconnected) state.otherPerson?.uid?.let(reviewPromptController::readAgainIfFailed)
@@ -199,12 +202,15 @@ class RentalDetailViewModel(
 
   /**
    * Reads the listing again after a failed read, unless a re-read is already running or the last
-   * read succeeded. On success it fills the same fields as [load] (the suggested deposit and the
-   * map point, and the pickup area only when it is still blank, so the area copied on the rental is
-   * never overwritten). A missing listing (a successful read with no listing) counts as read and is
-   * not tried again; it clears the suggested deposit and the map point. A failure changes nothing
-   * and is retried at the next reconnection. [load] and [retry] cancel a running re-read, so an old
-   * result cannot land after a reload.
+   * read succeeded. On success it fills the same fields as [load] (the suggested deposit, the
+   * pickup and drop-off points, and each area only when it is still blank, so the areas copied on
+   * the rental are never overwritten). A missing listing (a successful read with no listing) counts
+   * as read and is not tried again; it clears the suggested deposit and both points. A failure
+   * changes nothing and is retried at the next reconnection. [load] and [retry] cancel a running
+   * re-read, so an old result cannot land after a reload. It runs on reconnection for every status
+   * that shows a map ([MAP_STATUSES]). A listing read successfully is not read again, so a point
+   * that is still null (not geocoded yet) or an address edited since stays as it was until the
+   * screen is opened again, for a request as for the meeting point.
    */
   private fun readListingAgain() {
     val listingId = failedListingId ?: return
@@ -220,8 +226,10 @@ class RentalDetailViewModel(
         it.copy(
             suggestedDeposit = listing?.itemValue,
             pickupPoint = listing?.pickupPoint,
-            // Never overwrites the area copied on the rental.
+            dropOffPoint = listing?.dropOffPoint,
+            // Never overwrites the areas copied on the rental.
             pickupArea = it.pickupArea.ifBlank { listing?.pickupArea.orEmpty() },
+            dropOffArea = it.dropOffArea.ifBlank { listing?.dropOffArea.orEmpty() },
         )
       }
     }
@@ -383,6 +391,17 @@ class RentalDetailViewModel(
             readServerToday()
           }
         }
+  }
+
+  private companion object {
+    /** The statuses whose screen shows a map: a request's pickup area, or the meeting point. */
+    val MAP_STATUSES =
+        setOf(
+            RentalStatus.REQUESTED,
+            RentalStatus.ACCEPTED,
+            RentalStatus.ACTIVE,
+            RentalStatus.OVERDUE,
+        )
   }
 
   /** Builds the ViewModel with its dependencies (manual constructor injection). */
