@@ -84,7 +84,7 @@ class StorageRulesTest {
 
   /**
    * Books the listing on [ranges] (first and last day), oldest first, as accepting rentals stores
-   * them (Cloud Functions keep `bookedRanges` sorted).
+   * them (Cloud Functions keep `bookedRanges` sorted by last day).
    */
   private fun bookListing(vararg ranges: Pair<LocalDate, LocalDate>) {
     FirebaseEmulator.updateDocumentAsAdmin(
@@ -159,6 +159,18 @@ class StorageRulesTest {
         assertDenied { photo().updateMetadata(jpeg).await() }
         assertDenied { photo().delete().await() }
         assertArrayEquals(bytes, photo().getBytes(MAX_BYTES).await())
+      }
+
+  @Test
+  fun aLateRentalsExtendedRangeKeepsThePhotosLocked() =
+      runBlocking<Unit> {
+        photo().putBytes(bytes, jpeg).await()
+        publishListing()
+        // Extended to today, it runs past the next booking, itself over, and is stored after it.
+        bookListing(today.minusDays(2) to today.minusDays(2), today.minusDays(6) to today)
+
+        assertDenied { photo().putBytes(byteArrayOf(9), jpeg).await() }
+        assertDenied { photo().delete().await() }
       }
 
   @Test

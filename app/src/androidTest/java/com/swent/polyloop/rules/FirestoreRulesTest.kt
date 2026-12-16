@@ -806,6 +806,19 @@ class FirestoreRulesTest {
       }
 
   @Test
+  fun aLateRentalsExtendedRangeKeepsTheWindowOpenUpToToday() =
+      runBlocking<Unit> {
+        val owner = newAccount()
+        // Extended to today, it runs past the next booking, itself over, and is stored after it.
+        val next = today.minusDays(2) to today.minusDays(2)
+        val extended = today.minusDays(6) to today
+        val ref = listingRef(seedBookedListing(owner.uid, next, extended).id)
+
+        assertDenied { ref.update("availableTo", "${today.minusDays(1)}").await() }
+        ref.update("availableTo", "$today").await()
+      }
+
+  @Test
   fun ownerEditsAListingWhoseBookingsAreOver() =
       runBlocking<Unit> {
         val owner = newAccount()

@@ -312,6 +312,31 @@ describe("createRentalRequest", () => {
   });
 });
 
+describe("a listing with a late rental's extended range", () => {
+  // The late one, extended to 25 March, runs past the next booking and is stored after it.
+  const bookedRanges = [
+    { start: "2030-03-22", end: "2030-03-23" },
+    { start: "2030-03-15", end: "2030-03-25" },
+  ];
+
+  it("refuses the extended days and their buffer day, and takes the days after", async () => {
+    const { lender, borrower } = await people();
+    const listingId = await listing(lender, { bookedRanges });
+
+    for (const [start, end] of [
+      ["2030-03-20", "2030-03-21"],
+      ["2030-03-26", "2030-03-27"],
+    ]) {
+      await expect(
+        createRentalRequest(db, borrower, input(listingId, start, end), NOW),
+      ).rejects.toMatchObject({ details: { reason: DATES_UNAVAILABLE } });
+    }
+    await createRentalRequest(db, borrower, input(listingId, "2030-03-27", "2030-03-28"), NOW);
+
+    expect(await rentalsOf(listingId)).toBe(1);
+  });
+});
+
 describe("the requestRental callable", () => {
   /** The request of the signed-in user [uid], sending [data]. */
   function asUser(uid: string, data: unknown, email = `${uid}@epfl.ch`, verified = true) {

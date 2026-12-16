@@ -92,12 +92,24 @@ describe("sortedRanges", () => {
   const november = { start: "2026-11-20", end: "2026-11-22" };
   const december = { start: "2026-12-01", end: "2026-12-03" };
 
-  it("sorts the valid ranges by first day and leaves out malformed entries", () => {
+  it("sorts the valid ranges by last day and leaves out malformed entries", () => {
     expect(sortedRanges([december, "malformed", november])).toEqual([november, december]);
   });
 
   it("is empty for a listing with no list at all", () => {
     expect(sortedRanges(undefined)).toEqual([]);
+  });
+
+  it("puts an extended range that runs past the next booking after it, so it ends last", () => {
+    const extended = { start: "2026-11-20", end: "2026-12-05" };
+
+    expect(sortedRanges([extended, december])).toEqual([december, extended]);
+  });
+
+  it("sorts ranges ending on the same day by first day", () => {
+    const extended = { start: "2026-11-20", end: "2026-12-03" };
+
+    expect(sortedRanges([december, extended])).toEqual([extended, december]);
   });
 });
 

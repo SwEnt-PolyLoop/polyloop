@@ -122,7 +122,7 @@ export async function makeOffer(
  * the offer can answer it, and only the lender's first offer can be countered.
  *
  * Accepting makes the rental ACCEPTED with the offered deposit and the exact addresses, adds its
- * dates to the listing's `bookedRanges` (kept sorted by first day, see `withBooking`), and declines
+ * dates to the listing's `bookedRanges` (kept sorted by last day, see `withBooking`), and declines
  * every other REQUESTED rental of the listing whose dates overlap (buffer day included). It also
  * holds the deposit, the offered amount (the counter amount after a counteroffer), in the borrower's
  * wallet, whoever accepts. Its own rental price stays held (since the request) until the pickup;

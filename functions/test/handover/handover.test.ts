@@ -12,7 +12,7 @@ import {
   isPickupOnTime,
   isReturnDay,
 } from "../../src/handover/handover";
-import { RENTAL_CHANGED } from "../../src/shared/rentalRules";
+import { RENTAL_CHANGED, conflicts } from "../../src/shared/rentalRules";
 import { INSUFFICIENT_FUNDS } from "../../src/wallet/wallet";
 import { hasSeenLastMessage } from "../fixtures/readTimes";
 import {
@@ -405,6 +405,64 @@ describe("confirming the return", () => {
     // The lender scanned: no red dot for them; the borrower has news.
     expect(hasSeenLastMessage(data, who.lender)).toBe(true);
     expect(hasSeenLastMessage(data, who.borrower)).toBe(false);
+  });
+
+  /** A rental out from [PICKUP_DAY] to [LAST_DAY] whose listing books [ranges]. */
+  async function booked(who: People, ranges: object[]) {
+    const listingRef = db.collection("listings").doc(`listing-${who.lender}`);
+    await listingRef.set({ bookedRanges: ranges });
+    const id = await out(who, { status: "OVERDUE", listingId: listingRef.id });
+    return { id, listingRef };
+  }
+
+  it("keeps a late return's days booked until the return day, then the buffer day", async () => {
+    const who = people();
+    const next = { start: "2026-12-09", end: "2026-12-10" };
+    const { id, listingRef } = await booked(who, [{ start: PICKUP_DAY, end: "2026-12-05" }, next]);
+
+    await confirmReturn(db, who.lender, returnScan(id), new Date("2026-12-05T12:00:00Z"));
+
+    const ranges = (await listingRef.get()).get("bookedRanges");
+    expect(ranges).toEqual([{ start: PICKUP_DAY, end: "2026-12-05" }, next]);
+    const from = (day: string) => ({ start: day, end: day });
+    expect(conflicts(ranges[0], from("2026-12-06"))).toBe(true);
+    expect(conflicts(ranges[0], from("2026-12-07"))).toBe(false);
+  });
+
+  it("writes nothing on the listing for an on-time return", async () => {
+    const who = people();
+    const { id, listingRef } = await booked(who, [{ start: PICKUP_DAY, end: LAST_DAY }]);
+    const before = (await listingRef.get()).updateTime;
+
+    await confirmReturn(db, who.lender, returnScan(id), RETURN_NOW);
+
+    expect((await listingRef.get()).updateTime).toEqual(before);
+  });
+
+  it("ends the range on the return day when scanned before the nightly job extends it", async () => {
+    const who = people();
+    const next = { start: "2026-12-09", end: "2026-12-10" };
+    const { id, listingRef } = await booked(who, [{ start: PICKUP_DAY, end: LAST_DAY }, next]);
+
+    // 00:30 in Zurich on 4 December, still 3 December in UTC.
+    await confirmReturn(db, who.lender, returnScan(id), new Date("2026-12-03T23:30:00Z"));
+
+    expect((await listingRef.get()).get("bookedRanges")).toEqual([
+      { start: PICKUP_DAY, end: "2026-12-04" },
+      next,
+    ]);
+  });
+
+  it("does not add a booked range that is gone", async () => {
+    const who = people();
+    const other = { start: "2026-12-20", end: "2026-12-22" };
+    const listingRef = db.collection("listings").doc(`listing-${who.lender}`);
+    await listingRef.set({ bookedRanges: [other] });
+    const id = await out(who, { listingId: listingRef.id });
+
+    await confirmReturn(db, who.lender, returnScan(id), RETURN_NOW);
+
+    expect((await listingRef.get()).get("bookedRanges")).toEqual([other]);
   });
 
   it("moves no money: the deposit stays held for the lender's check", async () => {
