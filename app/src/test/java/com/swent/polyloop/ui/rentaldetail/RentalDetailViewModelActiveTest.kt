@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -376,5 +377,90 @@ class RentalDetailViewModelActiveTest {
     assertEquals(RentalStatus.ACTIVE, state.status)
     assertEquals(returnDay, state.serverToday)
     assertEquals(2, rentals.serverNowCalls)
+  }
+
+  // ---------- Early return ----------
+
+  private var earlyReturnCalls = 0
+
+  /**
+   * [rental] seen by its lender two days before its last day. [outcome], when set, replaces the
+   * fake's answer to an early return; [liveFails] makes the live updates fail as they start.
+   */
+  private fun lenderBeforeLastDay(
+      rental: Rental = active,
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+      outcome: Result<Unit>? = null,
+      liveFails: Boolean = false,
+  ) =
+      viewModel(rental, "owner", connectivity, LocalDate.of(2026, 10, 6)) { fake ->
+        object : RentalRepository by fake {
+          override suspend fun acceptEarlyReturn(rentalId: String): Result<Unit> {
+            earlyReturnCalls++
+            return outcome ?: fake.acceptEarlyReturn(rentalId)
+          }
+
+          override fun observeRental(id: String): Flow<Rental?> =
+              if (liveFails) flow<Rental?> { throw IOException("live updates down") }
+              else fake.observeRental(id)
+        }
+      }
+
+  @Test
+  fun onlyTheLenderIsOfferedAnEarlyReturnBeforeTheLastDay() {
+    val beforeLastDay = LocalDate.of(2026, 10, 6)
+    assertTrue(lenderBeforeLastDay().uiState.value.canAcceptEarlyReturn)
+    assertFalse(viewModel(active, serverDayAt = beforeLastDay).uiState.value.canOfferEarlyReturn)
+    assertFalse(viewModel(active, "owner").uiState.value.canOfferEarlyReturn)
+    assertFalse(
+        lenderBeforeLastDay(active.copy(earlyReturnAccepted = true))
+            .uiState
+            .value
+            .canOfferEarlyReturn
+    )
+  }
+
+  @Test
+  fun anEarlyReturnCannotBeAcceptedOffline() {
+    val connectivity = FakeConnectivityRepository()
+    val vm = lenderBeforeLastDay(connectivity = connectivity)
+
+    connectivity.setOnline(false)
+    vm.acceptEarlyReturn()
+
+    assertFalse(vm.uiState.value.canAcceptEarlyReturn)
+    assertEquals(0, earlyReturnCalls)
+  }
+
+  @Test
+  fun acceptingAnEarlyReturnShowsItFromTheLiveRental() {
+    val vm = lenderBeforeLastDay()
+
+    vm.acceptEarlyReturn()
+
+    assertEquals(1, earlyReturnCalls)
+    assertTrue(vm.uiState.value.earlyReturnAccepted)
+    assertFalse(vm.uiState.value.isAcceptingEarlyReturn)
+    assertFalse(vm.uiState.value.canOfferEarlyReturn)
+  }
+
+  @Test
+  fun aFailedEarlyReturnShowsAnErrorThatTheNextAttemptClears() {
+    val vm = lenderBeforeLastDay(outcome = Result.failure(IOException()))
+
+    vm.acceptEarlyReturn()
+
+    assertEquals("", vm.uiState.value.earlyReturnError)
+    assertFalse(vm.uiState.value.earlyReturnAccepted)
+    assertTrue(vm.uiState.value.canAcceptEarlyReturn)
+  }
+
+  @Test
+  fun anEarlyReturnIsReadAgainWhenTheLiveUpdatesStopped() {
+    val vm = lenderBeforeLastDay(liveFails = true)
+
+    vm.acceptEarlyReturn()
+
+    assertTrue(vm.uiState.value.earlyReturnAccepted)
   }
 }
