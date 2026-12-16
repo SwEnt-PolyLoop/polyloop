@@ -292,6 +292,7 @@ export async function chargeRentalLateFees(
       lost && (await hasTransaction(tx, db, state.parties.lenderId, forfeitRowId(rentalRef.id)));
     const result = writeLateFees(tx, db, rentalRef, state, now);
     if (!lost) {
+      // The nightly job only passes late rentals: only direct calls reach this guard.
       const extended =
         lateDaysAt(state.endDate, now) > 0 &&
         state.booking !== null &&
