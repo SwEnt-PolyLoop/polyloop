@@ -9,6 +9,7 @@ import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingCountUnreadableException
 import com.swent.polyloop.model.listing.ListingLimitReachedException
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.io.IOException
 import java.time.LocalDate
@@ -63,6 +64,7 @@ class CreateListingViewModelLimitTest {
           listingRepository,
           authRepository,
           FakeConnectivityRepository(),
+          FakeLocationRepository(),
           photoFiles = PhotoFileDeleter({ deleted += it }),
           listingId = listingId,
       )

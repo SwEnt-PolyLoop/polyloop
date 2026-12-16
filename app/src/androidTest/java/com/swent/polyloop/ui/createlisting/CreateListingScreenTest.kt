@@ -33,6 +33,7 @@ import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingLimitReachedException
 import com.swent.polyloop.model.listing.ListingRepository
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
 import java.time.LocalDate
@@ -498,7 +499,13 @@ class CreateListingScreenTest {
           ): Result<String> = Result.success("new-listing")
         }
     val auth = FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me"))
-    val viewModel = CreateListingViewModel(repository, auth, FakeConnectivityRepository())
+    val viewModel =
+        CreateListingViewModel(
+            repository,
+            auth,
+            FakeConnectivityRepository(),
+            FakeLocationRepository(),
+        )
     var opened: String? = null
     composeTestRule.setContent {
       CreateListingScreen(viewModel = viewModel, onListingPublished = { opened = it })
@@ -532,7 +539,13 @@ class CreateListingScreenTest {
               else Result.success(listing.id)
         }
     val auth = FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me"))
-    val viewModel = CreateListingViewModel(repository, auth, FakeConnectivityRepository())
+    val viewModel =
+        CreateListingViewModel(
+            repository,
+            auth,
+            FakeConnectivityRepository(),
+            FakeLocationRepository(),
+        )
     var opened: String? = null
     composeTestRule.setContent {
       CreateListingScreen(viewModel = viewModel, onListingPublished = { opened = it })
@@ -586,6 +599,7 @@ class CreateListingScreenTest {
             UnusedListingRepository(),
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeLocationRepository(),
         )
     composeTestRule.setContent {
       CreateListingScreen(viewModel = viewModel, onListingPublished = {})
@@ -608,6 +622,7 @@ class CreateListingScreenTest {
             UnusedListingRepository(),
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeLocationRepository(),
         )
     composeTestRule.setContent {
       val uiState by viewModel.uiState.collectAsState()

@@ -26,6 +26,7 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingRepository
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.navigation.LeaveGuard
 import com.swent.polyloop.ui.navigation.LocalLeaveGuard
@@ -66,6 +67,7 @@ class CreateListingLeaveTest {
           neverEndingPublish,
           FakeAuthRepository(signedInUser = AuthUser("me", "me@epfl.ch", "Me")),
           FakeConnectivityRepository(),
+          FakeLocationRepository(),
       )
 
   private fun setScreen() {

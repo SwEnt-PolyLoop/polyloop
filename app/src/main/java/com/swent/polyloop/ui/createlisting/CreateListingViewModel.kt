@@ -19,6 +19,12 @@ import com.swent.polyloop.model.listing.ListingLimitReachedException
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
 import com.swent.polyloop.model.listing.isUploadedPhoto
+import com.swent.polyloop.model.location.AddressSuggestion
+import com.swent.polyloop.model.location.LocationRepository
+import com.swent.polyloop.ui.components.AddressFormState
+import com.swent.polyloop.ui.components.AddressKind
+import com.swent.polyloop.ui.components.AddressSuggester
+import com.swent.polyloop.ui.components.AddressSuggestions
 import com.swent.polyloop.ui.components.cutTo
 import com.swent.polyloop.ui.navigation.LeaveMode
 import java.time.LocalDate
@@ -80,6 +86,7 @@ import kotlinx.coroutines.launch
  * @property publishRefusedAtLimit true when "Publish" failed because the user has reached
  *   [Listing.MAX_LISTINGS_PER_USER] listings meanwhile (e.g. from another phone): the screen says
  *   so instead of the generic error, and keeps the form. Reset like [publishFailed].
+ * @property addressSuggestions the addresses suggested under each address field while it is typed.
  */
 data class CreateListingUiState(
     val title: String = "",
@@ -103,13 +110,23 @@ data class CreateListingUiState(
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
     val bookedRanges: List<BookedRange> = emptyList(),
-    val isOffline: Boolean = false,
+    override val isOffline: Boolean = false,
     val openedFields: List<Any?>? = null,
     val isCountLoading: Boolean = false,
     val isAtListingLimit: Boolean = false,
     val countFailed: Boolean = false,
     val publishRefusedAtLimit: Boolean = false,
-) {
+    override val addressSuggestions: AddressSuggestions = AddressSuggestions(),
+) : AddressFormState<CreateListingUiState> {
+  override fun withAddress(kind: AddressKind, address: String) =
+      when (kind) {
+        AddressKind.PICKUP -> copy(pickupAddress = address)
+        AddressKind.DROP_OFF -> copy(dropOffAddress = address)
+      }
+
+  override fun withSuggestions(suggestions: AddressSuggestions) =
+      copy(addressSuggestions = suggestions)
+
   val isTitleBlank: Boolean
     get() = title.isBlank()
 
@@ -264,6 +281,7 @@ data class CreateListingUiState(
  * @param authRepository where the signed-in owner is read.
  * @param connectivityRepository where the online/offline status is read; "Publish" needs a
  *   connection.
+ * @param locationRepository where the addresses suggested while typing are looked up.
  * @param photoFiles deletes the photo files off the main thread, also from [onCleared]; tests pass
  *   one that records them.
  * @param listingId the listing to edit, or null to create a new one.
@@ -273,6 +291,7 @@ class CreateListingViewModel(
     private val listingRepository: ListingRepository,
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
+    private val locationRepository: LocationRepository,
     private val photoFiles: PhotoFileDeleter = PhotoFileDeleter(),
     private val listingId: String? = null,
     private val today: () -> LocalDate = LocalDate::now,
@@ -280,6 +299,8 @@ class CreateListingViewModel(
 
   private val _uiState = MutableStateFlow(CreateListingUiState())
   val uiState: StateFlow<CreateListingUiState> = _uiState.asStateFlow()
+
+  private val addressFields = AddressSuggester(viewModelScope, locationRepository, _uiState)
 
   /** True once the listing is saved: its photos are already deleted. */
   private var published = false
@@ -311,6 +332,7 @@ class CreateListingViewModel(
     viewModelScope.launch {
       connectivityRepository.isOnline.collect { online ->
         _uiState.update { it.copy(isOffline = !online) }
+        if (!online) addressFields.closeAll()
         // A listing that failed to load, e.g. opened offline, loads again with the connection, and
         // so does a count that could not be read as stored (the form is not shown then).
         if (online) retry()
@@ -421,13 +443,16 @@ class CreateListingViewModel(
 
   fun onItemValueChange(itemValue: String) = _uiState.update { it.copy(itemValue = itemValue) }
 
-  fun onPickupAddressChange(pickupAddress: String) = _uiState.update {
-    it.copy(pickupAddress = pickupAddress)
-  }
+  fun onPickupAddressChange(pickupAddress: String) =
+      addressFields.type(AddressKind.PICKUP, pickupAddress)
 
-  fun onDropOffAddressChange(dropOffAddress: String) = _uiState.update {
-    it.copy(dropOffAddress = dropOffAddress)
-  }
+  fun onDropOffAddressChange(dropOffAddress: String) =
+      addressFields.type(AddressKind.DROP_OFF, dropOffAddress)
+
+  fun onSuggestionPicked(kind: AddressKind, suggestion: AddressSuggestion) =
+      addressFields.pick(kind, suggestion)
+
+  fun dismissSuggestions(kind: AddressKind) = addressFields.close(kind)
 
   /** Opens the date picker. */
   fun openDatePicker() = _uiState.update { it.copy(isDatePickerOpen = true) }
@@ -544,6 +569,7 @@ class CreateListingViewModel(
             status = base?.status ?: ListingStatus.PUBLISHED,
         )
     val addresses = ListingAddresses(form.pickupAddress, form.dropOffAddress)
+    addressFields.closeAll()
     _uiState.update {
       it.copy(
           isPublishing = true,
@@ -609,6 +635,7 @@ class CreateListingViewModel(
       private val listingRepository: ListingRepository,
       private val authRepository: AuthRepository,
       private val connectivityRepository: ConnectivityRepository,
+      private val locationRepository: LocationRepository,
       private val listingId: String? = null,
   ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -620,6 +647,7 @@ class CreateListingViewModel(
           listingRepository,
           authRepository,
           connectivityRepository,
+          locationRepository,
           listingId = listingId,
       )
           as T
@@ -637,6 +665,7 @@ class CreateListingViewModel(
  * @param authRepository the repository the ViewModel reads the owner from; tests pass a fake.
  * @param connectivityRepository the repository the ViewModel reads the network status from; tests
  *   pass a fake.
+ * @param locationRepository the repository the ViewModel looks addresses up in; tests pass a fake.
  * @param fileScope where the deletions run; by default a scope on [Dispatchers.Unconfined], so a
  *   test sees them done as soon as the call returns. Tests that control the timing pass a scope on
  *   a test dispatcher.
@@ -649,6 +678,7 @@ internal fun storedCreateListingViewModel(
     listingRepository: ListingRepository,
     authRepository: AuthRepository,
     connectivityRepository: ConnectivityRepository,
+    locationRepository: LocationRepository,
     fileScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
     deletePhoto: (uri: String) -> Unit = ::deletePhotoFile,
 ): CreateListingViewModel =
@@ -661,6 +691,7 @@ internal fun storedCreateListingViewModel(
                   listingRepository,
                   authRepository,
                   connectivityRepository,
+                  locationRepository,
                   PhotoFileDeleter(deletePhoto, fileScope),
               )
                   as T
