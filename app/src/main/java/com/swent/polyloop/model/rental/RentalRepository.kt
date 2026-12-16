@@ -132,6 +132,17 @@ interface RentalRepository {
   suspend fun cancelRental(rentalId: String): Result<Unit>
 
   /**
+   * Lets the item of an Active rental come back before its last day, for its lender. The app only
+   * asks: the Cloud Function checks the caller, the status and the day, and stores the acceptance,
+   * after which the return opens at once. A success only means the request was accepted; the screen
+   * learns it from the live rental ([Rental.earlyReturnAccepted]).
+   *
+   * @param rentalId the rental whose item may come back early.
+   * @return a failure with the cause if the server refuses or cannot be reached.
+   */
+  suspend fun acceptEarlyReturn(rentalId: String): Result<Unit>
+
+  /**
    * The server's current time, from the `serverToday` Cloud Function. Start Pickup opens from it
    * rather than from the phone's clock, which the user can change in the phone's settings; the
    * server's cannot be changed from the phone.

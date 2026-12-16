@@ -37,7 +37,9 @@ import java.time.Duration
  * paid, the deposit as held and the return point, under a map of the listing's public drop-off area
  * (its placeholder offline or without a point); overdue adds the late fees so far. "Start Return"
  * opens on the return day by the server's date while active; overdue, the rental is past its last
- * day by definition, so it is always enabled. Neither can be cancelled.
+ * day by definition, so it is always enabled, and so is an active one whose lender accepted an
+ * early return; until then, the lender is offered "Accept early return" under it
+ * ([EarlyReturnOffer]). Neither can be cancelled.
  */
 @Composable
 internal fun InUseRental(
@@ -71,6 +73,8 @@ internal fun InUseRental(
       body =
           if (isOverdue) {
             end?.let { stringResource(R.string.rental_detail_overdue_body, dates.format(it)) }
+          } else if (uiState.earlyReturnAccepted) {
+            stringResource(R.string.rental_detail_early_return_accepted_body)
           } else {
             stringResource(R.string.rental_detail_active_body)
           },
@@ -109,9 +113,10 @@ internal fun InUseRental(
         )
       },
       actionBar = {
-        if (isOverdue) {
+        if (isOverdue || uiState.earlyReturnAccepted) {
           // Not a ServerDayButton: the return is already open and never waits for the server's
-          // day, even while it is unknown or being read. Nor does it need endDate.
+          // day, even while it is unknown or being read. Nor does it need endDate. An accepted
+          // early return opens it too, whatever the day, as the server then accepts the scan.
           ActionBarButton(
               text = stringResource(R.string.rental_detail_start_return),
               onClick = actions.onStartReturnClick,
@@ -129,6 +134,15 @@ internal fun InUseRental(
               needsConnectionText = stringResource(R.string.rental_detail_return_needs_connection),
               needsConnectionTag = C.Tag.rental_detail_return_needs_connection,
               onClick = actions.onStartReturnClick,
+              extra = {
+                if (uiState.canOfferEarlyReturn) {
+                  EarlyReturnOffer(
+                      enabled = uiState.canAcceptEarlyReturn,
+                      error = uiState.earlyReturnError,
+                      onClick = actions.onAcceptEarlyReturnClick,
+                  )
+                }
+              },
           )
         }
       },

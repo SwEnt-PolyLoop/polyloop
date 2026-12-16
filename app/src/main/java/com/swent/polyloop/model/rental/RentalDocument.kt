@@ -39,6 +39,7 @@ internal object RentalFields {
   const val MISSED_PICKUP = "missedPickup"
   const val RETURNED_AT = "returnedAt"
   const val CLOSED_AT = "closedAt"
+  const val EARLY_RETURN_ACCEPTED_AT = "earlyReturnAcceptedAt"
   const val CREATED_AT = "createdAt"
   const val LAST_MESSAGE = "lastMessage"
   const val LAST_MESSAGE_AT = "lastMessageAt"
@@ -50,7 +51,8 @@ internal object RentalFields {
  * photo, areas, addresses and the last message read as "" when missing, `lastMessageAt` as
  * `createdAt`, `deposit` and `lateFees` as 0, a missing or malformed `offer` as no offer, and a
  * missing or malformed `cancelledAt`, `returnedAt` or `closedAt` as null, and anything but `true`
- * in `missedPickup` as false.
+ * in `missedPickup` as false. Any `earlyReturnAcceptedAt` means an early return was accepted, as
+ * for the Cloud Functions.
  */
 internal fun rentalFromDocument(id: String, data: Map<String, Any?>): Rental? {
   val createdAt = instantOrNull(data[RentalFields.CREATED_AT]) ?: return null
@@ -90,6 +92,8 @@ internal fun rentalFromDocument(id: String, data: Map<String, Any?>): Rental? {
       // rentals closed before it was stored have none, so missing reads as null: the screen then
       // shows "Closed" with no date.
       closedAt = instantOrNull(data[RentalFields.CLOSED_AT]),
+      // Only acceptEarlyReturn writes it; every other rental has none.
+      earlyReturnAccepted = data[RentalFields.EARLY_RETURN_ACCEPTED_AT] != null,
       createdAt = createdAt,
       lastMessage = data.stringOrEmpty(RentalFields.LAST_MESSAGE),
       lastMessageAt = instantOrNull(data[RentalFields.LAST_MESSAGE_AT]) ?: createdAt,

@@ -18,7 +18,9 @@ import java.time.temporal.ChronoUnit
  * Only Cloud Functions write [cancelledAt], [returnedAt] and [closedAt]. A rental cancelled,
  * returned or closed before its field existed has none, so it is null then, and Rental detail shows
  * "Cancelled", "Returned" or "Closed" with no date. Only the missed-pickup job sets [missedPickup],
- * when it cancels an accepted rental nobody picked up and pays the lender its price.
+ * when it cancels an accepted rental nobody picked up and pays the lender its price. Only
+ * `acceptEarlyReturn` sets [earlyReturnAccepted], when the lender lets the item come back before
+ * [endDate].
  */
 data class Rental(
     val id: String,
@@ -47,6 +49,8 @@ data class Rental(
     val missedPickup: Boolean = false,
     val returnedAt: Instant? = null, // when the item was given back; null if unknown, see below
     val closedAt: Instant? = null, // when the rental closed; null if unknown, see below
+    // The lender accepted that the item comes back before endDate: the return opens at once.
+    val earlyReturnAccepted: Boolean = false,
     val createdAt: Instant,
     val lastMessage: String = "",
     // Starts at createdAt: the chat list sorts by this field, and Firestore leaves out of a sorted

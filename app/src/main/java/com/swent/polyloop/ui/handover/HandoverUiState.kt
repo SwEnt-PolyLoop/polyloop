@@ -79,6 +79,8 @@ data class FailedCheck(val answer: ReturnCheck, val error: CheckError)
  * @property phase the phase photos are taken in, or null when the rental's status takes none.
  * @property pickupDate the rental's first day, the only day the pickup can be done.
  * @property returnDate the rental's last day, from which the item can be returned.
+ * @property earlyReturnAccepted true once the lender accepted an early return: the item can be
+ *   returned before [returnDate] then.
  * @property serverToday today by the server's clock, read only when photos are taken in [phase];
  *   null until it is read, when it is unknown (the server was not reached since the phone booted),
  *   and from midnight on once the rental no longer takes photos. A pickup done keeps its day, which
@@ -138,6 +140,7 @@ data class HandoverUiState(
     val phase: HandoverPhase? = null,
     val pickupDate: LocalDate? = null,
     val returnDate: LocalDate? = null,
+    val earlyReturnAccepted: Boolean = false,
     val serverToday: LocalDate? = null,
     val isReadingServerToday: Boolean = false,
     val isDayOver: Boolean = false,
@@ -182,11 +185,15 @@ data class HandoverUiState(
     get() = pickupDate != null && pickupDate == serverToday
 
   /**
-   * True from the rental's last day on, by the server's clock, never by the phone's. False while
-   * the server's day is unknown.
+   * True from the rental's last day on, by the server's clock, never by the phone's, or on any day
+   * once the lender accepted an early return, as the server then accepts the scan. False while the
+   * server's day is unknown.
    */
   val isReturnDay: Boolean
-    get() = returnDate != null && serverToday != null && !serverToday.isBefore(returnDate)
+    get() =
+        returnDate != null &&
+            serverToday != null &&
+            (earlyReturnAccepted || !serverToday.isBefore(returnDate))
 
   /** How many more photos are needed before the handover can go on; 0 once there are enough. */
   val photosNeeded: Int

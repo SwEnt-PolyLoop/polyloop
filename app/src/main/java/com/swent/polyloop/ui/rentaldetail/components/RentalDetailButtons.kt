@@ -42,7 +42,8 @@ import java.util.Locale
  * shared by Start Pickup and Start Return so both follow the same rule. While that date is being
  * read, it is grey with nothing under it. Before [opensOn], it is grey with [availableOnText]
  * (tagged [availableOnTag]) under it; when the server's date is unknown, with [needsConnectionText]
- * (tagged [needsConnectionTag]). Once open, nothing is under it and a tap calls [onClick].
+ * (tagged [needsConnectionTag]). Once open, nothing is under it and a tap calls [onClick]. [extra]
+ * comes last, in the same bar, open or not.
  */
 @Composable
 internal fun ServerDayButton(
@@ -54,6 +55,7 @@ internal fun ServerDayButton(
     needsConnectionText: String,
     needsConnectionTag: String,
     onClick: () -> Unit,
+    extra: @Composable () -> Unit = {},
 ) {
   // From the server's day, never the phone's: the user can change the phone's date to open the
   // pickup or the return early. An unknown server day keeps it closed, as falling back on the
@@ -78,6 +80,40 @@ internal fun ServerDayButton(
           modifier = Modifier.fillMaxWidth().testTag(tag),
       )
     }
+    extra()
+  }
+}
+
+/**
+ * The lender's "Accept early return" under a Start Return that is not open yet: a note saying the
+ * item can then be given back at once, and the button, enabled when [enabled], calling [onClick].
+ * Under it, a generic error when the last answer failed ([error] not null), as for a cancel.
+ */
+@Composable
+internal fun EarlyReturnOffer(enabled: Boolean, error: String?, onClick: () -> Unit) {
+  Text(
+      text = stringResource(R.string.rental_detail_early_return_note),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.rental_detail_early_return_note),
+  )
+  OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.rental_detail_accept_early_return),
+  ) {
+    Text(stringResource(R.string.rental_detail_accept_early_return))
+  }
+  if (error != null) {
+    // The generic text, never the raw Firebase message, as in CancelRow.
+    Text(
+        text = stringResource(R.string.rental_detail_early_return_error),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.rental_detail_early_return_error),
+    )
   }
 }
 

@@ -8,6 +8,7 @@ import {
   NOT_PICKUP_DAY,
   WRONG_CODE,
   confirmPickup,
+  canReturnOn,
   confirmReturn,
   isPickupOnTime,
   isReturnDay,
@@ -534,6 +535,28 @@ describe("confirming the return", () => {
   }, 15000);
 });
 
+describe("an early return", () => {
+  it("is confirmed before the last day once the lender accepted it, freeing the days left", async () => {
+    const who = people();
+    const listingRef = db.collection("listings").doc(`listing-${who.lender}`);
+    const next = { start: "2026-12-09", end: "2026-12-10" };
+    await listingRef.set({ bookedRanges: [{ start: PICKUP_DAY, end: LAST_DAY }, next] });
+    const id = await out(who, {
+      listingId: listingRef.id,
+      earlyReturnAcceptedAt: new Date("2026-12-01T12:00:00Z"),
+    });
+
+    // 10:00 in Zurich on 2 December, the day before the last one.
+    await confirmReturn(db, who.lender, returnScan(id), new Date("2026-12-02T09:00:00Z"));
+
+    expect((await rentalData(id))?.status).toBe("RETURNED");
+    expect((await listingRef.get()).get("bookedRanges")).toEqual([
+      { start: PICKUP_DAY, end: "2026-12-02" },
+      next,
+    ]);
+  });
+});
+
 describe("refusing a return", () => {
   it("refuses a wrong code with WRONG_CODE, changing nothing", async () => {
     const who = people();
@@ -587,6 +610,16 @@ describe("refusing a return", () => {
     await expectNotReturned(id);
   });
 
+  it("still refuses a wrong code before the last day once an early return was accepted", async () => {
+    const who = people();
+    const id = await out(who, { earlyReturnAcceptedAt: new Date("2026-12-01T12:00:00Z") });
+
+    await expect(
+      confirmReturn(db, who.lender, returnScan(id, "wrong"), new Date("2026-12-02T09:00:00Z")),
+    ).rejects.toMatchObject({ details: { reason: WRONG_CODE } });
+    await expectNotReturned(id);
+  });
+
   it("lets only the lender confirm, not the borrower or a stranger", async () => {
     const who = people();
     const id = await out(who);
@@ -603,6 +636,16 @@ describe("refusing a return", () => {
     await expect(
       confirmReturn(db, "lender-uid", returnScan("no-such-rental"), RETURN_NOW),
     ).rejects.toMatchObject({ code: "not-found" });
+  });
+});
+
+describe("canReturnOn", () => {
+  it("is every return day, and any day once an early return was accepted", () => {
+    const accepted = { endDate: LAST_DAY, earlyReturnAcceptedAt: new Date() };
+    expect(canReturnOn("2026-12-02", { endDate: LAST_DAY })).toBe(false);
+    expect(canReturnOn("2026-12-03", { endDate: LAST_DAY })).toBe(true);
+    expect(canReturnOn("2026-12-02", accepted)).toBe(true);
+    expect(canReturnOn("2026-12-02", { ...accepted, earlyReturnAcceptedAt: null })).toBe(false);
   });
 });
 

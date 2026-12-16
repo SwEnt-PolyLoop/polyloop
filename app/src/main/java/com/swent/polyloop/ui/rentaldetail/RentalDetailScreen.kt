@@ -100,6 +100,7 @@ fun RentalDetailScreen(
       onViewDisputeClick = onViewDisputeClick,
       onCheckItemClick = onCheckItemClick,
       onCancelClick = viewModel::cancel,
+      onAcceptEarlyReturnClick = viewModel::acceptEarlyReturn,
       onReviewRequestClick = onReviewRequestClick,
       onReviewStarClick = viewModel::selectReviewStars,
       onSubmitReview = viewModel::submitReview,
@@ -113,9 +114,10 @@ fun RentalDetailScreen(
  * message, or the rental, depending on [uiState]. Each status has its own content in components/,
  * picked by the one `when` below: what its status card, details, meeting point, cancel row and
  * bottom button show. A cancel row's button opens a confirm sheet, whose "Yes" calls
- * [onCancelClick]. A closed or lost rental the user has not rated yet shows the review prompt
- * ([ReviewPromptDialog]): a star calls [onReviewStarClick], "Submit" [onSubmitReview] and "Later"
- * [onReviewLater]; once closed, "Rate [name]" in the status card calls [onRateClick].
+ * [onCancelClick]. The lender's "Accept early return" calls [onAcceptEarlyReturnClick]. A closed or
+ * lost rental the user has not rated yet shows the review prompt ([ReviewPromptDialog]): a star
+ * calls [onReviewStarClick], "Submit" [onSubmitReview] and "Later" [onReviewLater]; once closed,
+ * "Rate [name]" in the status card calls [onRateClick].
  *
  * [today] and [zone] decide how dates are written (whether the year is shown, and the day of a
  * cancel, return or close date), and [locale] the language of month and weekday names; tests pass
@@ -141,6 +143,7 @@ fun RentalDetailContent(
     onSubmitReview: () -> Unit = {},
     onReviewLater: () -> Unit = {},
     onRateClick: () -> Unit = {},
+    onAcceptEarlyReturnClick: () -> Unit = {},
     today: LocalDate = LocalToday.current,
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = LocalConfiguration.current.locales[0],
@@ -180,6 +183,7 @@ fun RentalDetailContent(
                 onReviewRequestClick = onReviewRequestClick,
                 onRateClick = onRateClick,
                 onCancelRowClick = { isCancelSheetOpen = true },
+                onAcceptEarlyReturnClick = onAcceptEarlyReturnClick,
             )
         val dates = DateStyle(today = today, zone = zone, locale = locale)
         val fill = Modifier.weight(1f)

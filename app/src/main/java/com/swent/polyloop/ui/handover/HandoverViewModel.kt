@@ -300,6 +300,7 @@ class HandoverViewModel(
               phase = phase,
               pickupDate = rental.startDate,
               returnDate = rental.endDate,
+              earlyReturnAccepted = rental.earlyReturnAccepted,
               isReturned = rental.status == RentalStatus.RETURNED,
               deposit = rental.deposit,
               lateFees = rental.lateFees,

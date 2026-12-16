@@ -121,6 +121,17 @@ class RentalDocumentTest {
   }
 
   @Test
+  fun anyEarlyReturnAcceptanceReadsAsAccepted() {
+    val data = validData + (RentalFields.EARLY_RETURN_ACCEPTED_AT to Timestamp(Instant.EPOCH))
+
+    assertEquals(
+        expectedRental.copy(earlyReturnAccepted = true),
+        rentalFromDocument("rental-1", data),
+    )
+    assertEquals(false, rentalFromDocument("rental-1", validData)?.earlyReturnAccepted)
+  }
+
+  @Test
   fun readsTheReturnDate() {
     val returnedAt = Instant.parse("2026-10-08T16:40:00Z")
 

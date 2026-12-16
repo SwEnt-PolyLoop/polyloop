@@ -140,6 +140,15 @@ export function isReturnDay(today: string, endDate: unknown): boolean {
 }
 
 /**
+ * True when the item of [rental] can be given back on [today] (`YYYY-MM-DD`): on a return day
+ * ([isReturnDay]), or on any day once its lender accepted an early return (`earlyReturnAcceptedAt`,
+ * written by `acceptEarlyReturn`, see earlyReturn.ts).
+ */
+export function canReturnOn(today: string, rental: DocumentData): boolean {
+  return rental.earlyReturnAcceptedAt != null || isReturnDay(today, rental.endDate);
+}
+
+/**
  * Confirms the pickup of [scan.rentalId] scanned by [callerId], in one transaction: the rental
  * becomes ACTIVE with `pickedUpAt`, the lender is paid the rental price held at request (see
  * payLender.ts; not again if they already were), a SYSTEM message says it started, and the pickup
@@ -226,13 +235,15 @@ export async function confirmPickup(
  * if the rental was already returned ([ALREADY_RETURNED_STATUSES]), the call succeeds and changes
  * nothing (a second scan, or one sent twice); otherwise the rental is ACTIVE or OVERDUE
  * ([RETURNABLE_STATUSES]), today in Zurich at
- * [now] is a return day ([isReturnDay]), and the code is the one the borrower's phone shows. No
+ * [now] is a return day or an early return was accepted ([canReturnOn]), and the code is the one
+ * the borrower's phone shows. No
  * money moves: the lender's check that follows decides about the deposit. The server trusts the
  * app's order: the photos are not checked.
  *
  * @throws RequestError `not-found`; `permission-denied` (not the lender); `failed-precondition`
  *   with the reason `RENTAL_CHANGED` (neither ACTIVE nor OVERDUE, e.g. lost) or `WRONG_CODE`, or
- *   with no reason before the rental's last day. Nothing is written then.
+ *   with no reason before the rental's last day, unless an early return was accepted. Nothing is
+ *   written then.
  */
 export async function confirmReturn(
   db: Firestore,
@@ -256,7 +267,7 @@ export async function confirmReturn(
         reason: RENTAL_CHANGED,
       });
     }
-    if (!isReturnDay(zurichDay(now), rental.endDate)) {
+    if (!canReturnOn(zurichDay(now), rental)) {
       throw new RequestError("failed-precondition", "The return is from the rental's last day on.");
     }
     const code = (await tx.get(codeRef)).get("code");

@@ -367,6 +367,21 @@ class HandoverViewModelTest {
   }
 
   @Test
+  fun anAcceptedEarlyReturnCanBeDoneBeforeTheLastDay() {
+    rentalRepository =
+        FakeRentalRepository(
+            listOf(rental.copy(status = RentalStatus.ACTIVE, earlyReturnAccepted = true))
+        )
+    rentalRepository.serverNow = noonOn(returnDay.minusDays(2))
+
+    val state = viewModel().uiState.value
+
+    assertTrue(state.earlyReturnAccepted)
+    assertTrue(state.isReturnDay)
+    assertTrue(state.isHandoverDay)
+  }
+
+  @Test
   fun theDepositHeldIsWhatTheLateFeesLeave() {
     val late = rental.copy(status = RentalStatus.OVERDUE, lateFees = 17)
     rentalRepository = FakeRentalRepository(listOf(late))

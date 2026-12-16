@@ -570,6 +570,12 @@
     <string name="rental_detail_return_available_on">Return will be available on %1$s</string>
     <!-- Under the disabled Start Return button when the server's date is unknown -->
     <string name="rental_detail_return_needs_connection">Connect to the internet to check the return day.</string>
+    <!-- The lender's button on an active rental before its last day: the item may come back now -->
+    <string name="rental_detail_accept_early_return">Accept early return</string>
+    <string name="rental_detail_early_return_note">Done early? Accept, and the item can be given back now. The rental price is not refunded.</string>
+    <string name="rental_detail_early_return_error">Could not accept the early return.</string>
+    <!-- The body of an active rental once the lender accepted an early return -->
+    <string name="rental_detail_early_return_accepted_body">Early return accepted: the item can be given back now.</string>
     <!-- The headline of a cancelled rental, e.g. "Cancelled 30 Sep" -->
     <string name="rental_detail_cancelled_headline">Cancelled %1$s</string>
     <!-- The headline of a cancelled rental whose cancel date is not known -->

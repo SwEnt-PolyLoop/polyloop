@@ -32,6 +32,7 @@ export { closeUncheckedReturns } from "./handover/closeUncheckedReturnsJob";
 export { openDispute } from "./dispute/openDispute";
 export { confirmReturnOk } from "./handover/confirmReturnOk";
 export { confirmHandover } from "./handover/confirmHandover";
+export { acceptEarlyReturn } from "./handover/acceptEarlyReturn";
 export { draftLlmProposal } from "./dispute/draftLlmProposal";
 export { acceptLlmProposal } from "./dispute/acceptLlmProposal";
 export { rejectLlmProposal } from "./dispute/rejectLlmProposal";
