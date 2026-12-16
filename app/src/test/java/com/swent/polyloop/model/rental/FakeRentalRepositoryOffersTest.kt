@@ -255,6 +255,19 @@ class FakeRentalRepositoryOffersTest {
   }
 
   @Test
+  fun cancelRentalOfACancelledRentalSucceedsAndKeepsTheFirstCancelDate() = runTest {
+    // Like the server: a cancel sent twice, or after the other person's, changes nothing.
+    val firstCancel = Instant.parse("2026-11-05T08:00:00Z")
+    val repository =
+        repository(rental(status = RentalStatus.CANCELLED).copy(cancelledAt = firstCancel))
+    now = Instant.parse("2026-11-06T09:30:00Z")
+
+    assertTrue(repository.cancelRental("r1").isSuccess)
+    assertEquals(RentalStatus.CANCELLED, repository.stored().status)
+    assertEquals(firstCancel, repository.stored().cancelledAt)
+  }
+
+  @Test
   fun cancelRentalFailsForAMissingRental() = runTest {
     assertTrue(repository(rental()).cancelRental("missing").isFailure)
   }

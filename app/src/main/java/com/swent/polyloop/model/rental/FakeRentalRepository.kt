@@ -215,9 +215,14 @@ class FakeRentalRepository(
       }
 
   override suspend fun cancelRental(rentalId: String): Result<Unit> =
-      // Like the server, a status that cannot be cancelled any more is RentalChangedException.
-      update(rentalId, allowed = CANCELLABLE, wrongStatus = { RentalChangedException() }) { rental
-        ->
+      // Like the server: a cancelled rental succeeds unchanged, keeping its first cancelledAt, and
+      // any other status that cannot be cancelled is RentalChangedException.
+      update(
+          rentalId,
+          allowed = CANCELLABLE + RentalStatus.CANCELLED,
+          wrongStatus = { RentalChangedException() },
+      ) { rental ->
+        if (rental.status == RentalStatus.CANCELLED) return@update rental
         offeredAddresses.remove(rentalId)
         // The Cloud Function stamps cancelledAt, so the fake does too: app tests then see the
         // same rental as the app would.

@@ -30,7 +30,7 @@ enum class ClosedBy {
 enum class CancelError {
   /** It was not sent or the server refused it for a reason it does not name. */
   NOT_SENT,
-  /** The rental is no longer Requested or Accepted, e.g. the other person cancelled it first. */
+  /** The rental is no longer Requested or Accepted, e.g. the request was declined or expired. */
   RENTAL_CHANGED,
   /** The rental is accepted and its first day has come by the server's clock. */
   TOO_LATE,
