@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.rentaldetail.CancelError
 import com.swent.polyloop.ui.rentaldetail.RentalDetailUiState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -120,7 +121,7 @@ private fun ActionButton(text: String, enabled: Boolean, onClick: () -> Unit) {
  * with the year when it is not [today]'s, while [serverToday] is known and not after [cancelUntil];
  * "Connect to the internet to check the cancel day." while [serverToday] is unknown and not being
  * read; nothing while it is being read. [today] is the phone's date and only decides the year.
- * Under the row, a generic error when the last cancel failed ([cancelError] not null).
+ * Under the row, why the last cancel failed ([cancelError] not null).
  */
 @Composable
 internal fun CancelRow(
@@ -129,7 +130,7 @@ internal fun CancelRow(
     serverToday: LocalDate?,
     isReadingServerToday: Boolean,
     canCancel: Boolean,
-    cancelError: String?,
+    cancelError: CancelError?,
     onClick: () -> Unit,
     today: LocalDate,
     locale: Locale,
@@ -183,13 +184,15 @@ internal fun CancelRow(
       }
     }
     if (cancelError != null) {
-      // Always the generic text, never cancelError's message: it is a raw Firebase text the user
-      // cannot act on. It does not say "Try again" either, as some refusals are final (e.g. an
-      // accepted rental whose pickup day has come by the server's clock). #429 sends RENTAL_CHANGED
-      // and TOO_LATE in details.reason; the repository should read them and the screen show a
-      // matching message, as DisputeRepositoryFirestore does. The app does not read them yet.
       Text(
-          text = stringResource(R.string.rental_detail_cancel_error_fallback),
+          text =
+              stringResource(
+                  when (cancelError) {
+                    CancelError.NOT_SENT -> R.string.rental_detail_cancel_error_fallback
+                    CancelError.RENTAL_CHANGED -> R.string.rental_detail_cancel_error_changed
+                    CancelError.TOO_LATE -> R.string.rental_detail_cancel_error_too_late
+                  }
+              ),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.error,
           modifier = Modifier.testTag(C.Tag.rental_detail_cancel_error),

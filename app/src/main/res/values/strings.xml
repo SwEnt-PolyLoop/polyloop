@@ -540,8 +540,12 @@
     <string name="rental_detail_cancel_confirm_title">Are you sure you want to cancel this rental?</string>
     <string name="rental_detail_cancel_no">No</string>
     <string name="rental_detail_cancel_yes">Yes</string>
-    <!-- Shown under the cancel button whenever cancelling failed -->
+    <!-- Shown under the cancel button when cancelling failed for any other reason -->
     <string name="rental_detail_cancel_error_fallback">Could not cancel the rental.</string>
+    <!-- Shown under the cancel button when the rental is no longer requested or accepted -->
+    <string name="rental_detail_cancel_error_changed">This rental changed meanwhile and can no longer be cancelled.</string>
+    <!-- Shown under the cancel button when the pickup day of an accepted rental has come -->
+    <string name="rental_detail_cancel_error_too_late">The pickup day has come, so this rental can no longer be cancelled.</string>
     <string name="rental_detail_disputed_headline">Damage flagged</string>
     <string name="rental_detail_disputed_body">The deposit stays held until a split is decided.</string>
     <!-- The total rental price of an active or disputed rental, e.g. "120 PP · paid" -->
