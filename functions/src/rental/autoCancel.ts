@@ -5,13 +5,13 @@ import { readAcceptedCancel, readCancel, writeCancel } from "./cancel";
 import { RequestError, isDateString, readRange, requirePerson } from "../shared/rentalRules";
 import { zurichDay } from "../shared/serverToday";
 import { SweepCounts, runSweep } from "../shared/sweep";
-import { ACCEPTED, ACTIVE, LOST, OVERDUE, RENTALS } from "../shared/firestoreNames";
+import { ACCEPTED, ACTIVE, LOST, OVERDUE, RENTALS, RentalStatus } from "../shared/firestoreNames";
 
 /** The SYSTEM message of a rental cancelled because the item is not back. */
 export const AUTO_CANCEL_TEXT = "Cancelled · the item isn't back from the previous rental";
 
 /** The statuses of another rental of the listing that mean the item is not back yet. */
-export const BLOCKING_STATUSES = [ACTIVE, OVERDUE, LOST];
+export const BLOCKING_STATUSES: RentalStatus[] = [ACTIVE, OVERDUE, LOST];
 
 /**
  * The hour in Zurich from which the job cancels on the pickup day. It waits until noon, as decided

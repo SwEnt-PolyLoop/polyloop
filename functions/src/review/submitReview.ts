@@ -11,13 +11,13 @@ import {
   requireParties,
   requireVerifiedEpfl,
 } from "../shared/rentalRules";
-import { CLOSED, LOST, RENTALS, REVIEWS, USERS } from "../shared/firestoreNames";
+import { CLOSED, LOST, RENTALS, REVIEWS, RentalStatus, USERS } from "../shared/firestoreNames";
 
 /** The reason the app reads (`details.reason`) when the rental is neither closed nor lost. */
 export const NOT_CLOSED = "NOT_CLOSED";
 
 /** The statuses a rental can be reviewed in: closed, or lost (the item was never returned). */
-const REVIEWABLE = [CLOSED, LOST];
+const REVIEWABLE: RentalStatus[] = [CLOSED, LOST];
 
 /** What the app sends: the rental and the stars given to the other participant. */
 export interface ReviewInput {

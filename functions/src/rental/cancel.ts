@@ -8,7 +8,7 @@ import {
   Transaction,
 } from "firebase-admin/firestore";
 import { RENTAL_CHANGED } from "../shared/rentalRules";
-import { CODE_HASH_FIELDS } from "../handover/handoverCode";
+import { CODE_HASH_FIELDS, handoverCodeRef } from "../handover/handoverCode";
 import { writeWithSystemMessage } from "../negotiation/negotiation";
 import {
   DateRange,
@@ -35,7 +35,6 @@ import {
   ACCEPTED,
   ADDRESSES_DOC,
   CANCELLED,
-  HANDOVER_CODES,
   LISTINGS,
   PRIVATE,
   RENTALS,
@@ -282,8 +281,8 @@ function writeAcceptedUndo(
   borrower: Wallet | undefined,
 ): void {
   // Both handover codes are made at acceptance, so a cancel removes both.
-  tx.delete(rentalRef.collection(HANDOVER_CODES).doc("PICKUP"));
-  tx.delete(rentalRef.collection(HANDOVER_CODES).doc("RETURN"));
+  tx.delete(handoverCodeRef(rentalRef, "PICKUP"));
+  tx.delete(handoverCodeRef(rentalRef, "RETURN"));
   if (accepted.listingExists) {
     // The same object `accept` added, so arrayRemove finds it.
     // arrayRemove keeps the order the Security Rules rely on (#341).

@@ -7,7 +7,13 @@ import {
   Firestore,
   Transaction,
 } from "firebase-admin/firestore";
-import { CODE_HASH_FIELDS, HandoverPhase, isSameCode, writeNewHandoverCode } from "./handoverCode";
+import {
+  CODE_HASH_FIELDS,
+  HandoverPhase,
+  handoverCodeRef,
+  isSameCode,
+  writeNewHandoverCode,
+} from "./handoverCode";
 import { writeWithSystemMessage } from "../negotiation/negotiation";
 import {
   PAID_STATUSES,
@@ -33,10 +39,10 @@ import {
   CLOSED,
   DISPUTED,
   DISPUTES,
-  HANDOVER_CODES,
   OVERDUE,
   RENTALS,
   RETURNED,
+  RentalStatus,
 } from "../shared/firestoreNames";
 
 /**
@@ -55,10 +61,10 @@ export const NOT_PICKUP_DAY = "NOT_PICKUP_DAY";
  * The statuses a rental reaches only once its item is back: a return scan on one of them was
  * already confirmed, so it succeeds and changes nothing.
  */
-export const ALREADY_RETURNED_STATUSES = [RETURNED, CLOSED, DISPUTED];
+export const ALREADY_RETURNED_STATUSES: RentalStatus[] = [RETURNED, CLOSED, DISPUTED];
 
 /** The statuses in which the item can be given back: out, late or not. */
-export const RETURNABLE_STATUSES = [ACTIVE, OVERDUE];
+export const RETURNABLE_STATUSES: RentalStatus[] = [ACTIVE, OVERDUE];
 
 /** What the receiving person's phone sends once it has scanned the other person's QR code. */
 export interface HandoverScan {
@@ -158,7 +164,7 @@ export async function confirmPickup(
   now: Date,
 ): Promise<void> {
   const rentalRef = db.collection(RENTALS).doc(scan.rentalId);
-  const codeRef = rentalRef.collection(HANDOVER_CODES).doc("PICKUP");
+  const codeRef = handoverCodeRef(rentalRef, "PICKUP");
   await db.runTransaction(async (tx) => {
     const rental = (await tx.get(rentalRef)).data();
     if (!rental) {
@@ -235,7 +241,7 @@ export async function confirmReturn(
   now: Date,
 ): Promise<void> {
   const rentalRef = db.collection(RENTALS).doc(scan.rentalId);
-  const codeRef = rentalRef.collection(HANDOVER_CODES).doc("RETURN");
+  const codeRef = handoverCodeRef(rentalRef, "RETURN");
   await db.runTransaction(async (tx) => {
     const rental = (await tx.get(rentalRef)).data();
     if (!rental) {

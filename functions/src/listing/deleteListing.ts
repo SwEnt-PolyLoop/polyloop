@@ -17,11 +17,12 @@ import {
   RENTALS,
   REQUESTED,
   RETURNED,
+  RentalStatus,
   USERS,
 } from "../shared/firestoreNames";
 
 /** A rental in these statuses has its item promised, out or not settled yet: no delete then. */
-const IN_PROGRESS = [ACCEPTED, ACTIVE, OVERDUE, RETURNED, DISPUTED];
+const IN_PROGRESS: RentalStatus[] = [ACCEPTED, ACTIVE, OVERDUE, RETURNED, DISPUTED];
 
 /**
  * Deletes the owner's listing in one transaction, after declining every request still waiting on

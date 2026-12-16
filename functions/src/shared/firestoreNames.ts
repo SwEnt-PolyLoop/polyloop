@@ -3,8 +3,11 @@
 /**
  * The Firestore names the Cloud Functions share: the collections, and the statuses of a rental (see
  * "Firestore schema" and "Rental statuses" in docs/ARCHITECTURE.md). Each is written here only, as
- * a misspelt collection reads as empty instead of failing. The app has its own copies in Kotlin, so
- * a name changed here must change there too.
+ * a misspelt collection reads as empty instead of failing.
+ *
+ * The app has its own copies, under app/src/main/java/com/swent/polyloop/model/: the statuses are
+ * the enum `RentalStatus` in rental/Rental.kt, and the collections are in the `...Document.kt` file
+ * of each feature (e.g. rental/RentalDocument.kt). A name changed here must change there too.
  *
  * The folders of Cloud Storage (`rentals/{rentalId}/photos`, `listings/{listingId}`) are not
  * Firestore names, even where they look the same: the code that uses them writes them itself.
@@ -47,3 +50,20 @@ export const CANCELLED = "CANCELLED";
 export const OVERDUE = "OVERDUE";
 export const LOST = "LOST";
 export const DISPUTED = "DISPUTED";
+
+/**
+ * A rental's status. Give it to lists of statuses and to values already known to be one, so that a
+ * misspelt status does not compile. A field read from Firestore has no type (`any`), so comparing
+ * one needs the constants above.
+ */
+export type RentalStatus =
+  | typeof REQUESTED
+  | typeof ACCEPTED
+  | typeof ACTIVE
+  | typeof RETURNED
+  | typeof CLOSED
+  | typeof DECLINED
+  | typeof CANCELLED
+  | typeof OVERDUE
+  | typeof LOST
+  | typeof DISPUTED;

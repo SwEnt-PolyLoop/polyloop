@@ -28,6 +28,7 @@ import {
   OVERDUE,
   RENTALS,
   RETURNED,
+  RentalStatus,
 } from "../shared/firestoreNames";
 
 /**
@@ -35,7 +36,7 @@ import {
  * while the rental was ACTIVE (app killed, offline scans synced together) can still be made up
  * after the rental has moved on.
  */
-export const PAID_STATUSES = [
+export const PAID_STATUSES: RentalStatus[] = [
   ACTIVE,
   RETURNED,
   OVERDUE,
