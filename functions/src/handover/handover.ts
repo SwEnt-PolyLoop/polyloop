@@ -201,8 +201,9 @@ export async function confirmPickup(
 
 /**
  * Confirms the return of [scan.rentalId] scanned by [callerId], in one transaction: the rental
- * becomes RETURNED with `returnedAt`, a booked range extended while it was late goes back to the
- * rental's own days (lateBooking.ts), a SYSTEM message says it waits for the lender's check, and
+ * becomes RETURNED with `returnedAt`, the booked range of a late return ends on the return day in
+ * Zurich (lateBooking.ts; an on-time one already does), a SYSTEM message says it waits for the
+ * lender's check, and
  * the return code and its fingerprint are deleted, as they are used up. The checks run in this
  * order: the rental exists, the caller is its lender (the person receiving the item back), then,
  * if the rental was already returned ([ALREADY_RETURNED_STATUSES]), the call succeeds and changes
@@ -249,7 +250,7 @@ export async function confirmReturn(
     }
     const booking = await readLateBooking(tx, db, rental);
     tx.delete(codeRef);
-    if (booking) writeBookingEnd(tx, booking, booking.endDate);
+    if (booking) writeBookingEnd(tx, booking, zurichDay(now));
     writeWithSystemMessage(
       tx,
       rentalRef,
