@@ -44,6 +44,7 @@ import com.swent.polyloop.ui.rentaldetail.reviewName
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -73,6 +74,10 @@ internal class DateStyle(val today: LocalDate, val zone: ZoneId, val locale: Loc
       formatDay(day, withYear = day.year != today.year, locale = locale)
 
   fun format(instant: Instant): String = format(instant.atZone(zone).toLocalDate())
+
+  /** The day of [instant], then its time in [zone], e.g. "16 Dec, 14:30". */
+  fun formatWithTime(instant: Instant): String =
+      "${format(instant)}, ${DateTimeFormatter.ofPattern("HH:mm", locale).format(instant.atZone(zone))}"
 }
 
 /**

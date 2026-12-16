@@ -20,12 +20,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.swent.polyloop.R
+import com.swent.polyloop.model.rental.RETURN_CHECK_HOURS
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
 import com.swent.polyloop.ui.rentaldetail.ClosedBy
 import com.swent.polyloop.ui.rentaldetail.OVERDUE_GRACE_DAYS
 import com.swent.polyloop.ui.rentaldetail.RentalDetailLayout
 import com.swent.polyloop.ui.rentaldetail.RentalDetailUiState
+import java.time.Duration
 
 /**
  * A rental in use: active (Figma frame 13.02-active) or overdue (Figma frame 13.03-overdue), the
@@ -136,10 +138,12 @@ internal fun InUseRental(
 /**
  * A returned rental (Figma frames 13.04b-returned-lender and 13.04-returned): the day the item came
  * back, then a line asking the lender to check it against their pickup photos, or telling the
- * borrower it is being checked. The item is back and the deposit still held, so the details show
- * the price as paid, the deposit as held and the late fees, with no "Return" row and no meeting
- * point. Only the lender has a button, "Check the item", which opens their return check on
- * Handover; it is never disabled, offline included, as Handover shows its own offline state.
+ * borrower it is being checked, each with the time the lender's check ends ([RETURN_CHECK_HOURS]
+ * after the return scan; left out when the return time is unknown). The item is back and the
+ * deposit still held, so the details show the price as paid, the deposit as held and the late fees,
+ * with no "Return" row and no meeting point. Only the lender has a button, "Check the item", which
+ * opens their return check on Handover; it is never disabled, offline included, as Handover shows
+ * its own offline state.
  */
 @Composable
 internal fun ReturnedRental(
@@ -159,10 +163,19 @@ internal fun ReturnedRental(
             stringResource(R.string.rental_detail_returned_headline, dates.format(it))
           } ?: stringResource(R.string.rental_detail_returned_headline_no_date),
       body =
-          stringResource(
-              if (uiState.isLender) R.string.rental_detail_returned_body
-              else R.string.rental_detail_returned_body_borrower
-          ),
+          uiState.returnedAt?.let {
+            // The server closes the rental as fine once the lender's time is up.
+            val deadline = dates.formatWithTime(it.plus(Duration.ofHours(RETURN_CHECK_HOURS)))
+            stringResource(
+                if (uiState.isLender) R.string.rental_detail_returned_body_deadline
+                else R.string.rental_detail_returned_body_borrower_deadline,
+                deadline,
+            )
+          }
+              ?: stringResource(
+                  if (uiState.isLender) R.string.rental_detail_returned_body
+                  else R.string.rental_detail_returned_body_borrower
+              ),
       priceText = R.string.rental_detail_price_paid,
       depositRows = {
         HeldDepositRow(uiState)

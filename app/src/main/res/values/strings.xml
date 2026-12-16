@@ -595,6 +595,10 @@
     <string name="rental_detail_returned_headline_no_date">Returned</string>
     <string name="rental_detail_check_item">Check the item</string>
     <string name="rental_detail_returned_body">Check the item against your pickup photos. The deposit stays held until a decision.</string>
+    <!-- The body of a returned rental for the lender, with the end of their check, e.g. "16 Dec, 14:30" -->
+    <string name="rental_detail_returned_body_deadline">Check the item against your pickup photos by %1$s. If you don\'t flag damage by then, the deposit goes back to the borrower.</string>
+    <!-- The body of a returned rental for the borrower, with the end of the lender's check, e.g. "16 Dec, 14:30" -->
+    <string name="rental_detail_returned_body_borrower_deadline">The item is being checked against the pickup photos. Unless damage is flagged, your deposit is released on %1$s.</string>
     <string name="rental_detail_returned_body_borrower">The item is being checked against the pickup photos. The deposit is released once everything is confirmed fine.</string>
     <!-- The headline of an overdue rental: how many days it is past its last day, by the server's date -->
     <plurals name="rental_detail_overdue_headline">

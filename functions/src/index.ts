@@ -28,6 +28,7 @@ export { acceptSplit } from "./dispute/acceptSplit";
 export { escalateDispute } from "./dispute/escalateDispute";
 export { escalateDisputes } from "./dispute/escalateDisputes";
 export { chargeLateFees } from "./rental/chargeLateFees";
+export { closeUncheckedReturns } from "./handover/closeUncheckedReturnsJob";
 export { openDispute } from "./dispute/openDispute";
 export { confirmReturnOk } from "./handover/confirmReturnOk";
 export { confirmHandover } from "./handover/confirmHandover";

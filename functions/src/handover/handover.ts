@@ -1,6 +1,12 @@
 // Made with Claude.
 
-import { FieldValue, Firestore } from "firebase-admin/firestore";
+import {
+  DocumentData,
+  DocumentReference,
+  FieldValue,
+  Firestore,
+  Transaction,
+} from "firebase-admin/firestore";
 import {
   CODE_HASH_FIELDS,
   HANDOVER_CODES,
@@ -302,21 +308,42 @@ export async function confirmReturnOk(
         reason: RENTAL_CHANGED,
       });
     }
-    const parties = requireParties(rental);
-    const state = await readDepositSettlement(tx, db, parties, rentalId);
-    const shares = writeDepositSettlement(tx, db, parties, rentalId, rental, state, {
-      kind: "release",
-    });
-    const text =
-      shares.borrower > 0
-        ? `Item is fine · ${shares.borrower} PP back to the borrower`
-        : "Item is fine · rental closed";
-    writeWithSystemMessage(
-      tx,
-      rentalRef,
-      text,
-      { status: "CLOSED", closedAt: FieldValue.serverTimestamp() },
-      callerId,
-    );
+    await closeReturned(tx, db, rentalRef, rental, "Item is fine", callerId);
   });
+}
+
+/**
+ * Closes the returned [rental] as if the item were fine, in [tx]: the deposit less its late fees
+ * goes back to the borrower, the rental becomes CLOSED with `closedAt`, and a SYSTEM message says
+ * "[label] · N PP back to the borrower", or "[label] · rental closed" when nothing moved. Used by
+ * "Item is fine" and by the return-check deadline. Reads before it writes, so it must come after
+ * every other read of [tx].
+ *
+ * @param actorId the participant who has seen the message, or null for nobody (a scheduled job).
+ * @throws RequestError `internal` when the borrower's `heldAsDeposits` does not cover the deposit.
+ */
+export async function closeReturned(
+  tx: Transaction,
+  db: Firestore,
+  rentalRef: DocumentReference,
+  rental: DocumentData,
+  label: string,
+  actorId: string | null,
+): Promise<void> {
+  const parties = requireParties(rental);
+  const state = await readDepositSettlement(tx, db, parties, rentalRef.id);
+  const shares = writeDepositSettlement(tx, db, parties, rentalRef.id, rental, state, {
+    kind: "release",
+  });
+  const text =
+    shares.borrower > 0
+      ? `${label} · ${shares.borrower} PP back to the borrower`
+      : `${label} · rental closed`;
+  writeWithSystemMessage(
+    tx,
+    rentalRef,
+    text,
+    { status: "CLOSED", closedAt: FieldValue.serverTimestamp() },
+    actorId,
+  );
 }
