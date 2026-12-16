@@ -127,7 +127,9 @@ interface RentalRepository {
    * from the live rental, not from this result.
    *
    * @param rentalId the rental to cancel.
-   * @return a failure with the cause if the server refuses or cannot be reached.
+   * @return a failure with [RentalChangedException] if the rental is no longer Requested or
+   *   Accepted, [CancelTooLateException] if it is accepted and its first day has come by the
+   *   server's clock, or the cause if the server refuses otherwise or cannot be reached.
    */
   suspend fun cancelRental(rentalId: String): Result<Unit>
 
@@ -155,3 +157,6 @@ class InsufficientFundsException : IllegalStateException("Not enough PolyPoints 
  * cancelled before the scan, or the lender's other answer to the return check was sent first.
  */
 class RentalChangedException : IllegalStateException("The rental changed")
+
+/** Thrown when an accepted rental is cancelled on or after its first day by the server's clock. */
+class CancelTooLateException : IllegalStateException("The pickup day has come")
