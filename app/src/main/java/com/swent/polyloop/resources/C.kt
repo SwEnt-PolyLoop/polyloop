@@ -149,6 +149,10 @@ object C {
     const val create_listing_pickup_error = "create_listing_pickup_error"
     const val create_listing_drop_off_field = "create_listing_drop_off_field"
     const val create_listing_drop_off_error = "create_listing_drop_off_error"
+    // Prefix: each address suggestion under an address field is tagged address_suggestion_ + its
+    // index, from 0 (Create listing, Review request)
+    const val address_suggestion_ = "address_suggestion_"
+    const val address_suggestions_attribution = "address_suggestions_attribution"
 
     const val date_picker_sheet = "date_picker_sheet"
     const val date_picker_month_title = "date_picker_month_title"
