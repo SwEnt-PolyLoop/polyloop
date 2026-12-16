@@ -14,6 +14,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.firestore.FUNCTIONS_REGION
+import com.swent.polyloop.model.firestore.RENTAL_CHANGED
 import com.swent.polyloop.model.firestore.callCloudFunction
 import com.swent.polyloop.model.firestore.isValidDocumentId
 import com.swent.polyloop.model.firestore.refusalReason
@@ -171,8 +172,18 @@ class RentalRepositoryFirestore(
   override suspend fun declineRequest(rentalId: String): Result<Unit> =
       callFunction("declineRequest", mapOf("rentalId" to rentalId))
 
-  override suspend fun cancelRental(rentalId: String): Result<Unit> =
-      callFunction("cancelRental", mapOf("rentalId" to rentalId))
+  override suspend fun cancelRental(rentalId: String): Result<Unit> {
+    val result = callFunction("cancelRental", mapOf("rentalId" to rentalId))
+    return result.exceptionOrNull()?.let(::cancelRefusal)?.let { Result.failure(it) } ?: result
+  }
+
+  /** The exception the app expects when [error] is a refusal of the cancel it can name, or null. */
+  private fun cancelRefusal(error: Throwable): Exception? =
+      when (refusalReason(error)) {
+        RENTAL_CHANGED -> RentalChangedException()
+        TOO_LATE -> CancelTooLateException()
+        else -> null
+      }
 
   override suspend fun serverNow(): Result<Instant> = withFirebaseErrors {
     val data = functions().getHttpsCallable(SERVER_TODAY).call().await().data
@@ -218,5 +229,7 @@ class RentalRepositoryFirestore(
     private const val DATES_UNAVAILABLE = "DATES_UNAVAILABLE"
     /** A refusal's `details.reason` for a balance below the price (`wallet.ts`). */
     private const val INSUFFICIENT_FUNDS = "INSUFFICIENT_FUNDS"
+    /** A refusal's `details.reason` for an accepted rental on its first day (`cancel.ts`). */
+    private const val TOO_LATE = "TOO_LATE"
   }
 }

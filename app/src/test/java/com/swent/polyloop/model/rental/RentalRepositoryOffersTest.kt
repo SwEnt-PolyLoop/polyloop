@@ -112,6 +112,27 @@ class RentalRepositoryOffersTest {
     assertSame(refusal, repository.cancelRental("r1").exceptionOrNull())
   }
 
+  private fun cancelRefused(reason: String) {
+    val refusal = mockk<FirebaseFunctionsException>(relaxed = true)
+    every { refusal.code } returns FirebaseFunctionsException.Code.FAILED_PRECONDITION
+    every { refusal.details } returns mapOf("reason" to reason)
+    every { callable.call(any()) } returns Tasks.forException(refusal)
+  }
+
+  @Test
+  fun aCancelRefusedAsChangedIsRentalChanged() = runTest {
+    cancelRefused("RENTAL_CHANGED")
+
+    assertTrue(repository.cancelRental("r1").exceptionOrNull() is RentalChangedException)
+  }
+
+  @Test
+  fun aCancelRefusedAsTooLateIsCancelTooLate() = runTest {
+    cancelRefused("TOO_LATE")
+
+    assertTrue(repository.cancelRental("r1").exceptionOrNull() is CancelTooLateException)
+  }
+
   @Test
   fun aRefusalFromTheServerIsAFailure() = runTest {
     // Its constructor is internal to the SDK, so the error is a mock of the same class.

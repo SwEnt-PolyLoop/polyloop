@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.model.handover
 
+import com.swent.polyloop.model.rental.RentalChangedException
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred

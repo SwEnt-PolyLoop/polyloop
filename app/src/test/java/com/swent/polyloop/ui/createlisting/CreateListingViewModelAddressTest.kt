@@ -28,8 +28,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
-/** The address suggestions of Create listing and Edit listing. */
+/**
+ * The address suggestions of Create listing and Edit listing. Robolectric, because publishing
+ * parses the photos with `Uri.parse`.
+ */
+@RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateListingViewModelAddressTest {
 

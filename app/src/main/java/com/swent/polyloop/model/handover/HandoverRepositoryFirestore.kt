@@ -21,6 +21,7 @@ import com.swent.polyloop.model.firestore.refusalReason
 import com.swent.polyloop.model.firestore.snapshotsAsFlow
 import com.swent.polyloop.model.firestore.snapshotsWithMetadataAsFlow
 import com.swent.polyloop.model.firestore.withFirebaseErrors
+import com.swent.polyloop.model.rental.RentalChangedException
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap

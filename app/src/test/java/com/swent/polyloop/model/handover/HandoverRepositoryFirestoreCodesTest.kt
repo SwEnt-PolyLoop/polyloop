@@ -14,6 +14,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.HttpsCallableReference
 import com.google.firebase.functions.HttpsCallableResult
+import com.swent.polyloop.model.rental.RentalChangedException
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
