@@ -9,12 +9,16 @@ import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.model.location.AddressSuggestion
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.profile.UserProfile
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
+import com.swent.polyloop.ui.components.AddressKind
+import com.swent.polyloop.ui.components.AddressSuggestions
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import java.time.Instant
 import java.time.LocalDate
@@ -23,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -89,6 +95,7 @@ class ReviewRequestViewModelTest {
   private lateinit var profiles: FakeProfileRepository
   private lateinit var auth: FakeAuthRepository
   private lateinit var connectivity: FakeConnectivityRepository
+  private val location = FakeLocationRepository()
 
   @Before
   fun setUp() {
@@ -106,7 +113,7 @@ class ReviewRequestViewModelTest {
   }
 
   private fun viewModel(id: String = request.id) =
-      ReviewRequestViewModel(id, rentals, listings, profiles, auth, connectivity)
+      ReviewRequestViewModel(id, rentals, listings, profiles, auth, connectivity, location)
 
   /** A ViewModel with a complete form. */
   private fun filled() =
@@ -474,10 +481,80 @@ class ReviewRequestViewModelTest {
         object : RentalRepository by rentals {
           override fun observeRentalsAsLender(uid: String) = flow<List<Rental>> { error("down") }
         }
-    val vm = ReviewRequestViewModel(request.id, failing, listings, profiles, auth, connectivity)
+    val vm =
+        ReviewRequestViewModel(
+            request.id,
+            failing,
+            listings,
+            profiles,
+            auth,
+            connectivity,
+            location,
+        )
 
     assertEquals(0, vm.uiState.value.overlappingRequests)
     assertTrue(vm.uiState.value.canAnswer)
+  }
+
+  // ---------- Address suggestions ----------
+
+  private val rolex = AddressSuggestion("Rolex Learning Center", "Ecublens, Switzerland")
+
+  @Test
+  fun typingTheDropOffAddressShowsItsSuggestionsAndPickingOneFillsIt() = runTest {
+    location.suggestions = listOf(rolex)
+    val vm = viewModel()
+    vm.onReturnAddressChange("epfl")
+    advanceUntilIdle()
+    assertEquals(AddressSuggestions(dropOff = listOf(rolex)), vm.uiState.value.addressSuggestions)
+
+    vm.onSuggestionPicked(AddressKind.DROP_OFF, rolex)
+
+    assertEquals(rolex.fullText, vm.uiState.value.returnAddress)
+    assertEquals(AddressSuggestions(), vm.uiState.value.addressSuggestions)
+  }
+
+  @Test
+  fun sendingTheOfferClosesTheListWhileTheFieldsAreLocked() = runTest {
+    location.suggestions = listOf(rolex)
+    val vm = filled()
+    vm.onPickupAddressChange("Route Cantonale")
+    advanceUntilIdle()
+    val gate = CompletableDeferred<Unit>()
+    rentals.gate = gate
+
+    vm.sendOffer()
+
+    assertTrue(vm.uiState.value.isSubmitting)
+    assertEquals(AddressSuggestions(), vm.uiState.value.addressSuggestions)
+    gate.complete(Unit)
+  }
+
+  @Test
+  fun aReloadDropsTheLookupStillRunning() = runTest {
+    location.suggestions = listOf(rolex)
+    location.suggestionDelayMillis = 2_000
+    val vm = viewModel()
+    vm.onPickupAddressChange("epfl")
+    advanceTimeBy(1_000)
+
+    vm.retry()
+    advanceUntilIdle()
+
+    assertEquals(listOf("epfl"), location.suggestionQueries)
+    assertEquals(AddressSuggestions(), vm.uiState.value.addressSuggestions)
+  }
+
+  @Test
+  fun goingOfflineClosesTheLists() = runTest {
+    location.suggestions = listOf(rolex)
+    val vm = viewModel()
+    vm.onPickupAddressChange("epfl")
+    advanceUntilIdle()
+
+    connectivity.setOnline(false)
+
+    assertEquals(AddressSuggestions(), vm.uiState.value.addressSuggestions)
   }
 
   // ---------- Factory ----------
@@ -485,7 +562,15 @@ class ReviewRequestViewModelTest {
   private class OtherViewModel : ViewModel()
 
   private fun factory() =
-      ReviewRequestViewModel.Factory(request.id, rentals, listings, profiles, auth, connectivity)
+      ReviewRequestViewModel.Factory(
+          request.id,
+          rentals,
+          listings,
+          profiles,
+          auth,
+          connectivity,
+          location,
+      )
 
   @Test
   fun factoryCreatesTheViewModel() {

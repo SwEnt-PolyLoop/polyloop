@@ -8,7 +8,7 @@ import {
   Transaction,
 } from "firebase-admin/firestore";
 import { RENTAL_CHANGED } from "../shared/rentalRules";
-import { CODE_HASH_FIELDS, HANDOVER_CODES } from "../handover/handoverCode";
+import { CODE_HASH_FIELDS, handoverCodeRef } from "../handover/handoverCode";
 import { writeWithSystemMessage } from "../negotiation/negotiation";
 import {
   DateRange,
@@ -31,15 +31,18 @@ import {
   writeDepositSettlement,
   writePriceRelease,
 } from "../wallet/wallet";
-
-/** The status of a cancelled rental. */
-export const CANCELLED = "CANCELLED";
+import {
+  ACCEPTED,
+  ADDRESSES_DOC,
+  CANCELLED,
+  LISTINGS,
+  PRIVATE,
+  RENTALS,
+  REQUESTED,
+} from "../shared/firestoreNames";
 
 /** The reason the app reads (`details.reason`) when an accepted rental's first day has come. */
 export const TOO_LATE = "TOO_LATE";
-
-const REQUESTED = "REQUESTED";
-const ACCEPTED = "ACCEPTED";
 
 /** What cancelling an accepted rental undoes, read before any write of the transaction. */
 export interface AcceptedCancel {
@@ -93,7 +96,7 @@ export async function cancelInTransaction(
   rentalId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  const rentalRef = db.collection("rentals").doc(rentalId);
+  const rentalRef = db.collection(RENTALS).doc(rentalId);
   await db.runTransaction(async (tx) => {
     const rental = (await tx.get(rentalRef)).data();
     if (!rental) {
@@ -170,7 +173,7 @@ export async function readAcceptedCancel(
 ): Promise<AcceptedCancel> {
   // requirePerson checks any id that must be a non-empty string, not only a person's.
   const listingId = requirePerson(rental.listingId, "listing");
-  const listingExists = (await tx.get(db.collection("listings").doc(listingId))).exists;
+  const listingExists = (await tx.get(db.collection(LISTINGS).doc(listingId))).exists;
   const parties = requireParties(rental);
   if (!isValidDeposit(rental.deposit)) {
     throw new RequestError("internal", "The rental has no valid deposit.");
@@ -240,7 +243,7 @@ export function writeCancel(
   extraFields: { missedPickup?: true } = {},
 ): void {
   const { accepted, priceBack } = reads;
-  tx.delete(rentalRef.collection("private").doc("addresses"));
+  tx.delete(rentalRef.collection(PRIVATE).doc(ADDRESSES_DOC));
   writeWithSystemMessage(
     tx,
     rentalRef,
@@ -278,12 +281,12 @@ function writeAcceptedUndo(
   borrower: Wallet | undefined,
 ): void {
   // Both handover codes are made at acceptance, so a cancel removes both.
-  tx.delete(rentalRef.collection(HANDOVER_CODES).doc("PICKUP"));
-  tx.delete(rentalRef.collection(HANDOVER_CODES).doc("RETURN"));
+  tx.delete(handoverCodeRef(rentalRef, "PICKUP"));
+  tx.delete(handoverCodeRef(rentalRef, "RETURN"));
   if (accepted.listingExists) {
     // The same object `accept` added, so arrayRemove finds it.
     // arrayRemove keeps the order the Security Rules rely on (#341).
-    tx.update(db.collection("listings").doc(accepted.listingId), {
+    tx.update(db.collection(LISTINGS).doc(accepted.listingId), {
       bookedRanges: FieldValue.arrayRemove({
         start: accepted.dates.start,
         end: accepted.dates.end,

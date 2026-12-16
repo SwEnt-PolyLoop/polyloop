@@ -4,6 +4,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { declineRequestsOutsideWindow as declineOutside } from "./negotiation";
+import { LISTINGS } from "../shared/firestoreNames";
 
 /**
  * When an owner moves or shortens a listing's availability window, declines its requests whose
@@ -11,7 +12,7 @@ import { declineRequestsOutsideWindow as declineOutside } from "./negotiation";
  * docs/ARCHITECTURE.md). Other changes to the listing, and its deletion, do nothing here.
  */
 export const declineRequestsOutsideWindow = onDocumentUpdated(
-  { document: "listings/{listingId}", retry: true },
+  { document: `${LISTINGS}/{listingId}` as const, retry: true },
   async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();

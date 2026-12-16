@@ -9,8 +9,8 @@ import {
 } from "firebase-admin/firestore";
 import {
   CODE_HASH_FIELDS,
-  HANDOVER_CODES,
   HandoverPhase,
+  handoverCodeRef,
   isSameCode,
   writeNewHandoverCode,
 } from "./handoverCode";
@@ -33,6 +33,17 @@ import {
 import { zurichDay } from "../shared/serverToday";
 import { readLateBooking, writeBookingEnd } from "../rental/lateBooking";
 import { readDepositSettlement, writeDepositSettlement } from "../wallet/wallet";
+import {
+  ACCEPTED,
+  ACTIVE,
+  CLOSED,
+  DISPUTED,
+  DISPUTES,
+  OVERDUE,
+  RENTALS,
+  RETURNED,
+  RentalStatus,
+} from "../shared/firestoreNames";
 
 /**
  * The reason (`details.reason`) of a refused scan whose code is wrong, read by the app, see
@@ -50,10 +61,10 @@ export const NOT_PICKUP_DAY = "NOT_PICKUP_DAY";
  * The statuses a rental reaches only once its item is back: a return scan on one of them was
  * already confirmed, so it succeeds and changes nothing.
  */
-export const ALREADY_RETURNED_STATUSES = ["RETURNED", "CLOSED", "DISPUTED"];
+export const ALREADY_RETURNED_STATUSES: RentalStatus[] = [RETURNED, CLOSED, DISPUTED];
 
 /** The statuses in which the item can be given back: out, late or not. */
-export const RETURNABLE_STATUSES = ["ACTIVE", "OVERDUE"];
+export const RETURNABLE_STATUSES: RentalStatus[] = [ACTIVE, OVERDUE];
 
 /** What the receiving person's phone sends once it has scanned the other person's QR code. */
 export interface HandoverScan {
@@ -152,8 +163,8 @@ export async function confirmPickup(
   scan: HandoverScan,
   now: Date,
 ): Promise<void> {
-  const rentalRef = db.collection("rentals").doc(scan.rentalId);
-  const codeRef = rentalRef.collection(HANDOVER_CODES).doc("PICKUP");
+  const rentalRef = db.collection(RENTALS).doc(scan.rentalId);
+  const codeRef = handoverCodeRef(rentalRef, "PICKUP");
   await db.runTransaction(async (tx) => {
     const rental = (await tx.get(rentalRef)).data();
     if (!rental) {
@@ -163,7 +174,7 @@ export async function confirmPickup(
       throw new RequestError("permission-denied", "Only the borrower confirms the pickup.");
     }
     if (PAID_STATUSES.includes(rental.status)) return;
-    if (rental.status !== "ACCEPTED") {
+    if (rental.status !== ACCEPTED) {
       throw new RequestError("failed-precondition", "This rental can no longer be picked up.", {
         reason: RENTAL_CHANGED,
       });
@@ -194,7 +205,7 @@ export async function confirmPickup(
       rentalRef,
       "Picked up · rental started",
       {
-        status: "ACTIVE",
+        status: ACTIVE,
         pickedUpAt: FieldValue.serverTimestamp(),
         [CODE_HASH_FIELDS.PICKUP]: FieldValue.delete(),
         ...returnCodeFields,
@@ -229,8 +240,8 @@ export async function confirmReturn(
   scan: HandoverScan,
   now: Date,
 ): Promise<void> {
-  const rentalRef = db.collection("rentals").doc(scan.rentalId);
-  const codeRef = rentalRef.collection(HANDOVER_CODES).doc("RETURN");
+  const rentalRef = db.collection(RENTALS).doc(scan.rentalId);
+  const codeRef = handoverCodeRef(rentalRef, "RETURN");
   await db.runTransaction(async (tx) => {
     const rental = (await tx.get(rentalRef)).data();
     if (!rental) {
@@ -262,7 +273,7 @@ export async function confirmReturn(
       rentalRef,
       "Returned · waiting for the lender's check",
       {
-        status: "RETURNED",
+        status: RETURNED,
         returnedAt: FieldValue.serverTimestamp(),
         [CODE_HASH_FIELDS.RETURN]: FieldValue.delete(),
       },
@@ -295,8 +306,8 @@ export async function confirmReturnOk(
   callerId: string,
   rentalId: string,
 ): Promise<void> {
-  const rentalRef = db.collection("rentals").doc(rentalId);
-  const disputeRef = db.collection("disputes").doc(rentalId);
+  const rentalRef = db.collection(RENTALS).doc(rentalId);
+  const disputeRef = db.collection(DISPUTES).doc(rentalId);
   await db.runTransaction(async (tx) => {
     const [rentalSnap, disputeSnap] = await Promise.all([tx.get(rentalRef), tx.get(disputeRef)]);
     const rental = rentalSnap.data();
@@ -307,8 +318,8 @@ export async function confirmReturnOk(
       throw new RequestError("permission-denied", "Only the lender confirms the item is fine.");
     }
     // A rental closed by a dispute has its document: that is not this answer.
-    if (rental.status === "CLOSED" && !disputeSnap.exists) return;
-    if (rental.status !== "RETURNED") {
+    if (rental.status === CLOSED && !disputeSnap.exists) return;
+    if (rental.status !== RETURNED) {
       throw new RequestError("failed-precondition", "This rental is no longer returned.", {
         reason: RENTAL_CHANGED,
       });
@@ -348,7 +359,7 @@ export async function closeReturned(
     tx,
     rentalRef,
     text,
-    { status: "CLOSED", closedAt: FieldValue.serverTimestamp() },
+    { status: CLOSED, closedAt: FieldValue.serverTimestamp() },
     actorId,
   );
 }

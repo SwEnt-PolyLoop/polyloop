@@ -2,6 +2,7 @@
 
 import { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import { isDateString, withRangeEnd } from "../shared/rentalRules";
+import { LISTINGS } from "../shared/firestoreNames";
 
 /**
  * The booked range of a late rental in its listing's `bookedRanges`. While the item is not back,
@@ -42,7 +43,7 @@ export async function readLateBooking(
   const { listingId, startDate, endDate } = rental;
   if (typeof listingId !== "string" || listingId === "" || listingId.includes("/")) return null;
   if (!isDateString(startDate) || !isDateString(endDate)) return null;
-  const listingRef = db.collection("listings").doc(listingId);
+  const listingRef = db.collection(LISTINGS).doc(listingId);
   const listing = await tx.get(listingRef);
   if (!listing.exists) return null;
   return { listingRef, stored: listing.get("bookedRanges"), startDate, endDate };

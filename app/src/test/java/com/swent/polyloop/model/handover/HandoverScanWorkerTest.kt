@@ -7,6 +7,7 @@ import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import com.swent.polyloop.model.RepositoryProvider
+import com.swent.polyloop.model.rental.RentalChangedException
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.runBlocking

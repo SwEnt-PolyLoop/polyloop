@@ -5,12 +5,7 @@ import { ADMIN_REVIEW } from "./disputeRules";
 import { Phase, Role, StoredPhoto, choosePhotos } from "./llmProposalRules";
 import { listingTitleOf } from "../shared/rentalRules";
 import { depositToSettle } from "../wallet/wallet";
-
-/** Firestore names, as in "Firestore schema" in docs/ARCHITECTURE.md. */
-const DISPUTES = "disputes";
-const RENTALS = "rentals";
-const PHOTOS = "photos";
-const DISPUTED = "DISPUTED";
+import { DISPUTED, DISPUTES, PHOTOS, RENTALS } from "../shared/firestoreNames";
 
 /** One condition photo an admin looks at: its phase, who took it, and its download URL. */
 export interface AdminReviewPhoto {

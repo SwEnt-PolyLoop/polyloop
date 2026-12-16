@@ -27,6 +27,7 @@ import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
@@ -349,6 +350,7 @@ class ReviewRequestScreenTest {
                     signedInUser = AuthUser(uid = "owner", email = "m@epfl.ch", name = "Mara")
                 ),
             connectivityRepository = FakeConnectivityRepository(),
+            locationRepository = FakeLocationRepository(),
         )
     composeTestRule.setContent {
       ReviewRequestScreen(

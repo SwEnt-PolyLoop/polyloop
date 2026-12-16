@@ -2,6 +2,7 @@
 
 package com.swent.polyloop.model.handover
 
+import com.swent.polyloop.model.rental.RentalChangedException
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -111,12 +112,6 @@ interface HandoverRepository {
 
 /** Thrown when the scanned code is not the one of this rental and phase. */
 class WrongCodeException : IllegalArgumentException("This is not the code of this handover")
-
-/**
- * Thrown when the rental can no longer take the scan, e.g. because it was cancelled meanwhile, or
- * the lender's answer to the return check, e.g. because the other answer was sent first.
- */
-class RentalChangedException : IllegalStateException("The rental changed")
 
 /**
  * Thrown when the server refuses a pickup scan because it is not the rental's first day. Scan is

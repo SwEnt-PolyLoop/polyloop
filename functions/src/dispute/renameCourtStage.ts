@@ -3,6 +3,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
 import { ADMIN_REVIEW } from "./disputeRules";
+import { DISPUTES } from "../shared/firestoreNames";
 
 /** The name the last stage of a dispute was stored under while a court ruling was planned. */
 export const LEGACY_COURT = "COURT";
@@ -20,7 +21,7 @@ export const LEGACY_COURT = "COURT";
  * account key of the project (never committed).
  */
 export async function renameCourtStage(db: Firestore): Promise<number> {
-  const inCourt = await db.collection("disputes").where("stage", "==", LEGACY_COURT).get();
+  const inCourt = await db.collection(DISPUTES).where("stage", "==", LEGACY_COURT).get();
   await Promise.all(inCourt.docs.map((dispute) => dispute.ref.update({ stage: ADMIN_REVIEW })));
   return inCourt.size;
 }

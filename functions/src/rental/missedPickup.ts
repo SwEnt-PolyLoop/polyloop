@@ -15,6 +15,7 @@ import { RequestError, dayNumber, isDateString, readRange } from "../shared/rent
 import { zurichDay } from "../shared/serverToday";
 import { SweepCounts, runSweep } from "../shared/sweep";
 import { Wallet } from "../wallet/wallet";
+import { ACCEPTED, RENTALS } from "../shared/firestoreNames";
 
 /** The SYSTEM message of a rental cancelled because nobody picked the item up. */
 export const MISSED_PICKUP_TEXT =
@@ -36,8 +37,6 @@ export const MISSED_PICKUP_CHARGED_FROM = "2026-12-16";
 
 /** Set to true on a rental cancelled as a missed pickup; only this job writes it. */
 export const MISSED_PICKUP_FIELD = "missedPickup";
-
-const ACCEPTED = "ACCEPTED";
 
 /**
  * True when a rental starting on [startDate] is a missed pickup at [now]: the last day on which a
@@ -73,7 +72,7 @@ export async function cancelMissedPickups(
   // Like the auto-cancel: `startDate <` a day would be a range, which with `status ==` needs a
   // composite index; ACCEPTED rentals are few and one field is read.
   const rentals = await db
-    .collection("rentals")
+    .collection(RENTALS)
     .where("status", "==", ACCEPTED)
     .select("startDate")
     .get();

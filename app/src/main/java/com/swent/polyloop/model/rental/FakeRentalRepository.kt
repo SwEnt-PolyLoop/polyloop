@@ -215,7 +215,14 @@ class FakeRentalRepository(
       }
 
   override suspend fun cancelRental(rentalId: String): Result<Unit> =
-      update(rentalId, allowed = CANCELLABLE) { rental ->
+      // Like the server: a cancelled rental succeeds unchanged, keeping its first cancelledAt, and
+      // any other status that cannot be cancelled is RentalChangedException.
+      update(
+          rentalId,
+          allowed = CANCELLABLE + RentalStatus.CANCELLED,
+          wrongStatus = { RentalChangedException() },
+      ) { rental ->
+        if (rental.status == RentalStatus.CANCELLED) return@update rental
         offeredAddresses.remove(rentalId)
         // The Cloud Function stamps cancelledAt, so the fake does too: app tests then see the
         // same rental as the app would.
@@ -233,16 +240,20 @@ class FakeRentalRepository(
    * returns. A failed `check` in [step] is reported as a failure, and nothing is stored.
    */
   private suspend fun negotiate(rentalId: String, step: (Rental) -> Rental): Result<Unit> =
-      update(rentalId, allowed = setOf(RentalStatus.REQUESTED), step)
+      update(rentalId, allowed = setOf(RentalStatus.REQUESTED), step = step)
 
   /**
    * Applies [step] to the rental [rentalId] if its status is in [allowed], and stores the result.
-   * Waits for [gate] and returns [failure] first, like every call. A failed `check` in [step] is
-   * reported as a failure, and nothing is stored.
+   * Waits for [gate] and returns [failure] first, like every call. Another status fails with
+   * [wrongStatus], an [IllegalStateException] by default. A failed `check` in [step] is reported as
+   * a failure, and nothing is stored.
    */
   private suspend fun update(
       rentalId: String,
       allowed: Set<RentalStatus>,
+      wrongStatus: (Rental) -> Exception = {
+        IllegalStateException("Rental $rentalId is ${it.status}")
+      },
       step: (Rental) -> Rental,
   ): Result<Unit> {
     gate?.await()
@@ -251,7 +262,7 @@ class FakeRentalRepository(
     }
     return runCatching {
       val rental = checkNotNull(stored.value.find { it.id == rentalId }) { "No rental $rentalId" }
-      check(rental.status in allowed) { "Rental $rentalId is ${rental.status}" }
+      if (rental.status !in allowed) throw wrongStatus(rental)
       val updated = step(rental)
       stored.update { rentals -> rentals.map { if (it.id == rentalId) updated else it } }
     }

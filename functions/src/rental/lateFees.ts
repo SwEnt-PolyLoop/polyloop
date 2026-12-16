@@ -26,6 +26,7 @@ import {
   readWallet,
   writeWallet,
 } from "../wallet/wallet";
+import { OVERDUE, RENTALS } from "../shared/firestoreNames";
 
 /**
  * Late returns (see "Late returns" in docs/ARCHITECTURE.md): once a rental's `endDate` has passed,
@@ -72,8 +73,6 @@ export function lateDaysAt(endDate: string, now: Date): number {
 export function feeOf(pricePerDay: number, left: number): number {
   return Math.max(0, Math.min(pricePerDay + LATE_FEE_EXTRA, left));
 }
-
-const OVERDUE = "OVERDUE";
 
 /** What the late-fee job reads of one rental, inside its transaction (see [readLateFees]). */
 interface LateFeeState {
@@ -332,7 +331,7 @@ export async function chargeOverdueRentals(
   charge: typeof chargeRentalLateFees = chargeRentalLateFees,
 ): Promise<SweepCounts> {
   const rentals = await db
-    .collection("rentals")
+    .collection(RENTALS)
     .where("status", "in", RETURNABLE_STATUSES)
     .select("endDate")
     .get();

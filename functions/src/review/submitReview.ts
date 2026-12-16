@@ -11,12 +11,13 @@ import {
   requireParties,
   requireVerifiedEpfl,
 } from "../shared/rentalRules";
+import { CLOSED, LOST, RENTALS, REVIEWS, RentalStatus, USERS } from "../shared/firestoreNames";
 
 /** The reason the app reads (`details.reason`) when the rental is neither closed nor lost. */
 export const NOT_CLOSED = "NOT_CLOSED";
 
 /** The statuses a rental can be reviewed in: closed, or lost (the item was never returned). */
-const REVIEWABLE = ["CLOSED", "LOST"];
+const REVIEWABLE: RentalStatus[] = [CLOSED, LOST];
 
 /** What the app sends: the rental and the stars given to the other participant. */
 export interface ReviewInput {
@@ -57,7 +58,7 @@ export async function submitReviewInTransaction(
   authorId: string,
   { rentalId, stars }: ReviewInput,
 ): Promise<void> {
-  const rentalRef = db.collection("rentals").doc(rentalId);
+  const rentalRef = db.collection(RENTALS).doc(rentalId);
   await db.runTransaction(async (tx) => {
     const rental = (await tx.get(rentalRef)).data();
     if (!rental) {
@@ -76,10 +77,10 @@ export async function submitReviewInTransaction(
     }
     const authorIsLender = authorId === lenderId;
     const revieweeId = authorIsLender ? borrowerId : lenderId;
-    const revieweeRef = db.collection("users").doc(revieweeId);
+    const revieweeRef = db.collection(USERS).doc(revieweeId);
     // One review per rental per reviewee, so the rental id alone is the id, and a review there is
     // the author's own.
-    const reviewRef = revieweeRef.collection("reviews").doc(rentalId);
+    const reviewRef = revieweeRef.collection(REVIEWS).doc(rentalId);
     const [review, reviewee] = await Promise.all([tx.get(reviewRef), tx.get(revieweeRef)]);
     if (review.exists) {
       return;

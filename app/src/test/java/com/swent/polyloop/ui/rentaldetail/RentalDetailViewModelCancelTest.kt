@@ -7,9 +7,11 @@ import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
+import com.swent.polyloop.model.rental.CancelTooLateException
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InMemoryServerClockStore
 import com.swent.polyloop.model.rental.Rental
+import com.swent.polyloop.model.rental.RentalChangedException
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
@@ -354,25 +356,39 @@ class RentalDetailViewModelCancelTest {
   }
 
   @Test
-  fun aFailedCancelSetsItsMessageAndKeepsTheRental() {
+  fun aFailedCancelSetsNotSentAndKeepsTheRental() {
     val vm = viewModel(request, cancelOutcome = { Result.failure(IOException("down")) })
 
     vm.cancel()
 
     val state = vm.uiState.value
-    assertEquals("down", state.cancelError)
+    assertEquals(CancelError.NOT_SENT, state.cancelError)
     assertFalse(state.isCancelling)
     assertEquals(RentalStatus.REQUESTED, state.status)
     assertTrue(state.canCancel)
   }
 
   @Test
-  fun aFailedCancelWithoutAMessageSetsABlankError() {
-    val vm = viewModel(request, cancelOutcome = { Result.failure(IOException()) })
+  fun aCancelRefusedAsChangedSetsRentalChanged() {
+    val vm = viewModel(request, cancelOutcome = { Result.failure(RentalChangedException()) })
 
     vm.cancel()
 
-    assertEquals("", vm.uiState.value.cancelError)
+    assertEquals(CancelError.RENTAL_CHANGED, vm.uiState.value.cancelError)
+  }
+
+  @Test
+  fun aCancelRefusedAsTooLateSetsTooLate() {
+    val vm =
+        viewModel(
+            accepted,
+            user = lender,
+            cancelOutcome = { Result.failure(CancelTooLateException()) },
+        )
+
+    vm.cancel()
+
+    assertEquals(CancelError.TOO_LATE, vm.uiState.value.cancelError)
   }
 
   @Test
@@ -389,14 +405,14 @@ class RentalDetailViewModelCancelTest {
             },
         )
     vm.cancel()
-    assertEquals("down", vm.uiState.value.cancelError)
+    assertEquals(CancelError.NOT_SENT, vm.uiState.value.cancelError)
 
     vm.cancel()
 
     assertNull(vm.uiState.value.cancelError)
     assertTrue(vm.uiState.value.isCancelling)
     gate.complete(Unit)
-    assertEquals("down", vm.uiState.value.cancelError)
+    assertEquals(CancelError.NOT_SENT, vm.uiState.value.cancelError)
   }
 
   @Test
