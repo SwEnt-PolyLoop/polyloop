@@ -154,4 +154,28 @@ class SplitPercentFieldsTest {
     assertEquals(50, lenderPercent)
     assertFalse(state.hasEmptiedField)
   }
+
+  @Test
+  fun anEmptiedFieldIsForgottenForAnotherDispute() {
+    var rentalId by mutableStateOf("tent")
+    lateinit var remembered: SplitFieldsState
+    lenderPercent = 70
+    composeTestRule.setContent {
+      PolyLoopTheme {
+        remembered = rememberSplitFieldsState(rentalId)
+        SplitPercentFields(
+            lenderPercent = lenderPercent,
+            onLenderPercent = { lenderPercent = it },
+            state = remembered,
+        )
+      }
+    }
+    borrowerField.performTextClearance()
+    assertFields(lender = "70", borrower = "")
+
+    composeTestRule.runOnIdle { rentalId = "pump" }
+
+    assertFields(lender = "70", borrower = "30")
+    assertFalse(remembered.hasEmptiedField)
+  }
 }

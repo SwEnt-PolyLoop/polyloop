@@ -29,10 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -130,31 +128,23 @@ private const val UNSET_BAR_PERCENT = 50
  * is kept here, so that a field can stay empty while they type; the split itself is the caller's.
  */
 @Stable
-internal class SplitFieldsState(lenderEmptied: Boolean = false, borrowerEmptied: Boolean = false) {
-  var lenderEmptied by mutableStateOf(lenderEmptied)
-  var borrowerEmptied by mutableStateOf(borrowerEmptied)
+internal class SplitFieldsState {
+  var lenderEmptied by mutableStateOf(false)
+  var borrowerEmptied by mutableStateOf(false)
 
   /** Whether a field is empty by the user's doing, so the split shown is not what they mean. */
   val hasEmptiedField: Boolean
     get() = lenderEmptied || borrowerEmptied
-
-  companion object {
-    /** Keeps the state across a rotation or the app being killed in the background. */
-    val Saver: Saver<SplitFieldsState, Any> =
-        listSaver(
-            save = { listOf(it.lenderEmptied, it.borrowerEmptied) },
-            restore = { SplitFieldsState(lenderEmptied = it[0], borrowerEmptied = it[1]) },
-        )
-  }
 }
 
 /**
- * A [SplitFieldsState] kept with the screen, with no field emptied at first and again each time
- * [key] changes, such as the dispute whose split is edited.
+ * A [SplitFieldsState] with no field emptied, made again each time [key] changes, such as the
+ * dispute whose split is edited. It is not saved across a rotation: the fields then come back
+ * without the focus, which shows the split again.
  */
 @Composable
 internal fun rememberSplitFieldsState(key: Any? = null): SplitFieldsState =
-    rememberSaveable(key, saver = SplitFieldsState.Saver) { SplitFieldsState() }
+    remember(key) { SplitFieldsState() }
 
 /**
  * The editor of a split, shared by Dispute and Admin review: the bar, then a percent field for the
@@ -173,8 +163,8 @@ internal fun rememberSplitFieldsState(key: Any? = null): SplitFieldsState =
 internal fun SplitPercentFields(
     lenderPercent: Int?,
     onLenderPercent: (Int) -> Unit,
+    state: SplitFieldsState,
     modifier: Modifier = Modifier,
-    state: SplitFieldsState = rememberSplitFieldsState(),
 ) {
   fun move(percent: Int) {
     state.lenderEmptied = false
