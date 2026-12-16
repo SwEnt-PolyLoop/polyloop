@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,8 +42,9 @@ data class AddressActions(
 /**
  * The [kind] address field of a form, with its [suggestions] in a list floating under it (Figma
  * 09f), shown while the field is [enabled] and focused. A picked [value] puts the cursor at its
- * end. Only losing the focus dismisses the list, not closing the keyboard; so does the first
- * composition, so a list kept by the ViewModel does not reopen after a rotation.
+ * end. Losing the focus dismisses the list, and a tap outside it takes the focus away, so the list
+ * never stays over a drawer or a dialog; closing the keyboard keeps it. The first composition
+ * dismisses it too, so a list kept by the ViewModel does not reopen after a rotation.
  *
  * @param tag the field's test tag; the rows are tagged [C.Tag.address_suggestion_] + their index.
  * @param label read by screen readers as the field's description.
@@ -65,6 +67,7 @@ fun AddressField(
   val list = suggestions[kind]
   val dismiss = { actions.onDismissSuggestions(kind) }
   var isFocused by remember { mutableStateOf(false) }
+  val focusManager = LocalFocusManager.current
   // Kept here for the cursor; a text the app sets (not typed) shows with the cursor at its end.
   var typed by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
   val shown = if (typed.text == value) typed else TextFieldValue(value, TextRange(value.length))
@@ -96,8 +99,8 @@ fun AddressField(
     )
     ExposedDropdownMenu(
         expanded = expanded,
-        // Closing the keyboard or a tap outside keeps the list: only leaving the field closes it.
-        onDismissRequest = {},
+        // A tap outside leaves the field, which closes the list; closing the keyboard keeps it.
+        onDismissRequest = { focusManager.clearFocus() },
         shape = MaterialTheme.shapes.medium,
         containerColor = MaterialTheme.colorScheme.surface,
         shadowElevation = dimensionResource(R.dimen.address_suggestions_shadow),

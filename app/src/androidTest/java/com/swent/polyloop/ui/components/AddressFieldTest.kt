@@ -2,6 +2,8 @@
 
 package com.swent.polyloop.ui.components
 
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.getValue
@@ -17,6 +19,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.test.espresso.Espresso
+import androidx.test.espresso.action.GeneralClickAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Tap
+import androidx.test.espresso.matcher.ViewMatchers
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.swent.polyloop.model.location.AddressSuggestion
 import com.swent.polyloop.resources.C
@@ -115,6 +121,18 @@ class AddressFieldTest {
   }
 
   @Test
+  fun tappingOutsideTheListDismissesIt() {
+    // E.g. the drawer's menu button, which takes no focus: the list stayed over the drawer.
+    setContent()
+
+    Espresso.onView(ViewMatchers.isRoot()).perform(tapNearTheBottom())
+
+    composeTestRule.waitForIdle()
+    assertEquals(1, dismissals)
+    composeTestRule.onNodeWithTag(C.Tag.address_suggestion_ + 0).assertDoesNotExist()
+  }
+
+  @Test
   fun closingTheKeyboardKeepsTheList() {
     setContent()
 
@@ -164,6 +182,22 @@ class AddressFieldTest {
 
     composeTestRule.onNodeWithTag(C.Tag.address_suggestion_ + 0).assertDoesNotExist()
   }
+
+  /**
+   * A real tap, sent through the system like a finger, below the field and its list: a Compose test
+   * click stays in the form's window, so the list's own window never sees it.
+   */
+  private fun tapNearTheBottom() =
+      GeneralClickAction(
+          Tap.SINGLE,
+          { view ->
+            val origin = IntArray(2).also { view.getLocationOnScreen(it) }
+            floatArrayOf(origin[0] + view.width / 2f, origin[1] + view.height * 0.9f)
+          },
+          Press.FINGER,
+          InputDevice.SOURCE_TOUCHSCREEN,
+          MotionEvent.BUTTON_PRIMARY,
+      )
 
   private companion object {
     const val FIELD = "address_field"
