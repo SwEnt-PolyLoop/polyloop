@@ -8,8 +8,11 @@ import { isDateString, withRangeEnd } from "../shared/rentalRules";
  * the nightly job extends it to today, so the Security Rules, which lock a listing until its last
  * booked day, keep it locked (#809). At the return scan the range ends on the return day, so a
  * late return is followed by its buffer day like an on-time one; once the item is lost, it goes
- * back to the rental's own days.
+ * back to the rental's own days and the listing is unpublished (#839).
  */
+
+/** The status of a listing hidden from Browse, which nobody can request. */
+const DRAFT = "DRAFT";
 
 /** What [readLateBooking] read for [writeBookingEnd]. */
 export interface LateBooking {
@@ -59,4 +62,18 @@ export function writeBookingEnd(tx: Transaction, booking: LateBooking, end: stri
   if (!ranges) return false;
   tx.update(booking.listingRef, { bookedRanges: ranges });
   return true;
+}
+
+/**
+ * Write step for a lost item, inside the caller's transaction after [readLateBooking]: the listing
+ * becomes a `DRAFT`, so nobody requests an item that is gone, and the rental's range ends on the
+ * rental's last day again. The requests already sent stay open, as when the owner unpublishes.
+ * Call it once, when the rental becomes LOST: the owner may publish the listing again later.
+ *
+ * @param tx the transaction to write in.
+ * @param booking what [readLateBooking] read in the same transaction.
+ */
+export function writeLostListing(tx: Transaction, booking: LateBooking): void {
+  tx.update(booking.listingRef, { status: DRAFT });
+  writeBookingEnd(tx, booking, booking.endDate);
 }

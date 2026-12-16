@@ -50,8 +50,8 @@ export const START_DATE = "2001-06-08";
 export const BOOKED = { start: START_DATE, end: END_DATE };
 
 /**
- * A [lateRental] from [START_DATE] on a fresh listing whose `bookedRanges` are [ranges], its own
- * [BOOKED] one by default, with [fields] on the rental. Returns both ids.
+ * A [lateRental] from [START_DATE] on a fresh published listing whose `bookedRanges` are [ranges],
+ * its own [BOOKED] one by default, with [fields] on the rental. Returns both ids.
  */
 export async function bookedLateRental(
   who: People,
@@ -60,7 +60,10 @@ export async function bookedLateRental(
   held = true,
 ): Promise<{ id: string; listingId: string }> {
   const listingId = randomUUID();
-  await getFirestore().collection("listings").doc(listingId).set({ bookedRanges: ranges });
+  await getFirestore()
+    .collection("listings")
+    .doc(listingId)
+    .set({ status: "PUBLISHED", bookedRanges: ranges });
   const id = await lateRental(who, { listingId, startDate: START_DATE, ...fields }, held);
   return { id, listingId };
 }
@@ -68,6 +71,11 @@ export async function bookedLateRental(
 /** The listing's `bookedRanges` as stored. */
 export async function bookedRangesOf(listingId: string): Promise<unknown> {
   return (await getFirestore().collection("listings").doc(listingId).get()).get("bookedRanges");
+}
+
+/** The listing's `status` as stored, or undefined when it has none or was deleted. */
+export async function listingStatusOf(listingId: string): Promise<unknown> {
+  return (await getFirestore().collection("listings").doc(listingId).get()).get("status");
 }
 
 /** Runs the late-fee job on the rental [id] at [now]. */

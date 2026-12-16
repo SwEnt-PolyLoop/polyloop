@@ -3,7 +3,7 @@
 import { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { RETURNABLE_STATUSES } from "../handover/handover";
-import { LateBooking, readLateBooking, writeBookingEnd } from "./lateBooking";
+import { LateBooking, readLateBooking, writeBookingEnd, writeLostListing } from "./lateBooking";
 import { forfeitRowId, isLostAt, writeLost } from "./lostItem";
 import { writeWithSystemMessage } from "../negotiation/negotiation";
 import { SweepCounts, runSweep } from "../shared/sweep";
@@ -270,8 +270,9 @@ function writeFees(
 /**
  * Charges the late fees of one rental at [now], in one transaction for all the days due, and
  * extends its booked range to today while it is late. From late day 4 on, it instead marks its
- * item lost, puts its booked range back to the rental's own days and pays the rest of the deposit to
- * the lender (`writeLost`) in the same transaction, so a catch-up of missed days is all or nothing.
+ * item lost, unpublishes its listing with its booked range back to the rental's own days
+ * (`writeLostListing`) and pays the rest of the deposit to the lender (`writeLost`) in the same
+ * transaction, so a catch-up of missed days is all or nothing.
  *
  * @param rentalRef the rental to check.
  * @param now the current time.
@@ -299,8 +300,8 @@ export async function chargeRentalLateFees(
         writeBookingEnd(tx, state.booking, zurichDay(now));
       return result.changed || extended;
     }
-    // The item is not coming back: its range ends on the rental's last day again.
-    if (state.booking) writeBookingEnd(tx, state.booking, state.booking.endDate);
+    // The item is not coming back: its listing is unpublished, its range the rental's own days.
+    if (state.booking) writeLostListing(tx, state.booking);
     writeLost(tx, db, rentalRef, {
       parties: state.parties,
       itemTitle: state.itemTitle,

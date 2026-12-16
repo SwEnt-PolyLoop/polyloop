@@ -16,6 +16,7 @@ import {
   feeMessage,
   feeRows,
   lateRental,
+  listingStatusOf,
   messages,
   onLateDay,
   rentalData,
@@ -292,5 +293,49 @@ describe("the booked range of a lost item", () => {
     await charge(id, onLateDay(4));
 
     expect(await bookedRangesOf(listingId)).toEqual([other]);
+  });
+});
+
+describe("the listing of a lost item", () => {
+  it("is unpublished when the item is lost, not while it is only late", async () => {
+    const { id, listingId } = await bookedLateRental(people());
+    await charge(id, onLateDay(3));
+    expect(await listingStatusOf(listingId)).toBe("PUBLISHED");
+
+    await charge(id, onLateDay(4));
+
+    expect(await rentalData(id)).toMatchObject({ status: "LOST" });
+    expect(await listingStatusOf(listingId)).toBe("DRAFT");
+  });
+
+  it("stays published when its owner publishes it again", async () => {
+    const { id, listingId } = await bookedLateRental(people());
+    await charge(id, onLateDay(4));
+    await db.doc(`listings/${listingId}`).update({ status: "PUBLISHED" });
+
+    expect(await charge(id, onLateDay(5))).toBe(false);
+
+    expect(await listingStatusOf(listingId)).toBe("PUBLISHED");
+  });
+
+  it("stays published, like its rental stays late, when the deposit cannot be paid", async () => {
+    const who = people();
+    const { id, listingId } = await bookedLateRental(who);
+    await fund(who.borrower, { ...HELD, heldAsDeposits: 25 });
+
+    await expect(charge(id, onLateDay(4))).rejects.toMatchObject({ code: "internal" });
+
+    expect(await rentalData(id)).toMatchObject({ status: "ACTIVE" });
+    expect(await listingStatusOf(listingId)).toBe("PUBLISHED");
+  });
+
+  it("is not created again when it was deleted, and the item is still lost", async () => {
+    const { id, listingId } = await bookedLateRental(people());
+    await db.doc(`listings/${listingId}`).delete();
+
+    expect(await charge(id, onLateDay(4))).toBe(true);
+
+    expect(await rentalData(id)).toMatchObject({ status: "LOST" });
+    expect((await db.doc(`listings/${listingId}`).get()).exists).toBe(false);
   });
 });
