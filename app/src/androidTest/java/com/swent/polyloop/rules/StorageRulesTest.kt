@@ -162,6 +162,18 @@ class StorageRulesTest {
       }
 
   @Test
+  fun aLateRentalsExtendedRangeKeepsThePhotosLocked() =
+      runBlocking<Unit> {
+        photo().putBytes(bytes, jpeg).await()
+        publishListing()
+        // Extended to today, it runs past the next booking, itself over, and is stored after it.
+        bookListing(today.minusDays(2) to today.minusDays(2), today.minusDays(6) to today)
+
+        assertDenied { photo().putBytes(byteArrayOf(9), jpeg).await() }
+        assertDenied { photo().delete().await() }
+      }
+
+  @Test
   fun ownerChangesThePhotosAgainOnceTheBookingsAreOverOrCancelled() =
       runBlocking<Unit> {
         photo().putBytes(bytes, jpeg).await()
