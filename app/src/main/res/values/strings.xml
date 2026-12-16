@@ -943,9 +943,6 @@
     <!-- e.g. "Lender's pickup photos, photo 2" -->
     <string name="condition_photos_description">%1$s, photo %2$d</string>
 
-    <!-- Shown next to a button that does nothing yet (Map, Cancel request, Recharge, Disputes to review) -->
-    <string name="not_available_yet">Not available yet</string>
-
     <!-- Admin review (an admin decides the split of a dispute from the photos) -->
     <string name="admin_review_empty">No disputes to review</string>
     <string name="admin_review_error">Could not load the disputes to review.</string>

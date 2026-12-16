@@ -20,7 +20,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -265,19 +264,6 @@ class PolyLoopDrawerTest {
 
     item(Screen.AdminReview).performScrollTo().assertIsDisplayed()
     badge().assertIsDisplayed()
-  }
-
-  @Test
-  fun noItemSaysItIsNotAvailableYet() {
-    setDrawer(isAdmin = true)
-
-    item(Screen.AdminReview).performScrollTo()
-    composeTestRule
-        .onAllNodesWithText(
-            context.getString(R.string.not_available_yet),
-            useUnmergedTree = true,
-        )
-        .assertCountEquals(0)
   }
 
   // ---------- width ----------

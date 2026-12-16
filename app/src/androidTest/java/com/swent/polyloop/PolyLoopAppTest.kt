@@ -349,11 +349,11 @@ class PolyLoopAppTest {
     composeTestRule.onNodeWithTag(C.Tag.drawerItem(screen.route)).performScrollTo().performClick()
   }
 
-  private fun assertCurrentScreen(screen: Screen, shownRoute: String = screen.route) {
+  /** Checks that [screen] is the current route and that its own screen is displayed. */
+  private fun assertCurrentScreen(screen: Screen) {
     composeTestRule.waitForIdle()
     assertEquals(screen.route, navController.currentDestination?.route)
-    // These are wired to their real screens; the others still show DummyScreen with their route.
-    val realScreenTag =
+    val screenTag =
         when (screen) {
           Screen.Auth -> C.Tag.auth_login_button
           Screen.Browse -> C.Tag.browse_screen
@@ -371,14 +371,9 @@ class PolyLoopAppTest {
           Screen.Profile,
           Screen.UserProfile -> C.Tag.profile_screen
           Screen.EditProfile -> C.Tag.edit_profile_screen
-          else -> null
+          Screen.ListingDetail -> C.Tag.listing_detail_screen
         }
-    if (realScreenTag != null) {
-      composeTestRule.onNodeWithTag(realScreenTag).assertIsDisplayed()
-      return
-    }
-    composeTestRule.onNodeWithTag(C.Tag.dummy_screen).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.dummy_screen_text).assertTextEquals(shownRoute)
+    composeTestRule.onNodeWithTag(screenTag).assertIsDisplayed()
   }
 
   @Test
@@ -744,7 +739,7 @@ class PolyLoopAppTest {
     openAsLender(Screen.RentalDetail.createRoute(rental.id))
     waitForTag(C.Tag.rental_detail_action_button)
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_action_button).performClick()
-    assertCurrentScreen(Screen.ReviewRequest, Screen.ReviewRequest.createRoute(rental.id))
+    assertCurrentScreen(Screen.ReviewRequest)
 
     sendOfferOnReviewRequest()
 
@@ -760,7 +755,7 @@ class PolyLoopAppTest {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     waitForTag(C.Tag.rental_detail_action_button)
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_action_button).performClick()
-    assertCurrentScreen(Screen.ReviewRequest, Screen.ReviewRequest.createRoute(rental.id))
+    assertCurrentScreen(Screen.ReviewRequest)
     waitForTag(C.Tag.review_request_send)
 
     composeTestRule.onNodeWithTag(C.Tag.review_request_decline).performClick()
@@ -958,7 +953,7 @@ class PolyLoopAppTest {
         serverNow = Instant.parse("2026-10-01T10:00:00Z"),
     )
 
-    assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
+    assertCurrentScreen(Screen.Handover)
   }
 
   @Test
@@ -974,7 +969,7 @@ class PolyLoopAppTest {
         serverNow = Instant.parse("2026-10-08T10:00:00Z"),
     )
 
-    assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
+    assertCurrentScreen(Screen.Handover)
   }
 
   @Test
@@ -990,7 +985,7 @@ class PolyLoopAppTest {
         serverNow = Instant.parse("2026-10-10T10:00:00Z"),
     )
 
-    assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
+    assertCurrentScreen(Screen.Handover)
   }
 
   /**
@@ -1110,7 +1105,7 @@ class PolyLoopAppTest {
     waitForTag(C.Tag.chat_start_pickup_button)
     composeTestRule.onNodeWithTag(C.Tag.chat_start_pickup_button).performClick()
 
-    assertCurrentScreen(Screen.Handover, shownRoute = Screen.Handover.createRoute(rental.id))
+    assertCurrentScreen(Screen.Handover)
   }
 
   /** Taps [tag] twice in a row, faster than a screen can change, as a fast double tap does. */
@@ -1152,10 +1147,7 @@ class PolyLoopAppTest {
   fun checkTheItemOnAReturnedRentalOpensTheLendersReturnCheck() {
     tapActionButtonOnRentalDetail(returnedRental, signedIn = returnedRentalLender)
 
-    assertCurrentScreen(
-        Screen.Handover,
-        shownRoute = Screen.Handover.createRoute(returnedRental.id),
-    )
+    assertCurrentScreen(Screen.Handover)
   }
 
   @Test
@@ -1463,7 +1455,7 @@ class PolyLoopAppTest {
 
     routes.forEach { (screen, route) ->
       composeTestRule.runOnUiThread { NavigationActions(navController).navigateTo(route) }
-      assertCurrentScreen(screen, shownRoute = route)
+      assertCurrentScreen(screen)
     }
   }
 
@@ -1562,7 +1554,7 @@ class PolyLoopAppTest {
 
     tapLenderCard()
 
-    assertCurrentScreen(Screen.UserProfile, shownRoute = Screen.UserProfile.createRoute("owner-1"))
+    assertCurrentScreen(Screen.UserProfile)
   }
 
   @Test
@@ -1730,7 +1722,7 @@ class PolyLoopAppTest {
 
     composeTestRule.onNodeWithTag(C.Tag.my_rentals_row_ + rental.id).performClick()
 
-    assertCurrentScreen(Screen.RentalDetail, Screen.RentalDetail.createRoute(rental.id))
+    assertCurrentScreen(Screen.RentalDetail)
   }
 
   @Test

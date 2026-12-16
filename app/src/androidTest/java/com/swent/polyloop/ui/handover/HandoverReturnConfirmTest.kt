@@ -20,7 +20,6 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -162,18 +161,6 @@ class HandoverReturnConfirmTest {
     composeTestRule.onNodeWithTag(C.Tag.handover_before_photo).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.photos_retry_button).performClick()
     assertEquals(1, retries)
-  }
-
-  @Test
-  fun neitherAnswerSaysItIsNotAvailableYet() {
-    setContent(check)
-    val notAvailable =
-        InstrumentationRegistry.getInstrumentation()
-            .targetContext
-            .getString(R.string.not_available_yet)
-
-    composeTestRule.onNodeWithTag(C.Tag.handover_item_fine_button).assertExists()
-    composeTestRule.onAllNodesWithText(notAvailable).assertCountEquals(0)
   }
 
   @Test
