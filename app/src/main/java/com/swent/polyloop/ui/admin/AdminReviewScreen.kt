@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,9 +51,8 @@ import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.components.PhotoViewer
 import com.swent.polyloop.ui.components.conditionPhotoLabel
 import com.swent.polyloop.ui.dispute.GetBackRow
-import com.swent.polyloop.ui.dispute.InlinePercent
-import com.swent.polyloop.ui.dispute.ProposalSplitBar
-import com.swent.polyloop.ui.dispute.parsePercent
+import com.swent.polyloop.ui.dispute.SplitPercentFields
+import com.swent.polyloop.ui.dispute.rememberSplitFieldsState
 import com.swent.polyloop.ui.theme.PolyLoopTheme
 
 /** What the Admin review screen sends to its ViewModel. */
@@ -238,42 +236,17 @@ private fun Detail(review: AdminReview, uiState: AdminReviewUiState, actions: Ad
  */
 @Composable
 private fun SplitEditor(uiState: AdminReviewUiState, actions: AdminReviewActions) {
-  // A field the admin emptied, until they type a number or leave it; null shows the split.
-  var lenderTyped by rememberSaveable(uiState.selected?.rentalId) { mutableStateOf<String?>(null) }
-  var borrowerTyped by
-      rememberSaveable(uiState.selected?.rentalId) { mutableStateOf<String?>(null) }
-  val percent = uiState.lenderPercent
-  fun move(lenderPercent: Int) {
-    lenderTyped = null
-    borrowerTyped = null
-    actions.onLenderPercent(lenderPercent)
-  }
+  val fields = rememberSplitFieldsState(uiState.selected?.rentalId)
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Text(
         text = stringResource(R.string.admin_review_split),
         style = MaterialTheme.typography.titleMedium,
     )
-    ProposalSplitBar(lenderPercent = percent ?: HALF, onLenderPercent = ::move)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-      InlinePercent(
-          label = stringResource(R.string.dispute_lender),
-          description = stringResource(R.string.dispute_lender_share_description),
-          text = lenderTyped ?: percent?.toString().orEmpty(),
-          onText = { if (it.isEmpty()) lenderTyped = "" else move(it.toInt()) },
-          onBlur = { lenderTyped = null },
-          modifier = Modifier.testTag(C.Tag.dispute_split_lender_field),
-      )
-      InlinePercent(
-          label = stringResource(R.string.dispute_borrower),
-          description = stringResource(R.string.dispute_borrower_share_description),
-          text = borrowerTyped ?: percent?.let { "${100 - it}" }.orEmpty(),
-          onText = { typed ->
-            if (typed.isEmpty()) borrowerTyped = "" else parsePercent(typed)?.let { move(100 - it) }
-          },
-          onBlur = { borrowerTyped = null },
-          modifier = Modifier.testTag(C.Tag.dispute_split_borrower_field),
-      )
-    }
+    SplitPercentFields(
+        lenderPercent = uiState.lenderPercent,
+        onLenderPercent = actions.onLenderPercent,
+        state = fields,
+    )
     GetBackRow(
         label = stringResource(R.string.admin_review_lender_gets),
         amount = uiState.lenderGets,
@@ -298,7 +271,7 @@ private fun SplitEditor(uiState: AdminReviewUiState, actions: AdminReviewActions
     }
     Button(
         onClick = actions.onAskApply,
-        enabled = uiState.canApply && lenderTyped != "" && borrowerTyped != "",
+        enabled = uiState.canApply && !fields.hasEmptiedField,
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.admin_review_apply_button),
     ) {
       if (uiState.isApplying) {
@@ -356,9 +329,6 @@ private fun ConfirmDialog(uiState: AdminReviewUiState, actions: AdminReviewActio
       modifier = Modifier.testTag(C.Tag.admin_review_confirm_dialog),
   )
 }
-
-/** Where the bar sits before the admin sets a split. */
-private const val HALF = 50
 
 @Preview(showBackground = true)
 @Composable

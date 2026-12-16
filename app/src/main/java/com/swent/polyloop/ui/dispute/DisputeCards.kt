@@ -229,33 +229,8 @@ private fun SplitEditor(
     onCancel: () -> Unit,
     onSend: () -> Unit,
 ) {
-  // A field the user emptied, until they type a number or leave it; null shows the draft.
-  var lenderTyped by rememberSaveable { mutableStateOf<String?>(null) }
-  var borrowerTyped by rememberSaveable { mutableStateOf<String?>(null) }
-  fun move(lenderPercent: Int) {
-    lenderTyped = null
-    borrowerTyped = null
-    onDraft(lenderPercent)
-  }
-  ProposalSplitBar(lenderPercent = draft, onLenderPercent = ::move)
-  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-    InlinePercent(
-        label = stringResource(R.string.dispute_lender),
-        description = stringResource(R.string.dispute_lender_share_description),
-        text = lenderTyped ?: "$draft",
-        onText = { if (it.isEmpty()) lenderTyped = "" else move(it.toInt()) },
-        onBlur = { lenderTyped = null },
-        modifier = Modifier.testTag(C.Tag.dispute_split_lender_field),
-    )
-    InlinePercent(
-        label = stringResource(R.string.dispute_borrower),
-        description = stringResource(R.string.dispute_borrower_share_description),
-        text = borrowerTyped ?: "${100 - draft}",
-        onText = { if (it.isEmpty()) borrowerTyped = "" else move(100 - it.toInt()) },
-        onBlur = { borrowerTyped = null },
-        modifier = Modifier.testTag(C.Tag.dispute_split_borrower_field),
-    )
-  }
+  val fields = rememberSplitFieldsState()
+  SplitPercentFields(lenderPercent = draft, onLenderPercent = onDraft, state = fields)
   GetBackRow(
       label = stringResource(R.string.dispute_you_would_get_back),
       amount = uiState.draftGetBack,
@@ -273,7 +248,7 @@ private fun SplitEditor(
     }
     Button(
         onClick = onSend,
-        enabled = uiState.canSend && lenderTyped != "" && borrowerTyped != "",
+        enabled = uiState.canSend && !fields.hasEmptiedField,
         modifier = Modifier.weight(1f).testTag(C.Tag.dispute_split_send),
     ) {
       Text(stringResource(R.string.dispute_send))
