@@ -244,11 +244,11 @@ class FakeRentalRepositoryOffersTest {
   }
 
   @Test
-  fun cancelRentalRefusesOtherStatusesAndLeavesThemUnchanged() = runTest {
+  fun cancelRentalRefusesOtherStatusesAsChangedAndLeavesThemUnchanged() = runTest {
     for (status in listOf(RentalStatus.DECLINED, RentalStatus.ACTIVE, RentalStatus.DISPUTED)) {
       val repository = repository(rental(status = status))
 
-      assertTrue(repository.cancelRental("r1").isFailure)
+      assertTrue(repository.cancelRental("r1").exceptionOrNull() is RentalChangedException)
       assertEquals(status, repository.stored().status)
       assertNull(repository.stored().cancelledAt)
     }
