@@ -407,6 +407,33 @@ describe("confirming the return", () => {
     expect(hasSeenLastMessage(data, who.borrower)).toBe(false);
   });
 
+  it("puts an extended booked range back to the rental's own days, leaving the others", async () => {
+    const who = people();
+    const next = { start: "2026-12-05", end: "2026-12-06" };
+    const listingRef = db.collection("listings").doc(`listing-${who.lender}`);
+    await listingRef.set({ bookedRanges: [next, { start: PICKUP_DAY, end: "2026-12-07" }] });
+    const id = await out(who, { status: "OVERDUE", listingId: listingRef.id });
+
+    await confirmReturn(db, who.lender, returnScan(id), new Date("2026-12-07T12:00:00Z"));
+
+    expect((await listingRef.get()).get("bookedRanges")).toEqual([
+      { start: PICKUP_DAY, end: LAST_DAY },
+      next,
+    ]);
+  });
+
+  it("does not add a booked range that is gone", async () => {
+    const who = people();
+    const other = { start: "2026-12-20", end: "2026-12-22" };
+    const listingRef = db.collection("listings").doc(`listing-${who.lender}`);
+    await listingRef.set({ bookedRanges: [other] });
+    const id = await out(who, { listingId: listingRef.id });
+
+    await confirmReturn(db, who.lender, returnScan(id), RETURN_NOW);
+
+    expect((await listingRef.get()).get("bookedRanges")).toEqual([other]);
+  });
+
   it("moves no money: the deposit stays held for the lender's check", async () => {
     const who = people();
     const id = await out(who);

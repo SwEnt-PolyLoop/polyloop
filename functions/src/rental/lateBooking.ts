@@ -6,7 +6,8 @@ import { isDateString, withRangeEnd } from "../shared/rentalRules";
 /**
  * The booked range of a late rental in its listing's `bookedRanges`. While the item is not back,
  * the nightly job extends it to today, so the Security Rules, which lock a listing until its last
- * booked day, keep it locked (#809).
+ * booked day, keep it locked (#809). Once the item is returned or lost, the range goes back to the
+ * rental's own days.
  */
 
 /** What [readLateBooking] read for [writeBookingEnd]. */

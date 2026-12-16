@@ -7,7 +7,11 @@ import { confirmReturn } from "../../src/handover/handover";
 import { OVERDUE_MESSAGE } from "../../src/rental/lateFees";
 import { LOST_MESSAGE, isLostAt } from "../../src/rental/lostItem";
 import {
+  BOOKED,
   HELD,
+  START_DATE,
+  bookedLateRental,
+  bookedRangesOf,
   charge,
   feeMessage,
   feeRows,
@@ -263,5 +267,30 @@ describe("a return scan after the item is lost", () => {
     expect(await wallet(who.borrower)).toEqual(lost ? { ...HELD, heldAsDeposits: 0 } : HELD);
     expect((await wallet(who.lender))?.available).toBe(lost ? 40 : undefined);
     expect(await charge(id, onLateDay(5))).toBe(false);
+  });
+});
+
+describe("the booked range of a lost item", () => {
+  it("goes back to the rental's own days, leaving the others", async () => {
+    const next = { start: "2001-06-12", end: "2001-06-12" };
+    const { id, listingId } = await bookedLateRental(people(), [BOOKED, next]);
+    await charge(id, onLateDay(3));
+    expect(await bookedRangesOf(listingId)).toEqual([
+      next,
+      { start: START_DATE, end: "2001-06-13" },
+    ]);
+
+    await charge(id, onLateDay(4));
+
+    expect(await bookedRangesOf(listingId)).toEqual([BOOKED, next]);
+  });
+
+  it("is not added back to a listing that no longer holds it", async () => {
+    const other = { start: "2001-06-20", end: "2001-06-22" };
+    const { id, listingId } = await bookedLateRental(people(), [other]);
+
+    await charge(id, onLateDay(4));
+
+    expect(await bookedRangesOf(listingId)).toEqual([other]);
   });
 });
