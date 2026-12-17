@@ -185,15 +185,14 @@ data class HandoverUiState(
     get() = pickupDate != null && pickupDate == serverToday
 
   /**
-   * True from the rental's last day on, by the server's clock, never by the phone's, or on any day
-   * once the lender accepted an early return, as the server then accepts the scan. False while the
-   * server's day is unknown.
+   * True from the rental's last day on, by the server's clock, never by the phone's, and false
+   * while the server's day is unknown; or on any day, even unknown, once the lender accepted an
+   * early return, as the server then accepts the scan whatever the day.
    */
   val isReturnDay: Boolean
     get() =
-        returnDate != null &&
-            serverToday != null &&
-            (earlyReturnAccepted || !serverToday.isBefore(returnDate))
+        earlyReturnAccepted ||
+            (returnDate != null && serverToday != null && !serverToday.isBefore(returnDate))
 
   /** How many more photos are needed before the handover can go on; 0 once there are enough. */
   val photosNeeded: Int

@@ -493,6 +493,14 @@ class HandoverScreenTest {
   }
 
   @Test
+  fun anAcceptedEarlyReturnDoesNotNeedTheServerDay() {
+    setContent(returning.copy(serverToday = null, earlyReturnAccepted = true))
+
+    assertAbsent(C.Tag.handover_return_needs_connection)
+    assertTiles(photos = 0, empty = 3)
+  }
+
+  @Test
   fun anUnknownServerDayAtReturnAsksToConnectToCheckTheReturnDay() {
     setContent(returning.copy(serverToday = null))
 

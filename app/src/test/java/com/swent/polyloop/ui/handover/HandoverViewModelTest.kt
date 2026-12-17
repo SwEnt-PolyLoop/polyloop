@@ -379,6 +379,9 @@ class HandoverViewModelTest {
     assertTrue(state.earlyReturnAccepted)
     assertTrue(state.isReturnDay)
     assertTrue(state.isHandoverDay)
+    // Nor does it wait for the server's day.
+    assertTrue(state.copy(serverToday = null).isHandoverDay)
+    assertFalse(state.copy(serverToday = null, earlyReturnAccepted = false).isHandoverDay)
   }
 
   @Test
