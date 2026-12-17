@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onChildAt
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.swent.polyloop.R
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
@@ -166,6 +168,20 @@ class AdminReviewScreenTest {
         .onChildAt(1)
         .assertTextEquals(context.getString(R.string.dispute_amount, 16))
     node(C.Tag.admin_review_apply_button).performScrollTo().assertIsEnabled()
+  }
+
+  @Test
+  fun anEmptiedFieldDisablesApplyUntilANumberIsTyped() {
+    setScreen()
+    openTent()
+    setSplit(50)
+
+    node(C.Tag.dispute_split_borrower_field).performScrollTo().performTextClearance()
+    node(C.Tag.admin_review_apply_button).performScrollTo().assertIsNotEnabled()
+
+    node(C.Tag.dispute_split_borrower_field).performScrollTo().performTextInput("20")
+    node(C.Tag.admin_review_apply_button).performScrollTo().assertIsEnabled()
+    node(C.Tag.dispute_split_lender_field).assertTextEquals("80")
   }
 
   @Test

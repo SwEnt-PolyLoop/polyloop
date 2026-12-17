@@ -331,6 +331,8 @@
     <string name="create_listing_drop_off_label">Drop-off address</string>
     <string name="create_listing_drop_off_required">Please enter a drop-off address.</string>
     <string name="create_listing_address_placeholder">Street, number, town</string>
+    <!-- Under the address suggestions: a brand name the Places policies forbid translating -->
+    <string name="address_suggestions_attribution" translatable="false">Google Maps</string>
     <string name="create_listing_address_helper">Only the area is public. The exact address is shared after acceptance.</string>
 
     <!-- Date range picker -->
@@ -540,8 +542,12 @@
     <string name="rental_detail_cancel_confirm_title">Are you sure you want to cancel this rental?</string>
     <string name="rental_detail_cancel_no">No</string>
     <string name="rental_detail_cancel_yes">Yes</string>
-    <!-- Shown under the cancel button whenever cancelling failed -->
+    <!-- Shown under the cancel button when cancelling failed for any other reason -->
     <string name="rental_detail_cancel_error_fallback">Could not cancel the rental.</string>
+    <!-- Shown under the cancel button when the rental is no longer requested or accepted -->
+    <string name="rental_detail_cancel_error_changed">This rental changed meanwhile and can no longer be cancelled.</string>
+    <!-- Shown under the cancel button when the pickup day of an accepted rental has come -->
+    <string name="rental_detail_cancel_error_too_late">The pickup day has come, so this rental can no longer be cancelled.</string>
     <string name="rental_detail_disputed_headline">Damage flagged</string>
     <string name="rental_detail_disputed_body">The deposit stays held until a split is decided.</string>
     <!-- The total rental price of an active or disputed rental, e.g. "120 PP · paid" -->
@@ -948,9 +954,6 @@
     <string name="condition_photos_none">No photos</string>
     <!-- e.g. "Lender's pickup photos, photo 2" -->
     <string name="condition_photos_description">%1$s, photo %2$d</string>
-
-    <!-- Shown next to a button that does nothing yet (Map, Cancel request, Recharge, Disputes to review) -->
-    <string name="not_available_yet">Not available yet</string>
 
     <!-- Admin review (an admin decides the split of a dispute from the photos) -->
     <string name="admin_review_empty">No disputes to review</string>

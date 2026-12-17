@@ -10,6 +10,7 @@ import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingAddresses
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.ui.listingdetail.FakeListingRepository
 import com.swent.polyloop.ui.navigation.LeaveMode
 import java.io.IOException
@@ -78,6 +79,7 @@ class CreateListingViewModelEditTest {
           repository,
           FakeAuthRepository(signedInUser = me),
           connectivity,
+          FakeLocationRepository(),
           photoFiles =
               PhotoFileDeleter(
                   { deleted += it },

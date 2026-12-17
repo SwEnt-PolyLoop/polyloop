@@ -6,9 +6,9 @@ import com.swent.polyloop.model.handover.HandoverCode
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverRepository
 import com.swent.polyloop.model.handover.NotPickupDayException
-import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.handover.ScanRefusedException
 import com.swent.polyloop.model.handover.WrongCodeException
+import com.swent.polyloop.model.rental.RentalChangedException
 import com.swent.polyloop.model.rental.ServerClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

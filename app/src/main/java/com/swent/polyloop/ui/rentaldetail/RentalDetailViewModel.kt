@@ -11,6 +11,8 @@ import com.swent.polyloop.model.dispute.Dispute
 import com.swent.polyloop.model.dispute.DisputeRepository
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.profile.ProfileRepository
+import com.swent.polyloop.model.rental.CancelTooLateException
+import com.swent.polyloop.model.rental.RentalChangedException
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock
@@ -145,9 +147,7 @@ class RentalDetailViewModel(
     _uiState.update { it.copy(isCancelling = true, cancelError = null) }
     viewModelScope.launch {
       val error = rentalRepository.cancelRental(rentalId).exceptionOrNull()
-      _uiState.update {
-        it.copy(isCancelling = false, cancelError = error?.let { e -> e.message ?: "" })
-      }
+      _uiState.update { it.copy(isCancelling = false, cancelError = error?.let(::cancelError)) }
       // While the rental is still followed, the live update shows the result, so nothing is read
       // again: no full-screen spinner, and no second read that could fail. Only when the live
       // updates had stopped would nothing show the Cancelled rental, leaving the screen on
@@ -156,6 +156,13 @@ class RentalDetailViewModel(
       if (error == null && _uiState.value.liveUpdatesStopped) load()
     }
   }
+
+  private fun cancelError(error: Throwable): CancelError =
+      when (error) {
+        is RentalChangedException -> CancelError.RENTAL_CHANGED
+        is CancelTooLateException -> CancelError.TOO_LATE
+        else -> CancelError.NOT_SENT
+      }
 
   /**
    * Lets the item come back before its last day, if [RentalDetailUiState.canAcceptEarlyReturn];

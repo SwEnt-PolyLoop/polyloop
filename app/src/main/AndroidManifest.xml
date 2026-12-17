@@ -20,7 +20,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PolyLoop"
         tools:targetApi="31">
-        <!-- Maps SDK key, set by app/build.gradle.kts from MAPS_API_KEY in local.properties -->
+        <!-- Maps and Places SDK key, set by app/build.gradle.kts from MAPS_API_KEY in local.properties -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${mapsApiKey}" />

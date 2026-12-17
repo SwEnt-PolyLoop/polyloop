@@ -34,11 +34,9 @@ import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberUpdatedMarkerState
 import com.swent.polyloop.R
+import com.swent.polyloop.model.location.EPFL_CENTER
 import com.swent.polyloop.model.location.MapPoint
 import com.swent.polyloop.resources.C
-
-/** The centre of the EPFL campus, where the map opens. */
-private val EPFL = LatLng(46.5191, 6.5668)
 
 /** Zoom of the map when it opens: the campus and the towns around it. */
 private const val MAP_ZOOM = 13f
@@ -108,7 +106,7 @@ fun BrowseMap(
     modifier: Modifier = Modifier,
 ) {
   val cameraPositionState = rememberCameraPositionState {
-    position = CameraPosition.fromLatLngZoom(EPFL, MAP_ZOOM)
+    position = CameraPosition.fromLatLngZoom(EPFL_CENTER.toLatLng(), MAP_ZOOM)
   }
   // Saved with the camera, so the restored view is not replaced after a rotation or a Back.
   var hasFramedPins by rememberSaveable { mutableStateOf(false) }

@@ -8,6 +8,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.swent.polyloop.model.RepositoryProvider
 import com.swent.polyloop.model.firestore.enumOrNull
+import com.swent.polyloop.model.rental.RentalChangedException
 import java.time.Instant
 
 /**

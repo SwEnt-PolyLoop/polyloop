@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.requestFocus
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.swent.polyloop.R
@@ -27,11 +28,16 @@ import com.swent.polyloop.model.listing.Listing
 import com.swent.polyloop.model.listing.ListingCategory
 import com.swent.polyloop.model.listing.ListingRepository
 import com.swent.polyloop.model.listing.ListingStatus
+import com.swent.polyloop.model.location.AddressSuggestion
+import com.swent.polyloop.model.location.FakeLocationRepository
 import com.swent.polyloop.model.profile.FakeProfileRepository
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.Rental
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.AddressActions
+import com.swent.polyloop.ui.components.AddressKind
+import com.swent.polyloop.ui.components.AddressSuggestions
 import com.swent.polyloop.ui.createlisting.UnusedListingRepository
 import com.swent.polyloop.ui.rentaldetail.OtherPerson
 import java.time.Instant
@@ -70,6 +76,7 @@ class ReviewRequestScreenTest {
   private var deposit: String? = null
   private var pickup: String? = null
   private var dropOff: String? = null
+  private var picked: Pair<AddressKind, AddressSuggestion>? = null
 
   private fun setContent(uiState: ReviewRequestUiState) {
     composeTestRule.setContent {
@@ -84,6 +91,10 @@ class ReviewRequestScreenTest {
           onChatClick = { chats++ },
           onPersonClick = { people += it },
           today = LocalDate.of(2026, 10, 1),
+          addressActions =
+              AddressActions(
+                  onSuggestionPicked = { kind, suggestion -> picked = kind to suggestion }
+              ),
       )
     }
   }
@@ -234,6 +245,18 @@ class ReviewRequestScreenTest {
   }
 
   @Test
+  fun aSuggestionUnderThePickupFieldIsPickedWithATap() {
+    val rolex = AddressSuggestion("Rolex Learning Center", "Ecublens, Switzerland")
+    setContent(form.copy(addressSuggestions = AddressSuggestions(pickup = listOf(rolex))))
+    // The list shows only under the focused field, where the user types.
+    node(C.Tag.review_request_pickup).performScrollTo().requestFocus()
+
+    node(C.Tag.address_suggestion_ + 0).performClick()
+
+    assertEquals(AddressKind.PICKUP to rolex, picked)
+  }
+
+  @Test
   fun warnsAboutOverlappingRequestsOnlyWhenThereAreSome() {
     setContent(form.copy(overlappingRequests = 2))
 
@@ -349,6 +372,7 @@ class ReviewRequestScreenTest {
                     signedInUser = AuthUser(uid = "owner", email = "m@epfl.ch", name = "Mara")
                 ),
             connectivityRepository = FakeConnectivityRepository(),
+            locationRepository = FakeLocationRepository(),
         )
     composeTestRule.setContent {
       ReviewRequestScreen(

@@ -221,6 +221,7 @@ private fun PolyLoopScaffold(
                         listingRepository = RepositoryProvider.listingRepository,
                         authRepository = RepositoryProvider.authRepository,
                         connectivityRepository = RepositoryProvider.connectivityRepository,
+                        locationRepository = RepositoryProvider.locationRepository,
                     )
             )
         CreateListingScreen(
@@ -361,6 +362,7 @@ private fun PolyLoopScaffold(
                         listingRepository = RepositoryProvider.listingRepository,
                         authRepository = RepositoryProvider.authRepository,
                         connectivityRepository = RepositoryProvider.connectivityRepository,
+                        locationRepository = RepositoryProvider.locationRepository,
                         listingId = entry.stringArg(Screen.ARG_LISTING_ID),
                     )
             )
@@ -420,6 +422,7 @@ private fun PolyLoopScaffold(
                         profileRepository = RepositoryProvider.profileRepository,
                         authRepository = RepositoryProvider.authRepository,
                         connectivityRepository = RepositoryProvider.connectivityRepository,
+                        locationRepository = RepositoryProvider.locationRepository,
                     )
             )
         ReviewRequestScreen(

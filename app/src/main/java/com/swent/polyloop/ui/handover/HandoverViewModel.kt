@@ -12,8 +12,8 @@ import com.swent.polyloop.model.dispute.DisputeRepository
 import com.swent.polyloop.model.handover.HandoverPhase
 import com.swent.polyloop.model.handover.HandoverRepository
 import com.swent.polyloop.model.handover.PhotoSync
-import com.swent.polyloop.model.handover.RentalChangedException
 import com.swent.polyloop.model.rental.Rental
+import com.swent.polyloop.model.rental.RentalChangedException
 import com.swent.polyloop.model.rental.RentalRepository
 import com.swent.polyloop.model.rental.RentalStatus
 import com.swent.polyloop.model.rental.ServerClock

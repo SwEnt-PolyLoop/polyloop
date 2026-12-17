@@ -2,7 +2,7 @@
 
 package com.swent.polyloop.model.dispute
 
-import com.swent.polyloop.model.handover.RentalChangedException
+import com.swent.polyloop.model.rental.RentalChangedException
 import kotlinx.coroutines.flow.Flow
 
 /**

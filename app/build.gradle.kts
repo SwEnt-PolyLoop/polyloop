@@ -12,10 +12,11 @@ plugins {
   id("jacoco")
 }
 
-// The Maps SDK key, read from MAPS_API_KEY in local.properties or else in the environment (the
-// Build APK workflow), so it stays out of git (see the README). Without it, e.g. on CI, the app
-// still builds and the maps show no tiles. The fallback is a placeholder rather than a blank value,
-// because the Maps SDK throws when it finds no key. An unset GitHub secret arrives as blank.
+// The Maps and Places SDK key, read from MAPS_API_KEY in local.properties or else in the
+// environment (the Build APK workflow), so it stays out of git (see the README). Without it, e.g.
+// on CI, the app still builds and the maps show no tiles. The fallback is a placeholder rather than
+// a blank value, because the Maps SDK throws when it finds no key. An unset GitHub secret arrives
+// as blank.
 val mapsApiKey: String =
     Properties()
         .apply { rootProject.file("local.properties").takeIf { it.isFile }?.reader()?.use(::load) }
@@ -173,6 +174,8 @@ dependencies {
   implementation(libs.code.scanner)
   // Google Maps SDK for Android, through its Compose wrapper (pickup area on Listing detail)
   implementation(libs.maps.compose)
+  // Places SDK: address suggestions while typing on Create listing and Review request
+  implementation(libs.places)
   // Local upload queue: sends handover photos taken offline once the phone is online, even after
   // the app was closed or the phone restarted
   implementation(libs.work.runtime)

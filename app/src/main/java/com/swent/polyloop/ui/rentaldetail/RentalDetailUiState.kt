@@ -26,6 +26,16 @@ enum class ClosedBy {
   DISPUTE,
 }
 
+/** Why the last cancel failed, each shown with its own message under the cancel button. */
+enum class CancelError {
+  /** It was not sent or the server refused it for a reason it does not name. */
+  NOT_SENT,
+  /** The rental is no longer Requested or Accepted, e.g. the request was declined or expired. */
+  RENTAL_CHANGED,
+  /** The rental is accepted and its first day has come by the server's clock. */
+  TOO_LATE,
+}
+
 /**
  * The prompt to rate the other person of a closed or lost rental (Figma frames 13.12 and 13.12b).
  * [isOpen] is false once "Later" closed the dialog; the status card then has "Rate [name]", which
@@ -76,17 +86,17 @@ data class ReviewPrompt(
  * keep an old day), and null until it is read or when it is unknown (the server was not reached
  * since the phone booted). [isReadingServerToday] is true while it is being read with no day known
  * yet, so the screen can tell a read still running from an unknown date; a re-read of a known day
- * leaves it false. [isCancelling] is true while a cancel is being sent, and [cancelError] is
- * non-null when the last one failed (blank when the failure carried no message, like [errorMsg]).
- * [earlyReturnAccepted] is true once the lender let the item come back before [endDate], which
- * opens Start Return at once; [isAcceptingEarlyReturn] is true while that answer is being sent, and
- * [earlyReturnError] non-null when the last one failed, like [cancelError]. [liveUpdatesStopped] is
- * true once following the rental failed, until the next load: the offer is then hidden because it
- * may be out of date, so a missing offer no longer means there is none. [reviewPrompt] is the
- * prompt to rate the other person, set only for a closed or lost rental whose review the server
- * confirmed the user has not sent yet; null otherwise, while it is first read, when it cannot be
- * read (offline, an error), and once the review is sent. A reload keeps it, with its stars and
- * whether "Later" closed it.
+ * leaves it false. [isCancelling] is true while a cancel is being sent, and [cancelError] is why
+ * the last one failed, or null. [earlyReturnAccepted] is true once the lender let the item come
+ * back before [endDate], which opens Start Return at once; [isAcceptingEarlyReturn] is true while
+ * that answer is being sent, and [earlyReturnError] is non-null when the last one failed (blank
+ * when the failure carried no message, like [errorMsg]). [liveUpdatesStopped] is true once
+ * following the rental failed, until the next load: the offer is then hidden because it may be out
+ * of date, so a missing offer no longer means there is none. [reviewPrompt] is the prompt to rate
+ * the other person, set only for a closed or lost rental whose review the server confirmed the user
+ * has not sent yet; null otherwise, while it is first read, when it cannot be read (offline, an
+ * error), and once the review is sent. A reload keeps it, with its stars and whether "Later" closed
+ * it.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
@@ -121,7 +131,7 @@ data class RentalDetailUiState(
     val serverToday: LocalDate? = null,
     val isReadingServerToday: Boolean = false,
     val isCancelling: Boolean = false,
-    val cancelError: String? = null,
+    val cancelError: CancelError? = null,
     val earlyReturnAccepted: Boolean = false,
     val isAcceptingEarlyReturn: Boolean = false,
     val earlyReturnError: String? = null,

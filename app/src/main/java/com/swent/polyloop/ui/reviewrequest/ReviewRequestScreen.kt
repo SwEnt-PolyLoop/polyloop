@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.swent.polyloop.R
 import com.swent.polyloop.resources.C
+import com.swent.polyloop.ui.components.AddressActions
+import com.swent.polyloop.ui.components.AddressFieldPair
+import com.swent.polyloop.ui.components.AddressKind
 import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.listingdetail.formatRangeEnds
@@ -89,13 +92,15 @@ fun ReviewRequestScreen(
       onDecline = viewModel::decline,
       onChatClick = onChatClick,
       onPersonClick = onPersonClick,
+      addressActions = AddressActions(viewModel::onSuggestionPicked, viewModel::dismissSuggestions),
   )
 }
 
 /**
  * Stateless Review request content: a loading indicator, an error with Retry, a not-found message,
  * a note when the request cannot be answered here, or the form, depending on [uiState]. [today]
- * decides whether the year is written; tests pass a fixed day.
+ * decides whether the year is written; tests pass a fixed day. The address fields show their
+ * suggestions and send [addressActions].
  */
 @Composable
 fun ReviewRequestContent(
@@ -110,6 +115,7 @@ fun ReviewRequestContent(
     onPersonClick: (uid: String) -> Unit,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalToday.current,
+    addressActions: AddressActions = AddressActions(),
 ) {
   Column(
       modifier =
@@ -150,6 +156,7 @@ fun ReviewRequestContent(
               onDepositChange = onDepositChange,
               onPickupAddressChange = onPickupAddressChange,
               onReturnAddressChange = onReturnAddressChange,
+              addressActions = addressActions,
           )
         }
         ActionBar(uiState = uiState, onSendOffer = onSendOffer, onDecline = onDecline)
@@ -232,6 +239,7 @@ private fun Form(
     onDepositChange: (String) -> Unit,
     onPickupAddressChange: (String) -> Unit,
     onReturnAddressChange: (String) -> Unit,
+    addressActions: AddressActions,
 ) {
   Field(
       label = stringResource(R.string.review_request_deposit_label),
@@ -245,23 +253,29 @@ private fun Form(
       error = stringResource(R.string.offer_amount_invalid).takeIf { uiState.isDepositInvalid },
       errorTag = C.Tag.review_request_deposit_error,
   )
-  Field(
-      label = stringResource(R.string.review_request_pickup_label),
-      value = uiState.pickupAddress,
-      onValueChange = onPickupAddressChange,
-      enabled = !uiState.isSubmitting,
-      tag = C.Tag.review_request_pickup,
+  AddressFieldPair(
+      pickupAddress = uiState.pickupAddress,
+      dropOffAddress = uiState.returnAddress,
+      onPickupAddressChange = onPickupAddressChange,
+      onDropOffAddressChange = onReturnAddressChange,
+      suggestions = uiState.addressSuggestions,
+      actions = addressActions,
+      pickupLabel = stringResource(R.string.review_request_pickup_label),
+      dropOffLabel = stringResource(R.string.review_request_return_label),
       placeholder = stringResource(R.string.review_request_address_placeholder),
-  )
-  Field(
-      label = stringResource(R.string.review_request_return_label),
-      value = uiState.returnAddress,
-      onValueChange = onReturnAddressChange,
+      pickupTag = C.Tag.review_request_pickup,
+      dropOffTag = C.Tag.review_request_return,
       enabled = !uiState.isSubmitting,
-      tag = C.Tag.review_request_return,
-      placeholder = stringResource(R.string.review_request_address_placeholder),
-      hint = stringResource(R.string.review_request_address_hint),
-  )
+  ) { kind, label, field ->
+    LabelledInput(
+        label = label,
+        hint =
+            if (kind == AddressKind.DROP_OFF) stringResource(R.string.review_request_address_hint)
+            else null,
+    ) {
+      field(false)
+    }
+  }
 }
 
 /**
@@ -282,12 +296,7 @@ private fun Field(
     error: String? = null,
     errorTag: String = "",
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-    )
+  LabelledInput(label = label, hint = hint) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -301,6 +310,19 @@ private fun Field(
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
+  }
+}
+
+/** A [label] above an [input], with an optional [hint] under it. */
+@Composable
+private fun LabelledInput(label: String, hint: String? = null, input: @Composable () -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+    )
+    input()
     hint?.let {
       Text(
           text = it,

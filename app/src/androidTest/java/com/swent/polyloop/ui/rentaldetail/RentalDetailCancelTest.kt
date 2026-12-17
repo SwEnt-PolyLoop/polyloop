@@ -354,26 +354,25 @@ class RentalDetailCancelTest {
   // ---------- Errors ----------
 
   @Test
-  fun aFailedCancelShowsTheFallbackEvenWithAMessage() {
-    // A raw server message is never shown.
-    setContent(requested.copy(cancelError = "FAILED_PRECONDITION: Rental r1 is ACTIVE"))
+  fun eachCancelErrorShowsItsOwnMessage() {
+    val messages =
+        mapOf(
+            CancelError.NOT_SENT to R.string.rental_detail_cancel_error_fallback,
+            CancelError.RENTAL_CHANGED to R.string.rental_detail_cancel_error_changed,
+            CancelError.TOO_LATE to R.string.rental_detail_cancel_error_too_late,
+        )
+    var uiState by mutableStateOf(requested)
+    composeTestRule.setContent { Content(uiState) }
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_cancel_error)
-        .performScrollTo()
-        .assertIsDisplayed()
-        .assertTextEquals(context.getString(R.string.rental_detail_cancel_error_fallback))
-  }
+    for ((error, message) in messages) {
+      uiState = requested.copy(cancelError = error)
 
-  @Test
-  fun aFailedCancelWithoutAMessageShowsTheFallback() {
-    setContent(requested.copy(cancelError = ""))
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.rental_detail_cancel_error)
-        .performScrollTo()
-        .assertIsDisplayed()
-        .assertTextEquals(context.getString(R.string.rental_detail_cancel_error_fallback))
+      composeTestRule
+          .onNodeWithTag(C.Tag.rental_detail_cancel_error)
+          .performScrollTo()
+          .assertIsDisplayed()
+          .assertTextEquals(context.getString(message))
+    }
   }
 
   @Test
