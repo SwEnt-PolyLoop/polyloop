@@ -626,8 +626,5 @@ object C {
     const val photo_viewer = "photo_viewer"
     const val photo_viewer_close = "photo_viewer_close"
     const val photo_viewer_label = "photo_viewer_label"
-
-    const val dummy_screen = "dummy_screen"
-    const val dummy_screen_text = "dummy_screen_text"
   }
 }

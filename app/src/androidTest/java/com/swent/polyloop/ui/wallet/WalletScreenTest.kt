@@ -3,7 +3,6 @@
 package com.swent.polyloop.ui.wallet
 
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,12 +11,9 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
@@ -394,19 +390,6 @@ class WalletScreenTest {
     setContent(state(isOffline = true))
 
     composeTestRule.onNodeWithTag(C.Tag.wallet_recharge_button).assertIsNotEnabled()
-  }
-
-  @Test
-  fun rechargeShowsNoNotAvailableYetLabel() {
-    setContent(state())
-
-    composeTestRule
-        .onAllNodesWithText(
-            InstrumentationRegistry.getInstrumentation()
-                .targetContext
-                .getString(R.string.not_available_yet)
-        )
-        .assertCountEquals(0)
   }
 
   @Test
