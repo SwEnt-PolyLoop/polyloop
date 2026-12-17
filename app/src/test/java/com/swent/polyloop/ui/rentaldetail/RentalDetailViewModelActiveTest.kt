@@ -456,6 +456,18 @@ class RentalDetailViewModelActiveTest {
   }
 
   @Test
+  fun anEarlyReturnRefusedAfterMidnightOpensStartReturnInstead() {
+    val vm = lenderBeforeLastDay(outcome = Result.failure(IOException()))
+    // The screen stays open into the last day, which it has not read yet.
+    rentals.serverNow = noonOn(returnDay)
+
+    vm.acceptEarlyReturn()
+
+    assertEquals(returnDay, vm.uiState.value.serverToday)
+    assertFalse(vm.uiState.value.canOfferEarlyReturn)
+  }
+
+  @Test
   fun anEarlyReturnIsReadAgainWhenTheLiveUpdatesStopped() {
     val vm = lenderBeforeLastDay(liveFails = true)
 

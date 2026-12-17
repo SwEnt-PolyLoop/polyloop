@@ -169,7 +169,9 @@ class RentalDetailViewModel(
    * otherwise does nothing. Like [cancel], it does not change the state itself: the live rental
    * shows the acceptance once the Cloud Function has run (read again if the live updates had
    * stopped), and a failure sets [RentalDetailUiState.earlyReturnError], which the next attempt
-   * clears.
+   * clears. A failure also reads the server's day again: on a screen left open past midnight into
+   * the last day, the server refuses because the return is open, so the new day replaces the offer
+   * with Start Return instead of letting the lender retry in vain.
    */
   fun acceptEarlyReturn() {
     if (!_uiState.value.canAcceptEarlyReturn) return
@@ -182,7 +184,8 @@ class RentalDetailViewModel(
             earlyReturnError = error?.let { e -> e.message ?: "" },
         )
       }
-      if (error == null && _uiState.value.liveUpdatesStopped) load()
+      if (error != null) readServerToday(showReading = false)
+      else if (_uiState.value.liveUpdatesStopped) load()
     }
   }
 
