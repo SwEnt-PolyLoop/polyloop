@@ -1022,7 +1022,7 @@ class PolyLoopAppTest {
     val rentals = openTheCancelSheetOfARequest()
     val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_yes).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_confirm_yes).performClick()
 
     // The headline's day is not checked: the fake stamps the real time as the cancel date.
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -1048,7 +1048,7 @@ class PolyLoopAppTest {
   fun cancelRequestThenNoLeavesTheRentalRequested() {
     val rentals = openTheCancelSheetOfARequest()
 
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_no).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_confirm_no).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_sheet).assertDoesNotExist()
     assertEquals(

@@ -43,9 +43,9 @@ import com.swent.polyloop.ui.components.LocalToday
 import com.swent.polyloop.ui.components.OfflineBanner
 import com.swent.polyloop.ui.navigation.PolyLoopTopBar
 import com.swent.polyloop.ui.rentaldetail.components.AcceptedRental
-import com.swent.polyloop.ui.rentaldetail.components.CancelConfirmSheet
 import com.swent.polyloop.ui.rentaldetail.components.CancelRow
 import com.swent.polyloop.ui.rentaldetail.components.ClosedRental
+import com.swent.polyloop.ui.rentaldetail.components.ConfirmSheet
 import com.swent.polyloop.ui.rentaldetail.components.DateStyle
 import com.swent.polyloop.ui.rentaldetail.components.DetailsCard
 import com.swent.polyloop.ui.rentaldetail.components.DisputedRental
@@ -100,6 +100,7 @@ fun RentalDetailScreen(
       onViewDisputeClick = onViewDisputeClick,
       onCheckItemClick = onCheckItemClick,
       onCancelClick = viewModel::cancel,
+      onAcceptEarlyReturnClick = viewModel::acceptEarlyReturn,
       onReviewRequestClick = onReviewRequestClick,
       onReviewStarClick = viewModel::selectReviewStars,
       onSubmitReview = viewModel::submitReview,
@@ -113,9 +114,10 @@ fun RentalDetailScreen(
  * message, or the rental, depending on [uiState]. Each status has its own content in components/,
  * picked by the one `when` below: what its status card, details, meeting point, cancel row and
  * bottom button show. A cancel row's button opens a confirm sheet, whose "Yes" calls
- * [onCancelClick]. A closed or lost rental the user has not rated yet shows the review prompt
- * ([ReviewPromptDialog]): a star calls [onReviewStarClick], "Submit" [onSubmitReview] and "Later"
- * [onReviewLater]; once closed, "Rate [name]" in the status card calls [onRateClick].
+ * [onCancelClick]; the lender's "Accept early return" opens the same sheet, whose "Yes" calls
+ * [onAcceptEarlyReturnClick]. A closed or lost rental the user has not rated yet shows the review
+ * prompt ([ReviewPromptDialog]): a star calls [onReviewStarClick], "Submit" [onSubmitReview] and
+ * "Later" [onReviewLater]; once closed, "Rate [name]" in the status card calls [onRateClick].
  *
  * [today] and [zone] decide how dates are written (whether the year is shown, and the day of a
  * cancel, return or close date), and [locale] the language of month and weekday names; tests pass
@@ -141,16 +143,22 @@ fun RentalDetailContent(
     onSubmitReview: () -> Unit = {},
     onReviewLater: () -> Unit = {},
     onRateClick: () -> Unit = {},
+    onAcceptEarlyReturnClick: () -> Unit = {},
     today: LocalDate = LocalToday.current,
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = LocalConfiguration.current.locales[0],
 ) {
-  // Kept here rather than in the ViewModel: the sheet is only a question, and nothing happens
-  // until "Yes". Saveable, so it stays open across a rotation.
+  // Kept here rather than in the ViewModel: a sheet is only a question, and nothing happens until
+  // "Yes". Saveable, so it stays open across a rotation.
   var isCancelSheetOpen by rememberSaveable { mutableStateOf(false) }
+  var isEarlyReturnSheetOpen by rememberSaveable { mutableStateOf(false) }
   // The question no longer applies once cancelling is not possible (e.g. offline, or the pickup
   // day of an accepted rental came), so the sheet closes and does not come back by itself.
   LaunchedEffect(uiState.canCancel) { if (!uiState.canCancel) isCancelSheetOpen = false }
+  // Likewise for the early return (e.g. offline, or its last day came).
+  LaunchedEffect(uiState.canAcceptEarlyReturn) {
+    if (!uiState.canAcceptEarlyReturn) isEarlyReturnSheetOpen = false
+  }
   Column(
       modifier =
           modifier
@@ -180,6 +188,7 @@ fun RentalDetailContent(
                 onReviewRequestClick = onReviewRequestClick,
                 onRateClick = onRateClick,
                 onCancelRowClick = { isCancelSheetOpen = true },
+                onAcceptEarlyReturnClick = { isEarlyReturnSheetOpen = true },
             )
         val dates = DateStyle(today = today, zone = zone, locale = locale)
         val fill = Modifier.weight(1f)
@@ -199,12 +208,25 @@ fun RentalDetailContent(
           RentalStatus.LOST -> LostRental(uiState, actions, dates, fill)
         }
         if (isCancelSheetOpen && uiState.canCancel) {
-          CancelConfirmSheet(
+          ConfirmSheet(
+              title = stringResource(R.string.rental_detail_cancel_confirm_title),
+              tag = C.Tag.rental_detail_cancel_sheet,
               onYes = {
                 isCancelSheetOpen = false
                 onCancelClick()
               },
               onDismiss = { isCancelSheetOpen = false },
+          )
+        }
+        if (isEarlyReturnSheetOpen && uiState.canAcceptEarlyReturn) {
+          ConfirmSheet(
+              title = stringResource(R.string.rental_detail_early_return_confirm_title),
+              tag = C.Tag.rental_detail_early_return_sheet,
+              onYes = {
+                isEarlyReturnSheetOpen = false
+                onAcceptEarlyReturnClick()
+              },
+              onDismiss = { isEarlyReturnSheetOpen = false },
           )
         }
         val reviewPrompt = uiState.reviewPrompt

@@ -87,12 +87,16 @@ data class ReviewPrompt(
  * since the phone booted). [isReadingServerToday] is true while it is being read with no day known
  * yet, so the screen can tell a read still running from an unknown date; a re-read of a known day
  * leaves it false. [isCancelling] is true while a cancel is being sent, and [cancelError] is why
- * the last one failed, or null. [liveUpdatesStopped] is true once following the rental failed,
- * until the next load: the offer is then hidden because it may be out of date, so a missing offer
- * no longer means there is none. [reviewPrompt] is the prompt to rate the other person, set only
- * for a closed or lost rental whose review the server confirmed the user has not sent yet; null
- * otherwise, while it is first read, when it cannot be read (offline, an error), and once the
- * review is sent. A reload keeps it, with its stars and whether "Later" closed it.
+ * the last one failed, or null. [earlyReturnAccepted] is true once the lender let the item come
+ * back before [endDate], which opens Start Return at once; [isAcceptingEarlyReturn] is true while
+ * that answer is being sent, and [earlyReturnError] is non-null when the last one failed (blank
+ * when the failure carried no message, like [errorMsg]). [liveUpdatesStopped] is true once
+ * following the rental failed, until the next load: the offer is then hidden because it may be out
+ * of date, so a missing offer no longer means there is none. [reviewPrompt] is the prompt to rate
+ * the other person, set only for a closed or lost rental whose review the server confirmed the user
+ * has not sent yet; null otherwise, while it is first read, when it cannot be read (offline, an
+ * error), and once the review is sent. A reload keeps it, with its stars and whether "Later" closed
+ * it.
  */
 data class RentalDetailUiState(
     val isLoading: Boolean = false,
@@ -128,6 +132,9 @@ data class RentalDetailUiState(
     val isReadingServerToday: Boolean = false,
     val isCancelling: Boolean = false,
     val cancelError: CancelError? = null,
+    val earlyReturnAccepted: Boolean = false,
+    val isAcceptingEarlyReturn: Boolean = false,
+    val earlyReturnError: String? = null,
     val liveUpdatesStopped: Boolean = false,
     val reviewPrompt: ReviewPrompt? = null,
 ) {
@@ -172,6 +179,23 @@ data class RentalDetailUiState(
         else -> false
       }
     }
+
+  /**
+   * Whether the lender is offered "Accept early return": an active rental whose early return is not
+   * accepted yet, before its last day by the server's date (from that day on, Start Return is open
+   * anyway). Hidden while that date is unknown or being read, like the cancel row's date.
+   */
+  val canOfferEarlyReturn: Boolean
+    get() {
+      if (!isLender || status != RentalStatus.ACTIVE || earlyReturnAccepted) return false
+      val today = serverToday ?: return false
+      val lastDay = endDate ?: return false
+      return !isReadingServerToday && today.isBefore(lastDay)
+    }
+
+  /** Whether "Accept early return" is enabled: offered, online, and not being sent already. */
+  val canAcceptEarlyReturn: Boolean
+    get() = canOfferEarlyReturn && !isOffline && !isAcceptingEarlyReturn
 
   /**
    * How many days an overdue rental is past its last day ([endDate]) by [serverToday], never below
@@ -314,6 +338,9 @@ internal fun loadedUiState(
         isReadingServerToday = previous.isReadingServerToday,
         // A cancel still running keeps the button disabled, so it cannot be sent twice.
         isCancelling = previous.isCancelling,
+        earlyReturnAccepted = rental.earlyReturnAccepted,
+        // Same for an early return being accepted.
+        isAcceptingEarlyReturn = previous.isAcceptingEarlyReturn,
     )
 
 /**
@@ -333,4 +360,5 @@ internal fun RentalDetailUiState.withLive(live: Rental, uid: String): RentalDeta
         missedPickup = live.missedPickup,
         returnedAt = live.returnedAt,
         closedAt = live.closedAt,
+        earlyReturnAccepted = live.earlyReturnAccepted,
     )

@@ -229,6 +229,9 @@ class FakeRentalRepository(
         rental.copy(status = RentalStatus.CANCELLED, offer = null, cancelledAt = clock())
       }
 
+  override suspend fun acceptEarlyReturn(rentalId: String): Result<Unit> =
+      update(rentalId, allowed = setOf(RentalStatus.ACTIVE)) { it.copy(earlyReturnAccepted = true) }
+
   override suspend fun serverNow(): Result<Instant> {
     serverNowCalls++
     gate?.await()

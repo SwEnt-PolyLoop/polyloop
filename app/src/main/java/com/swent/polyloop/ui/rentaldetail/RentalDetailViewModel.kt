@@ -165,6 +165,31 @@ class RentalDetailViewModel(
       }
 
   /**
+   * Lets the item come back before its last day, if [RentalDetailUiState.canAcceptEarlyReturn];
+   * otherwise does nothing. Like [cancel], it does not change the state itself: the live rental
+   * shows the acceptance once the Cloud Function has run (read again if the live updates had
+   * stopped), and a failure sets [RentalDetailUiState.earlyReturnError], which the next attempt
+   * clears. A failure also reads the server's day again: on a screen left open past midnight into
+   * the last day, the server refuses because the return is open, so the new day replaces the offer
+   * with Start Return instead of letting the lender retry in vain.
+   */
+  fun acceptEarlyReturn() {
+    if (!_uiState.value.canAcceptEarlyReturn) return
+    _uiState.update { it.copy(isAcceptingEarlyReturn = true, earlyReturnError = null) }
+    viewModelScope.launch {
+      val error = rentalRepository.acceptEarlyReturn(rentalId).exceptionOrNull()
+      _uiState.update {
+        it.copy(
+            isAcceptingEarlyReturn = false,
+            earlyReturnError = error?.let { e -> e.message ?: "" },
+        )
+      }
+      if (error != null) readServerToday(showReading = false)
+      else if (_uiState.value.liveUpdatesStopped) load()
+    }
+  }
+
+  /**
    * Chooses [stars] (1 to 5) in the review prompt. Does nothing without a prompt, while the review
    * is being sent, or for a number out of range.
    */

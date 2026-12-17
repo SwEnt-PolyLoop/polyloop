@@ -50,7 +50,8 @@ import java.util.Locale
 /**
  * What the user can tap on Rental detail, passed together to each status's content: the chat, the
  * other person's profile, Start Pickup, Start Return, the dispute, the lender's return check,
- * Review request, "Rate [name]", and the cancel row's button, which opens the confirm sheet.
+ * Review request, "Rate [name]", the cancel row's button, which opens the confirm sheet, and the
+ * lender's "Accept early return".
  */
 internal class RentalDetailActions(
     val onChatClick: () -> Unit,
@@ -62,6 +63,7 @@ internal class RentalDetailActions(
     val onReviewRequestClick: () -> Unit,
     val onRateClick: () -> Unit,
     val onCancelRowClick: () -> Unit,
+    val onAcceptEarlyReturnClick: () -> Unit,
 )
 
 /**

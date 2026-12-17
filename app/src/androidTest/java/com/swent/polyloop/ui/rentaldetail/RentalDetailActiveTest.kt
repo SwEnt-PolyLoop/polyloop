@@ -58,6 +58,7 @@ class RentalDetailActiveTest {
   private var chatClicks = 0
   private var startPickupClicks = 0
   private var startReturnClicks = 0
+  private var earlyReturnClicks = 0
 
   /** Records the links the Navigate button opens, instead of opening Google Maps. */
   private val uriHandler = FakeUriHandler()
@@ -79,6 +80,7 @@ class RentalDetailActiveTest {
             onViewDisputeClick = {},
             onCheckItemClick = {},
             onCancelClick = {},
+            onAcceptEarlyReturnClick = { earlyReturnClicks++ },
             today = today,
             zone = ZoneOffset.UTC,
             // English is fixed so the expected dates pass on an emulator in any language.
@@ -371,5 +373,86 @@ class RentalDetailActiveTest {
     assertEquals(0, startPickupClicks)
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_return_available_on).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.rental_detail_return_needs_connection).assertDoesNotExist()
+  }
+
+  // ---------- Early return ----------
+
+  private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+
+  @Test
+  fun theLenderCanAcceptAnEarlyReturnUnderTheClosedStartReturn() {
+    setContent(active.copy(isLender = true))
+
+    node(C.Tag.rental_detail_action_button).assertIsNotEnabled()
+    node(C.Tag.rental_detail_early_return_note)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.rental_detail_early_return_note))
+    node(C.Tag.rental_detail_early_return_error).assertDoesNotExist()
+    node(C.Tag.rental_detail_accept_early_return).assertIsEnabled().performClick()
+    // Nothing is sent before the answer, as it cannot be undone.
+    node(C.Tag.rental_detail_early_return_sheet).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.rental_detail_early_return_confirm_title))
+        .assertIsDisplayed()
+    assertEquals(0, earlyReturnClicks)
+
+    node(C.Tag.rental_detail_confirm_yes).performClick()
+
+    node(C.Tag.rental_detail_early_return_sheet).assertDoesNotExist()
+    assertEquals(1, earlyReturnClicks)
+  }
+
+  @Test
+  fun answeringNoDoesNotAcceptTheEarlyReturn() {
+    setContent(active.copy(isLender = true))
+    node(C.Tag.rental_detail_accept_early_return).performClick()
+
+    node(C.Tag.rental_detail_confirm_no).performClick()
+
+    node(C.Tag.rental_detail_early_return_sheet).assertDoesNotExist()
+    assertEquals(0, earlyReturnClicks)
+  }
+
+  @Test
+  fun theBorrowerIsNotOfferedAnEarlyReturn() {
+    setContent()
+
+    node(C.Tag.rental_detail_accept_early_return).assertDoesNotExist()
+    node(C.Tag.rental_detail_early_return_note).assertDoesNotExist()
+  }
+
+  @Test
+  fun anEarlyReturnCannotBeAcceptedOffline() {
+    setContent(active.copy(isLender = true, isOffline = true))
+
+    node(C.Tag.rental_detail_accept_early_return).assertIsNotEnabled()
+  }
+
+  @Test
+  fun anEarlyReturnCannotBeAcceptedTwiceWhileItIsSent() {
+    setContent(active.copy(isLender = true, isAcceptingEarlyReturn = true))
+
+    node(C.Tag.rental_detail_accept_early_return).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aFailedEarlyReturnShowsTheGenericError() {
+    setContent(active.copy(isLender = true, earlyReturnError = "raw firebase text"))
+
+    node(C.Tag.rental_detail_early_return_error)
+        .assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.rental_detail_early_return_error))
+  }
+
+  @Test
+  fun anAcceptedEarlyReturnOpensStartReturnAtOnce() {
+    setContent(active.copy(earlyReturnAccepted = true))
+
+    node(C.Tag.rental_detail_status_body)
+        .assertTextEquals(context.getString(R.string.rental_detail_early_return_accepted_body))
+    node(C.Tag.rental_detail_accept_early_return).assertDoesNotExist()
+    node(C.Tag.rental_detail_return_available_on).assertDoesNotExist()
+    node(C.Tag.rental_detail_action_button).assertIsEnabled().performClick()
+    assertEquals(1, startReturnClicks)
   }
 }

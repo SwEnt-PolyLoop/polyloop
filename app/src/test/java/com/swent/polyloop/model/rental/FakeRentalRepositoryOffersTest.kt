@@ -244,6 +244,18 @@ class FakeRentalRepositoryOffersTest {
   }
 
   @Test
+  fun acceptEarlyReturnMarksOnlyAnActiveRental() = runTest {
+    val repository = repository(rental(status = RentalStatus.ACTIVE))
+
+    repository.acceptEarlyReturn("r1").getOrThrow()
+
+    assertTrue(repository.stored().earlyReturnAccepted)
+    val overdue = repository(rental(status = RentalStatus.OVERDUE))
+    assertTrue(overdue.acceptEarlyReturn("r1").isFailure)
+    assertFalse(overdue.stored().earlyReturnAccepted)
+  }
+
+  @Test
   fun cancelRentalRefusesOtherStatusesAsChangedAndLeavesThemUnchanged() = runTest {
     for (status in listOf(RentalStatus.DECLINED, RentalStatus.ACTIVE, RentalStatus.DISPUTED)) {
       val repository = repository(rental(status = status))

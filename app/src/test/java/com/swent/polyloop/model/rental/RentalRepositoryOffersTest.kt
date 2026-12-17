@@ -32,9 +32,10 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * The negotiation and cancel calls of [RentalRepositoryFirestore]: each calls the right Cloud
- * Function with the right data and reports a refusal as a failure. Also reading the server's time
- * from `serverToday`. The Functions themselves are tested in functions/test, on the emulator.
+ * The negotiation, cancel and early return calls of [RentalRepositoryFirestore]: each calls the
+ * right Cloud Function with the right data and reports a refusal as a failure. Also reading the
+ * server's time from `serverToday`. The Functions themselves are tested in functions/test, on the
+ * emulator.
  */
 class RentalRepositoryOffersTest {
 
@@ -110,6 +111,20 @@ class RentalRepositoryOffersTest {
     every { callable.call(any()) } returns Tasks.forException(refusal)
 
     assertSame(refusal, repository.cancelRental("r1").exceptionOrNull())
+  }
+
+  @Test
+  fun acceptEarlyReturnSendsTheRentalId() = runTest {
+    assertTrue(repository.acceptEarlyReturn("r1").isSuccess)
+    assertCalled("acceptEarlyReturn", mapOf("rentalId" to "r1"))
+  }
+
+  @Test
+  fun aRefusedEarlyReturnIsAFailure() = runTest {
+    val refusal = mockk<FirebaseFunctionsException>(relaxed = true)
+    every { callable.call(any()) } returns Tasks.forException(refusal)
+
+    assertSame(refusal, repository.acceptEarlyReturn("r1").exceptionOrNull())
   }
 
   private fun cancelRefused(reason: String) {

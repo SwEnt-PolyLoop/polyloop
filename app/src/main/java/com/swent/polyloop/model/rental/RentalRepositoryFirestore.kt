@@ -185,6 +185,9 @@ class RentalRepositoryFirestore(
         else -> null
       }
 
+  override suspend fun acceptEarlyReturn(rentalId: String): Result<Unit> =
+      callFunction("acceptEarlyReturn", mapOf("rentalId" to rentalId))
+
   override suspend fun serverNow(): Result<Instant> = withFirebaseErrors {
     val data = functions().getHttpsCallable(SERVER_TODAY).call().await().data
     // Callable results come back as JSON numbers, decoded as Integer, Long or Double.

@@ -43,7 +43,8 @@ import java.util.Locale
  * shared by Start Pickup and Start Return so both follow the same rule. While that date is being
  * read, it is grey with nothing under it. Before [opensOn], it is grey with [availableOnText]
  * (tagged [availableOnTag]) under it; when the server's date is unknown, with [needsConnectionText]
- * (tagged [needsConnectionTag]). Once open, nothing is under it and a tap calls [onClick].
+ * (tagged [needsConnectionTag]). Once open, nothing is under it and a tap calls [onClick]. [extra]
+ * comes last, in the same bar, open or not.
  */
 @Composable
 internal fun ServerDayButton(
@@ -55,6 +56,7 @@ internal fun ServerDayButton(
     needsConnectionText: String,
     needsConnectionTag: String,
     onClick: () -> Unit,
+    extra: @Composable () -> Unit = {},
 ) {
   // From the server's day, never the phone's: the user can change the phone's date to open the
   // pickup or the return early. An unknown server day keeps it closed, as falling back on the
@@ -79,6 +81,40 @@ internal fun ServerDayButton(
           modifier = Modifier.fillMaxWidth().testTag(tag),
       )
     }
+    extra()
+  }
+}
+
+/**
+ * The lender's "Accept early return" under a Start Return that is not open yet: a note saying the
+ * item can then be given back at once, and the button, enabled when [enabled], calling [onClick].
+ * Under it, a generic error when the last answer failed ([error] not null), as for a cancel.
+ */
+@Composable
+internal fun EarlyReturnOffer(enabled: Boolean, error: String?, onClick: () -> Unit) {
+  Text(
+      text = stringResource(R.string.rental_detail_early_return_note),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.rental_detail_early_return_note),
+  )
+  OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.rental_detail_accept_early_return),
+  ) {
+    Text(stringResource(R.string.rental_detail_accept_early_return))
+  }
+  if (error != null) {
+    // The generic text, never the raw Firebase message, as in CancelRow.
+    Text(
+        text = stringResource(R.string.rental_detail_early_return_error),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.rental_detail_early_return_error),
+    )
   }
 }
 
@@ -202,19 +238,19 @@ internal fun CancelRow(
 }
 
 /**
- * The confirm sheet of a cancel, over the dimmed screen: "Are you sure you want to cancel this
- * rental?" with "No" and "Yes". [onYes] confirms; "No", a swipe down, Back or a tap on the dimmed
- * screen call [onDismiss].
+ * The confirm sheet of an action that cannot be undone (a cancel, an early return), over the dimmed
+ * screen: the question [title] with "No" and "Yes". The sheet is tagged [tag]. [onYes] confirms;
+ * "No", a swipe down, Back or a tap on the dimmed screen call [onDismiss].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CancelConfirmSheet(onYes: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmSheet(title: String, tag: String, onYes: () -> Unit, onDismiss: () -> Unit) {
   val red = MaterialTheme.colorScheme.primary
   val white = MaterialTheme.colorScheme.onPrimary
   ModalBottomSheet(
       onDismissRequest = onDismiss,
       sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-      modifier = Modifier.testTag(C.Tag.rental_detail_cancel_sheet),
+      modifier = Modifier.testTag(tag),
       containerColor = red,
       contentColor = white,
       dragHandle = null,
@@ -226,7 +262,7 @@ internal fun CancelConfirmSheet(onYes: () -> Unit, onDismiss: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
-          text = stringResource(R.string.rental_detail_cancel_confirm_title),
+          text = title,
           style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.Bold,
           color = white,
@@ -239,16 +275,16 @@ internal fun CancelConfirmSheet(onYes: () -> Unit, onDismiss: () -> Unit) {
             onClick = onDismiss,
             border = BorderStroke(1.dp, white),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = white),
-            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_cancel_no),
+            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_confirm_no),
         ) {
-          Text(stringResource(R.string.rental_detail_cancel_no), fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.rental_detail_confirm_no), fontWeight = FontWeight.Bold)
         }
         Button(
             onClick = onYes,
             colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = red),
-            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_cancel_yes),
+            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_confirm_yes),
         ) {
-          Text(stringResource(R.string.rental_detail_cancel_yes), fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.rental_detail_confirm_yes), fontWeight = FontWeight.Bold)
         }
       }
     }
