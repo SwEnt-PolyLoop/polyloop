@@ -2,7 +2,7 @@
 
 import { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import { isDateString, withRangeEnd } from "../shared/rentalRules";
-import { LISTINGS } from "../shared/firestoreNames";
+import { DRAFT, LISTINGS } from "../shared/firestoreNames";
 
 /**
  * The booked range of a late rental in its listing's `bookedRanges`. While the item is not back,
@@ -11,9 +11,6 @@ import { LISTINGS } from "../shared/firestoreNames";
  * late return is followed by its buffer day like an on-time one; once the item is lost, it goes
  * back to the rental's own days and the listing is unpublished (#839).
  */
-
-/** The status of a listing hidden from Browse, which nobody can request. */
-const DRAFT = "DRAFT";
 
 /** What [readLateBooking] read for [writeBookingEnd]. */
 export interface LateBooking {

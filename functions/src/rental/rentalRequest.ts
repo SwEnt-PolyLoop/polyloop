@@ -13,10 +13,7 @@ import {
 } from "../shared/rentalRules";
 import { zurichDay } from "../shared/serverToday";
 import { readWallet, requireFunds, writeRentalHold } from "../wallet/wallet";
-import { LISTINGS, RENTALS, REQUESTED, USERS } from "../shared/firestoreNames";
-
-/** The status of a listing that can be requested. */
-const PUBLISHED = "PUBLISHED";
+import { LISTINGS, PUBLISHED, RENTALS, REQUESTED, USERS } from "../shared/firestoreNames";
 
 /** What the borrower sends: the listing and the days, both included. */
 export interface RentalRequestInput {
