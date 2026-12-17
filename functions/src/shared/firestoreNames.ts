@@ -1,13 +1,14 @@
 // Made with Claude.
 
 /**
- * The Firestore names the Cloud Functions share: the collections, and the statuses of a rental (see
- * "Firestore schema" and "Rental statuses" in docs/ARCHITECTURE.md). Each is written here only, as
- * a misspelt collection reads as empty instead of failing.
+ * The Firestore names the Cloud Functions share: the collections, and the statuses of a listing and
+ * of a rental (see "Firestore schema" and "Rental statuses" in docs/ARCHITECTURE.md). Each is
+ * written here only, as a misspelt collection reads as empty instead of failing.
  *
  * The app has its own copies, under app/src/main/java/com/swent/polyloop/model/: the statuses are
- * the enum `RentalStatus` in rental/Rental.kt, and the collections are in the `...Document.kt` file
- * of each feature (e.g. rental/RentalDocument.kt). A name changed here must change there too.
+ * the enums `ListingStatus` in listing/Listing.kt and `RentalStatus` in rental/Rental.kt, and the
+ * collections are in the `...Document.kt` file of each feature (e.g. rental/RentalDocument.kt). A
+ * name changed here must change there too.
  *
  * The folders of Cloud Storage (`rentals/{rentalId}/photos`, `listings/{listingId}`) are not
  * Firestore names, even where they look the same: the code that uses them writes them itself.
@@ -38,6 +39,13 @@ export const HANDOVER_CODES = "handoverCodes";
 /** `private/addresses`, under a listing or a rental: the one document with the exact addresses. */
 export const PRIVATE = "private";
 export const ADDRESSES_DOC = "addresses";
+
+/**
+ * The statuses of a listing, as stored in `listings/{listingId}.status`: a draft is hidden from
+ * Browse and nobody can request it.
+ */
+export const DRAFT = "DRAFT";
+export const PUBLISHED = "PUBLISHED";
 
 /** The statuses of a rental, as stored in `rentals/{rentalId}.status`. */
 export const REQUESTED = "REQUESTED";
