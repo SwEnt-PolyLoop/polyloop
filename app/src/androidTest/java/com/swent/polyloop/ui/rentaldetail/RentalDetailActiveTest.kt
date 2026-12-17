@@ -387,9 +387,30 @@ class RentalDetailActiveTest {
     node(C.Tag.rental_detail_early_return_note)
         .assertIsDisplayed()
         .assertTextEquals(context.getString(R.string.rental_detail_early_return_note))
-    node(C.Tag.rental_detail_accept_early_return).assertIsEnabled().performClick()
-    assertEquals(1, earlyReturnClicks)
     node(C.Tag.rental_detail_early_return_error).assertDoesNotExist()
+    node(C.Tag.rental_detail_accept_early_return).assertIsEnabled().performClick()
+    // Nothing is sent before the answer, as it cannot be undone.
+    node(C.Tag.rental_detail_early_return_sheet).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.rental_detail_early_return_confirm_title))
+        .assertIsDisplayed()
+    assertEquals(0, earlyReturnClicks)
+
+    node(C.Tag.rental_detail_confirm_yes).performClick()
+
+    node(C.Tag.rental_detail_early_return_sheet).assertDoesNotExist()
+    assertEquals(1, earlyReturnClicks)
+  }
+
+  @Test
+  fun answeringNoDoesNotAcceptTheEarlyReturn() {
+    setContent(active.copy(isLender = true))
+    node(C.Tag.rental_detail_accept_early_return).performClick()
+
+    node(C.Tag.rental_detail_confirm_no).performClick()
+
+    node(C.Tag.rental_detail_early_return_sheet).assertDoesNotExist()
+    assertEquals(0, earlyReturnClicks)
   }
 
   @Test

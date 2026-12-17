@@ -289,14 +289,14 @@ class RentalDetailCancelTest {
         .assertIsDisplayed()
     val no =
         composeTestRule
-            .onNodeWithTag(C.Tag.rental_detail_cancel_no)
+            .onNodeWithTag(C.Tag.rental_detail_confirm_no)
             .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.rental_detail_cancel_no))
+            .assertTextEquals(context.getString(R.string.rental_detail_confirm_no))
     val yes =
         composeTestRule
-            .onNodeWithTag(C.Tag.rental_detail_cancel_yes)
+            .onNodeWithTag(C.Tag.rental_detail_confirm_yes)
             .assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.rental_detail_cancel_yes))
+            .assertTextEquals(context.getString(R.string.rental_detail_confirm_yes))
     assertTrue(no.getUnclippedBoundsInRoot().left < yes.getUnclippedBoundsInRoot().left)
     assertEquals(0, cancelClicks)
   }
@@ -306,7 +306,7 @@ class RentalDetailCancelTest {
     setContent(requested)
     cancelButton().performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_no).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_confirm_no).performClick()
 
     assertSheetClosed()
     assertEquals(0, cancelClicks)
@@ -317,7 +317,7 @@ class RentalDetailCancelTest {
     setContent(accepted.copy(serverToday = lastCancelDay))
     cancelButton().performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.rental_detail_cancel_yes).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.rental_detail_confirm_yes).performClick()
 
     assertSheetClosed()
     assertEquals(1, cancelClicks)

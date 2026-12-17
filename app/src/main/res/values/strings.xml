@@ -540,8 +540,8 @@
     <string name="rental_detail_cancel_request">Cancel request</string>
     <string name="rental_detail_cancel_rental">Cancel rental</string>
     <string name="rental_detail_cancel_confirm_title">Are you sure you want to cancel this rental?</string>
-    <string name="rental_detail_cancel_no">No</string>
-    <string name="rental_detail_cancel_yes">Yes</string>
+    <string name="rental_detail_confirm_no">No</string>
+    <string name="rental_detail_confirm_yes">Yes</string>
     <!-- Shown under the cancel button when cancelling failed for any other reason -->
     <string name="rental_detail_cancel_error_fallback">Could not cancel the rental.</string>
     <!-- Shown under the cancel button when the rental is no longer requested or accepted -->
@@ -579,6 +579,8 @@
     <!-- The lender's button on an active rental before its last day: the item may come back now -->
     <string name="rental_detail_accept_early_return">Accept early return</string>
     <string name="rental_detail_early_return_note">Done early? Accept, and the item can be given back now. The rental price is not refunded.</string>
+    <!-- The question of the confirm sheet opened by "Accept early return" -->
+    <string name="rental_detail_early_return_confirm_title">Accept the early return? This can\'t be undone, and the rental price is not refunded.</string>
     <string name="rental_detail_early_return_error">Could not accept the early return.</string>
     <!-- The body of an active rental once the lender accepted an early return -->
     <string name="rental_detail_early_return_accepted_body">Early return accepted: the item can be given back now.</string>

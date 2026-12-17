@@ -238,19 +238,19 @@ internal fun CancelRow(
 }
 
 /**
- * The confirm sheet of a cancel, over the dimmed screen: "Are you sure you want to cancel this
- * rental?" with "No" and "Yes". [onYes] confirms; "No", a swipe down, Back or a tap on the dimmed
- * screen call [onDismiss].
+ * The confirm sheet of an action that cannot be undone (a cancel, an early return), over the dimmed
+ * screen: the question [title] with "No" and "Yes". The sheet is tagged [tag]. [onYes] confirms;
+ * "No", a swipe down, Back or a tap on the dimmed screen call [onDismiss].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CancelConfirmSheet(onYes: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmSheet(title: String, tag: String, onYes: () -> Unit, onDismiss: () -> Unit) {
   val red = MaterialTheme.colorScheme.primary
   val white = MaterialTheme.colorScheme.onPrimary
   ModalBottomSheet(
       onDismissRequest = onDismiss,
       sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-      modifier = Modifier.testTag(C.Tag.rental_detail_cancel_sheet),
+      modifier = Modifier.testTag(tag),
       containerColor = red,
       contentColor = white,
       dragHandle = null,
@@ -262,7 +262,7 @@ internal fun CancelConfirmSheet(onYes: () -> Unit, onDismiss: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Text(
-          text = stringResource(R.string.rental_detail_cancel_confirm_title),
+          text = title,
           style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.Bold,
           color = white,
@@ -275,16 +275,16 @@ internal fun CancelConfirmSheet(onYes: () -> Unit, onDismiss: () -> Unit) {
             onClick = onDismiss,
             border = BorderStroke(1.dp, white),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = white),
-            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_cancel_no),
+            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_confirm_no),
         ) {
-          Text(stringResource(R.string.rental_detail_cancel_no), fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.rental_detail_confirm_no), fontWeight = FontWeight.Bold)
         }
         Button(
             onClick = onYes,
             colors = ButtonDefaults.buttonColors(containerColor = white, contentColor = red),
-            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_cancel_yes),
+            modifier = Modifier.weight(1f).testTag(C.Tag.rental_detail_confirm_yes),
         ) {
-          Text(stringResource(R.string.rental_detail_cancel_yes), fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.rental_detail_confirm_yes), fontWeight = FontWeight.Bold)
         }
       }
     }
