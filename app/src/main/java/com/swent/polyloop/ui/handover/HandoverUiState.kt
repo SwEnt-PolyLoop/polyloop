@@ -31,8 +31,11 @@ enum class ScanError {
   SCANNER_UNAVAILABLE,
 }
 
-/** The photo at [uri] whose upload failed, taken in [phase], the only phase it can be sent in. */
-data class FailedPhoto(val uri: String, val phase: HandoverPhase)
+/**
+ * The photo file at [uri], taken in [phase], the only phase it can be sent in, not in the upload
+ * queue yet: waiting to be added to it, or whose adding failed.
+ */
+data class PhotoFile(val uri: String, val phase: HandoverPhase)
 
 /** The lender's answer once the item is back: it came back fine, or it is damaged. */
 enum class ReturnCheck {
@@ -102,9 +105,12 @@ data class FailedCheck(val answer: ReturnCheck, val error: CheckError)
  * @property photosFailed true when the photos could not be loaded.
  * @property refusedPhotos how many of the user's photos of [phase] the server refused; they are not
  *   in [photos].
- * @property failedPhoto the photo that could not be queued, kept to try again; null when none.
- * @property isCameraOpen true while the in-app camera is shown, for one photo. A photo taken leaves
- *   it open: the camera closes itself once the photo's flash is over, through
+ * @property addingPhotos the photos taken and not in the upload queue yet, oldest first: the first
+ *   one is being added, the others wait for their turn, so each takes its own slot.
+ * @property failedPhotos the photos that could not be added to the queue, oldest first, each kept
+ *   to try again on its own.
+ * @property isCameraOpen true while the in-app camera is shown. It stays open after each photo and
+ *   closes with its close button or Back, or by itself at 20 photos, through
  *   [HandoverViewModel.closeCamera]. A reload, a load error or a missing rental does not close it.
  * @property isOffline true while the phone has no connection; photos still go into the upload
  *   queue, which sends them once it is back.
@@ -152,8 +158,8 @@ data class HandoverUiState(
     val isLoadingPhotos: Boolean = false,
     val photosFailed: Boolean = false,
     val refusedPhotos: Int = 0,
-    val isUploading: Boolean = false,
-    val failedPhoto: FailedPhoto? = null,
+    val addingPhotos: List<PhotoFile> = emptyList(),
+    val failedPhotos: List<PhotoFile> = emptyList(),
     val isCameraOpen: Boolean = false,
     val isOffline: Boolean = false,
     val code: String? = null,
@@ -169,9 +175,16 @@ data class HandoverUiState(
     val failedCheck: FailedCheck? = null,
     val checkSent: ReturnCheck? = null,
 ) {
-  /** The file of [failedPhoto], or null when no upload failed. */
-  val failedPhotoUri: String?
-    get() = failedPhoto?.uri
+  /** True while a photo is being added to the upload queue. */
+  val isUploading: Boolean
+    get() = addingPhotos.isNotEmpty()
+
+  /**
+   * The user's photos of [phase], counting the ones still being added and the ones that failed,
+   * which take a slot once they are added: what the cap of 20 and the camera's count go by.
+   */
+  val photoCount: Int
+    get() = photos.size + addingPhotos.size + failedPhotos.size
 
   /** What is left of the deposit once the late fees are taken from it, never below 0. */
   val depositHeld: Int
@@ -209,21 +222,27 @@ data class HandoverUiState(
 
   /**
    * True when a photo can be added to the upload queue, online or offline: on the handover day and
-   * not past its end, before the pickup is confirmed or its scan queued, under 20, none being
-   * added.
+   * not past its end, before the pickup is confirmed or its scan queued. A failed photo can then be
+   * tried again, as it is already counted.
    */
   val canUpload: Boolean
-    get() =
-        isHandoverDay &&
-            !isDayOver &&
-            !isPickedUp &&
-            !scanQueued &&
-            photos.size < HandoverPhoto.MAX_PHOTOS &&
-            !isUploading
+    get() = isHandoverDay && !isDayOver && !isPickedUp && !scanQueued
 
-  /** True when a new photo can be taken: one can be uploaded, and none is waiting for a retry. */
+  /** True when a new photo can be taken: one can be uploaded, and fewer than 20 are counted. */
   val canAddPhoto: Boolean
-    get() = canUpload && failedPhotoUri == null
+    get() = canUpload && photoCount < HandoverPhoto.MAX_PHOTOS
+
+  /**
+   * True when [photo] can no longer be sent: the phase shown is not the one it was taken in, the
+   * pickup was confirmed (the rules refuse it), or the server's day is known and photos of that
+   * phase are not taken on it. False while no rental is shown (loading, failed or missing) or the
+   * day is unknown, as neither tells.
+   */
+  fun isStale(photo: PhotoFile): Boolean {
+    if (isLoading || loadFailed || notFound) return false
+    val isOffDay = serverToday != null && !isHandoverDay
+    return photo.phase != phase || isPickedUp || isOffDay
+  }
 
   /**
    * True when the user shows the QR code in [phase]: the person giving the item, so the lender at

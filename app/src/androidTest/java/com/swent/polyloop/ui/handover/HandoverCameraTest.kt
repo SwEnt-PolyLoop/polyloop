@@ -6,18 +6,22 @@ import android.Manifest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import com.swent.polyloop.R
 import com.swent.polyloop.model.auth.AuthUser
 import com.swent.polyloop.model.auth.FakeAuthRepository
 import com.swent.polyloop.model.connectivity.FakeConnectivityRepository
 import com.swent.polyloop.model.dispute.FakeDisputeRepository
 import com.swent.polyloop.model.handover.FakeHandoverRepository
 import com.swent.polyloop.model.handover.HandoverPhase
+import com.swent.polyloop.model.handover.HandoverPhoto
 import com.swent.polyloop.model.rental.FakeRentalRepository
 import com.swent.polyloop.model.rental.InMemoryServerClockStore
 import com.swent.polyloop.model.rental.Rental
@@ -49,7 +53,20 @@ class HandoverCameraTest {
 
   private var closes = 0
 
-  private fun setContent(isCameraOpen: Boolean) {
+  private fun photo(n: Int) =
+      HandoverPhoto(
+          "p$n",
+          "borrower",
+          HandoverPhase.PICKUP,
+          Instant.parse("2026-10-06T10:00:00Z").plusSeconds(60L * n),
+          "https://example.com/p$n.jpg",
+      )
+
+  private fun setContent(
+      isCameraOpen: Boolean,
+      photos: List<HandoverPhoto> = emptyList(),
+      addingPhotos: List<PhotoFile> = emptyList(),
+  ) {
     composeTestRule.setContent {
       HandoverContent(
           uiState =
@@ -59,6 +76,8 @@ class HandoverCameraTest {
                   pickupDate = pickupDay,
                   serverToday = pickupDay,
                   isCameraOpen = isCameraOpen,
+                  photos = photos,
+                  addingPhotos = addingPhotos,
               ),
           onRetry = {},
           onAddPhoto = {},
@@ -81,6 +100,26 @@ class HandoverCameraTest {
 
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_shutter).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_close).performClick()
+    assertEquals(1, closes)
+  }
+
+  @Test
+  fun theCameraCountsThePhotosTakenAndThoseStillBeingAddedOutOfTwenty() {
+    val adding = listOf(PhotoFile("file:///a.jpg", HandoverPhase.PICKUP))
+    setContent(isCameraOpen = true, photos = List(3) { photo(it) }, addingPhotos = adding)
+
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_listing_camera_count)
+        .assertTextEquals(context.getString(R.string.create_listing_camera_count, 4, 20))
+    assertEquals(0, closes)
+  }
+
+  @Test
+  fun theCameraClosesByItselfAtTwentyPhotos() {
+    setContent(isCameraOpen = true, photos = List(HandoverPhoto.MAX_PHOTOS) { photo(it) })
+
+    composeTestRule.waitForIdle()
     assertEquals(1, closes)
   }
 
@@ -135,8 +174,8 @@ class HandoverCameraTest {
     composeTestRule.onAllNodesWithTag(C.Tag.handover_add_photo)[0].performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_shutter).assertIsDisplayed()
-    // The close button calls the camera's onClose, which the camera also calls by itself once a
-    // photo's flash is over: Handover must close the camera then.
+    // The close button calls the camera's onClose, which the camera also calls by itself at 20
+    // photos: Handover must close the camera then.
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera_close).performClick()
     composeTestRule.onNodeWithTag(C.Tag.create_listing_camera).assertDoesNotExist()
   }

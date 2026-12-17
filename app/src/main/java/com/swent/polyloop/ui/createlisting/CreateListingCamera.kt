@@ -98,7 +98,7 @@ import kotlinx.coroutines.withContext
  * @param onPhotoTaken called with the `file:` URI of each photo saved.
  * @param onClose called when the camera should close.
  * @param modifier the modifier of the camera.
- * @param maxPhotos how many photos fit: 10 for a listing, 1 for a profile photo.
+ * @param maxPhotos how many photos fit: 10 for a listing, 20 on Handover, 1 for a profile photo.
  * @param keepPhotos the photos the caller's form still holds, as `file:` URIs; the cleanup of old
  *   photo files made when the camera opens never deletes them.
  * @param onCaptureFailed called with the `file:` URI prepared for a shot that then failed, so the
@@ -156,7 +156,7 @@ fun PolyLoopCamera(
  *   cannot start.
  * @param capture saves a shot into the given file, then calls `onSaved` or `onError`.
  * @param modifier the modifier of the camera.
- * @param maxPhotos how many photos fit: 10 for a listing, 1 for a profile photo.
+ * @param maxPhotos how many photos fit: 10 for a listing, 20 on Handover, 1 for a profile photo.
  * @param keepPhotos the photos the caller's form still holds, as `file:` URIs; the cleanup of old
  *   photo files made when the camera opens never deletes them.
  * @param onCaptureFailed called with the `file:` URI prepared for a shot that then failed, so the
