@@ -77,6 +77,8 @@ The drawer's items and the top bar's profile button navigate from `PolyLoopApp`,
 
 Condition photos look the same wherever both parties' are shown: Dispute and Admin review both use `ConditionPhotoGroups` (`ui/components/ConditionPhotos.kt`), four groups by phase and by who took them. A photo tapped on Handover, Dispute or Admin review opens the one `PhotoViewer` (`ui/components`), full screen with a label from `conditionPhotoLabel`, which TalkBack also reads: the phase and the time on Handover, the phase and the day on Dispute, the phase alone on Admin review.
 
+The split of a deposit is edited the same way on Dispute and Admin review, with `SplitPercentFields` (`ui/dispute/DisputeSplitEditor.kt`): the bar and a percent field per party. The split itself stays in each screen's ViewModel; `SplitFieldsState` only remembers a field the user emptied.
+
 ## Core rule: the app expresses intent, Cloud Functions decide
 
 The app writes only content it owns (listings, profile fields, chat messages, photos). Anything that moves money or changes who holds an item is done by Cloud Functions, called from repositories:

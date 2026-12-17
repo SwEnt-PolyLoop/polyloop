@@ -26,8 +26,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +59,7 @@ import kotlin.math.roundToInt
  * the bar's height only, the handle drawn over the space around it. With [onLenderPercent], a
  * handle sits on the line between the two shares: dragging it, or tapping the bar, moves the line
  * by 1% and calls [onLenderPercent]. The bar is a visual shortcut, hidden from screen readers:
- * their users set the split with the percent fields of [InlinePercent].
+ * their users set the split with the percent fields of [SplitPercentFields].
  */
 @Composable
 internal fun ProposalSplitBar(lenderPercent: Int, onLenderPercent: ((Int) -> Unit)? = null) {
@@ -115,6 +119,92 @@ internal fun ProposalSplitBar(lenderPercent: Int, onLenderPercent: ((Int) -> Uni
     }
   }
 }
+
+/** Where the bar's handle sits while no split is set: the middle. */
+private const val UNSET_BAR_PERCENT = 50
+
+/**
+ * Which percent fields of [SplitPercentFields] the user emptied and has not filled again. Only that
+ * is kept here, so that a field can stay empty while they type; the split itself is the caller's.
+ */
+@Stable
+internal class SplitFieldsState {
+  var lenderEmptied by mutableStateOf(false)
+  var borrowerEmptied by mutableStateOf(false)
+
+  /** Whether a field is empty by the user's doing, so the split shown is not what they mean. */
+  val hasEmptiedField: Boolean
+    get() = lenderEmptied || borrowerEmptied
+}
+
+/**
+ * A [SplitFieldsState] with no field emptied, made again each time [key] changes, such as the
+ * dispute whose split is edited. It is not saved across a rotation: the fields then come back
+ * without the focus, which shows the split again.
+ */
+@Composable
+internal fun rememberSplitFieldsState(key: Any? = null): SplitFieldsState =
+    remember(key) { SplitFieldsState() }
+
+/**
+ * The editor of a split, shared by Dispute and Admin review: the bar, then a percent field for the
+ * lender and one for the borrower. Dragging the bar or typing in either field moves the other, and
+ * gives the lender's new share to [onLenderPercent].
+ *
+ * @param lenderPercent the lender's share, or null while no split is set: both fields are then
+ *   empty and the bar's handle waits in the middle.
+ * @param onLenderPercent called with the lender's share, from 0 to 100, each time the user moves
+ *   it.
+ * @param state which fields the user emptied: such a field stays empty until a number is typed, the
+ *   bar moves or the field loses the focus, which shows [lenderPercent] again. Callers read
+ *   [SplitFieldsState.hasEmptiedField] to keep the split from being sent meanwhile.
+ */
+@Composable
+internal fun SplitPercentFields(
+    lenderPercent: Int?,
+    onLenderPercent: (Int) -> Unit,
+    state: SplitFieldsState,
+    modifier: Modifier = Modifier,
+) {
+  fun move(percent: Int) {
+    state.lenderEmptied = false
+    state.borrowerEmptied = false
+    onLenderPercent(percent)
+  }
+  Column(
+      modifier = modifier,
+      verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.dispute_split_spacing)),
+  ) {
+    ProposalSplitBar(lenderPercent = lenderPercent ?: UNSET_BAR_PERCENT, onLenderPercent = ::move)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      InlinePercent(
+          label = stringResource(R.string.dispute_lender),
+          description = stringResource(R.string.dispute_lender_share_description),
+          text = percentText(lenderPercent, state.lenderEmptied),
+          onText = { typed ->
+            if (typed.isEmpty()) state.lenderEmptied = true else parsePercent(typed)?.let(::move)
+          },
+          onBlur = { state.lenderEmptied = false },
+          modifier = Modifier.testTag(C.Tag.dispute_split_lender_field),
+      )
+      InlinePercent(
+          label = stringResource(R.string.dispute_borrower),
+          description = stringResource(R.string.dispute_borrower_share_description),
+          text = percentText(lenderPercent?.let { 100 - it }, state.borrowerEmptied),
+          onText = { typed ->
+            if (typed.isEmpty()) state.borrowerEmptied = true
+            else parsePercent(typed)?.let { move(100 - it) }
+          },
+          onBlur = { state.borrowerEmptied = false },
+          modifier = Modifier.testTag(C.Tag.dispute_split_borrower_field),
+      )
+    }
+  }
+}
+
+/** The text of a percent field: [percent], or nothing when it is null or the user [emptied] it. */
+private fun percentText(percent: Int?, emptied: Boolean): String =
+    if (emptied || percent == null) "" else "$percent"
 
 /**
  * "[label] 70%", laid out the same whether it can be edited or not; [modifier] goes on the number,
