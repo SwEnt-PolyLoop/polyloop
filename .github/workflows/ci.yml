@@ -182,6 +182,8 @@ jobs:
       # The system image is cached too: it lives in the SDK folder, not in ~/.android, and a
       # download that arrived corrupted ("Error reading Zip content") failed the job before any
       # test ran. sdkmanager skips an image already installed, so it is downloaded only on a miss.
+      # This cache is about 4 GB (2 GB without the image), out of the 10 GB GitHub keeps per
+      # repository, so a new cache can evict it: check the cache list before adding one.
       - name: AVD cache
         uses: actions/cache@v6
         id: avd-cache
