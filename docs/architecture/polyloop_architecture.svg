@@ -3,7 +3,7 @@
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <rect width="1560" height="1348" fill="#FFFFFF"/>
 <text x="40" y="40" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="bold" fill="#2C2C2A">PolyLoop architecture</text>
-<text x="314" y="40" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#5F5E5A">state of main, M3 (11 Dec 2026)</text>
+<text x="314" y="40" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#5F5E5A">state of main, 17 Dec 2026</text>
 <rect x="1290" y="22" width="34" height="20" rx="5" fill="#FFFFFF" stroke="#5F5E5A" stroke-width="1" stroke-dasharray="6 4"/>
 <text x="1334" y="32" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">dashed: planned, not built yet</text>
 <rect x="40" y="64" width="1480" height="238" rx="14" fill="none" stroke="#B4B2A9" stroke-width="1"/>
@@ -164,7 +164,7 @@
 <text x="780.0" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">listing, condition and profile photos</text>
 <rect x="931.2" y="910" width="278.4" height="54" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1"/>
 <text x="1070.4" y="928" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">Cloud Functions</text>
-<text x="1070.4" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">31 exported, listed below</text>
+<text x="1070.4" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">33 exported, listed below</text>
 <rect x="1221.6" y="910" width="278.4" height="54" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1" stroke-dasharray="6 4"/>
 <text x="1360.8" y="928" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#2C2C2A">FCM</text>
 <text x="1360.8" y="947" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#5F5E5A">push notifications, none sent yet</text>
@@ -176,7 +176,7 @@
 <text x="76" y="1040" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">negotiation</text>
 <text x="166" y="1040" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">makeOffer, respondToOffer, declineRequest, expireOffers (hourly), declineRequestsOutsideWindow (trigger)</text>
 <text x="76" y="1060" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">handover</text>
-<text x="166" y="1060" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">confirmHandover, confirmReturnOk</text>
+<text x="166" y="1060" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">confirmHandover, confirmReturnOk, acceptEarlyReturn, closeUncheckedReturns (hourly)</text>
 <text x="76" y="1080" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">wallet</text>
 <text x="166" y="1080" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#444441">reserveDeposit, payLender, rechargeWallet, createWalletOnProfile (trigger)</text>
 <text x="76" y="1100" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#2C2C2A">listing</text>
