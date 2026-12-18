@@ -16,7 +16,9 @@ We target budget-conscious university students:
 
 PolyLoop turns every campus into a shared closet.
 
-PolyLoop is built by a team of 7 for EPFL's Software Enterprise course (SwEnt). It is an Android app in Kotlin and Jetpack Compose. Firebase is its backend, and Cloud Functions hold the server logic.
+PolyLoop was built by a team of 7 for EPFL's Software Enterprise course (SwEnt), from September to December 2026. It is an Android app in Kotlin and Jetpack Compose. Firebase is its backend, and Cloud Functions hold the server logic.
+
+**The project is finished.** Development ended with the course in December 2026. The [latest release](https://github.com/SwEnt-PolyLoop/polyloop/releases/latest) holds the final app, and the end of the next section lists what was left out.
 
 ## What the app does
 
@@ -24,8 +26,8 @@ A rental goes through these steps:
 
 1. **Request.** A borrower picks the days on a listing and sends a request. The rental price is held from their wallet.
 2. **Deposit negotiation.** The lender offers a deposit and gives the pickup and return addresses. The borrower accepts, declines or counters once, and the lender answers a counteroffer. Accepting holds the deposit.
-3. **Pickup.** Both people take condition photos, and the borrower scans the lender's QR code. The scan proves they met, and pays the lender.
-4. **Return.** Both take photos again, and the lender scans the borrower's code. The lender then checks the item: "Item is fine" gives the deposit back, less any late fees, and "Flag damage" opens a dispute.
+3. **Pickup.** Both people take condition photos, and the borrower scans the lender's QR code. The scan proves they met, and pays the lender. A rental nobody picks up is cancelled once the pickup day and the day after it are over: the lender is paid the rental price, and the deposit goes back to the borrower.
+4. **Return.** Both take photos again, and the lender scans the borrower's code, from the last day on, or earlier if the lender accepts an early return. The lender then has 48 hours to check the item: "Item is fine" gives the deposit back, less any late fees, and "Flag damage" opens a dispute. Without an answer, the rental closes as if the item were fine.
 5. **Dispute.** The two people propose splits of the deposit. If they don't agree within 30 days, or one of them escalates sooner, Gemini proposes a split from the condition photos. If either person rejects it, an admin decides from the photos, and that decision is final.
 6. **Review.** Once the rental closes, or the item is counted as lost, each person rates the other from 1 to 5 stars.
 
@@ -34,14 +36,14 @@ The app's epics, as on the [Scrum board](https://github.com/orgs/SwEnt-PolyLoop/
 | Epic | What the app does |
 | --- | --- |
 | Profile and account | Sign-up with a verified `@epfl.ch` email, a profile with a photo taken in the app, editing it, resetting and changing the password |
-| Listings | Putting an item up for rent with 3 to 10 photos taken in the app, a price per day, the item's value, the days it is available and the addresses. Editing, unpublishing or deleting it, with at most 10 listings per person |
-| Find items nearby | Browse as a list sorted by distance, or as a map with pins on approximate areas. Search, and filters on category, price, dates and distance |
-| Rentals | Requests, My rentals, Rental detail, cancelling until the day before pickup |
+| Listings | Putting an item up for rent with 3 to 10 photos taken in the app, a price per day, the item's value, the days it is available and the addresses, with real addresses suggested while typing. Editing, unpublishing or deleting it, with at most 10 listings per person |
+| Find items nearby | Browse as a list sorted by distance, or as a map with pins on approximate areas. Search, and filters on category, dates and distance, which can be hidden |
+| Rentals | Requests, My rentals, Rental detail, cancelling until the day before pickup, and the automatic cancel of a rental whose item isn't back from the previous rental or that nobody picks up |
 | Deposit negotiation | The lender's offer, one counteroffer, accepting or declining, offers that expire |
 | Messaging | One chat per rental from the request on, with the offer card, a message for each step and unread dots |
 | Wallet | PolyPoints (1 CHF = 1 PP), 120 PP to start, simulated recharges, and a history of every payment and hold |
-| Handover | Condition photos and QR scans at pickup and return, and the lender's check after the return |
-| Late returns | Each late day takes the price per day + 2 PP from the deposit. After 3 days the item is lost, and the rest of the deposit goes to the lender |
+| Handover | Condition photos and QR scans at pickup and return, early returns, and the lender's check within 48 hours of the return |
+| Late returns | Each late day takes the price per day + 2 PP from the deposit. After 3 days the item is lost, the rest of the deposit goes to the lender, and the listing is unpublished |
 | Disputes | Direct settlement, Gemini's proposal, and the admin's decision on the Admin review screen |
 | Reviews and trust | Stars for the other person once a rental closes or the item is lost, shown on profiles and as the lender's rating on a listing |
 | Offline | See below |
@@ -52,19 +54,19 @@ The app's epics, as on the [Scrum board](https://github.com/orgs/SwEnt-PolyLoop/
 
 **Cloud services.** Firebase Auth, Firestore, Cloud Storage and Cloud Functions; Google Maps Platform (the Maps SDK and the Places SDK in the app, the Geocoding API from the Functions); Gemini on Vertex AI, from the Functions.
 
-**Not built yet:** push notifications and deadline reminders, condition photos taken mid-rental, and the return scan offline.
+**Not built.** Push notifications and the deadline reminders, condition photos taken mid-rental, and the return scan offline (the pickup scan works offline). `docs/ARCHITECTURE.md` lists the questions left open under "Not decided yet", such as how a borrower contests a missed pickup that the lender caused, or what happens when a lost item comes back.
 
 ## Designs 
 [Figma mockups, page M3](https://www.figma.com/design/zIY3U7Iz20RxrVlxwa0fzB/SwEnt-PolyLoop?node-id=914-260): the current design, which the app follows. Earlier milestones keep their own pages in the same file: M1 (“Page 1”) and M2.
 
 ## Download
-The APK of the latest version is published under [GitHub Releases](https://github.com/SwEnt-PolyLoop/polyloop/releases/latest). Pushing a `v*` tag on `main` (for example `v0.9.0`) runs `.github/workflows/apk.yml`, builds the APK, and attaches it to the release for that tag (tags with a `-`, such as `v1.0.0-rc1`, are published as prereleases). Running the workflow by hand builds an APK without publishing it.
+The APK of the final version is published under [GitHub Releases](https://github.com/SwEnt-PolyLoop/polyloop/releases/latest). Pushing a `v*` tag on `main` (for example `v1.0.2`) runs `.github/workflows/apk.yml`, builds the APK, and attaches it to the release for that tag (tags with a `-`, such as `v1.0.0-rc1`, are published as prereleases). Running the workflow by hand builds an APK without publishing it.
 
 ## Architecture
 
 ![PolyLoop architecture: the screens, their ViewModels, the repositories, Firebase, the Cloud Functions and the external services](docs/architecture/polyloop_architecture.png)
 
-The diagram shows `main` at M3. Its editable source is the [SVG](docs/architecture/polyloop_architecture.svg). Three files hold the details. They are the source of truth, so if this README disagrees with them, they are right:
+The diagram shows `main` on 17 Dec 2026, the app's final state. Its editable source is the [SVG](docs/architecture/polyloop_architecture.svg). Three files hold the details. They are the source of truth, so if this README disagrees with them, they are right:
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): the layers, the repositories and which ViewModel uses which, every Cloud Function, the Firestore schema, the Security Rules, and the product rules (money, booking, handover, late returns, disputes).
 - [`docs/SCREENS.md`](docs/SCREENS.md): what each screen shows and lets the user do.
@@ -98,23 +100,23 @@ Three rules shape the code:
 | `AuthRepository` | Sign-up, log-in, email verification, resetting and changing the password, the admin claim |
 | `ProfileRepository` | Profiles, profile photos, reviews |
 | `ListingRepository` | Listings, their photos and booked days, the limit of 10 listings, deleting a listing |
-| `RentalRepository` | Requests, the deposit negotiation, a rental's status, cancelling, the server's time |
+| `RentalRepository` | Requests, the deposit negotiation, a rental's status, cancelling, early returns, the server's time |
 | `ChatRepository` | One conversation per rental, and its unread dot |
 | `HandoverRepository` | Condition photos, the QR codes and scans at pickup and return, the lender's return check |
 | `DisputeRepository` | Disputes: split proposals, the LLM proposal, the admin's decision |
 | `WalletRepository` | The balance, the history and recharges, in PolyPoints |
-| `LocationRepository` | The phone's position, for the distances on Browse |
+| `LocationRepository` | The phone's position, for the distances on Browse, and the addresses suggested while typing (Places SDK) |
 | `ConnectivityRepository` | Whether the phone is online, for the offline banner and the actions disabled offline |
 
 ### Cloud Functions
 
-The server logic is a separate TypeScript project in `functions/`. It runs on Node 22 with `firebase-functions` v2, in the region `europe-west1`, and is tested with Jest. `src/index.ts` exports its 31 functions, which are grouped by feature, one folder per feature in `src/`:
+The server logic is a separate TypeScript project in `functions/`. It runs on Node 22 with `firebase-functions` v2, in the region `europe-west1`, and is tested with Jest. `src/index.ts` exports its 33 functions, which are grouped by feature, one folder per feature in `src/`:
 
 | Folder | Functions |
 | --- | --- |
 | `rental` | `requestRental`, `cancelRental`; scheduled: `autoCancelRentals` (hourly), `chargeLateFees` (midnight and 1 a.m. in Zurich) |
 | `negotiation` | `makeOffer`, `respondToOffer`, `declineRequest`; scheduled: `expireOffers` (hourly); trigger: `declineRequestsOutsideWindow` |
-| `handover` | `confirmHandover`, `confirmReturnOk` |
+| `handover` | `confirmHandover`, `confirmReturnOk`, `acceptEarlyReturn`; scheduled: `closeUncheckedReturns` (hourly) |
 | `dispute` | `openDispute`, `proposeSplit`, `acceptSplit`, `escalateDispute`, `acceptLlmProposal`, `rejectLlmProposal`, `retryLlmProposal`, `applyAdminDecision`, `getAdminReviews`; scheduled: `escalateDisputes` (hourly); trigger: `draftLlmProposal` (asks Gemini for a split) |
 | `wallet` | `reserveDeposit`, `payLender`, `rechargeWallet`; trigger: `createWalletOnProfile` |
 | `listing` | `deleteListing`; trigger: `geocodeListingAddresses` |
@@ -243,7 +245,7 @@ Tests that need Firebase run against the **Firebase Emulator Suite**, a local, i
 
 1. Install the Firebase CLI once: `npm install -g firebase-tools` (the Firestore emulator needs Java 21+).
 2. Build the Cloud Functions once, and again after each change to them: in `functions/`, `npm ci` then `npm run build` (Node 22). The Functions emulator runs the compiled code in `functions/lib`.
-3. Start the emulators from the repo root: `firebase emulators:start --only auth,firestore,storage,functions`. Ports are in `firebase.json`: Auth 9099, Firestore 8080, Storage 9199, Functions 5001. The end-to-end tests that extend `EndToEndTestBase` call the real Functions (`RentalFlowEndToEndTest`), so they fail at once without the Functions emulator; the rules and repository tests need only Auth, Firestore and Storage, so they run without `functions/` built (`ListingRepositoryFirestoreEmulatorTest` is the exception: it waits for the `geocodeListingAddresses` trigger, so it needs the Functions emulator too). The Functions emulator's triggers run on the test data too: `createWalletOnProfile` gives each test profile a wallet, and `geocodeListingAddresses` runs on the listings a test publishes, where it fails for lack of an API key and changes nothing.
+3. Start the emulators from the repo root: `firebase emulators:start --only auth,firestore,storage,functions`. Ports are in `firebase.json`: Auth 9099, Firestore 8080, Storage 9199, Functions 5001. The tests that call Cloud Functions or wait for a trigger fail at their start without the Functions emulator: the end-to-end tests that extend `EndToEndTestBase`, `DisputeRepositoryFirestoreEmulatorTest`, and `ListingRepositoryFirestoreEmulatorTest`, which waits for the `geocodeListingAddresses` trigger. The other tests (the Security Rules, the other repositories, `AppStartEndToEndTest`) need only Auth, Firestore and Storage, so they run without `functions/` built. The Functions emulator's triggers run on the test data too: `createWalletOnProfile` gives each test profile a wallet, and `geocodeListingAddresses` runs on the listings a test publishes, where it fails for lack of an API key and changes nothing.
 4. Open the Emulator UI at http://localhost:4000 to see the test users, documents and uploaded files.
 5. With an Android emulator running, run the instrumented tests: `./gradlew connectedCheck`.
 
@@ -266,9 +268,11 @@ Before the first deploy of `geocodeListingAddresses`, once, in the project's Goo
 
 Gemini needs no key, as the Functions call Vertex AI with their service account. Its one-time setup is under "Vertex AI" in `docs/ARCHITECTURE.md`.
 
+Three files in `functions/src/` are not deployed: `listing/sortBookedRanges.ts`, `profile/deleteProfileEmails.ts` and `dispute/renameCourtStage.ts` are one-off scripts that fix data stored by older versions, run by hand after the deploy that needed them. Each file says how to run it. A new Firebase project holds no such data and does not need them.
+
 ## Contributing
 
-[`AGENTS.md`](AGENTS.md) holds the full rules, for humans and AI agents alike, and the [wiki's Home page](https://github.com/SwEnt-PolyLoop/polyloop/wiki) the team's process. Here is the short version.
+This is how the team built PolyLoop until the end of the course, and anyone who picks the project up follows the same rules. [`AGENTS.md`](AGENTS.md) holds the full rules, for humans and AI agents alike, and the [wiki's Home page](https://github.com/SwEnt-PolyLoop/polyloop/wiki) the team's process. Here is the short version.
 
 ### From issue to merge
 
@@ -276,7 +280,7 @@ Gemini needs no key, as the Functions call Vertex AI with their service account.
 2. **Branch.** Use one branch per issue, named `<type>/<issue>-<short-description>` in lowercase, e.g. `feat/664-browse-distance-filter`. The types are those of the commits: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `chore`.
 3. **Commits.** Follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `build:`, `style:` or `docs:`, then an imperative subject of at most 72 characters, with a body when the subject is not enough. Stage only the files you changed, never with `git add .` or `git add -A`, so `local.properties` and `google-services.json` stay out.
 4. **Pull request.** Each PR is one bounded, reviewable change, tied to one issue, with `Closes #<N>` in its description. Aim for under about 800 changed lines, and split larger work. Say what changed, why, and how you tested it, with screenshots for UI changes, compared with their Figma frame. New code comes with tests. A change to the architecture or a product rule also updates `docs/ARCHITECTURE.md`, `docs/SCREENS.md`, the diagram and, if a rule changes, `AGENTS.md`, in the same PR.
-5. **CI.** [`ci.yml`](.github/workflows/ci.yml) runs on every PR to `main`: Checks (ktfmt, build, lint, unit tests), the instrumented tests in two shards on an API 34 emulator, and the Cloud Functions job. Then the CI job sends the coverage to SonarCloud, whose Quality Gate needs at least 80% coverage on new code and a Security rating of A. Sonar counts every changed line as new code, so touch only what you need. Never lower a threshold, add a Sonar exclusion, disable a test or use `--no-verify` to get green.
+5. **CI.** [`ci.yml`](.github/workflows/ci.yml) runs on every PR to `main` and every push to it: Checks (ktfmt, build, lint, unit tests), the instrumented tests in two shards on an API 34 emulator, and the Cloud Functions job. Then the CI job sends the coverage to SonarCloud, whose Quality Gate needs at least 80% coverage on new code and a Security rating of A. Sonar counts every changed line as new code, so touch only what you need. Never lower a threshold, add a Sonar exclusion, disable a test or use `--no-verify` to get green.
 6. **Review and merge.** `main` is protected: it needs CI green and one approving review, and a new push dismisses the approvals already given. Reviewers answer within 24 hours on weekdays, read the whole diff, and start their comments with `Important:`, `Question:`, `Suggestion:` or `Nitpick:`. The author merges once the PR is approved and green, which closes the issue.
 
 ### How Figma and the diagram drive development
@@ -291,7 +295,7 @@ Gemini needs no key, as the Functions call Vertex AI with their service account.
 
 ### AI use
 
-We build PolyLoop with coding agents (Claude Code), and we always say so. Agents read `AGENTS.md` (`CLAUDE.md` imports it), and they make no design or technical decision on their own: when the docs don't say, they ask.
+We built PolyLoop with coding agents (Claude Code), and always said so. Agents read `AGENTS.md` (`CLAUDE.md` imports it), and they make no design or technical decision on their own: when the docs don't say, they ask.
 
 - A file an agent created starts with the comment `Made with Claude.`, and a file it changed with `Edited with Claude.` (`//` in Kotlin and TypeScript, `<!-- -->` in XML and Markdown, `#` in YAML).
 - Every text an agent writes or helps write on GitHub (PR descriptions, reviews and each of their inline comments, issues and comments) ends with the line `🤖 Co-authored by [Claude Code](https://claude.com/claude-code)`.
